@@ -41,9 +41,6 @@
 - VF-14 P2 Construction de scène en tâche de fond
 - VF-15 P3 Icône d'application Mac, iPad et Electron
 - VF-16 P2 Fermer les écarts rouges de HandKit (DFM, ROM)
-- VF-36 P0 Contrôle Nightboard de bout en bout
-  Précision : Test du workflow Nightboard. Étape 1 : ouvre la pièce jointe avec Read, puis passe cette carte en Blocked avec une ligne Bloqué : qui demande si l'onglet visible sur la capture s'appelle bien À toi (propose oui ou non), commite BOARD.md et arrête-toi. Étape 2, seulement si une ligne Réponse : existe : déplace la carte en Done. Ne modifie aucun autre fichier que BOARD.md.
-  Pièce jointe : ios-inbox.png
 
 ## Later
 - VF-17 P3 Sélection GPU par rendu des identifiants
