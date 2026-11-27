@@ -139,15 +139,18 @@ fn side_component(asm: &mut Assembly, s: &Value, key: &str) -> String {
         return c.id.clone();
     }
     let id = s["occurrence_name"].as_str().or(s["component_name"].as_str()).unwrap_or(key).to_owned();
-    asm.components.push(Component { id: id.clone(), name: s["component_name"].as_str().unwrap_or("").to_owned(), ..Component::default() });
+    asm.components.push(Component { id: id.clone(), name: s["component_name"].as_str().unwrap_or("").to_owned(), cad: true, ..Component::default() });
     id
 }
 
-/// Takes the design's components (a `component.list` reply): one assembly component per
-/// occurrence, the bodies of its component when it has none, and the first grounded
-/// occurrence as the ground when the assembly has none.
-fn take_components(asm: &mut Assembly, components: &Value) {
+/// Takes the design's components (a `component.list` reply), again on every mate: one assembly
+/// component per occurrence with the bodies its component has now, the first grounded
+/// occurrence as the ground, and the components taken from the design before that it no longer
+/// has removed (with the assembly-made joints and mass overrides on them). Components made in
+/// the assembly itself stay. Answers the assembly-made joints removed.
+fn take_components(asm: &mut Assembly, components: &Value) -> Vec<String> {
     let mut claimed: BTreeSet<String> = BTreeSet::new();
+    let mut ground: Option<String> = None;
     for c in components["components"].as_array().into_iter().flatten() {
         let name = c["name"].as_str().unwrap_or("");
         let bodies: Vec<String> = c["bodies"].as_array().into_iter().flatten().filter_map(|b| b.as_str().map(str::to_owned)).collect();
@@ -156,27 +159,42 @@ fn take_components(asm: &mut Assembly, components: &Value) {
             // The occurrence's own component, or one the assembly made for the design component
             // by its name (a template whose ids are the design's component names).
             let at = asm.components.iter().position(|x| x.id == occ).or_else(|| {
-                asm.components.iter().position(|x| !claimed.contains(&x.id) && (x.id == name || x.name == name) && !asm.components.iter().any(|y| y.id == occ))
+                asm.components.iter().position(|x| !x.cad && !claimed.contains(&x.id) && (x.id == name || x.name == name) && !asm.components.iter().any(|y| y.id == occ))
             });
             let id = match at {
                 Some(i) => {
                     let x = &mut asm.components[i];
-                    if x.bodies.is_empty() {
-                        x.bodies = bodies.clone();
-                    }
+                    x.bodies.clone_from(&bodies);
+                    x.cad = true;
                     x.id.clone()
                 }
                 None => {
-                    asm.components.push(Component { id: occ.to_owned(), name: name.to_owned(), bodies: bodies.clone(), ..Component::default() });
+                    asm.components.push(Component { id: occ.to_owned(), name: name.to_owned(), bodies: bodies.clone(), cad: true, ..Component::default() });
                     occ.to_owned()
                 }
             };
             claimed.insert(id.clone());
-            if asm.ground.is_none() && o["grounded"].as_bool() == Some(true) {
-                asm.ground = Some(id);
+            if ground.is_none() && o["grounded"].as_bool() == Some(true) {
+                ground = Some(id);
             }
         }
     }
+    let gone: BTreeSet<String> = asm.components.iter().filter(|x| x.cad && !claimed.contains(&x.id)).map(|x| x.id.clone()).collect();
+    asm.components.retain(|x| !gone.contains(&x.id));
+    asm.mass_overrides.retain(|m| !gone.contains(&m.component));
+    let dropped: Vec<String> = asm.joints.iter().filter(|j| j.cad_joint.is_none() && (gone.contains(&j.parent) || gone.contains(&j.child))).map(|j| j.id.clone()).collect();
+    asm.joints.retain(|j| !dropped.contains(&j.id));
+    // The design's ground; with none, a ground taken from the design goes (one made in the
+    // assembly stays).
+    match ground {
+        Some(g) => asm.ground = Some(g),
+        None => {
+            if asm.ground.as_deref().is_some_and(|g| gone.contains(g) || asm.component(g).is_some_and(|c| c.cad)) {
+                asm.ground = None;
+            }
+        }
+    }
+    dropped
 }
 
 fn joint_id_for(asm: &Assembly, taken: &BTreeSet<String>, name: &str) -> String {
@@ -195,7 +213,8 @@ fn joint_id_for(asm: &Assembly, taken: &BTreeSet<String>, name: &str) -> String 
 }
 
 /// Mates the assembly to the design's joints, from a `joint.inspect` reply and, when given, a
-/// `component.list` reply. The design is the source of truth for components, joint types,
+/// `component.list` reply. The design is the source of truth for components (their bodies, the
+/// ground, which exist), joint types,
 /// origins, axes and ranges; the assembly keeps what only it has (motors, tendons, damping,
 /// friction, velocity and effort limits, poses, studies).
 ///
@@ -205,8 +224,9 @@ fn joint_id_for(asm: &Assembly, taken: &BTreeSet<String>, name: &str) -> String 
 /// joint whose design joint is gone is removed with its studies and its pose entries.
 pub fn mate(asm: &mut Assembly, inspect: &Value, components: Option<&Value>) -> Result<MateReport, String> {
     let mut r = MateReport::default();
+    let mut dropped = Vec::new();
     if let Some(c) = components {
-        take_components(asm, c);
+        dropped = take_components(asm, c);
     }
     let mut design: Vec<DesignJoint> = Vec::new();
     for dj in inspect["joints"].as_array().into_iter().flatten() {
@@ -330,7 +350,8 @@ pub fn mate(asm: &mut Assembly, inspect: &Value, components: Option<&Value>) -> 
         joints.push(j);
     }
     // What the design no longer has goes, with its studies and pose entries.
-    let gone: Vec<String> = mated.iter().map(|j| j.id.clone()).collect();
+    let mut gone: Vec<String> = mated.iter().map(|j| j.id.clone()).collect();
+    gone.extend(dropped);
     for id in &gone {
         asm.motion_studies.retain(|s| &s.joint != id);
         for p in &mut asm.poses {

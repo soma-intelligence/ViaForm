@@ -25,6 +25,7 @@ fn link(id: &str, name: &str, min: [f64; 3], max: [f64; 3], mass: f64, servo_at:
             .collect(),
         pcb: None,
         proxy: Some(Proxy { min_mm: min, max_mm: max, mass_kg: Some(mass) }),
+        cad: false,
     }
 }
 

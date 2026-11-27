@@ -288,3 +288,30 @@ fn driving_the_design_leaves_its_undo_history_alone() {
     assert_eq!(ws.cad.undo.iter().map(|u| u.label.clone()).collect::<Vec<_>>(), labels);
     assert!((design_value(&mut ws, "Rev1") - 90.0).abs() < 1e-6, "the design still follows the drive");
 }
+
+/// Finding 4: the components follow the design on every mate: a body renamed, a component
+/// deleted (then exports work), a ground changed; components made in the assembly stay.
+#[test]
+fn components_follow_the_design_on_every_mate() {
+    let mut h = Asm::default();
+    let both = json!({"joints": [rev("Rev1", "Base:1", "Arm:1", [0.0, 0.0, 10.0], 0.0, json!(null)),
+                                 rev("Rev2", "Arm:1", "Hand:1", [0.0, 0.0, 50.0], 0.0, json!(null))]});
+    h.call("mate_cad", &json!({"inspect": both, "components": base_arm_hand()})).unwrap();
+    let one = json!({"joints": [rev("Rev1", "Base:1", "Arm:1", [0.0, 0.0, 10.0], 0.0, json!(null))]});
+    let comps = parts(&[("Base", "Base:1", &["Base Block"], false), ("Arm", "Arm:1", &["Arm Body"], true), ("Grip", "Grip:1", &["Grip Block"], false)]);
+    h.call("mate_cad", &json!({"inspect": one, "components": comps})).unwrap();
+    let ids: Vec<&str> = h.doc.components.iter().map(|c| c.id.as_str()).collect();
+    assert!(!ids.contains(&"Hand:1"), "a component gone from the design goes: {ids:?}");
+    assert!(ids.contains(&"Grip:1"), "a component added to the design counts: {ids:?}");
+    assert_eq!(h.doc.component("Arm:1").unwrap().bodies, vec!["Arm Body".to_string()], "bodies follow a rename");
+    assert_eq!(h.doc.ground.as_deref(), Some("Arm:1"), "the ground follows the design");
+    let grip = json!({"joints": [rev("Rev1", "Base:1", "Arm:1", [0.0, 0.0, 10.0], 0.0, json!(null)),
+                                 rev("Rev3", "Arm:1", "Grip:1", [0.0, 0.0, 50.0], 0.0, json!(null))]});
+    h.call("mate_cad", &json!({"inspect": grip, "components": comps})).unwrap();
+    let r = h.call("export_urdf", &json!({})).unwrap();
+    assert_eq!(r["check"]["joints"], 2, "{r}");
+    // A component made in the assembly stays through later mates.
+    h.call("add_component", &json!({"component": {"id": "Tray", "proxy": {"min_mm": [0, 0, 0], "max_mm": [10, 10, 10]}}})).unwrap();
+    h.call("mate_cad", &json!({"inspect": grip, "components": comps})).unwrap();
+    assert!(h.doc.component("Tray").is_some());
+}

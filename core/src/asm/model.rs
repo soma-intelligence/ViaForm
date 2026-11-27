@@ -33,6 +33,10 @@ fn one() -> u32 {
     1
 }
 
+fn is_false(b: &bool) -> bool {
+    !*b
+}
+
 fn is_zero(x: &f64) -> bool {
     *x == 0.0
 }
@@ -113,6 +117,10 @@ pub struct Component {
     /// imported URDF and MJCF).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub proxy: Option<Proxy>,
+    /// Taken from the design (an occurrence `mate_cad` read): its bodies follow the design and
+    /// it goes when the design no longer has it. False for components made in the assembly.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub cad: bool,
 }
 
 /// A bought part placed on a component, from the library (`lib:feetech/STS3215`) and the BOM.
