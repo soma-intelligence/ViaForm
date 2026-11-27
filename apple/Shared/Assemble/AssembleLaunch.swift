@@ -51,6 +51,7 @@ enum AssembleLaunch {
         if args.contains("--asm-check") {
             assemble.tab = .check
             assemble.checkInterference()
+            assemble.waitForChecks()
             let pairs = assemble.interference ?? []
             print("asm-check: \(pairs.count) pairs" + pairs.map { String(format: " %@/%@ %.0f mm3", $0.a, $0.b, $0.volumeMM3) }.joined())
         }

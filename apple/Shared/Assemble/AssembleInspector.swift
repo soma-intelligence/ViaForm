@@ -157,8 +157,12 @@ struct AssembleInspector: View {
             } else {
                 Text("Not checked at this pose.").font(VFFont.small).foregroundStyle(theme.inkSecondary)
             }
-            Button { model.checkInterference() } label: { Label("Check Interference", systemImage: "square.on.square.intersection.dashed").frame(maxWidth: .infinity) }
-                .buttonStyle(.vfSecondary)
+            if let label = model.checkLabel {
+                CheckProgressRow(label: label) { model.stopWork() }
+            } else {
+                Button { model.checkInterference() } label: { Label("Check Interference", systemImage: "square.on.square.intersection.dashed").frame(maxWidth: .infinity) }
+                    .buttonStyle(.vfSecondary)
+            }
         }
         if let p = model.studyProgress {
             AsmSection("Motion study") {
@@ -346,6 +350,27 @@ struct StudyProgressRow: View {
                 .buttonStyle(.vfSecondary)
                 .help("Stop sampling (Command-.)")
         }
+    }
+}
+
+/// A mass or interference check running on a worker: what it does, a spinner and Stop
+/// (Command-.).
+struct CheckProgressRow: View {
+    @Environment(\.viaFormTheme) private var theme
+    let label: String
+    let stop: () -> Void
+
+    var body: some View {
+        HStack(spacing: VFSpace.s) {
+            ProgressView().controlSize(.small)
+            Text(label).font(VFFont.small).foregroundStyle(theme.inkSecondary).lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Button("Stop", action: stop)
+                .buttonStyle(.vfSecondary)
+                .help("Stop the check (Command-.)")
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text(label))
     }
 }
 

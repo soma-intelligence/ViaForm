@@ -201,14 +201,21 @@ struct AssembleRibbon: View {
         }
     }
 
+    /// Open Sample replaces the open project, so it asks first like any open (Save, Don't
+    /// Save, Cancel when the project is edited). `confirm` is `ProjectGuard.confirmDiscard`.
+    static func openSample(_ name: SampleProjects.Name, design: DesignModel,
+                           confirm: (DesignModel, String, @escaping () -> Void) -> Void = { ProjectGuard.confirmDiscard($0, verb: $1, proceed: $2) }) {
+        confirm(design, String(localized: "Open Sample")) {
+            guard let c = ProjectFiles.context(for: design) else { return }
+            Task { _ = await SampleProjects.open(name, in: c) }
+        }
+    }
+
     private func run(_ id: String) {
         switch id {
         case "commit": model.commit()
         case "sample.arm", "sample.hand":
-            if let d = design, let c = ProjectFiles.context(for: d) {
-                let name: SampleProjects.Name = id == "sample.arm" ? .arm : .hand
-                Task { _ = await SampleProjects.open(name, in: c) }
-            }
+            if let d = design { Self.openSample(id == "sample.arm" ? .arm : .hand, design: d) }
         case "component.create", "joint.create", "joint.as_built", "joint.rigid_group", "joint.motion_link":
             if let d = design { d.genericCommand = d.commands.first { $0.id == id } }
         case "mjcf": export("export_mjcf")
@@ -305,6 +312,10 @@ struct AssembleRibbon: View {
         HStack(spacing: VFSpace.s) {
             if let p = model.studyProgress {
                 StudyProgressRow(progress: p) { model.stopWork() }
+                    .frame(width: 220)
+                VFHairline(vertical: true).frame(height: 28)
+            } else if let label = model.checkLabel {
+                CheckProgressRow(label: label) { model.stopWork() }
                     .frame(width: 220)
                 VFHairline(vertical: true).frame(height: 28)
             }

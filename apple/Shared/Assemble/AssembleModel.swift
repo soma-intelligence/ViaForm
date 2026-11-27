@@ -196,11 +196,21 @@ final class AssembleModel: @unchecked Sendable {
     var components: [AsmComponent] { doc?.components ?? [] }
     var selected: AsmJoint? { joints.first { $0.id == selectedJoint } }
     var dof: Int { joints.filter { $0.kind != "fixed" }.count }
-    /// Work the stage is doing that Stop (Command-.) can end: sampling a motion study.
-    var isBusy: Bool { studyProgress != nil }
+    /// The checks running on a worker (`mass_props`, `interference`), by op, with what the
+    /// progress row says ("Checking interference").
+    private(set) var runningChecks: [String: String] = [:]
+    @ObservationIgnored private var checkTasks: [String: Task<Void, Never>] = [:]
+    /// What the progress row says while a check runs (nil when none does).
+    var checkLabel: String? { runningChecks["interference"] ?? runningChecks.values.sorted().first }
+    /// Work the stage is doing that Stop (Command-.) can end: sampling a motion study, or a
+    /// mass or interference check.
+    var isBusy: Bool { studyProgress != nil || !runningChecks.isEmpty }
 
     /// Stops the running work (Command-., the Stop button). Never bound to Esc.
-    func stopWork() { cancelStudy() }
+    func stopWork() {
+        cancelStudy()
+        cancelChecks()
+    }
 
     // MARK: Open
 
@@ -247,6 +257,7 @@ final class AssembleModel: @unchecked Sendable {
     /// `assembly.json` derives its assembly from its design joints.
     func openFrom(_ url: URL) {
         cancelStudy()
+        cancelChecks()
         do {
             try engine.call("open", ["path": url.path])
             undoNames = []
@@ -293,6 +304,7 @@ final class AssembleModel: @unchecked Sendable {
     func close() {
         stop()
         cancelStudy()
+        cancelChecks()
         undoNames = []
         redoNames = []
         product = .none
@@ -489,30 +501,69 @@ final class AssembleModel: @unchecked Sendable {
 
     // MARK: Checks
 
+    /// Mass properties of the assembly, on a worker (each run reads the design at home and
+    /// tessellates it): `runningChecks` shows it, Stop ends it.
     func computeMass() {
-        do {
-            let r = try call("mass_props")
+        runCheck("mass_props", [:], label: String(localized: "Computing mass"),
+                 retry: { [weak self] in self?.computeMass() }) { m, r in
             let t = r["total"] as? [String: Any] ?? [:]
             let com = t["center_of_mass_mm"] as? [Double] ?? [0, 0, 0]
             let rows = (r["components"] as? [[String: Any]] ?? []).map { ($0["component"] as? String ?? "", $0["mass_kg"] as? Double ?? 0) }
-            mass = AsmMassProps(totalKg: t["mass_kg"] as? Double ?? 0, comMM: SIMD3(com[0], com[1], com[2]),
-                                inertia: t["inertia_kg_mm2"] as? [Double] ?? [], boughtKg: r["bought_mass_kg"] as? Double ?? 0,
-                                perComponent: rows.map { (id: $0.0, kg: $0.1) },
-                                warnings: (r["warnings"] as? [Any] ?? []).map { "\($0)" })
-        } catch {
-            self.error = error.localizedDescription
+            m.mass = AsmMassProps(totalKg: t["mass_kg"] as? Double ?? 0, comMM: SIMD3(com[0], com[1], com[2]),
+                                  inertia: t["inertia_kg_mm2"] as? [Double] ?? [], boughtKg: r["bought_mass_kg"] as? Double ?? 0,
+                                  perComponent: rows.map { (id: $0.0, kg: $0.1) },
+                                  warnings: (r["warnings"] as? [Any] ?? []).map { "\($0)" })
         }
     }
 
-    /// Interference at the current pose; pairs drawn on the canvas.
+    /// Interference at the current pose, on a worker; pairs drawn on the canvas.
     func checkInterference() {
-        do {
-            let r = try call("interference", ["include_adjacent": false])
-            interference = (r["pairs"] as? [[String: Any]] ?? []).map(Self.pair)
-            poseRevision += 1
-        } catch {
-            fail(error, retry: { [weak self] in self?.checkInterference() })
+        runCheck("interference", ["include_adjacent": false], label: String(localized: "Checking interference"),
+                 retry: { [weak self] in self?.checkInterference() }) { m, r in
+            m.interference = (r["pairs"] as? [[String: Any]] ?? []).map(Self.pair)
+            m.poseRevision += 1
         }
+    }
+
+    /// Runs one check op off the main thread (against the design on the open project, like the
+    /// motion study), then hands the reply to `apply` on the main thread. A check run again
+    /// replaces the running one; Stop drops its result.
+    private func runCheck(_ op: String, _ params: [String: Any], label: String, retry: @escaping () -> Void,
+                          apply: @escaping (AssembleModel, [String: Any]) -> Void) {
+        checkTasks[op]?.cancel()
+        runningChecks[op] = label
+        nonisolated(unsafe) let params = params
+        // Both run on the main thread, where this model lives.
+        nonisolated(unsafe) let apply = apply
+        nonisolated(unsafe) let retry = retry
+        let engine = engine
+        let designEngine = designEngine
+        checkTasks[op] = Task { @MainActor [weak self] in
+            let reply = await Task.detached { () -> StudyReply in
+                StudyReply(result: Result { try engine.call(op, params, design: designEngine) })
+            }.value
+            guard let self, !Task.isCancelled else { return }
+            self.checkTasks[op] = nil
+            self.runningChecks[op] = nil
+            switch reply.result {
+            case let .success(r): apply(self, r)
+            case let .failure(error): self.fail(error, retry: retry)
+            }
+        }
+    }
+
+    /// Stops the running checks: their results are dropped (the last ones stay shown).
+    func cancelChecks() {
+        for t in checkTasks.values { t.cancel() }
+        checkTasks = [:]
+        if !runningChecks.isEmpty { runningChecks = [:] }
+    }
+
+    /// Waits for the running checks (self tests and launch flags): runs the main run loop
+    /// until they end or `timeout`.
+    func waitForChecks(timeout: TimeInterval = 60) {
+        let end = Date().addingTimeInterval(timeout)
+        while !runningChecks.isEmpty && Date() < end { RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.002)) }
     }
 
     private static func pair(_ h: [String: Any]) -> AsmInterference {

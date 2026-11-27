@@ -18,7 +18,18 @@ enum AssembleSelfTest {
         let after = design.scene.meshes.first { $0.body == "Arm Block" }?.positions.first
         out.append((before != after, "A2 driving a joint in Assemble moves the design"))
         asm.computeMass()
+        let massOffMain = asm.isBusy && asm.mass == nil
+        asm.waitForChecks()
         out.append(((asm.mass?.totalKg ?? 0) > 0, "A2 mass properties come from the user's bodies"))
+        out.append((massOffMain && !asm.isBusy, "A2-8 mass properties run on a worker: the call returns at once, busy until done"))
+        // Stop (Command-.) ends a running check: busy no more, its result dropped.
+        asm.checkInterference()
+        let checking = asm.isBusy && asm.checkLabel != nil
+        asm.stopWork()
+        let stopped = !asm.isBusy && asm.checkLabel == nil
+        let until = Date().addingTimeInterval(3)
+        while Date() < until && asm.interference == nil { RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.01)) }
+        out.append((checking && stopped && asm.interference == nil, "A2-8 Stop ends an interference check and drops its result (checking \(checking), stopped \(stopped))"))
         design.run("joint.delete", ["joint": "Rev2"])
         asm.syncFromDesign()
         out.append((asm.joints.count == 1, "A2 a joint deleted in the design leaves the assembly"))
@@ -85,6 +96,7 @@ enum AssembleSelfTest {
         out.append((opened && sasm.joints.count == 17 && sasm.mateWarnings.isEmpty, "A2 the hand sample opens as a project with its 17 joints (\(sasm.joints.count)) \(sasm.mateWarnings)"))
         out.append((!sflow.isProjectFile, "A2 a sample opens untitled: Save asks where"))
         sasm.checkInterference()
+        sasm.waitForChecks()
         out.append((sasm.interference?.isEmpty == true, "A2 the hand sample has no interference at home (\(sasm.interference?.count ?? -1))"))
         #if os(iOS)
         // A2-6: while a joint dialog runs, the rail footer under the tool column is its tile.
@@ -93,6 +105,13 @@ enum AssembleSelfTest {
         d2.genericCommand = nil
         out.append((footer == .joint && TouchJointChrome.railFooter(d2, runningTool: false) == nil,
                     "A2-6 iPad: the rail footer is the joint panel while a joint dialog runs (\(String(describing: footer)))"))
+        #endif
+        #if os(macOS)
+        // A2-5: Open Sample asks before replacing the open project; Cancel keeps it.
+        var asked: String?
+        AssembleRibbon.openSample(.arm, design: sd) { _, verb, _ in asked = verb }
+        out.append((asked == String(localized: "Open Sample") && sasm.joints.count == 17,
+                    "A2-5 Open Sample goes through the discard check first (asked: \(asked ?? "no"))"))
         #endif
         return out
     }
