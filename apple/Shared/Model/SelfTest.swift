@@ -144,6 +144,7 @@ enum SelfTest {
         for (ok, what) in MainActor.assumeIsolated({ ParametersSelfTest.checks() }) { check(ok, what) } // B-10, B-14, M-21
         for (ok, what) in MainActor.assumeIsolated({ FeatureDialogSelfTest.checks() }) { check(ok, what) } // B-7, M-2, M-4
         for (ok, what) in MainActor.assumeIsolated({ RenderToolsSelfTest.checks() }) { check(ok, what) } // B-13, B-15
+        for (ok, what) in MainActor.assumeIsolated({ RenderStageSelfTest.checks() }) { check(ok, what) } // A3 render queue
         for (ok, what) in MainActor.assumeIsolated({ TouchPanelsSelfTest.checks() }) { check(ok, what) } // T-1, T-13, T-14
         #if os(macOS)
         for (ok, what) in MainActor.assumeIsolated({ MacChromeSelfTest.checks() }) { check(ok, what) } // M-7, M-12, M-15, M-18, M-19
