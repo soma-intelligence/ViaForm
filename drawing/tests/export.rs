@@ -54,6 +54,18 @@ fn pdf_hidden_lines_use_the_dash_pattern() {
     let first = *doc.get_pages().get(&1).unwrap();
     let c = page_content(&doc, first);
     assert!(c.contains("1.417 w"), "visible line width missing");
+    // The plate's holes seen from the front: hidden lines with the ISO 128 dash (3 mm dash,
+    // 0.75 mm gap, written in points).
+    let mut s = fixtures::plate_with_holes();
+    let mut d = Draw::new();
+    let sheet = d.doc.sheets[0].id.clone();
+    d.call(Some(&mut s), "view.base", &json!({"sheet": sheet, "orientation": "front", "scale": "2:1", "at": [200, 150], "style": {"hidden": true}})).unwrap();
+    let bytes = write_pdf(&[("Sheet 1".into(), d.scene(&sheet).unwrap())]).unwrap();
+    let doc = lopdf::Document::load_mem(&bytes).unwrap();
+    let c = page_content(&doc, *doc.get_pages().get(&1).unwrap());
+    assert!(c.contains("[8.504 2.126] 0 d"), "hidden dash operator missing");
+    let dashed = c.split("[8.504 2.126] 0 d").nth(1).unwrap_or("");
+    assert!(dashed.contains(" l\n"), "no stroke after the dash pattern");
 }
 
 #[test]

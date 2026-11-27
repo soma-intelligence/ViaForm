@@ -52,4 +52,15 @@ char *vf_drawing_commands(void);
 //  save {path}; open {path, id}; list {path} -> [{id, name, sheets}]
 char *vf_drawing_call(VfDrawing *drawing, ScSession *sc, const char *op, const char *params_json);
 
+// Background update of every stale view (the update op without blocking): the design is read
+// in vf_drawing_update_start, the views are computed on a thread. Poll answers {done, total,
+// label, finished?: {ok: {views}} | {error, code}}; finish takes the views into the drawing
+// ({"ok": {"updated": n}}) only when the job succeeded, so a cancelled or failed job keeps the
+// last good views. Free the job after finish (freeing a running job cancels it and waits).
+VfDrawingJob *vf_drawing_update_start(VfDrawing *drawing, ScSession *sc, const char *params_json, char **error);
+char *vf_drawing_update_poll(VfDrawingJob *job);
+void vf_drawing_update_cancel(VfDrawingJob *job);
+char *vf_drawing_update_finish(VfDrawing *drawing, VfDrawingJob *job);
+void vf_drawing_update_free(VfDrawingJob *job);
+
 #endif

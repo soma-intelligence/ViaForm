@@ -129,3 +129,120 @@ fn precision_is_in_paper_mm() {
         assert!(worst <= 0.01, "scale {scale}: {worst} mm");
     }
 }
+
+#[test]
+fn threaded_hole_draws_thread_line() {
+    // M6x1 tapped into a 5 mm hole, seen from the top at 2:1. ISO 6410: for an internal thread the
+    // thin three-quarter arc lies on the major diameter (the hole edge, thick, is the minor one).
+    let mut cad = fixtures::plate_with_holes();
+    let (_d, _v, sc) = place(&mut cad, "top", "2:1", json!({}));
+    let arcs: Vec<(f64, f64)> = paths(&sc, Layer::Thread)
+        .iter()
+        .flat_map(|segs| segs.iter())
+        .filter_map(|s| match *s {
+            Seg::Arc { r, a0, a1, .. } => Some((r, a1 - a0)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(arcs.len(), 1, "one thread arc: {arcs:?}");
+    assert!((arcs[0].0 - 3.0 * 2.0).abs() < 1e-6, "radius {}", arcs[0].0);
+    assert!((arcs[0].1 - 270.0).abs() < 1e-6, "sweep {}", arcs[0].1);
+    // Side view: two thin lines along the 5 mm threaded length (10 paper mm at 2:1).
+    let (_d, _v, sc) = place(&mut cad, "front", "2:1", json!({"hidden": true}));
+    let lines: Vec<f64> = paths(&sc, Layer::Thread).iter().map(|s| len(s)).collect();
+    assert_eq!(lines.len(), 2, "two thread lines: {lines:?}");
+    for l in lines {
+        assert!((l - 10.0).abs() < 1e-6, "length {l}");
+    }
+}
+
+fn three_views(cad: &mut Session) -> (Draw, String) {
+    let mut d = Draw::new();
+    let sheet = d.doc.sheets[0].id.clone();
+    let r = d.call(Some(cad), "view.base", &json!({"sheet": sheet, "orientation": "front", "scale": "1:1", "at": [100, 100]})).unwrap();
+    let base = r["view"].as_str().unwrap().to_string();
+    d.call(Some(cad), "view.projected", &json!({"parent": base, "at": [100, 200]})).unwrap();
+    d.call(Some(cad), "view.projected", &json!({"parent": base, "at": [250, 100]})).unwrap();
+    (d, sheet)
+}
+
+#[test]
+fn job_reports_progress_and_finishes() {
+    let mut cad = fixtures::plate_with_holes();
+    let (mut d, _sheet) = three_views(&mut cad);
+    fixtures::run(&mut cad, "solid.hole", json!({"position": [40.0, 15.0, 6.0], "diameter": 4.0}));
+    let job = d.begin_update(&cad).unwrap();
+    let t0 = std::time::Instant::now();
+    let fin = loop {
+        let p = job.poll();
+        assert!(p.done <= p.total);
+        if let Some(f) = p.finished {
+            assert_eq!((p.done, p.total), (3, 3));
+            break f;
+        }
+        assert!(t0.elapsed().as_secs() < 60, "job never finished");
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    };
+    let n = d.finish_update(fin.unwrap());
+    assert_eq!(n, 3);
+    assert!(d.cache.values().all(|c| c.rev == cad.revision));
+}
+
+#[test]
+fn cancel_keeps_previous_views() {
+    let mut cad = fixtures::plate_with_holes();
+    let (mut d, sheet) = three_views(&mut cad);
+    let rev1 = cad.revision;
+    let before = d.scene(&sheet).unwrap();
+    fixtures::run(&mut cad, "solid.hole", json!({"position": [40.0, 15.0, 6.0], "diameter": 4.0}));
+    let job = d.begin_update(&cad).unwrap();
+    job.cancel();
+    let t0 = std::time::Instant::now();
+    let fin = loop {
+        if let Some(f) = job.poll().finished {
+            break f;
+        }
+        assert!(t0.elapsed().as_millis() < 1000, "cancel took over 1 s");
+        std::thread::sleep(std::time::Duration::from_millis(2));
+    };
+    assert_eq!(fin.err().map(|e| e.code).as_deref(), Some("cancelled"));
+    assert!(d.cache.values().all(|c| c.rev == rev1));
+    assert_eq!(d.scene(&sheet).unwrap(), before);
+}
+
+/// Times the HandKit palm drawing (base, two projected and iso) through the background job.
+/// Run with `VIAFORM_HAND=<design.solidcraft> cargo test --release -p viaform-drawing --test
+/// hidden_lines handkit_palm -- --ignored --nocapture`.
+#[test]
+#[ignore]
+fn handkit_palm_update_time() {
+    let Ok(path) = std::env::var("VIAFORM_HAND") else { return };
+    let mut cad = Session::default();
+    fixtures::run(&mut cad, "doc.open", json!({"path": path}));
+    let st = cad.world_state().unwrap();
+    let names: Vec<String> = st.bodies.iter().map(|b| b.name.clone()).collect();
+    println!("bodies: {names:?}");
+    let palm = names.iter().find(|n| n.to_lowercase().contains("palm")).cloned().unwrap_or_else(|| names[0].clone());
+    let mut d = Draw::new();
+    let sheet = d.doc.sheets[0].id.clone();
+    let t0 = std::time::Instant::now();
+    let r = d.call(Some(&mut cad), "view.base", &json!({"sheet": sheet, "bodies": [palm], "orientation": "front", "scale": "1:1", "at": [120, 190], "style": {"hidden": true}})).unwrap();
+    let base = r["view"].as_str().unwrap().to_string();
+    d.call(Some(&mut cad), "view.projected", &json!({"parent": base, "at": [120, 80]})).unwrap();
+    d.call(Some(&mut cad), "view.projected", &json!({"parent": base, "at": [280, 190]})).unwrap();
+    d.call(Some(&mut cad), "view.projected", &json!({"parent": base, "at": [300, 80]})).unwrap();
+    println!("placing 4 views (synchronous, first prepare included): {:.2} s", t0.elapsed().as_secs_f64());
+    // Force every view stale and time one background update with a fresh prepare.
+    d.cache.clear();
+    d.prep = None;
+    let t1 = std::time::Instant::now();
+    let job = d.begin_update(&cad).unwrap();
+    let fin = loop {
+        if let Some(f) = job.poll().finished {
+            break f;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    };
+    let n = d.finish_update(fin.unwrap());
+    println!("palm update of {n} views in the background: {:.2} s", t1.elapsed().as_secs_f64());
+}

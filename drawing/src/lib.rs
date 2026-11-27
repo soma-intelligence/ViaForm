@@ -8,19 +8,27 @@
 //! that touches it); SolidCraft's MIT/Apache geometry layer does the exact hidden lines, sheet
 //! borders, title block layout, view scales and solid cuts.
 
+pub mod annot;
 pub mod commands;
+pub mod detail;
+pub mod dims;
+pub mod dims_multi;
 pub mod dxf;
 pub mod engine;
 pub mod error;
 pub mod font;
 pub mod hidden;
+pub mod job;
 pub mod model;
 pub mod pdf;
+pub mod refs;
 pub mod scene;
+pub mod section;
 pub mod sheet;
 pub mod source;
 pub mod store;
 pub mod symbols;
+pub mod tolerance;
 pub mod views;
 
 pub use commands::commands;

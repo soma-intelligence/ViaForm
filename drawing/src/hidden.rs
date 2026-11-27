@@ -31,7 +31,12 @@ pub fn prepare(set: &BodySet, cancel: &dyn Fn() -> bool) -> Result<Vec<Prepared>
     let opts = options();
     set.bodies
         .iter()
-        .map(|b| hlr::prepare_cancellable(&b.record, &opts, cancel).map_err(|e| DrawError::geometry(format!("body \"{}\": {}", b.name, hlr_err(e).message))))
+        .map(|b| {
+            hlr::prepare_cancellable(&b.record, &opts, cancel).map_err(|e| match hlr_err(e) {
+                e if e.code == crate::error::codes::CANCELLED => e,
+                e => DrawError::geometry(format!("body \"{}\": {}", b.name, e.message)),
+            })
+        })
         .collect()
 }
 
@@ -378,7 +383,71 @@ pub fn view_lines(
             }
         }
     }
+    if !set.threads.is_empty() {
+        let r = rays.get_or_insert_with(|| {
+            let r = MeshRays::new(set, bodies, hv);
+            eps = (0.01 / factor).max(2e-3 * r.depth_span()).max(1e-4);
+            r
+        });
+        out.extend(thread_lines(set, bodies, hv, style, centre, factor, r, eps));
+    }
     Ok(out)
+}
+
+/// The diameter a cosmetic thread is drawn at (ISO 6410): the major diameter for an internal
+/// thread (the hole edge is the minor one), the minor diameter `major - 1.0825 * pitch` (ISO
+/// metric) for an external thread (the shaft edge is the major one).
+pub fn thread_draw_diameter(major: f64, pitch: f64, internal: bool) -> f64 {
+    if internal { major } else { major - 1.0825 * pitch }
+}
+
+/// Cosmetic threads of `bodies` on `Layer::Thread`: in a view along the axis, a thin
+/// three-quarter arc (open in the upper right quarter) when the near end is seen; in a view
+/// across the axis, two thin lines along the threaded length (left out when hidden and the style
+/// hides hidden lines). Oblique views draw no thread.
+#[allow(clippy::too_many_arguments)]
+fn thread_lines(set: &BodySet, bodies: &[usize], hv: &HView, style: &ViewStyle, centre: [f64; 2], factor: f64, rays: &MeshRays, eps: f64) -> Vec<Line2> {
+    use solidcore_record::Vec3;
+    let mut out = Vec::new();
+    let m = |p: [f64; 2]| [(p[0] - centre[0]) * factor, (p[1] - centre[1]) * factor];
+    for t in &set.threads {
+        let Some(body) = set.index(&t.body).filter(|b| bodies.contains(b)) else { continue };
+        let a = Vec3::new(t.axis[0], t.axis[1], t.axis[2]);
+        let o = Vec3::new(t.axis_point[0], t.axis_point[1], t.axis_point[2]);
+        let (p0, p1) = (o + a * t.start, o + a * t.end);
+        let r = thread_draw_diameter(t.major, t.pitch, t.internal) / 2.0;
+        let along = a.dot(hv.d);
+        let s = |p: Vec3| [p.dot(hv.x), p.dot(hv.y)];
+        if along.abs() > 1.0 - 1e-6 {
+            let near = if p0.dot(hv.d) <= p1.dot(hv.d) { p0 } else { p1 };
+            let c = s(near);
+            // Seen when nothing lies in front of the thread's ring at the near end.
+            let ring = [c[0] - r, c[1]];
+            if rays.occluded(ring, near.dot(hv.d), eps) && rays.occluded(c, near.dot(hv.d), eps) {
+                continue;
+            }
+            out.push(Line2 { layer: Layer::Thread, segs: vec![Seg::Arc { c: m(c), r: r * factor, a0: 90.0, a1: 360.0 }], body, edge: None });
+        } else if along.abs() < 1e-6 {
+            let (sa, sb) = (s(p0), s(p1));
+            let (dx, dy) = (sb[0] - sa[0], sb[1] - sa[1]);
+            let l = dx.hypot(dy);
+            if l < 1e-9 {
+                continue;
+            }
+            let n = [-dy / l * r, dx / l * r];
+            let mid = p0 + (p1 - p0) * 0.5;
+            let hidden = rays.occluded([(sa[0] + sb[0]) / 2.0 + n[0], (sa[1] + sb[1]) / 2.0 + n[1]], mid.dot(hv.d), eps);
+            if hidden && !style.hidden {
+                continue;
+            }
+            for k in [1.0, -1.0] {
+                let q0 = [sa[0] + n[0] * k, sa[1] + n[1] * k];
+                let q1 = [sb[0] + n[0] * k, sb[1] + n[1] * k];
+                out.push(Line2 { layer: Layer::Thread, segs: vec![Seg::Line(m(q0), m(q1))], body, edge: None });
+            }
+        }
+    }
+    out
 }
 
 /// The total drawn length (paper mm at 1:1) of a design's visible bodies seen from a named

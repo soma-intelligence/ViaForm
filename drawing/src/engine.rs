@@ -135,6 +135,20 @@ pub(crate) fn base64(b: &[u8]) -> String {
     s
 }
 
+/// The references of a command (`refs`), each seen in `view` unless it names one.
+fn refs_of(p: &Value, view: &str) -> Result<Vec<model::Ref>> {
+    let raw = get(p, "refs").and_then(Value::as_array).ok_or_else(|| DrawError::params("refs: give a list of {body, edge, point?}"))?;
+    raw.iter()
+        .map(|r| {
+            let mut r = r.clone();
+            if r.get("view").is_none() {
+                r["view"] = json!(view);
+            }
+            serde_json::from_value::<model::Ref>(r).map_err(|e| DrawError::params(format!("refs: {e}")))
+        })
+        .collect()
+}
+
 fn need_design<'a>(cad: Option<&'a mut Session>, op: &str) -> Result<&'a mut Session> {
     cad.ok_or_else(|| DrawError::params(format!("`{op}` needs the open design")))
 }
@@ -220,9 +234,19 @@ impl Draw {
                 let sc = self.scene(&id)?;
                 serde_json::to_value(sc).map_err(|e| DrawError::format(e.to_string()))
             }
+            "sheet.pick" => {
+                let id = str_req(p, "sheet")?.to_string();
+                if let Some(cad) = cad {
+                    self.refresh(cad, Some(&id), false)?;
+                }
+                let at = point(p, "at")?;
+                let tol = f64_opt(p, "tolerance_mm")?.unwrap_or(1.0);
+                Ok(json!({"hits": self.pick(&id, at, tol)?}))
+            }
             "update" => {
                 let cad = need_design(cad, op)?;
                 let n = self.refresh(cad, None, true)?;
+                self.remeasure();
                 Ok(json!({"updated": n, "revision": cad.revision}))
             }
             "export.pdf" => {
@@ -251,8 +275,43 @@ impl Draw {
                     None => Ok(json!({"dxf": text})),
                 }
             }
+            "dim.add" => self.dim_add(need_design(cad, op)?, p),
+            "dim.edit" => self.dim_edit(cad, p),
+            "dim.move" => {
+                let id = str_req(p, "dim")?.to_string();
+                let at = point(p, "at")?;
+                self.dim_mut(&id)?.at = at;
+                Ok(json!({"dim": id}))
+            }
+            "dim.delete" => {
+                let id = str_req(p, "dim")?.to_string();
+                self.dim_mut(&id)?;
+                for s in &mut self.doc.sheets {
+                    s.dims.retain(|d| d.id != id);
+                }
+                Ok(json!({"deleted": id}))
+            }
+            "dim.reattach" => {
+                let id = str_req(p, "dim")?.to_string();
+                let view = self.dim_mut(&id)?.view.clone();
+                let refs = refs_of(p, &view)?;
+                self.dim_mut(&id)?.refs = refs;
+                if let Some(cad) = cad {
+                    self.refresh(cad, None, true)?;
+                }
+                let m = self.measure_dim(&id)?;
+                if let Some(w) = m.orphan {
+                    return Err(DrawError::geometry(format!("the new references do not resolve: {w}")));
+                }
+                self.dim_mut(&id)?.last = Some(m.values.clone());
+                Ok(json!({"dim": id, "value": m.value}))
+            }
+            "orphans" => Ok(Value::Array(self.orphans())),
             "view.base" => self.view_base(need_design(cad, op)?, p),
             "view.projected" => self.view_projected(need_design(cad, op)?, p),
+            "view.section" => self.view_section(need_design(cad, op)?, p),
+            "view.detail" => self.view_detail(need_design(cad, op)?, p),
+            "view.partial" => self.view_partial(need_design(cad, op)?, p),
             "view.move" => self.view_move(p),
             "view.edit" => self.view_edit(cad, p),
             "view.delete" => self.view_delete(p),
@@ -306,8 +365,191 @@ impl Draw {
                 }
             }
             sc.views.push(ViewBox { id: v.id.clone(), bbox });
+            if v.section.is_some() && v.parent.as_ref().is_some_and(|p| sheet.view(p).is_some()) {
+                crate::section::decorate(&mut sc, v, self.doc.projection, bbox);
+            }
+            if let Some(def) = &v.detail {
+                let o = || Owner::View(v.id.clone());
+                sc.path(crate::scene::Layer::Dim, vec![crate::scene::circle(def.centre, def.radius_mm)], true, o());
+                let k = std::f64::consts::FRAC_1_SQRT_2 * (def.radius_mm + 2.0);
+                sc.text(crate::scene::Layer::Text, [def.centre[0] + k, def.centre[1] + k], crate::section::LETTER_H, crate::scene::Anchor::BottomLeft, def.label.clone(), o());
+                let label = format!("{} ({})", def.label, v.scale.as_deref().unwrap_or(""));
+                sc.text(crate::scene::Layer::Text, [(bbox[0] + bbox[2]) / 2.0, bbox[1] - 4.0], crate::section::LETTER_H, crate::scene::Anchor::TopCentre, label, o());
+            }
         }
+        for d in &sheet.dims {
+            let m = self.measure_dim(&d.id).unwrap_or_else(|e| crate::dims::Measured {
+                value: d.last.as_ref().and_then(|l| l.first().copied()).unwrap_or(0.0),
+                values: d.last.clone().unwrap_or_default(),
+                orphan: Some(e.message),
+                orphan_parts: vec![true; d.refs.len()],
+                verified: true,
+                geo: crate::dims::Geo::None,
+            });
+            if m.orphan.is_some() {
+                sc.orphans.push(d.id.clone());
+            }
+            sc.items.extend(crate::dims::layout(d, &m));
+        }
+        crate::annot::draw(self, sheet, &mut sc);
         Ok(sc)
+    }
+
+    /// The frame of view `id`: where its model points land on the sheet.
+    pub fn frame(&self, id: &str) -> Result<crate::dims::Frame> {
+        let v = self.doc.view(id)?;
+        let c = self.cache.get(id).ok_or_else(|| DrawError::not_found(format!("view {id} has no lines yet: update the drawing")))?;
+        let hv = match (&v.kind, v.parent.as_ref()) {
+            (ViewKind::Detail, Some(p)) => views::view_basis(&self.doc.view(p)?.orientation)?,
+            _ => views::view_basis(&v.orientation)?,
+        };
+        Ok(crate::dims::Frame { hv, at: v.at, centre: c.lines.centre, factor: c.lines.factor })
+    }
+
+    /// Measures dimension `id` in the design as last read.
+    pub fn measure_dim(&self, id: &str) -> Result<crate::dims::Measured> {
+        let d = self.find_dim(id)?;
+        let set = self.prep.as_ref().map(|p| p.set.clone()).ok_or_else(|| DrawError::not_found("the design has not been read yet: update the drawing"))?;
+        let f = self.frame(&d.view)?;
+        crate::dims::measure(d, &set, &f)
+    }
+
+    fn find_dim(&self, id: &str) -> Result<&model::Dim> {
+        self.doc.sheets.iter().flat_map(|s| s.dims.iter()).find(|d| d.id == id).ok_or_else(|| DrawError::not_found(format!("no dimension {id}")))
+    }
+
+    fn dim_mut(&mut self, id: &str) -> Result<&mut model::Dim> {
+        self.doc.sheets.iter_mut().flat_map(|s| s.dims.iter_mut()).find(|d| d.id == id).ok_or_else(|| DrawError::not_found(format!("no dimension {id}")))
+    }
+
+    /// Measures every dimension again and keeps each found value as its last one (an orphan
+    /// keeps the value it had).
+    pub fn remeasure(&mut self) {
+        let ids: Vec<String> = self.doc.sheets.iter().flat_map(|s| s.dims.iter().map(|d| d.id.clone())).collect();
+        for id in ids {
+            if let Ok(m) = self.measure_dim(&id) {
+                let keep = match self.find_dim(&id).ok().and_then(|d| d.last.clone()) {
+                    Some(last) if m.orphan.is_some() => m.values.iter().zip(m.orphan_parts.iter()).enumerate().map(|(i, (v, o))| if *o { last.get(i).copied().unwrap_or(*v) } else { *v }).collect(),
+                    _ => m.values.clone(),
+                };
+                if let Ok(d) = self.dim_mut(&id) {
+                    d.last = Some(keep);
+                }
+            }
+        }
+    }
+
+    /// The dimensions, annotations and balloons whose edge is gone, or found only through a name
+    /// worked out from geometry: `[{owner, kind, why, last_value}]`.
+    pub fn orphans(&self) -> Vec<Value> {
+        let mut out = Vec::new();
+        for s in &self.doc.sheets {
+            for d in &s.dims {
+                match self.measure_dim(&d.id) {
+                    Ok(m) if m.orphan.is_none() && m.verified => {}
+                    Ok(m) => {
+                        let why = m.orphan.clone().unwrap_or_else(|| "unverified name".into());
+                        out.push(json!({"owner": format!("dim:{}", d.id), "kind": "dim", "why": why, "last_value": d.last.as_ref().and_then(|l| l.first())}));
+                    }
+                    Err(e) => out.push(json!({"owner": format!("dim:{}", d.id), "kind": "dim", "why": e.message, "last_value": d.last.as_ref().and_then(|l| l.first())})),
+                }
+            }
+        }
+        out.extend(crate::annot::orphans(self));
+        out
+    }
+
+    fn dim_add(&mut self, cad: &mut Session, p: &Value) -> Result<Value> {
+        let view = str_req(p, "view")?.to_string();
+        let (si, _) = self.doc.find_view(&view)?;
+        let kind: model::DimKind = de(p, "kind")?;
+        let refs = refs_of(p, &view)?;
+        let at = point(p, "at")?;
+        let id = self.doc.new_id("d");
+        let d = model::Dim {
+            id: id.clone(),
+            kind,
+            view: view.clone(),
+            refs,
+            at,
+            orient: de_opt(p, "orient")?,
+            tol: de_opt(p, "tol")?,
+            text: str_opt(p, "text")?.map(str::to_string),
+            decimals: de_opt::<u8>(p, "decimals")?.unwrap_or(2).min(6),
+            last: None,
+        };
+        self.ensure_prep(cad)?;
+        self.refresh(cad, None, false)?;
+        self.doc.sheets[si].dims.push(d);
+        let m = self.measure_dim(&id)?;
+        if let Some(w) = m.orphan {
+            return Err(DrawError::not_found(w));
+        }
+        self.dim_mut(&id)?.last = Some(m.values.clone());
+        Ok(json!({"dim": id, "value": m.value, "values": m.values}))
+    }
+
+    fn dim_edit(&mut self, cad: Option<&mut Session>, p: &Value) -> Result<Value> {
+        let id = str_req(p, "dim")?.to_string();
+        let view = self.dim_mut(&id)?.view.clone();
+        if get(p, "refs").is_some() {
+            let refs = refs_of(p, &view)?;
+            self.dim_mut(&id)?.refs = refs;
+        }
+        if let Some(at) = get(p, "at").map(|_| point(p, "at")).transpose()? {
+            self.dim_mut(&id)?.at = at;
+        }
+        if get(p, "orient").is_some() {
+            self.dim_mut(&id)?.orient = de_opt(p, "orient")?;
+        }
+        if get(p, "tol").is_some() {
+            self.dim_mut(&id)?.tol = de_opt(p, "tol")?;
+        }
+        if get(p, "text").is_some() {
+            self.dim_mut(&id)?.text = str_opt(p, "text")?.map(str::to_string);
+        }
+        if let Some(n) = de_opt::<u8>(p, "decimals")? {
+            self.dim_mut(&id)?.decimals = n.min(6);
+        }
+        if let Some(cad) = cad {
+            self.refresh(cad, None, false)?;
+        }
+        let m = self.measure_dim(&id)?;
+        Ok(json!({"dim": id, "value": m.value}))
+    }
+
+    /// What lies within `tol` paper mm of `at` on sheet `id`, nearest first: edges of the views
+    /// (with the reference that names them), then the views whose box holds the point.
+    pub fn pick(&self, id: &str, at: [f64; 2], tol: f64) -> Result<Vec<Value>> {
+        let sheet = self.doc.sheet(id)?;
+        let mut hits: Vec<(f64, Value)> = Vec::new();
+        let set = self.prep.as_ref().map(|p| p.set.clone());
+        for v in &sheet.views {
+            let Some(c) = self.cache.get(&v.id) else { continue };
+            let q = [at[0] - v.at[0], at[1] - v.at[1]];
+            for l in &c.lines.lines {
+                let Some(edge) = l.edge else { continue };
+                let dist = l.segs.iter().map(|s| crate::refs::distance_to_seg(q, s)).fold(f64::MAX, f64::min);
+                if dist > tol {
+                    continue;
+                }
+                let Some(b) = set.as_ref().and_then(|s| s.bodies.get(l.body)) else { continue };
+                let Some(name) = b.edge_names.get(edge) else { continue };
+                let r = model::Ref { body: b.name.clone(), edge: name.clone(), point: None, view: v.id.clone() };
+                if hits.iter().any(|(_, h)| h["ref"] == json!(r)) {
+                    continue;
+                }
+                hits.push((dist, json!({"owner": format!("view:{}", v.id), "kind": "edge", "ref": r, "distance_mm": dist})));
+            }
+        }
+        for vb in &self.scene(id)?.views {
+            let b = vb.bbox;
+            if at[0] >= b[0] - tol && at[0] <= b[2] + tol && at[1] >= b[1] - tol && at[1] <= b[3] + tol {
+                hits.push((tol, json!({"owner": format!("view:{}", vb.id), "kind": "view", "distance_mm": tol})));
+            }
+        }
+        hits.sort_by(|a, b| a.0.total_cmp(&b.0));
+        Ok(hits.into_iter().map(|h| h.1).collect())
     }
 
     /// The scale a view is drawn at: its own, its parent's (projected and section views) or the
@@ -370,15 +612,23 @@ impl Draw {
         let prep = self.ensure_prep(cad)?;
         let v = self.doc.view(id)?.clone();
         let scale = self.view_scale(id)?;
-        let lines = self.lines_of(&v, &prep, &scale, &|| false)?;
+        let parent = self.parent_ctx(&v)?;
+        let lines = views::compute_view(&v, parent.as_ref(), &prep.set, &prep.prepared, &scale, &|| false)?;
         let sig = self.sig(&v);
         self.cache.insert(id.to_string(), Cached { rev: prep.rev, sig, lines });
         Ok(())
     }
 
-    /// The lines of view `v` (every kind) from the prepared design.
-    pub fn lines_of(&self, v: &View, prep: &Prep, scale: &Scale, cancel: &dyn Fn() -> bool) -> Result<ViewLines> {
-        views::compute_view(v, &prep.set, &prep.prepared, scale, cancel)
+    /// What view `v`'s lines need from its parent (section and detail views).
+    pub fn parent_ctx(&self, v: &View) -> Result<Option<views::ParentCtx>> {
+        match (&v.parent, v.kind) {
+            (Some(p), ViewKind::Section | ViewKind::Detail) => {
+                let pv = self.doc.view(p)?.clone();
+                let factor = self.view_scale(p)?.factor();
+                Ok(Some(views::ParentCtx { view: pv, factor, projection: self.doc.projection }))
+            }
+            _ => Ok(None),
+        }
     }
 
     /// Computes the views whose settings changed (and, with `rev_too`, whose design revision
@@ -401,6 +651,48 @@ impl Draw {
             self.compute(cad, id)?;
         }
         Ok(stale.len())
+    }
+
+    /// The views to compute again: settings changed or the design revision moved.
+    fn stale_views(&self, rev: u64) -> Result<Vec<crate::job::JobView>> {
+        let mut out = Vec::new();
+        for s in &self.doc.sheets {
+            for v in &s.views {
+                let sig = self.sig(v);
+                match self.cache.get(&v.id) {
+                    Some(c) if c.sig == sig && c.rev == rev => {}
+                    _ => out.push(crate::job::JobView { view: v.clone(), scale: self.view_scale(&v.id)?, sig, parent: self.parent_ctx(v)? }),
+                }
+            }
+        }
+        Ok(out)
+    }
+
+    /// Starts the background update of every stale view. The design is read here, on the
+    /// caller's thread; preparing and computing run on the job's thread.
+    pub fn begin_update(&mut self, cad: &Session) -> Result<crate::job::UpdateJob> {
+        let rev = cad.revision;
+        let todo = self.stale_views(rev)?;
+        let mut also: Vec<String> = self.doc.sheets.iter().flat_map(|s| s.views.iter().flat_map(|v| v.bodies.iter().cloned())).collect();
+        also.sort();
+        also.dedup();
+        let source = match &self.prep {
+            Some(p) if p.rev == rev && p.also == also => crate::job::JobSource::Ready(p.clone()),
+            _ => crate::job::JobSource::Read { set: crate::source::read_views(cad, &also, rev)?, also },
+        };
+        Ok(crate::job::UpdateJob::start(source, todo))
+    }
+
+    /// Takes a finished job's views into the cache. Answers how many views were updated. Only a
+    /// successful job reaches here, so a stopped or failed one keeps the last good views.
+    pub fn finish_update(&mut self, done: crate::job::UpdateDone) -> usize {
+        let n = done.lines.len();
+        self.prep = Some(done.prep);
+        for (id, c) in done.lines {
+            self.cache.insert(id, c);
+        }
+        self.remeasure();
+        n
     }
 
     fn view_base(&mut self, cad: &mut Session, p: &Value) -> Result<Value> {
@@ -477,6 +769,103 @@ impl Draw {
         });
         self.compute(cad, &id)?;
         Ok(json!({"view": id, "orientation": orientation}))
+    }
+
+    /// Letters taken by section and detail views.
+    fn used_letters(&self) -> Vec<String> {
+        self.doc.sheets.iter().flat_map(|s| s.views.iter()).filter_map(|v| v.section.as_ref().map(|d| d.label.clone()).or_else(|| v.detail.as_ref().map(|d| d.label.clone()))).collect()
+    }
+
+    fn view_section(&mut self, cad: &mut Session, p: &Value) -> Result<Value> {
+        let parent_id = str_req(p, "parent")?.to_string();
+        let (si, _) = self.doc.find_view(&parent_id)?;
+        let parent = self.doc.view(&parent_id)?.clone();
+        let line: Vec<[f64; 2]> = de(p, "line")?;
+        crate::section::check_line(&line)?;
+        let at = point(p, "at")?;
+        let flip = bool_opt(p, "flip")?.unwrap_or(false);
+        let pitch_mm = f64_opt(p, "pitch_mm")?;
+        if pitch_mm.is_some_and(|x| !(0.2..=50.0).contains(&x)) {
+            return Err(DrawError::params("pitch_mm runs from 0.2 to 50"));
+        }
+        let label = match str_opt(p, "label")? {
+            Some(l) if l.trim().is_empty() => return Err(DrawError::params("label is empty")),
+            Some(l) => l.trim().to_string(),
+            None => crate::section::next_letter(&self.used_letters()),
+        };
+        // Aligned with the parent across the first segment, like a projected view.
+        let u = [line[1][0] - line[0][0], line[1][1] - line[0][1]];
+        let at = if u[1].abs() >= u[0].abs() { [at[0], parent.at[1]] } else { [parent.at[0], at[1]] };
+        let id = self.doc.new_id("v");
+        let mut v = View {
+            id: id.clone(),
+            kind: ViewKind::Section,
+            parent: Some(parent_id.clone()),
+            bodies: parent.bodies.clone(),
+            orientation: parent.orientation,
+            scale: None,
+            at,
+            style: ViewStyle { hidden: false, ..parent.style },
+            label: Some(label.clone()),
+            section: Some(model::SectionDef { line, label: label.clone(), flip, pitch_mm }),
+            detail: None,
+            partial: None,
+        };
+        let prep = self.ensure_prep(cad)?;
+        let factor = self.view_scale(&parent_id)?.factor();
+        let cut = crate::section::cut_of(&v, &parent, factor, &prep.set, self.doc.projection)?;
+        v.orientation = views::orientation_of(&cut.view);
+        self.doc.sheets[si].views.push(v);
+        self.compute(cad, &id)?;
+        Ok(json!({"view": id, "label": label}))
+    }
+
+    fn view_detail(&mut self, cad: &mut Session, p: &Value) -> Result<Value> {
+        let parent_id = str_req(p, "parent")?.to_string();
+        let (si, _) = self.doc.find_view(&parent_id)?;
+        let parent = self.doc.view(&parent_id)?.clone();
+        let centre = point(p, "centre")?;
+        let radius_mm = f64_opt(p, "radius_mm")?.ok_or_else(|| DrawError::params("radius_mm is required"))?;
+        if !(radius_mm > 0.5 && radius_mm <= 200.0) {
+            return Err(DrawError::params("radius_mm runs from 0.5 to 200"));
+        }
+        let scale = str_req(p, "scale")?.to_string();
+        views::parse_scale(&scale)?;
+        let at = point(p, "at")?;
+        let label = match str_opt(p, "label")? {
+            Some(l) if l.trim().is_empty() => return Err(DrawError::params("label is empty")),
+            Some(l) => l.trim().to_string(),
+            None => crate::section::next_letter(&self.used_letters()),
+        };
+        let id = self.doc.new_id("v");
+        self.doc.sheets[si].views.push(View {
+            id: id.clone(),
+            kind: ViewKind::Detail,
+            parent: Some(parent_id),
+            bodies: parent.bodies.clone(),
+            orientation: parent.orientation,
+            scale: Some(scale),
+            at,
+            style: parent.style,
+            label: Some(label.clone()),
+            section: None,
+            detail: Some(model::DetailDef { centre, radius_mm, label: label.clone() }),
+            partial: None,
+        });
+        self.compute(cad, &id)?;
+        Ok(json!({"view": id, "label": label}))
+    }
+
+    fn view_partial(&mut self, cad: &mut Session, p: &Value) -> Result<Value> {
+        let id = str_req(p, "view")?.to_string();
+        let boundary: Vec<[f64; 2]> = de(p, "boundary")?;
+        if boundary.len() < 3 || boundary.len() > 64 {
+            return Err(DrawError::params(format!("a partial view boundary needs 3 to 64 points (got {})", boundary.len())));
+        }
+        let (si, vi) = self.doc.find_view(&id)?;
+        self.doc.sheets[si].views[vi].partial = Some(boundary);
+        self.compute(cad, &id)?;
+        Ok(json!({"view": id}))
     }
 
     /// How a child view stays aligned with its parent: along a row, a column, or not at all.

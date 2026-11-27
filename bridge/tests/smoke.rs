@@ -238,6 +238,11 @@ unsafe extern "C" {
     fn vf_drawing_free(h: *mut c_void);
     fn vf_drawing_call(h: *mut c_void, sc: *mut c_void, op: *const c_char, params: *const c_char) -> *mut c_char;
     fn vf_drawing_commands() -> *mut c_char;
+    fn vf_drawing_update_start(h: *mut c_void, sc: *mut c_void, params: *const c_char, error: *mut *mut c_char) -> *mut c_void;
+    fn vf_drawing_update_poll(j: *mut c_void) -> *mut c_char;
+    fn vf_drawing_update_cancel(j: *mut c_void);
+    fn vf_drawing_update_finish(h: *mut c_void, j: *mut c_void) -> *mut c_char;
+    fn vf_drawing_update_free(j: *mut c_void);
 }
 
 #[test]
@@ -257,5 +262,53 @@ fn drawing_handle_answers_json() {
         vf_drawing_free(std::ptr::null_mut());
         let r = take(vf_drawing_call(std::ptr::null_mut(), std::ptr::null_mut(), c("drawing.get").as_ptr(), std::ptr::null()));
         assert!(r["error"].is_string());
+    }
+}
+
+#[test]
+fn drawing_update_job_runs_in_the_background() {
+    // SAFETY: handles from the bridge, used once and freed below.
+    unsafe {
+        let s = sc_session_new();
+        take(sc_execute(s, c("solid.box").as_ptr(), c("{\"length\": 30, \"width\": 20, \"height\": 10}").as_ptr()));
+        let h = vf_drawing_new();
+        let r = take(vf_drawing_call(h, null_mut(), c("drawing.get").as_ptr(), std::ptr::null()));
+        let sheet = r["ok"]["drawing"]["sheets"][0]["id"].as_str().unwrap().to_string();
+        let p = c(&format!("{{\"sheet\": \"{sheet}\", \"orientation\": \"front\", \"at\": [100, 100]}}"));
+        let r = take(vf_drawing_call(h, s.cast(), c("view.base").as_ptr(), p.as_ptr()));
+        assert!(r["ok"]["view"].is_string(), "{r}");
+        take(sc_execute(s, c("solid.box").as_ptr(), c("{\"length\": 5, \"width\": 5, \"height\": 30}").as_ptr()));
+        let mut err: *mut c_char = null_mut();
+        let j = vf_drawing_update_start(h, s.cast(), std::ptr::null(), &mut err);
+        assert!(!j.is_null() && err.is_null());
+        let t0 = std::time::Instant::now();
+        let poll = loop {
+            let p = take(vf_drawing_update_poll(j));
+            if p.get("finished").is_some() {
+                break p;
+            }
+            assert!(t0.elapsed().as_secs() < 30);
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        };
+        assert_eq!((poll["done"].as_u64(), poll["total"].as_u64()), (Some(1), Some(1)), "{poll}");
+        let r = take(vf_drawing_update_finish(h, j));
+        assert_eq!(r["ok"]["updated"].as_u64(), Some(1), "{r}");
+        vf_drawing_update_free(j);
+        // A cancelled job keeps the views and reports cancelled.
+        take(sc_execute(s, c("solid.box").as_ptr(), c("{\"length\": 8, \"width\": 8, \"height\": 40}").as_ptr()));
+        let j = vf_drawing_update_start(h, s.cast(), std::ptr::null(), &mut err);
+        vf_drawing_update_cancel(j);
+        let r = loop {
+            let p = take(vf_drawing_update_poll(j));
+            if let Some(f) = p.get("finished") {
+                break f.clone();
+            }
+        };
+        // A tiny job may end before the Stop lands; either way it ends cleanly.
+        assert!(r["code"].as_str() == Some("cancelled") || r["ok"].is_object(), "{r}");
+        vf_drawing_update_free(j);
+        vf_drawing_update_free(null_mut());
+        vf_drawing_free(h);
+        sc_session_free(s);
     }
 }
