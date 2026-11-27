@@ -109,6 +109,7 @@
 		50CC76BF824CCA6287EB6C28 /* MacSketchUI.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C7E3769677D62A5CB3CD11E /* MacSketchUI.swift */; };
 		523A1FD658E25A06C07445F8 /* PCBEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 91C036D6015EFE2DDF1E3A0F /* PCBEngine.swift */; };
 		52ECE732AC99233EFB8C1C9D /* ParametersModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD85EAD4DD8446A99F1D026C /* ParametersModel.swift */; };
+		52FD052D7276B3E482FD40FC /* RenderLibraryModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3DBD905D6765B309AFCCBF7D /* RenderLibraryModel.swift */; };
 		542C8B30B0E1497904F31ED5 /* TouchToolKeys.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3138F7CA3397EAE39D8B9AC2 /* TouchToolKeys.swift */; };
 		5433BD75576A4347947609E2 /* BrowserSidebar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3221D3949448C54E17400A3B /* BrowserSidebar.swift */; };
 		547CEAD638381918CA515B94 /* RobotSafety.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65085BBD229CB770B45F114C /* RobotSafety.swift */; };
@@ -191,6 +192,7 @@
 		84838198DA0E65F9CBCECD87 /* CommonViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3AF8D32DFF65087A948E5F3E /* CommonViews.swift */; };
 		8494EDF052033A32736DA2CD /* DeskCommands.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBE5A9FD6E7926576EAF8115 /* DeskCommands.swift */; };
 		86FC28AC3F3084299AA879EF /* AppIconPreviews.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = EEF80B380D8C11DF9504566C /* AppIconPreviews.xcassets */; };
+		871129EDECFA70AA6F4244F2 /* RenderLibraryModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3DBD905D6765B309AFCCBF7D /* RenderLibraryModel.swift */; };
 		88484E3D33F36FF509846E0E /* ThemeBridges.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C8952B94A6BD068EA734518 /* ThemeBridges.swift */; };
 		88AA1B027D873DF12C8C849E /* BomSelfTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6FCD678DF2B15800B741BEB1 /* BomSelfTest.swift */; };
 		88AC6A3DB94007232DBA35E5 /* GenerateOutcomes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 43D4EBBDE903BFD851647F34 /* GenerateOutcomes.swift */; };
@@ -423,6 +425,7 @@
 		3C631454225F4CE5F91F2235 /* InspectorPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InspectorPanel.swift; sourceTree = "<group>"; };
 		3C8952B94A6BD068EA734518 /* ThemeBridges.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThemeBridges.swift; sourceTree = "<group>"; };
 		3D4FD2C46FE16D31DB60B3BB /* TouchSimulation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TouchSimulation.swift; sourceTree = "<group>"; };
+		3DBD905D6765B309AFCCBF7D /* RenderLibraryModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RenderLibraryModel.swift; sourceTree = "<group>"; };
 		3DC04F73A024AB9B9536CE76 /* TouchChromeSelfTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TouchChromeSelfTest.swift; sourceTree = "<group>"; };
 		3E47F1ACDD894F23C4C24EB5 /* Viewport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Viewport.swift; sourceTree = "<group>"; };
 		4143B3D1CFF69171214AFA1C /* RobotControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RobotControls.swift; sourceTree = "<group>"; };
@@ -763,6 +766,7 @@
 			isa = PBXGroup;
 			children = (
 				18BE32A19F103E49C9AEC40D /* RenderJobs.swift */,
+				3DBD905D6765B309AFCCBF7D /* RenderLibraryModel.swift */,
 				A9305BB3FE2389DA88CDC3A3 /* RenderQueueModel.swift */,
 				47D82C110DF967B3D79FF4D2 /* RenderResults.swift */,
 				FB4760E74B9BFFEC516105AD /* RenderStageSelfTest.swift */,
@@ -1196,6 +1200,7 @@
 				1216BB38EE3DD4D764E3391E /* ProjectFiles.swift in Sources */,
 				89BC4D13DAD859B2C3725183 /* ProjectSelfTest.swift in Sources */,
 				AC72A205B7215117055164E9 /* RenderJobs.swift in Sources */,
+				52FD052D7276B3E482FD40FC /* RenderLibraryModel.swift in Sources */,
 				36ED9BB8401C4C3F0294771F /* RenderQueueModel.swift in Sources */,
 				33120849E020598CE2FE6BF7 /* RenderResults.swift in Sources */,
 				C561FF79475F21340CDF391B /* RenderStageSelfTest.swift in Sources */,
@@ -1401,6 +1406,7 @@
 				037CF46B1A6EB82A78DB176D /* ProjectSelfTest.swift in Sources */,
 				7A0CE3B249B415CE959A23A4 /* ProjectWindow.swift in Sources */,
 				FAD31D7ED84FA50F751746F3 /* RenderJobs.swift in Sources */,
+				871129EDECFA70AA6F4244F2 /* RenderLibraryModel.swift in Sources */,
 				98389FB1F1A191E9A6F76F3B /* RenderQueueModel.swift in Sources */,
 				14C4E616BF85C8FF1FD2FC76 /* RenderResults.swift in Sources */,
 				1EF6A75173C629C9CD67D091 /* RenderStageSelfTest.swift in Sources */,

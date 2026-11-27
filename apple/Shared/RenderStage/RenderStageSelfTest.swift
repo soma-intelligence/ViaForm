@@ -5,7 +5,7 @@ import SwiftUI
 /// the queue as engine jobs, result actions, library materials and the shared views.
 enum RenderStageSelfTest {
     @MainActor static func checks() -> [(Bool, String)] {
-        requestChecks() + storeChecks() + queueChecks() + resultChecks()
+        requestChecks() + storeChecks() + queueChecks() + resultChecks() + libraryChecks()
     }
 
     // MARK: Task 2
@@ -186,6 +186,30 @@ enum RenderStageSelfTest {
         let e0Job = q.entry(e0)?.job
         out.append((q.retained.count == 2 && e0Job.map(q.retained.contains) == true, "A3 the retain limit drops the oldest unpinned engine results and keeps the pinned one"))
         try? FileManager.default.removeItem(at: tmp)
+        return out
+    }
+
+    // MARK: Task 6
+
+    @MainActor static func libraryChecks() -> [(Bool, String)] {
+        var out: [(Bool, String)] = []
+        let d = DesignModel()
+        d.run("solid.box", ["length": 40, "width": 20, "height": 10], quiet: true)
+        let lib = RenderLibraryModel(design: d)
+        lib.reload()
+        out.append((!lib.items.isEmpty && lib.error == nil && lib.items.allSatisfy { $0.id.hasPrefix("SURF-") || $0.id.hasPrefix("SELENE-AP-") },
+                    "A3 the render library lists usable surfaces and appearances (\(lib.items.count), \(lib.error ?? ""))"))
+        out.append((lib.items.first.flatMap(lib.swatch) != nil, "A3 a library material has a swatch colour"))
+        let undo = d.snapshot.undo
+        let body = d.snapshot.bodies.first?.name ?? ""
+        let applied = lib.items.first.map { lib.apply($0, to: [body]) } ?? false
+        out.append((applied && d.snapshot.undo == undo + 1, "A3 applying a library material is one undo step"))
+        d.undo()
+        out.append((d.snapshot.undo == undo, "A3 undo takes the material back"))
+        out.append((lib.items.first.map { !lib.apply($0, to: []) } ?? false, "A3 applying with nothing selected asks for a selection"))
+        lib.query = "zzzz-no-match"
+        lib.reload()
+        out.append((lib.items.isEmpty, "A3 a search with no match lists nothing"))
         return out
     }
 
