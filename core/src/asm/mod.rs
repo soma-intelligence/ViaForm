@@ -43,6 +43,7 @@ pub mod kin;
 pub mod mass;
 pub mod math;
 pub mod model;
+pub mod sample;
 pub mod store;
 pub mod template;
 pub mod xml;

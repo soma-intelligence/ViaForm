@@ -233,6 +233,19 @@ pub fn mate(asm: &mut Assembly, inspect: &Value, components: Option<&Value>) -> 
 
     let old = std::mem::take(&mut asm.joints);
     let (mut own, mut mated): (Vec<Joint>, Vec<Joint>) = old.into_iter().partition(|j| j.cad_joint.is_none());
+    // A joint made in the assembly between the same two parts as a design joint (a template
+    // the design was built from) becomes that design joint's, keeping its id and drive.
+    for d in &design {
+        if mated.iter().any(|j| j.cad_joint.as_deref() == Some(d.name.as_str())) {
+            continue;
+        }
+        let same = |j: &Joint| (j.parent == d.a && j.child == d.b) || (j.parent == d.b && j.child == d.a);
+        if let Some(k) = own.iter().position(same) {
+            let mut j = own.remove(k);
+            j.cad_joint = Some(d.name.clone());
+            mated.push(j);
+        }
+    }
 
     // The tree: the ground (or the first component) and what asm-made joints already place.
     let mut reached: BTreeSet<String> = BTreeSet::new();
@@ -280,12 +293,7 @@ pub fn mate(asm: &mut Assembly, inspect: &Value, components: Option<&Value>) -> 
     for (i, swapped) in placed {
         let d = &design[i];
         let (parent, child) = if swapped { (d.b.clone(), d.a.clone()) } else { (d.a.clone(), d.b.clone()) };
-        let same_pair = |j: &Joint| (j.parent == parent && j.child == child) || (j.parent == child && j.child == parent);
-        let found = mated
-            .iter()
-            .position(|j| j.cad_joint.as_deref() == Some(d.name.as_str()))
-            .map(|k| mated.remove(k))
-            .or_else(|| own.iter().position(same_pair).map(|k| own.remove(k)));
+        let found = mated.iter().position(|j| j.cad_joint.as_deref() == Some(d.name.as_str())).map(|k| mated.remove(k));
         let mut j = match found {
             Some(j) => {
                 r.updated.push(j.id.clone());
