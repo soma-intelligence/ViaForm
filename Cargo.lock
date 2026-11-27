@@ -3379,7 +3379,25 @@ dependencies = [
 name = "viaform-pro"
 version = "0.2.0"
 dependencies = [
+ "serde",
  "serde_json",
+ "viaform-cam",
+ "viaform-durability",
+ "viaform-ecadpro",
+ "viaform-gdt",
+ "viaform-history",
+ "viaform-inspect",
+ "viaform-learn",
+ "viaform-measure",
+ "viaform-probe",
+ "viaform-router",
+ "viaform-scancad",
+ "viaform-sipi",
+ "viaform-smooth",
+ "viaform-spice",
+ "viaform-surrogate",
+ "viaform-system",
+ "viaform-testlab",
 ]
 
 [[package]]
