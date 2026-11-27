@@ -92,12 +92,28 @@ enum AssembleSelfTest {
         let sd = DesignModel(), sflow = FlowModel(), sasm = AssembleModel()
         let ctx = ProjectFiles.Context(design: sd, pcb: PCBModel(sample: false), bom: BomModel(), flow: sflow, assemble: sasm)
         sasm.attach(design: sd, flow: sflow)
+        let readsBefore = sasm.projectReads
         let opened = Self.wait { await SampleProjects.open(.hand, in: ctx) }
         out.append((opened && sasm.joints.count == 17 && sasm.mateWarnings.isEmpty, "A2 the hand sample opens as a project with its 17 joints (\(sasm.joints.count)) \(sasm.mateWarnings)"))
         out.append((!sflow.isProjectFile, "A2 a sample opens untitled: Save asks where"))
+        out.append((sasm.projectReads - readsBefore == 1 && sflow.product == SampleProjects.Name.hand.product,
+                    "A2-11 a sample's assembly is read once and its pipeline is named after it (\(sasm.projectReads - readsBefore) reads, \(sflow.product))"))
         sasm.checkInterference()
         sasm.waitForChecks()
         out.append((sasm.interference?.isEmpty == true, "A2 the hand sample has no interference at home (\(sasm.interference?.count ?? -1))"))
+        // A2-3: New Design and a design file opened leave nothing of the last project's assembly.
+        ProjectFiles.newDesign(sd, in: ctx)
+        out.append((sasm.joints.isEmpty && sasm.product == .design && sasm.interference == nil,
+                    "A2-3 New Design leaves no assembly of the last project (\(sasm.joints.count) joints)"))
+        _ = Self.wait { await SampleProjects.open(.hand, in: ctx) }
+        let sc = FileManager.default.temporaryDirectory.appendingPathComponent("viaform-a2-twopart.sc")
+        try? FileManager.default.removeItem(at: sc)
+        d2.save(to: sc)
+        let handJoints = sasm.joints.count
+        ProjectFiles.open(sc, design: sd, in: ctx)
+        out.append((handJoints == 17 && sasm.joints.isEmpty && sd.snapshot.bodies.count == 2,
+                    "A2-3 a design file opened over a project leaves no assembly of it (\(handJoints) then \(sasm.joints.count) joints)"))
+        try? FileManager.default.removeItem(at: sc)
         #if os(iOS)
         // A2-6: while a joint dialog runs, the rail footer under the tool column is its tile.
         d2.genericCommand = d2.commands.first { $0.id == "joint.create" }
@@ -110,7 +126,7 @@ enum AssembleSelfTest {
         // A2-5: Open Sample asks before replacing the open project; Cancel keeps it.
         var asked: String?
         AssembleRibbon.openSample(.arm, design: sd) { _, verb, _ in asked = verb }
-        out.append((asked == String(localized: "Open Sample") && sasm.joints.count == 17,
+        out.append((asked == String(localized: "Open Sample") && sasm.joints.isEmpty,
                     "A2-5 Open Sample goes through the discard check first (asked: \(asked ?? "no"))"))
         #endif
         return out

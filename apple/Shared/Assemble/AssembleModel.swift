@@ -202,6 +202,8 @@ final class AssembleModel: @unchecked Sendable {
     @ObservationIgnored private var checkTasks: [String: Task<Void, Never>] = [:]
     /// What the progress row says while a check runs (nil when none does).
     var checkLabel: String? { runningChecks["interference"] ?? runningChecks.values.sorted().first }
+    /// How many times a project file was read into the assembly (`openFrom`).
+    @ObservationIgnored private(set) var projectReads = 0
     /// Work the stage is doing that Stop (Command-.) can end: sampling a motion study, or a
     /// mass or interference check.
     var isBusy: Bool { studyProgress != nil || !runningChecks.isEmpty }
@@ -258,6 +260,7 @@ final class AssembleModel: @unchecked Sendable {
     func openFrom(_ url: URL) {
         cancelStudy()
         cancelChecks()
+        projectReads += 1
         do {
             try engine.call("open", ["path": url.path])
             undoNames = []
@@ -305,6 +308,10 @@ final class AssembleModel: @unchecked Sendable {
         stop()
         cancelStudy()
         cancelChecks()
+        mass = nil
+        interference = nil
+        study = nil
+        studies = []
         undoNames = []
         redoNames = []
         product = .none

@@ -51,8 +51,17 @@ final class DrawingModel {
     static func existing(_ design: DesignModel) -> DrawingModel? { registry[ObjectIdentifier(design)]?.model }
 
     @ObservationIgnored weak var design: DesignModel?
-    @ObservationIgnored let engine = DrawingEngine()
+    /// The shown drawing's engine; a new one when the model starts over (`reset`).
+    @ObservationIgnored private(set) var engine = DrawingEngine()
     @ObservationIgnored private var revision: Int?
+    /// The other drawings the opened project holds, each in an engine of its own, written back
+    /// with the shown one at save so none is lost.
+    @ObservationIgnored private(set) var others: [DrawingEngine] = []
+    /// The project whose drawings could not be read, and why: a save over it is refused, so
+    /// its drawings stay in the file.
+    @ObservationIgnored var unreadable: (path: String, reason: String)?
+    /// The shown document as last read (`drawing.get`), to tell an edit from a no-op.
+    @ObservationIgnored private var lastDoc: Data?
 
     var isOpen = false
     var name = "Drawing"
@@ -81,6 +90,16 @@ final class DrawingModel {
     var units = "mm"
     /// True once a drawing exists in the engine (made or opened).
     private(set) var hasDocument = false
+    /// Bumped by every change to the drawings (an edit, undo, redo, a new drawing or sheet):
+    /// the project's "edited" mark counts it (`ProjectFiles.Marks`).
+    private(set) var editRevision = 0
+    /// Steps the engine can undo and redo (Command-Z while the drawing is open).
+    private(set) var undoDepth = 0
+    private(set) var redoDepth = 0
+    var canUndo: Bool { hasDocument && undoDepth > 0 }
+    var canRedo: Bool { hasDocument && redoDepth > 0 }
+    /// Every drawing the project's save writes: the shown one, then the others.
+    var documentEngines: [DrawingEngine] { (hasDocument ? [engine] : []) + others }
     /// A background update of the views is running ("Updating views 3 of 7" in `updateLabel`).
     private(set) var isUpdating = false
     private(set) var updateLabel = ""
@@ -92,17 +111,30 @@ final class DrawingModel {
     }
 
     /// Opens the drawing workspace: a new A3 drawing the first time, the same drawing after.
+    /// Create Drawing on other bodies adds a sheet for them to the open drawing (nothing drawn
+    /// is replaced).
     func open(bodies: [String] = []) {
-        if !hasDocument || !bodies.isEmpty && bodies != self.bodies {
+        if !hasDocument {
             self.bodies = bodies
             do {
                 try engine.call("drawing.new", ["name": bodies.first ?? String(localized: "Drawing")], design: nil)
                 hasDocument = true
+                undoDepth = 0
+                redoDepth = 0
+                editRevision += 1
             } catch {
                 say(error)
                 return
             }
             sheetID = nil
+        } else if !bodies.isEmpty && bodies != self.bodies {
+            self.bodies = bodies
+            isOpen = true
+            if let id = run("sheet.add", ["name": bodies.joined(separator: ", ")])?["sheet"] as? String {
+                show(sheet: id)
+                say(String(localized: "Added a sheet for \(bodies.joined(separator: ", ")) to the open drawing"))
+            }
+            return
         }
         isOpen = true
         reload()
@@ -113,13 +145,68 @@ final class DrawingModel {
         tool = .select
     }
 
+    /// Starts over with no drawing (a new design, or a project opened over this one): the
+    /// shown drawing, the others and their undo go; the next save writes none of them.
+    func reset() {
+        job?.cancel()
+        job = nil
+        pollTask?.cancel()
+        pollTask = nil
+        isUpdating = false
+        updateLabel = ""
+        engine = DrawingEngine()
+        others = []
+        unreadable = nil
+        lastDoc = nil
+        hasDocument = false
+        isOpen = false
+        tool = .select
+        name = "Drawing"
+        sheets = []
+        sheetID = nil
+        scene = nil
+        selection = []
+        selectedItem = nil
+        reattaching = nil
+        reattachPicks = []
+        orphans = []
+        bodies = []
+        revision = nil
+        message = nil
+        undoDepth = 0
+        redoDepth = 0
+        editRevision += 1
+    }
+
+    /// Undo and Redo of the drawing (Command-Z while it is open).
+    func undo() { step("undo") }
+    func redo() { step("redo") }
+
+    private func step(_ op: String) {
+        guard op == "undo" ? canUndo : canRedo else { return }
+        guard run(op) != nil else { return }
+        if op == "undo" { undoDepth -= 1; redoDepth += 1 } else { redoDepth -= 1; undoDepth += 1 }
+        editRevision += 1
+    }
+
+    /// Ops that only read: they never make an undo step (the engine's `reads_only`).
+    private static let readOnly: Set<String> = ["drawing.get", "commands", "orphans", "sheet.scene", "sheet.pick", "export.pdf",
+                                                "export.dxf", "save", "list", "undo", "redo", "update"]
+
     /// Runs one engine command and refreshes the sheet. False (and the message) on an error.
     @discardableResult
     func run(_ op: String, _ params: [String: Any] = [:]) -> [String: Any]? {
         do {
+            let before = lastDoc
             let r = try engine.call(op, params, design: design)
             message = nil
             reload()
+            if !Self.readOnly.contains(op), lastDoc != before {
+                // The engine kept one undo step (it keeps 200).
+                undoDepth = min(undoDepth + 1, 200)
+                redoDepth = 0
+                editRevision += 1
+            }
             return r
         } catch {
             say(error)
@@ -199,6 +286,7 @@ final class DrawingModel {
         do {
             let r = try engine.call("drawing.get", design: nil)
             let d = r["drawing"] as? [String: Any] ?? [:]
+            lastDoc = try? JSONSerialization.data(withJSONObject: d, options: [.sortedKeys])
             name = d["name"] as? String ?? name
             projection = d["projection"] as? String ?? projection
             standard = d["standard"] as? String ?? standard
@@ -499,15 +587,29 @@ final class DrawingModel {
         try engine.call("save", ["path": url.path], design: nil)
     }
 
-    /// The first drawing saved in the project at `url`; false when it holds none.
+    /// Every drawing saved in the project at `url` (`ids`, else all it lists): the first shown,
+    /// the others kept for the next save. False when it holds none.
     @discardableResult
-    func open(from url: URL) throws -> Bool {
-        let list = try engine.callAny("list", ["path": url.path], design: nil) as? [[String: Any]] ?? []
-        guard let first = list.first?["id"] as? String else { return false }
-        try engine.call("open", ["path": url.path, "id": first], design: nil)
+    func open(from url: URL, ids: [String]? = nil) throws -> Bool {
+        let all = try ids ?? (engine.callAny("list", ["path": url.path], design: nil) as? [[String: Any]] ?? []).compactMap { $0["id"] as? String }
+        guard let first = all.first else { return false }
+        let shown = DrawingEngine()
+        try shown.call("open", ["path": url.path, "id": first], design: nil)
+        var rest: [DrawingEngine] = []
+        for id in all.dropFirst() {
+            let e = DrawingEngine()
+            try e.call("open", ["path": url.path, "id": id], design: nil)
+            rest.append(e)
+        }
+        engine = shown
+        others = rest
+        unreadable = nil
         hasDocument = true
         sheetID = nil
         revision = nil
+        undoDepth = 0
+        redoDepth = 0
+        editRevision += 1
         reload()
         return true
     }

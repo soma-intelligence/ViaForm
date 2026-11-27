@@ -75,22 +75,29 @@ enum DrawingSelfTest {
         m.waitForUpdate()
         let posts = m.scene?.views.first?.rect ?? .zero
         out.append((started && !m.isUpdating && posts.height > 24, "Drawing: a design change updates the views in the background (\(started), height \(Int(posts.height.rounded()))) \(m.message ?? "")"))
+        // Stop: several views of a curved part, so the update is still running when Stop lands;
+        // the update must end cancelled (not finished) and the sheet keep its last views.
         let stop = DesignModel()
-        stop.run("solid.box", ["length": 10, "width": 10, "height": 10])
+        stop.run("solid.cylinder", ["radius": 20, "height": 30, "body_name": "Drum"])
         let sm = DrawingModel.of(stop)
         sm.open()
-        sm.run("view.base", ["sheet": sm.sheetID ?? "", "orientation": "front", "scale": "1:1", "at": [100, 100]])
+        let sbase = sm.run("view.base", ["sheet": sm.sheetID ?? "", "orientation": "front", "scale": "1:2", "at": [100, 180]])?["view"] as? String ?? ""
+        for at in [[200.0, 180.0], [100.0, 80.0], [200.0, 80.0]] { sm.run("view.projected", ["parent": sbase, "at": at]) }
         let kept = sm.scene?.items.count ?? 0
-        stop.run("solid.box", ["length": 4, "width": 4, "height": 40])
+        stop.run("solid.cylinder", ["radius": 6, "height": 50, "base": [40, 0, 0], "body_name": "Pin", "operation": "new_body"])
         sm.syncRevision()
+        let running = sm.isUpdating
         sm.stopUpdate()
         sm.waitForUpdate()
         let ended = !sm.isUpdating
-        let same = (sm.scene?.items.count ?? -1) == kept || sm.message == nil
-        out.append((ended && same, "Drawing: Stop ends the update and keeps the last views (\(sm.message ?? "finished first"))"))
+        let cancelled = sm.message == String(localized: "Update stopped: the views show the last update") && !sm.messageIsError
+        let same = (sm.scene?.items.count ?? -1) == kept
+        out.append((running && ended && cancelled && same,
+                    "Drawing: Stop cancels the running update and keeps the last views (running \(running), \(sm.message ?? "finished first"), \(kept) items kept: \(same))"))
 
         out += dimensionChecks()
         out += bomChecks()
+        out += projectChecks()
 
         let json = #"{"size_mm":[297,210],"items":[{"type":"path","layer":"hidden","segs":[{"line":[[0,0],[1,1]]},{"arc":{"c":[0,0],"r":2,"a0":0,"a1":90}},{"cubic":[[0,0],[1,0],[1,1],[0,1]]}],"closed":false,"owner":"view:v1"},{"type":"text","layer":"text","at":[5,5],"height":3.5,"angle_deg":0,"anchor":"bottom_left","text":"A","owner":"sheet"},{"type":"fill","layer":"dim","rings":[[[0,0],[1,0],[0,1]]],"owner":"dim:d1"}],"views":[{"id":"v1","bbox":[0,0,10,5]}],"orphans":["d1"]}"#
         let decoded = try? JSONDecoder().decode(SheetScene.self, from: Data(json.utf8))
@@ -176,6 +183,98 @@ enum DrawingSelfTest {
             m.delete(o)
             out.append((m.orphans.isEmpty, "Drawing: Delete in Review removes the orphan"))
         }
+        return out
+    }
+
+    /// A4-1, A4-2, A4-6, A4-7: the drawing's own undo, its edits in the project's edited mark,
+    /// every drawing kept through Save and Open, another project's drawing never carried over,
+    /// and drawings that cannot be read never dropped by a save.
+    static func projectChecks() -> [(Bool, String)] {
+        var out: [(Bool, String)] = []
+        let design = DesignModel()
+        design.run("solid.box", ["length": 30, "width": 20, "height": 10, "body_name": "Block"])
+        let bom = BomModel()
+        let c = ProjectFiles.Context(design: design, pcb: PCBModel(sample: false), bom: bom, flow: FlowModel(service: RustFlow(), autosave: nil))
+        let m = DrawingModel.of(design)
+        let blank = ProjectFiles.Marks(c)
+        m.open()
+        let made = ProjectFiles.Marks(c)
+        m.run("view.base", ["sheet": m.sheetID ?? "", "orientation": "front", "scale": "1:1", "at": [120, 150]])
+        let drawn = ProjectFiles.Marks(c)
+        m.run("drawing.get")
+        out.append((made != blank && drawn != made && ProjectFiles.Marks(c) == drawn,
+                    "A4-2 a new drawing and a drawing edit mark the project edited, a read does not (\(blank.drawing), \(made.drawing), \(drawn.drawing))"))
+
+        // A4-1: the drawing's own history; the design's stays as it was.
+        let designUndo = design.snapshot.undo
+        let undoable = m.canUndo
+        m.undo()
+        let undone = m.scene?.views.count ?? -1
+        m.redo()
+        out.append((undoable && undone == 0 && m.scene?.views.count == 1 && design.snapshot.undo == designUndo,
+                    "A4-1 Undo and Redo with a drawing open act on the drawing (views \(undone) then \(m.scene?.views.count ?? -1)), not the design"))
+
+        // A4-7: Create Drawing on a body adds a sheet to the open drawing, nothing replaced.
+        m.open(bodies: ["Block"])
+        let firstViews = m.sheets.first?.views.count ?? 0
+        out.append((m.sheets.count == 2 && firstViews == 1 && m.bodies == ["Block"],
+                    "A4-7 Create Drawing over an open drawing adds a sheet (\(m.sheets.count) sheets, \(firstViews) view kept)"))
+
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("viaform-drawings-\(UUID().uuidString)", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        func listed(_ url: URL) -> Int? { (try? DrawingEngine().callAny("list", ["path": url.path], design: nil) as? [Any])?.count }
+
+        // A4-7: every drawing of a project comes back and is written again.
+        let a = dir.appendingPathComponent("a.viaform")
+        let savedA = AssembleSelfTest.wait { await ProjectFiles.save(a, in: c) }
+        let second = DrawingEngine()
+        _ = try? second.call("drawing.new", ["name": "Second"], design: nil)
+        _ = try? second.call("save", ["path": a.path], design: nil)
+        let openedA = AssembleSelfTest.wait { await ProjectFiles.open(a, in: c) }
+        let b = dir.appendingPathComponent("b.viaform")
+        let savedB = AssembleSelfTest.wait { await ProjectFiles.save(b, in: c) }
+        out.append((savedA && openedA && m.hasDocument && m.others.count == 1 && savedB && listed(b) == 2,
+                    "A4-7 a project's drawings all come back and are all saved again (\(m.others.count + (m.hasDocument ? 1 : 0)) open, \(listed(b) ?? -1) written)"))
+
+        // A4-6: a project without a drawing, opened over one with drawings, has none, and its
+        // save writes none.
+        let plain = dir.appendingPathComponent("plain.viaform")
+        let plainDesign = DesignModel()
+        plainDesign.run("solid.box", ["length": 5, "width": 5, "height": 5, "body_name": "Cube"])
+        _ = AssembleSelfTest.wait { await BomModel().saveProject(plain, design: plainDesign, pcb: PCBModel(sample: false)) }
+        let openedPlain = AssembleSelfTest.wait { await ProjectFiles.open(plain, in: c) }
+        let none = !m.hasDocument && m.others.isEmpty && !m.isOpen
+        let savedPlain = AssembleSelfTest.wait { await ProjectFiles.save(plain, in: c) }
+        out.append((openedPlain && none && savedPlain && listed(plain) == 0,
+                    "A4-6 opening a project without a drawing drops the last one's, and its save writes none (\(listed(plain) ?? -1))"))
+        ProjectFiles.newDesign(design, in: c)
+        out.append((!m.hasDocument, "A4-6 New Design starts with no drawing"))
+
+        #if os(macOS)
+        // A4-6, A4-7: drawings that cannot be read are said, kept in the file, and a save over
+        // it fails visibly instead of dropping them; Save As elsewhere still works.
+        let bad = dir.appendingPathComponent("bad.viaform")
+        try? FileManager.default.copyItem(at: b, to: bad)
+        let junk = dir.appendingPathComponent("drawings", isDirectory: true)
+        try? FileManager.default.createDirectory(at: junk, withIntermediateDirectories: true)
+        try? Data("not a drawing".utf8).write(to: junk.appendingPathComponent("zz.json"))
+        let zip = Process()
+        zip.executableURL = URL(fileURLWithPath: "/usr/bin/zip")
+        zip.currentDirectoryURL = dir
+        zip.arguments = ["-q", bad.lastPathComponent, "drawings/zz.json"]
+        try? zip.run()
+        zip.waitUntilExit()
+        let openedBad = AssembleSelfTest.wait { await ProjectFiles.open(bad, in: c) }
+        let flagged = m.unreadable != nil && m.messageIsError
+        let savedOver = AssembleSelfTest.wait { await ProjectFiles.save(bad, in: c) }
+        let reason = bom.message ?? ""
+        let stillThere = listed(bad) == nil && (try? Data(contentsOf: bad)).map { $0.range(of: Data("drawings/zz.json".utf8)) != nil } == true
+        let elsewhere = dir.appendingPathComponent("copy.viaform")
+        let savedCopy = AssembleSelfTest.wait { await ProjectFiles.save(elsewhere, in: c) }
+        out.append((zip.terminationStatus == 0 && openedBad && flagged && !savedOver && !reason.isEmpty && stillThere && savedCopy,
+                    "A4-6 unreadable drawings are said, kept, and a save over them fails with the reason (\(reason))"))
+        #endif
         return out
     }
 

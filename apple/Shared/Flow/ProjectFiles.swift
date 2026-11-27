@@ -23,13 +23,15 @@ enum ProjectFiles {
         var assemble: AssembleModel? = nil
     }
 
-    /// What "edited" compares (P0-2): the design and board revisions, the BOM's and the
-    /// pipeline's own edit counts, the Generate study's setup and the assembly's document.
+    /// What "edited" compares (P0-2): the design and board revisions, the BOM's, the
+    /// pipeline's and the drawing's own edit counts, the Generate study's setup and the
+    /// assembly's document.
     struct Marks: Equatable {
         var design: Int
         var board: Int
         var bom: Int
         var flow: Int
+        var drawing: Int
         var study: Study?
         var assembly: Int?
 
@@ -39,6 +41,7 @@ enum ProjectFiles {
             board = c.pcb.revision
             bom = c.bom.editRevision
             flow = c.flow.editRevision
+            drawing = DrawingModel.existing(c.design)?.editRevision ?? 0
             study = c.generate?.study
             assembly = c.assemble?.documentRevision
         }
@@ -126,17 +129,21 @@ enum ProjectFiles {
     static func save(_ url: URL, in c: Context) async -> Bool {
         let activity = activity(for: c.design)
         let marks = marks(c)
+        let from = c.flow.documentKey
         // The pipeline as it is now, in memory; written into the file on a worker.
         let flowDoc = c.flow.exportDocument()
         let ok = await ActionTiming.measure("project.save", {
             activity?.begin(String(localized: "Saving \(url.lastPathComponent)"))
         }) {
+            if let refused = DrawingFile.refusal(saving: url, design: c.design) { c.bom.say(refused, error: true); return false }
             guard await c.bom.saveProject(url, design: c.design, pcb: c.pcb) else { return false }
             if let flowDoc, let e = await FlowFile.write(flowDoc, into: url) {
                 c.bom.say(e, error: true)
                 return false
             }
-            await DrawingFile.writeAll(into: url, design: c.design)
+            // The project was just written without its drawings: a drawing that is not written
+            // back now is lost, so its failure fails the save (the save alert offers Try Again).
+            if let e = await DrawingFile.writeAll(into: url, design: c.design) { c.bom.say(e, error: true); return false }
             if let e = c.assemble?.saveInto(url) { c.bom.say(e, error: true); return false }
             return true
         }
@@ -144,7 +151,21 @@ enum ProjectFiles {
         guard ok else { return false }
         c.flow.adoptSavedProject(url)
         markSaved(c, at: marks)
+        pathChanged(c.design, from: from, to: url.path, kind: from == nil || from == url.path ? "save" : "saveAs")
         return true
+    }
+
+    /// The render store's hook (`Shared/RenderStage/RenderStore.swift`): after a save, Save As,
+    /// open or new changed the document's path, `viaform.projectPathChanged` is posted with the
+    /// window's design as object and "from", "to" (absent for nil) and "kind" (save, saveAs,
+    /// open, new) as user info.
+    static let pathChangedNotification = Notification.Name("viaform.projectPathChanged")
+
+    static func pathChanged(_ design: DesignModel, from: String?, to: String?, kind: String) {
+        var info: [String: Any] = ["kind": kind]
+        if let from { info["from"] = from }
+        if let to { info["to"] = to }
+        NotificationCenter.default.post(name: pathChangedNotification, object: design, userInfo: info)
     }
 
     /// Opens the project at `url`, off the main actor: design, board and BOM, then its
@@ -153,6 +174,8 @@ enum ProjectFiles {
     static func open(_ url: URL, in c: Context) async -> Bool {
         let activity = activity(for: c.design)
         let autosave = c.flow.autosaveURL(for: url.path)
+        let from = c.flow.documentKey
+        var drawingProblem: String?
         let ok = await ActionTiming.measure("project.open", {
             activity?.begin(String(localized: "Opening \(url.lastPathComponent)"))
         }) { () -> Bool in
@@ -160,14 +183,16 @@ enum ProjectFiles {
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
             let doc = await FlowFile.read(from: url, autosave: autosave)
-            await DrawingFile.readAll(from: url, design: c.design)
+            drawingProblem = await DrawingFile.readAll(from: url, design: c.design)
             c.flow.adoptOpenedProject(url, doc: doc)
             await MainActor.run { c.assemble?.openFrom(url) }
             markSaved(c)
             return true
         }
         if ok {
-            activity?.end()
+            // The project opened; drawings that could not be read say so (they stay in the file).
+            activity?.end(failure: drawingProblem)
+            pathChanged(c.design, from: from, to: url.path, kind: "open")
         } else {
             activity?.end(failure: c.bom.message ?? String(localized: "\(url.lastPathComponent) could not be opened."),
                           retry: { [weak design = c.design] in
@@ -188,11 +213,16 @@ enum ProjectFiles {
             ActionTiming.click("project.open", since: t0)
             return
         }
+        let from = c?.flow.documentKey
         design.open(url)
         let ext = url.pathExtension.lowercased()
         if ["sc", "solidcraft"].contains(ext) || !knownInserts.contains(ext) {
+            // A design file has no drawing and no assembly of its own: the last project's go.
+            DrawingModel.existing(design)?.reset()
+            c?.assemble?.close()
             c?.flow.openDocument(url.path)
             if let c { markSaved(c) }
+            pathChanged(design, from: from, to: url.path, kind: "open")
         }
     }
 
@@ -202,9 +232,14 @@ enum ProjectFiles {
     /// A new, untitled document: a fresh pipeline too.
     static func newDesign(_ design: DesignModel, in c: Context?) {
         let c = c ?? context(for: design)
+        let from = c?.flow.documentKey
         design.newDesign()
+        // Nothing of the last project stays: its drawing and its assembly go too.
+        DrawingModel.existing(design)?.reset()
+        c?.assemble?.close()
         c?.flow.newDocument()
         if let c { markSaved(c) }
+        pathChanged(design, from: from, to: nil, kind: "new")
     }
 }
 
