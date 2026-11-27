@@ -26,6 +26,9 @@ pub struct JobView {
 pub struct UpdateDone {
     pub prep: Prep,
     pub lines: Vec<(String, Cached)>,
+    /// Views left as they were because a body they name is gone: (view id, why, settings
+    /// signature).
+    pub orphaned: Vec<(String, String, String)>,
 }
 
 /// The state of a job.
@@ -119,11 +122,17 @@ fn run(sh: &Shared, source: JobSource, todo: Vec<JobView>) -> Result<UpdateDone>
     };
     let total = todo.len();
     let mut lines = Vec::with_capacity(total);
+    let mut orphaned = Vec::new();
     for (i, jv) in todo.into_iter().enumerate() {
         if cancel() {
             return Err(DrawError::cancelled());
         }
         set_label(format!("Updating views {} of {total}", i + 1));
+        if let Some(why) = views::orphaned_by(&jv.view, jv.parent.as_ref(), &prep.set) {
+            orphaned.push((jv.view.id.clone(), why, jv.sig));
+            sh.done.store(i as u64 + 1, Ordering::Release);
+            continue;
+        }
         let l = views::compute_view(&jv.view, jv.parent.as_ref(), &prep.set, &prep.prepared, &jv.scale, &cancel)?;
         lines.push((jv.view.id.clone(), Cached { rev: prep.rev, sig: jv.sig, lines: l }));
         sh.done.store(i as u64 + 1, Ordering::Release);
@@ -132,5 +141,5 @@ fn run(sh: &Shared, source: JobSource, todo: Vec<JobView>) -> Result<UpdateDone>
         return Err(DrawError::cancelled());
     }
     set_label(format!("Updated {total} views"));
-    Ok(UpdateDone { prep, lines })
+    Ok(UpdateDone { prep, lines, orphaned })
 }

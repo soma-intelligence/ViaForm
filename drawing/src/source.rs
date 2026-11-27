@@ -58,6 +58,8 @@ pub struct BodySet {
     pub threads: Vec<ThreadSrc>,
     /// Hole features of the design, for callouts.
     pub holes: Vec<HoleSrc>,
+    /// Bodies the views name that the design no longer has (their views are orphaned).
+    pub missing: Vec<String>,
 }
 
 /// A hole feature: what the callout says.
@@ -87,22 +89,24 @@ impl BodySet {
 /// The bodies named in `wanted` (every visible body when empty) at design `revision`. An unknown
 /// name is `not_found`, naming it; a body without exact B-rep is skipped and listed.
 pub fn read(cad: &Session, wanted: &[String], revision: u64) -> Result<BodySet> {
-    read_where(cad, wanted, revision, &|name, visible| if wanted.is_empty() { visible } else { wanted.iter().any(|w| w == name) })
+    let set = read_where(cad, wanted, revision, &|name, visible| if wanted.is_empty() { visible } else { wanted.iter().any(|w| w == name) })?;
+    match set.missing.first() {
+        Some(w) => Err(DrawError::not_found(format!("no body named \"{w}\" in the design"))),
+        None => Ok(set),
+    }
 }
 
-/// Every visible body and the bodies named in `also` (shown or not).
+/// Every visible body and the bodies named in `also` (shown or not). A name the design no
+/// longer has is listed in `missing` rather than failing the read, so one view whose body was
+/// deleted does not stop the others.
 pub fn read_views(cad: &Session, also: &[String], revision: u64) -> Result<BodySet> {
     read_where(cad, also, revision, &|name, visible| visible || also.iter().any(|w| w == name))
 }
 
 fn read_where(cad: &Session, wanted: &[String], revision: u64, take: &dyn Fn(&str, bool) -> bool) -> Result<BodySet> {
     let st = cad.world_state().map_err(|e| DrawError::geometry(format!("the design cannot be read: {e}")))?;
-    for w in wanted {
-        if st.body(w).is_none() {
-            return Err(DrawError::not_found(format!("no body named \"{w}\" in the design")));
-        }
-    }
     let mut set = BodySet { revision, ..BodySet::default() };
+    set.missing = wanted.iter().filter(|w| st.body(w).is_none()).cloned().collect();
     for b in &st.bodies {
         let visible = cad.body_visible(&b.name);
         if !take(&b.name, visible) {

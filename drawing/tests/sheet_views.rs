@@ -476,3 +476,37 @@ fn two_drawings_live_side_by_side() {
     assert_eq!(viaform_drawing::store::remove_from(&path, &a.doc.id).unwrap_err().code, "not_found");
     let _ = std::fs::remove_file(&path);
 }
+
+/// Review finding: deleting the body a view names made every update fail `not_found`, with
+/// nothing in Review. The view is now orphaned (listed by `orphans`) and the others update.
+#[test]
+fn a_view_whose_body_is_deleted_is_orphaned_and_the_others_update() {
+    let mut s = fixtures::box_part();
+    fixtures::run(&mut s, "solid.box", json!({"length": 10, "width": 10, "height": 10, "corner": [50, 0, 0], "body_name": "Other", "operation": "new_body"}));
+    let mut d = Draw::new();
+    d.call(None, "drawing.new", &json!({"size": "A3"})).unwrap();
+    let sheet = d.doc.sheets[0].id.clone();
+    let a = d.call(Some(&mut s), "view.base", &json!({"sheet": sheet, "orientation": "front", "at": [100, 150], "bodies": ["Block"], "scale": "1:1"})).unwrap()["view"].as_str().unwrap().to_string();
+    let b = d.call(Some(&mut s), "view.base", &json!({"sheet": sheet, "orientation": "front", "at": [300, 150], "bodies": ["Other"], "scale": "1:1"})).unwrap()["view"].as_str().unwrap().to_string();
+    fixtures::run(&mut s, "solid.remove", json!({"bodies": ["Block"]}));
+    fixtures::run(&mut s, "solid.box", json!({"length": 20, "width": 10, "height": 10, "corner": [50, 0, 0], "body_name": "Third", "operation": "new_body"}));
+    d.call(Some(&mut s), "update", &json!({})).unwrap();
+    let o = d.call(Some(&mut s), "orphans", &json!({})).unwrap();
+    let views: Vec<&serde_json::Value> = o.as_array().unwrap().iter().filter(|x| x["kind"] == "view").collect();
+    assert_eq!(views.len(), 1, "{o}");
+    assert_eq!(views[0]["owner"], format!("view:{a}"));
+    assert!(views[0]["why"].as_str().unwrap().contains("Block"), "{o}");
+    let sc = d.scene(&sheet).unwrap();
+    let bb = view_bbox(&sc, &b);
+    assert!(((bb[2] - bb[0]) - 10.0).abs() < 1e-6, "the other view still draws: {bb:?}");
+    // The background update takes the same path.
+    let job = d.begin_update(&s).unwrap();
+    let done = loop {
+        if let Some(r) = job.poll().finished {
+            break r;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    };
+    d.finish_update(done.unwrap());
+    assert_eq!(d.orphans().iter().filter(|x| x["kind"] == "view").count(), 1);
+}

@@ -172,6 +172,21 @@ impl ViewLines {
     }
 }
 
+/// Why view `v` cannot be drawn from `set`: the bodies it (or, for a section or detail view
+/// without its own list, its parent) names that the design no longer has. None when it can.
+pub fn orphaned_by(v: &View, parent: Option<&ParentCtx>, set: &BodySet) -> Option<String> {
+    let names = match (v.kind, parent) {
+        (crate::model::ViewKind::Section | crate::model::ViewKind::Detail, Some(p)) if v.bodies.is_empty() => &p.view.bodies,
+        _ => &v.bodies,
+    };
+    let gone: Vec<String> = names.iter().filter(|n| set.index(n).is_none()).map(|n| format!("\"{n}\"")).collect();
+    match gone.as_slice() {
+        [] => None,
+        [one] => Some(format!("body {one} is gone from the design")),
+        many => Some(format!("bodies {} are gone from the design", many.join(", "))),
+    }
+}
+
 /// The bodies of a view: its own list, or every visible body.
 pub fn view_bodies(v: &View, set: &BodySet) -> Result<Vec<usize>> {
     if v.bodies.is_empty() {

@@ -44,6 +44,9 @@ pub struct Draw {
     /// Lines of each view computed so far (by view id); kept when an update fails or is cancelled.
     pub cache: BTreeMap<String, Cached>,
     pub prep: Option<Prep>,
+    /// Views whose body is gone from the design (view id to why): they keep their last lines,
+    /// are listed by `orphans` for Review, and the other views go on updating.
+    pub orphan_views: BTreeMap<String, String>,
 }
 
 impl Default for Draw {
@@ -174,7 +177,7 @@ fn enum_opt<T: serde::de::DeserializeOwned>(p: &Value, k: &str, allowed: &str) -
 
 impl Draw {
     pub fn new() -> Draw {
-        Draw { doc: Drawing::default(), undo: Vec::new(), redo: Vec::new(), cache: BTreeMap::new(), prep: None }
+        Draw { doc: Drawing::default(), undo: Vec::new(), redo: Vec::new(), cache: BTreeMap::new(), prep: None, orphan_views: BTreeMap::new() }
     }
 
     /// Runs one command. An editing command that fails leaves the document as it was.
@@ -448,6 +451,13 @@ impl Draw {
     pub fn orphans(&self) -> Vec<Value> {
         let mut out = Vec::new();
         for s in &self.doc.sheets {
+            for v in &s.views {
+                if let Some(why) = self.orphan_views.get(&v.id) {
+                    out.push(json!({"owner": format!("view:{}", v.id), "kind": "view", "why": why, "last_value": null}));
+                }
+            }
+        }
+        for s in &self.doc.sheets {
             for d in &s.dims {
                 match self.measure_dim(&d.id) {
                     Ok(m) if m.orphan.is_none() && m.verified => {}
@@ -626,10 +636,23 @@ impl Draw {
         let v = self.doc.view(id)?.clone();
         let scale = self.view_scale(id)?;
         let parent = self.parent_ctx(&v)?;
-        let lines = views::compute_view(&v, parent.as_ref(), &prep.set, &prep.prepared, &scale, &|| false)?;
         let sig = self.sig(&v);
+        if let Some(why) = views::orphaned_by(&v, parent.as_ref(), &prep.set) {
+            self.mark_orphan(id, why, prep.rev, sig);
+            return Ok(());
+        }
+        let lines = views::compute_view(&v, parent.as_ref(), &prep.set, &prep.prepared, &scale, &|| false)?;
         self.cache.insert(id.to_string(), Cached { rev: prep.rev, sig, lines });
+        self.orphan_views.remove(id);
         Ok(())
+    }
+
+    /// Marks view `id` orphaned at revision `rev`: its last lines stay (none for a view never
+    /// drawn) and it is not computed again until the design or its settings move.
+    fn mark_orphan(&mut self, id: &str, why: String, rev: u64, sig: String) {
+        let lines = self.cache.remove(id).map(|c| c.lines).unwrap_or_default();
+        self.cache.insert(id.to_string(), Cached { rev, sig, lines });
+        self.orphan_views.insert(id.to_string(), why);
     }
 
     /// What view `v`'s lines need from its parent (section and detail views).
@@ -700,9 +723,14 @@ impl Draw {
     /// successful job reaches here, so a stopped or failed one keeps the last good views.
     pub fn finish_update(&mut self, done: crate::job::UpdateDone) -> usize {
         let n = done.lines.len();
+        let rev = done.prep.rev;
         self.prep = Some(done.prep);
         for (id, c) in done.lines {
+            self.orphan_views.remove(&id);
             self.cache.insert(id, c);
+        }
+        for (id, why, sig) in done.orphaned {
+            self.mark_orphan(&id, why, rev, sig);
         }
         self.remeasure();
         n
