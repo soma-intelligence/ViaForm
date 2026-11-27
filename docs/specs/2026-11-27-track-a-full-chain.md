@@ -18,7 +18,7 @@ mises en plan (K5 en partie). Cette piste les ferme.
 | A-D1 | Le crate propre `pcb/` (`viaform-pcb`) **remplace** PCBCraft dans le bridge. Un seul moteur PCB. |
 | A-D2 | Les joints vivent **dans le design**, créés avec le dialogue Joint de Fusion (Mac) et de Shapr3D (iPad) sur les commandes SolidCraft `joint.*`. Le modèle physique `assembly.json` en est dérivé par `mate_cad`. |
 | A-D3 | Mises en plan **complètes** : vues, coupes, détails, cotes associatives, nomenclature, cartouche, export PDF et DXF. |
-| A-D4 | **IPC-2581** en plus de Gerber, perçage et placement (2026-11-27 : ODB++ abandonné, Siemens ne permet pas clairement une implémentation open source, voir `pcb/CLEANROOM.md`). |
+| A-D4 | Pas de format en plus de Gerber, perçage, placement et KiCad dans la piste A. ODB++ abandonné (Siemens ne permet pas clairement une implémentation open source), IPC-2581 reporté (texte payant, permis en pratique). Détails dans `pcb/CLEANROOM.md`. |
 
 Règles du parent reprises : Mac identique à Fusion, iPad identique à Shapr3D, Mac et iPad
 livrés ensemble, toute action est une commande avec schéma, pas de worktree, pas de tiret

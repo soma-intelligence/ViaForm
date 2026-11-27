@@ -65,3 +65,21 @@ distribute an independent open source (MIT OR Apache-2.0) implementation, and th
 govern the text point to a Siemens customer agreement. Per the plan, `pcb/src/odb.rs` is not
 written. Fallback for Quentin to decide (spec section 8): an IPC-2581C writer
 (`pcb/src/ipc2581.rs`, `export.ipc2581`) from the public IPC-2581 standard.
+
+### IPC-2581 fallback (2026-11-27)
+
+Quentin chose IPC-2581 after the ODB++ check, then deferred it past track A. Checked from public
+web pages only, nothing downloaded or read:
+
+- Implementations look allowed: the IPC-2581 Consortium features KiCad's GPL-3.0 exporter as
+  an open source implementation (https://www.ipc2581.com/?p=2349), permissive readers exist
+  (MIT, Apache-2.0), and no IPC licence or patent statement restricting implementations was
+  found.
+- The revision C text (November 2020, 268 pages) is sold by IPC (198 USD, 139 USD for members,
+  https://shop.ipc.org/ipc-2581/ipc-2581-standard-only/Revision-c/english); no free official
+  copy was found. Some resellers forbid AI processing of standards, so only a copy bought from
+  IPC, with its terms read by a person first, may be used.
+- Free macOS check: the in-browser viewer at https://ipc2581.tools/ipc2581.
+
+Decision: no IPC-2581 writer in track A. Gerber, Excellon, pick and place and KiCad cover the
+target fabs. Revisit when an assembler requires it, starting with buying the text from IPC.
