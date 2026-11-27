@@ -2928,6 +2928,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "viaform-make"
+version = "0.2.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "zip",
+]
+
+[[package]]
 name = "viaform-mujoco"
 version = "0.2.0"
 dependencies = [
