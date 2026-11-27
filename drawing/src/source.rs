@@ -162,7 +162,11 @@ fn holes(cad: &Session) -> Vec<HoleSrc> {
             let kind_v = h.get("hole").cloned().unwrap_or_default();
             let (kind, inner) = match &kind_v {
                 serde_json::Value::String(s) => (s.to_lowercase(), serde_json::Value::Null),
-                serde_json::Value::Object(o) => o.iter().next().map(|(k, v)| (k.to_lowercase(), v.clone())).unwrap_or(("simple".into(), serde_json::Value::Null)),
+                // Stored with its tag inside: `{"type": "counterbore", "cb_diameter": ..}`.
+                serde_json::Value::Object(o) => match o.get("type").and_then(|t| t.as_str()) {
+                    Some(t) => (t.to_lowercase(), kind_v.clone()),
+                    None => o.iter().next().map(|(k, v)| (k.to_lowercase(), v.clone())).unwrap_or(("simple".into(), serde_json::Value::Null)),
+                },
                 _ => ("simple".into(), serde_json::Value::Null),
             };
             let inum = |k: &str| inner.get(k).and_then(expr_number).or_else(|| num(k));

@@ -136,7 +136,7 @@ pub(crate) fn base64(b: &[u8]) -> String {
 }
 
 /// The references of a command (`refs`), each seen in `view` unless it names one.
-fn refs_of(p: &Value, view: &str) -> Result<Vec<model::Ref>> {
+pub(crate) fn refs_of(p: &Value, view: &str) -> Result<Vec<model::Ref>> {
     let raw = get(p, "refs").and_then(Value::as_array).ok_or_else(|| DrawError::params("refs: give a list of {body, edge, point?}"))?;
     raw.iter()
         .map(|r| {
@@ -307,6 +307,7 @@ impl Draw {
                 Ok(json!({"dim": id, "value": m.value}))
             }
             "orphans" => Ok(Value::Array(self.orphans())),
+            op if op.starts_with("annot.") => crate::annot::call(self, cad, op, p),
             "view.base" => self.view_base(need_design(cad, op)?, p),
             "view.projected" => self.view_projected(need_design(cad, op)?, p),
             "view.section" => self.view_section(need_design(cad, op)?, p),
@@ -437,6 +438,7 @@ impl Draw {
                 }
             }
         }
+        crate::annot::remeasure(self);
     }
 
     /// The dimensions, annotations and balloons whose edge is gone, or found only through a name

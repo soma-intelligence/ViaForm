@@ -336,7 +336,7 @@ pub fn value_parts(d: &Dim, v: f64) -> (Vec<Part>, Vec<Part>) {
     (parts, tol.1)
 }
 
-fn arrow(tip: [f64; 2], dir: [f64; 2], layer: Layer, owner: &Owner) -> Item {
+pub(crate) fn arrow(tip: [f64; 2], dir: [f64; 2], layer: Layer, owner: &Owner) -> Item {
     let l = len(dir).max(1e-12);
     let u = [dir[0] / l, dir[1] / l];
     let base = [tip[0] - u[0] * ARROW_L, tip[1] - u[1] * ARROW_L];
@@ -344,7 +344,7 @@ fn arrow(tip: [f64; 2], dir: [f64; 2], layer: Layer, owner: &Owner) -> Item {
     Item::Fill { layer, rings: vec![vec![tip, [base[0] + w[0], base[1] + w[1]], [base[0] - w[0], base[1] - w[1]]]], owner: owner.clone() }
 }
 
-fn path(layer: Layer, segs: Vec<Seg>, owner: &Owner) -> Item {
+pub(crate) fn path(layer: Layer, segs: Vec<Seg>, owner: &Owner) -> Item {
     Item::Path { layer, segs, closed: false, owner: owner.clone() }
 }
 

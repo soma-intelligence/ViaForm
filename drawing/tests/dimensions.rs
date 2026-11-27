@@ -490,3 +490,154 @@ fn iso286_table_matches_formulas() {
     let file: Value = serde_json::from_str(&std::fs::read_to_string(&path).expect("data/iso286.json is checked in")).unwrap();
     assert_eq!(file, table(), "data/iso286.json is out of date: run write_iso286_table");
 }
+
+// Task 22: hole callouts, centre marks, centrelines and notes.
+
+fn annot_items<'a>(sc: &'a Scene, id: &str) -> Vec<&'a Item> {
+    let want = format!("annot:{id}");
+    sc.items.iter().filter(|i| String::from(i.owner().clone()) == want).collect()
+}
+
+/// The callout lines as text, glyphs written as words: [diameter], [depth], [cbore], [csink].
+fn callout(d: &mut Draw, cad: &mut Session, p: Value) -> (String, Vec<String>) {
+    let r = d.call(Some(cad), "annot.hole_callout", &p).unwrap_or_else(|e| panic!("annot.hole_callout {p}: {e}"));
+    let id = r["annot"].as_str().unwrap().to_string();
+    let lines = r["lines"].as_array().unwrap().iter().map(|l| l.as_str().unwrap().to_string()).collect();
+    (id, lines)
+}
+
+#[test]
+fn through_hole_callout_reads_diameter_thru() {
+    let mut cad = fixtures::plate_with_holes();
+    let (mut d, sheet, v) = plate_top(&mut cad);
+    let hole = pick_ref(&mut d, &mut cad, &sheet, [178.3, 150.0]);
+    let (id, lines) = callout(&mut d, &mut cad, json!({"view": v, "ref": hole, "at": [150, 180]}));
+    assert_eq!(lines, vec!["[diameter]6.6 THRU"]);
+    let sc = d.scene(&sheet).unwrap();
+    let items = annot_items(&sc, &id);
+    assert!(items.iter().any(|i| matches!(i, Item::Text { text, .. } if text == "6.6 THRU")), "{items:?}");
+    // The arrow tip sits on the circle, on the side facing the text.
+    let tip = items.iter().find_map(|i| if let Item::Fill { rings, .. } = i { rings.first().and_then(|r| r.first().copied()) } else { None }).expect("an arrow");
+    let r = (tip[0] - 175.0).hypot(tip[1] - 150.0);
+    assert!((r - 3.3).abs() < 1e-6, "tip {tip:?} at {r} from the centre");
+    assert!(tip[0] < 175.0 && tip[1] > 150.0, "towards the text: {tip:?}");
+}
+
+#[test]
+fn threaded_hole_callout_reads_m6x1_depth() {
+    let mut cad = fixtures::plate_with_holes();
+    let (mut d, sheet, v) = plate_top(&mut cad);
+    let hole = pick_ref(&mut d, &mut cad, &sheet, [202.5, 160.0]);
+    let (_, lines) = callout(&mut d, &mut cad, json!({"view": v, "ref": hole, "at": [230, 185]}));
+    // The fixture threads 5 mm deep in a 6 mm plate drilled through.
+    assert_eq!(lines, vec!["M6x1 [depth]5", "[diameter]5 THRU"]);
+}
+
+#[test]
+fn blind_and_counterbored_holes_read_their_depths() {
+    let mut cad = Session::default();
+    fixtures::run(&mut cad, "solid.box", json!({"length": 80, "width": 50, "height": 20, "body_name": "Block"}));
+    fixtures::run(&mut cad, "solid.hole", json!({"position": [20, 25, 20], "diameter": 6.6, "depth": 12}));
+    fixtures::run(&mut cad, "solid.hole", json!({"position": [60, 25, 20], "diameter": 6.6, "type": "counterbore", "cb_diameter": 11, "cb_depth": 6.4}));
+    let (mut d, sheet, v) = plate_top(&mut cad);
+    // Top view of 80 x 50: model (x, y) at paper (160 + x, 125 + y).
+    let blind = pick_ref(&mut d, &mut cad, &sheet, [183.3, 150.0]);
+    let (_, lines) = callout(&mut d, &mut cad, json!({"view": v, "ref": blind, "at": [170, 185]}));
+    assert_eq!(lines, vec!["[diameter]6.6 [depth]12"]);
+    let cb = pick_ref(&mut d, &mut cad, &sheet, [225.5, 150.0]);
+    let (_, lines) = callout(&mut d, &mut cad, json!({"view": v, "ref": cb, "at": [250, 185]}));
+    assert_eq!(lines, vec!["[diameter]6.6 THRU", "[cbore][diameter]11 [depth]6.4"]);
+}
+
+#[test]
+fn two_holes_one_feature_read_2x() {
+    let mut cad = Session::default();
+    fixtures::run(&mut cad, "solid.box", json!({"length": 80, "width": 50, "height": 6, "body_name": "Plate"}));
+    fixtures::run(&mut cad, "sketch.create", json!({"plane": {"origin": [0, 0, 6], "x_dir": [1, 0, 0], "y_dir": [0, 1, 0]}, "name": "Pts"}));
+    fixtures::run(&mut cad, "sketch.point", json!({"point": [15, 25], "id": "a"}));
+    fixtures::run(&mut cad, "sketch.point", json!({"point": [65, 25], "id": "b"}));
+    fixtures::run(&mut cad, "sketch.finish", json!({}));
+    fixtures::run(&mut cad, "solid.hole", json!({"sketch": "Pts", "points": ["a", "b"], "diameter": 6.6}));
+    let (mut d, sheet, v) = plate_top(&mut cad);
+    let hole = pick_ref(&mut d, &mut cad, &sheet, [178.3, 150.0]);
+    let (_, lines) = callout(&mut d, &mut cad, json!({"view": v, "ref": hole, "at": [150, 180]}));
+    assert_eq!(lines, vec!["2x [diameter]6.6 THRU"]);
+}
+
+#[test]
+fn circle_not_from_a_hole_reads_its_diameter() {
+    let mut cad = fixtures::shaft();
+    let mut d = Draw::new();
+    let sheet = d.doc.sheets[0].id.clone();
+    let r = d.call(Some(&mut cad), "view.base", &json!({"sheet": sheet, "orientation": "top", "scale": "1:1", "at": [200, 150]})).unwrap();
+    let v = r["view"].as_str().unwrap().to_string();
+    let rim = pick_ref(&mut d, &mut cad, &sheet, [210.0, 150.0]);
+    let (_, lines) = callout(&mut d, &mut cad, json!({"view": v, "ref": rim, "at": [230, 170]}));
+    assert_eq!(lines, vec!["[diameter]20"]);
+}
+
+#[test]
+fn center_mark_on_hole_is_centered() {
+    let mut cad = fixtures::plate_with_holes();
+    let (mut d, sheet, v) = plate_top(&mut cad);
+    let hole = pick_ref(&mut d, &mut cad, &sheet, [178.3, 150.0]);
+    let r = d.call(Some(&mut cad), "annot.center_mark", &json!({"view": v, "refs": [hole]})).unwrap();
+    let id = r["annot"].as_str().unwrap();
+    let sc = d.scene(&sheet).unwrap();
+    let segs: Vec<viaform_drawing::scene::Seg> = annot_items(&sc, id).into_iter().filter(|i| i.layer() == Layer::Center).flat_map(|i| if let Item::Path { segs, .. } = i { segs.clone() } else { vec![] }).collect();
+    assert_eq!(segs.len(), 2, "{segs:?}");
+    for s in &segs {
+        let (a, b) = (s.start(), s.end());
+        let mid = [(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0];
+        assert!((mid[0] - 175.0).abs() < 1e-6 && (mid[1] - 150.0).abs() < 1e-6, "{mid:?}");
+        assert!(((a[0] - b[0]).hypot(a[1] - b[1]) - 2.0 * (3.3 + 2.0)).abs() < 1e-6, "arms run 2 mm past the circle");
+    }
+}
+
+#[test]
+fn centerline_of_shaft_side_view_runs_its_length_plus_2mm() {
+    let mut cad = fixtures::shaft();
+    let mut d = Draw::new();
+    let sheet = d.doc.sheets[0].id.clone();
+    let r = d.call(Some(&mut cad), "view.base", &json!({"sheet": sheet, "orientation": "front", "scale": "1:1", "at": [200, 150]})).unwrap();
+    let v = r["view"].as_str().unwrap().to_string();
+    let top = pick_ref(&mut d, &mut cad, &sheet, [205.0, 180.0]);
+    let bottom = pick_ref(&mut d, &mut cad, &sheet, [205.0, 120.0]);
+    let r = d.call(Some(&mut cad), "annot.centerline", &json!({"view": v, "refs": [top, bottom]})).unwrap();
+    let id = r["annot"].as_str().unwrap();
+    let sc = d.scene(&sheet).unwrap();
+    let segs: Vec<viaform_drawing::scene::Seg> = annot_items(&sc, id).into_iter().filter(|i| i.layer() == Layer::Center).flat_map(|i| if let Item::Path { segs, .. } = i { segs.clone() } else { vec![] }).collect();
+    assert_eq!(segs.len(), 1);
+    let (a, b) = (segs[0].start(), segs[0].end());
+    assert!((a[0] - 200.0).abs() < 1e-6 && (b[0] - 200.0).abs() < 1e-6, "on the axis: {a:?} {b:?}");
+    assert!(((a[1] - b[1]).abs() - 64.0).abs() < 1e-6, "60 mm plus 2 mm past each end: {a:?} {b:?}");
+}
+
+#[test]
+fn note_and_delete() {
+    let mut cad = fixtures::box_part();
+    let (mut d, sheet, _v) = box_front(&mut cad);
+    let r = d.call(Some(&mut cad), "annot.text", &json!({"sheet": sheet, "at": [30, 40], "text": "BREAK SHARP EDGES"})).unwrap();
+    let id = r["annot"].as_str().unwrap().to_string();
+    let sc = d.scene(&sheet).unwrap();
+    assert!(annot_items(&sc, &id).iter().any(|i| matches!(i, Item::Text { text, height, .. } if text == "BREAK SHARP EDGES" && (*height - 3.5).abs() < 1e-9)));
+    d.call(Some(&mut cad), "annot.delete", &json!({"annot": id})).unwrap();
+    assert!(annot_items(&d.scene(&sheet).unwrap(), &id).is_empty());
+}
+
+#[test]
+fn callout_of_a_gone_hole_turns_red_and_is_listed() {
+    let mut cad = fixtures::plate_with_holes();
+    let (mut d, sheet, v) = plate_top(&mut cad);
+    let hole = pick_ref(&mut d, &mut cad, &sheet, [202.5, 160.0]);
+    let (id, _) = callout(&mut d, &mut cad, json!({"view": v, "ref": hole, "at": [230, 185]}));
+    fixtures::run(&mut cad, "edit.undo", json!({}));
+    d.call(Some(&mut cad), "update", &json!({})).unwrap();
+    let sc = d.scene(&sheet).unwrap();
+    let items = annot_items(&sc, &id);
+    assert!(!items.is_empty() && items.iter().all(|i| i.layer() == Layer::Orphan), "kept, red");
+    assert!(items.iter().any(|i| matches!(i, Item::Text { text, .. } if text.starts_with("M6x1"))), "the last text stays");
+    assert!(sc.orphans.contains(&id));
+    let o = d.call(Some(&mut cad), "orphans", &json!({})).unwrap();
+    assert!(o.as_array().unwrap().iter().any(|x| x["owner"] == format!("annot:{id}")), "{o}");
+}
