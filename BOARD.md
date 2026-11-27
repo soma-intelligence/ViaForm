@@ -1,5 +1,5 @@
 # Board
-<!-- board v1 prefix:VF next:30 -->
+<!-- board v1 prefix:VF next:36 -->
 
 ## Roadmap
 
@@ -11,11 +11,15 @@
 - VF-3 P2 Module de contraintes mécaniques Stress `since:2026-11-27`
   Reste : core/src/stress.rs, bridge/src/stress.rs et vues Swift non suivis, rien commité ni testé sur appareil.
 - VF-5 P2 Assemblage des pièces utilisateur, plan A2 `since:2026-11-27`
-  Reste : correctifs Swift committés (42f1502, 7a55e4c, f2808bd, 81c46ee, 0f4f28b), Assemble 31/31 sur Mac et iPad, mises en plan 37/37 Mac et 36/36 iPad. Correctifs Rust dans core/src/asm : commit non confirmé. 55 cases ouvertes dans le plan A2, valider la dérivation de l'arbre sur des projets réels.
+  Reste : correctifs Swift committés (42f1502, 7a55e4c, f2808bd, 81c46ee, 0f4f28b), Assemble 31/31 sur Mac et iPad, mises en plan 37/37 Mac et 36/36 iPad. Correctifs Rust dans core/src/asm committés (818fcc3, 26949ea, 4edbda5, 792fdfa, ca6e3f7, 0ac26ee, 1c7b1ef, ec0e61a). 55 cases ouvertes dans le plan A2, valider la dérivation de l'arbre sur des projets réels.
 - VF-6 P2 Rendu affiché et exporté, plan A3 `since:2026-11-27`
   Reste : corrections de la revue A3 committées en 6461d0a (Save As copie les rendus au lieu de les déplacer). 57 cases ouvertes, 4K à 512 échantillons mesuré au-dessus des 3 minutes sous charge sur M5 Max. Deux échecs de l'autotest Mac viennent de ce correcteur, à vérifier.
 - VF-29 P2 Dossier Make : STEP, 3MF et fichiers de fabrication, plan A5 `since:2026-11-27`
   Reste : 14 tâches du plan commitées en 84f82ae dans le crate make/, implémentation non confirmée.
+- VF-30 P1 Brancher les crates pro dans l'app Mac et iPad `since:2026-11-27`
+  Reste : workspace Cargo (c8c1c88, ef69f0e) et bridge vf_pro_run (29f1f52) committés. Écrans Swift non faits, rien de visible dans l'app. Lire git status et git log avant de reprendre.
+- VF-31 P2 Routeur push-and-shove viaform-router `since:2026-11-27`
+  Reste : crate committé (e0eee16), résultat de l'agent non relu. Relire le résultat et relancer les tests du crate.
 
 ## Blocked
 - VF-7 P1 Mises à jour automatiques macOS signées
@@ -53,3 +57,7 @@
 - VF-26 P1 Socle cloud F4 : comptes, équipes, synchro d'historique `done:2026-11-27` `a2359d3`
 - VF-27 P2 Enregistrement de mesure viaform.measure/1 `done:2026-11-27` `fdff51a`
 - VF-28 P2 viaform-learn : enregistrements et juges de génération `done:2026-11-27` `be5a3b4`
+- VF-32 P2 Palier 2 durability : fatigue, plasticité avec contact, études multicorps `done:2026-11-27` `ea923b2`
+- VF-33 P2 Palier 3 system : netlist multi-cartes, rigide-flex, variantes `done:2026-11-27` `2542143`
+- VF-34 P2 Palier 3 surrogate : modèle de substitution avec garde-fous `done:2026-11-27` `1e834ae`
+- VF-35 P2 Palier 3 spice : simulateur clean-room `done:2026-11-27` `8209072`
