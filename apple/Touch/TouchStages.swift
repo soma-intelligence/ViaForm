@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import UniformTypeIdentifiers
 
 // What each stage puts in the iPad's inspector card, and the cards of the stages that share the
 // design viewport (Assemble, Render, Make) or the flight scene (Train).
@@ -72,45 +73,164 @@ struct TouchDesignInspector: View {
 struct TouchAssembleInspector: View {
     @ObservedUnits private var units
     @Environment(\.viaFormTheme) private var theme
+    @Environment(\.vfToasts) private var toasts
+    @Bindable var assemble: AssembleModel
     let model: DesignModel
     let pcb: PCBModel
     let flow: FlowModel
     let open: (Workspace) -> Void
+    @State private var showStudy = false
+    @State private var exportDoc: TouchTextExport?
 
     var body: some View {
         let _ = units
-        TouchInspectorCard(title: String(localized: "Assembly"), symbol: "gearshape.2",
-                           subtitle: flow.revisionName(of: "assemble") ?? String(localized: "Not built yet")) {
-            if model.assembly.isEmpty {
-                Text("No components yet. Make components in Design, or send the board to 3D from Electronics.")
+        VStack(spacing: VFSpace.m) {
+            jointsCard
+            if !assemble.mateWarnings.isEmpty { warningsCard }
+            checkCard
+            motionCard
+            documentCard
+        }
+        .sheet(isPresented: $showStudy) {
+            NavigationStack {
+                MotionStudyPanel(model: assemble, height: 320)
+                    .padding(VFSpace.m)
+                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showStudy = false } } }
+            }
+            .presentationDetents([.medium, .large])
+        }
+        .fileExporter(isPresented: Binding(get: { exportDoc != nil }, set: { if !$0 { exportDoc = nil } }),
+                      document: exportDoc, contentType: .xml, defaultFilename: exportDoc?.filename) { result in
+            if case let .failure(e) = result { toasts?.error(String(localized: "Could not export: \(e.localizedDescription)")) }
+            exportDoc = nil
+        }
+    }
+
+    private var jointsCard: some View {
+        TouchInspectorCard(title: String(localized: "Joints"), symbol: "link", subtitle: "\(assemble.joints.count)") {
+            if assemble.joints.isEmpty {
+                Text("No joints yet. Tap Joint in the column to join two parts.")
                     .font(VFFont.row).foregroundStyle(theme.inkSecondary).padding(.vertical, VFSpace.m)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            ForEach(model.assembly.prefix(6)) { c in
-                Button { model.selectedBodies = Set(c.bodies) } label: {
-                    HStack(spacing: 10) {
-                        Image(systemName: c.linkedPCB ? "cpu" : "square.stack.3d.up").foregroundStyle(c.linkedPCB ? theme.accentText : theme.inkSecondary)
-                            .accessibilityHidden(true)
-                        Text(c.occurrence ?? c.name).foregroundStyle(theme.ink)
-                        Spacer()
-                        if c.grounded {
-                            Image(systemName: "pin.fill").foregroundStyle(theme.inkSecondary).accessibilityLabel(Text("Grounded"))
+            ForEach(assemble.joints) { j in
+                VStack(alignment: .leading, spacing: VFSpace.xxs) {
+                    Button { if let n = j.cad_joint { JointSession.of(model).beginEdit(joint: n) } } label: {
+                        HStack {
+                            Text(j.title).foregroundStyle(theme.ink)
+                            Spacer()
+                            Text(VFFormat.value(assemble.q[j.id] ?? 0, j.angular ? VFUnit(symbol: "deg") : VFUnit(symbol: "mm")))
+                                .foregroundStyle(theme.inkSecondary).monospacedDigit()
                         }
-                        Text("^[\(c.bodies.count) body](inflect: true)").foregroundStyle(theme.inkSecondary)
+                        .font(VFFont.row)
+                        .frame(minHeight: VFSize.touchTarget)
+                        .contentShape(Rectangle())
                     }
-                    .font(VFFont.row)
-                    .frame(minHeight: VFSize.touchTarget)
-                    .contentShape(Rectangle())
+                    .buttonStyle(.vfTouch)
+                    .accessibilityHint(Text("Opens Edit Joint"))
+                    if let r = j.range {
+                        Slider(value: Binding(get: { assemble.q[j.id] ?? 0 }, set: { assemble.setJoint(j.id, value: $0) }), in: r)
+                            .accessibilityLabel(Text(j.title))
+                    }
                 }
-                .buttonStyle(.vfTouch)
-                .accessibilityHint(Text("Selects its bodies"))
             }
-            if model.assembly.count > 6 {
-                Text("\(model.assembly.count - 6) more in Items").font(VFFont.small).foregroundStyle(theme.inkSecondary)
+        }
+    }
+
+    private var warningsCard: some View {
+        TouchInspectorCard(title: String(localized: "Warnings"), symbol: "exclamationmark.triangle", subtitle: "\(assemble.mateWarnings.count)") {
+            ForEach(assemble.mateWarnings, id: \.self) { w in
+                Text(w).font(VFFont.row).foregroundStyle(theme.warning).fixedSize(horizontal: false, vertical: true)
+                    .padding(.vertical, VFSpace.xs)
             }
+        }
+    }
+
+    private var checkCard: some View {
+        TouchInspectorCard(title: String(localized: "Check"), symbol: "checkmark.shield", subtitle: nil) {
+            if let m = assemble.mass {
+                TouchKVRow(label: String(localized: "Mass"), value: VFFormat.value(m.totalKg * 1000, VFUnit(symbol: "g")))
+                TouchKVRow(label: String(localized: "Centre of mass"),
+                           value: [m.comMM.x, m.comMM.y, m.comMM.z].map { VFFormat.value($0, VFUnit(symbol: "mm")) }.joined(separator: ", "))
+            }
+            if let pairs = assemble.interference {
+                TouchKVRow(label: String(localized: "Interference"), value: pairs.isEmpty ? String(localized: "None") : String(localized: "^[\(pairs.count) pair](inflect: true)"))
+                ForEach(pairs.prefix(6)) { p in
+                    TouchKVRow(label: "\(p.a) / \(p.b)", value: VFFormat.value(p.volumeMM3, VFUnit(symbol: "mm³")))
+                }
+            }
+            HStack(spacing: VFSpace.m) {
+                Button("Mass") { assemble.computeMass() }.buttonStyle(.vfSecondary).frame(minHeight: VFSize.touchTarget)
+                Spacer()
+                Button("Check") { assemble.checkInterference() }.buttonStyle(.vfPrimary).frame(minHeight: VFSize.touchTarget)
+            }
+            .padding(.vertical, VFSpace.s)
+        }
+    }
+
+    private var motionCard: some View {
+        TouchInspectorCard(title: String(localized: "Motion"), symbol: "waveform.path.ecg", subtitle: nil) {
+            if assemble.studies.isEmpty {
+                Text("No motion studies").font(VFFont.row).foregroundStyle(theme.inkSecondary)
+            } else {
+                Picker("Study", selection: $assemble.studyID) {
+                    ForEach(assemble.studies, id: \.id) { st in Text(st.title).tag(st.id) }
+                }
+                .frame(minHeight: VFSize.touchTarget)
+            }
+            Button("Run") { showStudy = true; assemble.runStudy(thenPlay: true) }
+                .buttonStyle(.vfSecondary).frame(minHeight: VFSize.touchTarget)
+                .disabled(assemble.studies.isEmpty)
+        }
+    }
+
+    private var documentCard: some View {
+        TouchInspectorCard(title: String(localized: "Assembly"), symbol: "gearshape.2",
+                           subtitle: flow.revisionName(of: "assemble") ?? String(localized: "Not built yet")) {
+            HStack(spacing: VFSpace.m) {
+                Button("MJCF") { export("export_mjcf") }.buttonStyle(.vfSecondary).frame(minHeight: VFSize.touchTarget)
+                Button("URDF") { export("export_urdf") }.buttonStyle(.vfSecondary).frame(minHeight: VFSize.touchTarget)
+                Spacer()
+                Button("Commit") { assemble.commit() }.buttonStyle(.vfPrimary).frame(minHeight: VFSize.touchTarget)
+            }
+            .padding(.vertical, VFSpace.s)
             TouchKVRow(label: String(localized: "Board"), value: pcb.linkedRevision.map { String(localized: "Revision \($0) in 3D") } ?? String(localized: "Not in 3D"), divider: false)
             TouchFlowRows(flow: flow, stage: .assemble, open: open)
         }
+    }
+
+    private func export(_ op: String) {
+        do {
+            let r = try assemble.export(op)
+            guard let text = r["text"] as? String else {
+                toasts?.error(String(localized: "The export came back empty."))
+                return
+            }
+            exportDoc = TouchTextExport(text: text, filename: r["filename"] as? String ?? (op == "export_mjcf" ? "assembly.xml" : "assembly.urdf"))
+        } catch {
+            toasts?.error(String(localized: "Could not export: \(error.localizedDescription)"))
+        }
+    }
+}
+
+/// An MJCF or URDF text handed to the file exporter.
+struct TouchTextExport: FileDocument {
+    static let readableContentTypes: [UTType] = [.xml]
+    var text: String
+    var filename: String
+
+    init(text: String, filename: String) {
+        self.text = text
+        self.filename = filename
+    }
+
+    init(configuration: ReadConfiguration) throws {
+        text = String(decoding: configuration.file.regularFileContents ?? Data(), as: UTF8.self)
+        filename = configuration.file.filename ?? "assembly.xml"
+    }
+
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents: Data(text.utf8))
     }
 }
 

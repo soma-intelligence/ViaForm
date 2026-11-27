@@ -25,6 +25,19 @@ struct TouchColumnContext: Equatable {
     var tool: Tool = .select
     /// The running tool's mode or value ("10 mm", "Cut"), shown under its label.
     var toolMode: String?
+    /// The Assemble stage: the column lists the assemble tools (Shapr3D's grammar).
+    var assembleStage = false
+    /// A joint dialog runs (`JointSession`): its command and its type, the grey mode line.
+    var jointCommand: (id: String, title: String)?
+    var jointMode: String?
+    /// The picked faces lie on two different components: Joint joins the adaptive verbs.
+    var facesOnTwoComponents = false
+
+    static func == (a: Self, b: Self) -> Bool {
+        a.faces == b.faces && a.edges == b.edges && a.bodies == b.bodies && a.bodyName == b.bodyName && a.sketchOpen == b.sketchOpen
+            && a.sketchName == b.sketchName && a.tool == b.tool && a.toolMode == b.toolMode && a.assembleStage == b.assembleStage
+            && a.jointCommand?.id == b.jointCommand?.id && a.jointMode == b.jointMode && a.facesOnTwoComponents == b.facesOnTwoComponents
+    }
 
     var hasSelection: Bool { faces + edges + bodies > 0 }
 
@@ -50,6 +63,14 @@ struct TouchColumnContext: Equatable {
             sketchName = model.snapshot.sketches.first(where: { $0.id == id })?.name
         }
         tool = model.tool
+        if let c = model.genericCommand, JointSession.handles(c.id) {
+            jointCommand = (c.id, StageLabels.command(c.label))
+            let s = JointSession.of(model)
+            if s.kind == .joint || s.kind == .asBuilt { jointMode = s.type.title }
+        }
+        let faceBodies = model.selection.filter(\.isFace).compactMap { p in p.mesh < model.scene.meshes.count ? model.scene.meshes[p.mesh].body : nil }
+        let parts = Set(faceBodies.compactMap { b in model.assembly.first { $0.bodies.contains(b) }?.id })
+        facesOnTwoComponents = faceBodies.count == 2 && parts.count == 2
         if let v = model.tool.value, model.tool != .select {
             toolMode = VFFormat.value(model.toolValue, v.unit.isEmpty ? .none : VFUnit(symbol: v.unit))
         }
@@ -108,6 +129,8 @@ struct TouchColumnItem: Identifiable, Equatable {
         case constraintSlot
         /// A verb from outside the design (Stress Here, Fly It), by its `ContextAction` id.
         case extra(String)
+        /// A registry command run through its own dialog (the assemble tools: `joint.create`).
+        case command(String)
     }
 
     var kind: Kind
@@ -129,6 +152,7 @@ struct TouchColumnItem: Identifiable, Equatable {
         case .more: "more"
         case .constraintSlot: "constraints"
         case let .extra(id): "extra." + id
+        case let .command(id): "command." + id
         }
     }
 
@@ -254,6 +278,20 @@ enum TouchColumnLayout {
             return out
         }
 
+        // A joint dialog running: Search, Deselect All, the command and its type.
+        if let j = c.jointCommand {
+            var out = [search]
+            if c.hasSelection { out.append(deselect) }
+            out.append(TouchColumnItem(kind: .command(j.id), title: j.title, subtitle: c.jointMode,
+                                       symbol: assembleSymbol(j.id), active: true))
+            return out
+        }
+
+        // The Assemble stage with nothing running: the assemble tools, labels on.
+        if c.assembleStage, c.tool == .select {
+            return [search] + assembleTools.map { TouchColumnItem(kind: .command($0.id), title: $0.title, symbol: $0.symbol) }
+        }
+
         // A tool running: Search, Deselect All, the tool and its mode.
         if c.tool != .select {
             var out = [search]
@@ -288,6 +326,9 @@ enum TouchColumnLayout {
             verbs = [.move, .shell, .measure]
         }
         var out = [search, deselect] + verbs.map { toolItem($0) }
+        if c.facesOnTwoComponents {
+            out.append(TouchColumnItem(kind: .command("joint.create"), title: String(localized: "Joint"), symbol: assembleSymbol("joint.create")))
+        }
         out += extras.map { TouchColumnItem(kind: .extra($0.id), title: $0.title, symbol: $0.symbol) }
         out.append(more)
         // Delete takes bodies and faces; picked edges alone have nothing to delete.
@@ -298,6 +339,21 @@ enum TouchColumnLayout {
         }
         return out
     }
+
+    /// The iPad's assemble tools in column order (Shapr3D has no joints: its tool column and
+    /// option rows carry Fusion's commands).
+    static let assembleTools: [(id: String, title: String, symbol: String)] = [
+        ("joint.create", String(localized: "Joint"), "link"),
+        ("joint.as_built", String(localized: "As-built"), "link.badge.plus"),
+        ("joint.origin", String(localized: "Joint Origin"), "scope"),
+        ("joint.rigid_group", String(localized: "Rigid Group"), "lock.square.stack"),
+        ("joint.drive", String(localized: "Drive"), "dial.medium"),
+        ("joint.motion_link", String(localized: "Motion Link"), "gearshape.2"),
+        ("contact.enable_sets", String(localized: "Contacts"), "hand.point.up.left"),
+        ("component.create", String(localized: "New Component"), "shippingbox"),
+    ]
+
+    static func assembleSymbol(_ id: String) -> String { assembleTools.first { $0.id == id }?.symbol ?? "link" }
 
     private static func toolItem(_ t: Tool, active: Bool = false) -> TouchColumnItem {
         TouchColumnItem(kind: .tool(t), title: StageLabels.command(t.touchLabel), symbol: t.symbol, active: active)
@@ -367,6 +423,8 @@ struct TouchToolColumn: View {
     /// Tiles under the column on the iPad: Delete in a sketch, Done, the options and Cancel of
     /// a running tool.
     var footer: AnyView?
+    /// On the Assemble stage the column lists the assemble tools.
+    var assembleStage = false
 
     @AppStorage(TouchColumnGroup.sketch.storageKey) private var sketchMode = Tool.sketch.rawValue
     @AppStorage(TouchColumnGroup.add.storageKey) private var addMode = Tool.box.rawValue
@@ -374,6 +432,12 @@ struct TouchToolColumn: View {
     @AppStorage(TouchColumnGroup.tools.storageKey) private var toolsMode = Tool.extrude.rawValue
     /// Each sketch family's last mode ("rectangle=threePointRectangle;circle=circle").
     @AppStorage(TouchColumnLayout.familyModesKey) private var familyModesRaw = ""
+
+    private var context: TouchColumnContext {
+        var c = TouchColumnContext(model: model)
+        c.assembleStage = assembleStage
+        return c
+    }
 
     private var modes: [TouchColumnGroup: Tool] {
         var out: [TouchColumnGroup: Tool] = [:]
@@ -390,7 +454,7 @@ struct TouchToolColumn: View {
     }
 
     var body: some View {
-        let items = TouchColumnLayout.items(TouchColumnContext(model: model), modes: modes,
+        let items = TouchColumnLayout.items(context, modes: modes,
                                             familyModes: TouchColumnLayout.decodeFamilyModes(familyModesRaw),
                                             extras: extra.map { ($0.id, $0.title, $0.symbol) })
         Group {
@@ -532,6 +596,11 @@ struct TouchToolColumn: View {
         case let .tool(t):
             if model.sketchOpen, t.isSketchTool, model.tool == t { model.tool = .select } else { TouchToolActions.activate(t, model) }
         case let .extra(id): extra.first { $0.id == id }?.run()
+        case let .command(id):
+            if model.genericCommand?.id == id { JointSession.of(model).cancel(); return }
+            model.tool = .select
+            model.genericCommand = model.commands.first { $0.id == id }
+            JointSession.of(model).ensureStarted()
         case .group, .constraintSlot: break
         }
     }

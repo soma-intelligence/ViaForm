@@ -90,6 +90,7 @@ struct HistorySidebar: View {
                             .padding(VFSpace.l)
                     }
                     steps
+                    HistoryJointRows(model: model)
                 }
                 .padding(.bottom, VFSpace.l)
                 .coordinateSpace(.named(Self.space))
@@ -559,6 +560,34 @@ struct HistoryVariablesSection: View {
 
 /// The parametric history: one chip per step; tapping one rolls the design back to it. Each
 /// step's actions are in its long-press menu and in the Steps menu at the end of the bar.
+/// The design's joints after the features (the engine's timeline lists features only): type
+/// icon and name; a tap opens Edit Joint.
+struct HistoryJointRows: View {
+    @Environment(\.viaFormTheme) private var theme
+    let model: DesignModel
+
+    var body: some View {
+        let joints = DesignJointList.load(model)
+        let _ = model.snapshot.revision
+        ForEach(joints) { j in
+            Button { JointSession.of(model).beginEdit(joint: j.name) } label: {
+                HStack(spacing: VFSpace.s) {
+                    Image(systemName: j.symbol).foregroundStyle(theme.inkSecondary).frame(width: 22).accessibilityHidden(true)
+                    Text(j.name).font(VFFont.row).foregroundStyle(theme.ink)
+                    Spacer(minLength: 0)
+                    Text(j.typeTitle).font(VFFont.small).foregroundStyle(theme.inkSecondary)
+                }
+                .opacity(j.suppressed ? 0.45 : 1)
+                .padding(.horizontal, VFSpace.l)
+                .frame(minHeight: VFSize.touchTarget)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.vfTouch)
+            .accessibilityHint(Text("Opens Edit Joint"))
+        }
+    }
+}
+
 struct HistoryBar: View {
     @Environment(\.viaFormTheme) private var theme
     @Environment(\.vfToasts) private var toasts
