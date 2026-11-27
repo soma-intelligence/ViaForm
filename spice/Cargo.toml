@@ -1,0 +1,26 @@
+[package]
+name = "viaform-spice"
+description = "ViaForm SPICE: netlist reader, MNA circuit simulator (DC, sweep, AC, transient, noise), diode, BJT and MOSFET models, measures"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+# Standalone until the workspace step wires it in (see docs/specs/2026-11-27-viaform-pro-roadmap.md).
+[workspace]
+
+[lib]
+name = "viaform_spice"
+path = "src/lib.rs"
+
+[[bin]]
+name = "viaform-spice"
+path = "src/main.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+# Exact float parsing: a result read back is the same number.
+serde_json = { version = "1", features = ["float_roundtrip"] }
+
+[profile.test]
+opt-level = 2

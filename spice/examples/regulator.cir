@@ -1,0 +1,12 @@
+Zener and emitter-follower linear regulator
+.model DZ D(IS=1e-14 N=1 RS=5 BV=5.6 IBV=5m)
+.model QP NPN(IS=1e-14 BF=100 VAF=80 RB=10)
+VIN in 0 12
+RZ in z 1k
+DZ1 0 z DZ
+Q1 in z out QP
+RL out 0 100
+.op
+.dc VIN 6 15 0.1
+.meas dc vout_12 FIND v(out) AT=12
+.end
