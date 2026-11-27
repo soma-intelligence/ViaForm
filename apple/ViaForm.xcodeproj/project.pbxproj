@@ -169,6 +169,7 @@
 		7A48C2AE297A6F18F5DE4019 /* PipelineBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CCAA779364E45A7A3E82397 /* PipelineBar.swift */; };
 		7B085B9157E21576595ADD25 /* ViewportAccessibility.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4A77374ED99614E8009ED99 /* ViewportAccessibility.swift */; };
 		7CD53BC24A665F0A36015444 /* GenerateJSON.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE793E7676F94451DE4341C2 /* GenerateJSON.swift */; };
+		7DFDC5E0BDF0FDE6145E6D8D /* DeskDrawingWorkspace.swift in Sources */ = {isa = PBXBuildFile; fileRef = 185ACFC4BE060C3BD1644144 /* DeskDrawingWorkspace.swift */; };
 		7E2878FB52FF29A4FDFAE2DA /* GenerateView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF6F7F2C2210DB9F6EA962AC /* GenerateView.swift */; };
 		7F429FC6546FAF9BFF40288C /* DesignHandleView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C41AA0C5BFAF525D50C1171A /* DesignHandleView.swift */; };
 		7F6C00637F54B3C30E9138A0 /* GenerateEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = F6C2CDB912FA87CF32180DC7 /* GenerateEngine.swift */; };
@@ -314,6 +315,7 @@
 		E752D1AE69D6B00D26043C74 /* PCBLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = B937F795CB3634310244CC31 /* PCBLink.swift */; };
 		E7B21467520187C902468296 /* TouchTools.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3348CCBF6EC8201DB8C834A /* TouchTools.swift */; };
 		EAADF6D05E5495BD99BF52A2 /* SectionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFBA00E6AB7A8A2685A014E0 /* SectionView.swift */; };
+		EB70FAFB53AF8BB438B53BD5 /* TouchDrawingWorkspace.swift in Sources */ = {isa = PBXBuildFile; fileRef = 621A649CE8749DE1510775A6 /* TouchDrawingWorkspace.swift */; };
 		EB90358ADA7188FD24C3AE48 /* SimEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 67E99099D00DED4DA1E6373D /* SimEngine.swift */; };
 		EBEA133A5CFABAEC0EB334A9 /* RenderStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0EFB2D81D27B679483855F45 /* RenderStore.swift */; };
 		EC49288D9603B709FCD08FA5 /* ArmSimulationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B55EB5D7758815C16FA0ED11 /* ArmSimulationView.swift */; };
@@ -378,6 +380,7 @@
 		1472B60FE780629A7156623F /* GenerateScene.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GenerateScene.swift; sourceTree = "<group>"; };
 		158F7142E1B8372A403569DA /* DeskSamples.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskSamples.swift; sourceTree = "<group>"; };
 		17DA5977B196459CB15CA2C8 /* BomSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BomSnapshot.swift; sourceTree = "<group>"; };
+		185ACFC4BE060C3BD1644144 /* DeskDrawingWorkspace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskDrawingWorkspace.swift; sourceTree = "<group>"; };
 		18BE32A19F103E49C9AEC40D /* RenderJobs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RenderJobs.swift; sourceTree = "<group>"; };
 		19150837D68FE717C60EC679 /* MotionStudyPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MotionStudyPanel.swift; sourceTree = "<group>"; };
 		1A1C199B96288540E865144D /* TouchFeatureChrome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TouchFeatureChrome.swift; sourceTree = "<group>"; };
@@ -438,6 +441,7 @@
 		5907100BEAAE876FD18D1BBA /* SketchInfo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SketchInfo.swift; sourceTree = "<group>"; };
 		5A133B5F9BA2AAB553C67CD5 /* ToolValueHandles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToolValueHandles.swift; sourceTree = "<group>"; };
 		5A4371F4E1DDDCB1BAC2C62E /* GenerateStudy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GenerateStudy.swift; sourceTree = "<group>"; };
+		621A649CE8749DE1510775A6 /* TouchDrawingWorkspace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TouchDrawingWorkspace.swift; sourceTree = "<group>"; };
 		65085BBD229CB770B45F114C /* RobotSafety.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RobotSafety.swift; sourceTree = "<group>"; };
 		6521408DCC9EB4E95F5402BD /* AssembleScene.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssembleScene.swift; sourceTree = "<group>"; };
 		67A03FD333CE4FF231237DE9 /* CommandPalette.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommandPalette.swift; sourceTree = "<group>"; };
@@ -612,6 +616,7 @@
 				73EC8D62F5C9B8B564200A46 /* DesignOutlineData.swift */,
 				CE05A3B1F7FF42A5FBB5397F /* DesignOverlays.swift */,
 				BBE5A9FD6E7926576EAF8115 /* DeskCommands.swift */,
+				185ACFC4BE060C3BD1644144 /* DeskDrawingWorkspace.swift */,
 				6BFFF50C2C5A3DA39AC1B52D /* DeskKeys.swift */,
 				6CEDFFDD0B0AD9CE8D7E2D74 /* DeskPanels.swift */,
 				E82DD3CDC34A46978E781EFF /* DeskPCBView.swift */,
@@ -675,6 +680,7 @@
 				F36318D7999856AFDDFFA76D /* TouchAppIconSection.swift */,
 				036AE9C7561FD5F04F4EA6E3 /* TouchChrome.swift */,
 				3DC04F73A024AB9B9536CE76 /* TouchChromeSelfTest.swift */,
+				621A649CE8749DE1510775A6 /* TouchDrawingWorkspace.swift */,
 				1A1C199B96288540E865144D /* TouchFeatureChrome.swift */,
 				8F6F981EFE44AF34E2E09247 /* TouchHistoryPanel.swift */,
 				C6CD0CE116EBABA554CF1991 /* TouchItemsPanel.swift */,
@@ -1225,6 +1231,7 @@
 				A21D3B2C9B0EC734C331F6A1 /* TouchAppIconSection.swift in Sources */,
 				F343613AD107424661B185C8 /* TouchChrome.swift in Sources */,
 				E4E038811FAD88F0475ADCF4 /* TouchChromeSelfTest.swift in Sources */,
+				EB70FAFB53AF8BB438B53BD5 /* TouchDrawingWorkspace.swift in Sources */,
 				558EAA8C0DEDEF2CD44B4650 /* TouchFeatureChrome.swift in Sources */,
 				5C32B17C24772444AF2206E6 /* TouchHistoryPanel.swift in Sources */,
 				4F0500C3ACD38C33E9E1AF49 /* TouchItemsPanel.swift in Sources */,
@@ -1315,6 +1322,7 @@
 				89B3159D830DE25DADF25FA4 /* DesignOverlays.swift in Sources */,
 				AA796A2517B2192BE652166A /* DesignSnapshot.swift in Sources */,
 				8494EDF052033A32736DA2CD /* DeskCommands.swift in Sources */,
+				7DFDC5E0BDF0FDE6145E6D8D /* DeskDrawingWorkspace.swift in Sources */,
 				237F60565A0E5766D3FAEAD4 /* DeskKeys.swift in Sources */,
 				4C880C8656395089578F7A2B /* DeskPCBView.swift in Sources */,
 				309C8017D33629E131A35496 /* DeskPanels.swift in Sources */,
