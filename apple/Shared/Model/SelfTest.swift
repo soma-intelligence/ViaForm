@@ -153,6 +153,7 @@ enum SelfTest {
         for (ok, what) in MainActor.assumeIsolated({ MacBrowserSelfTest.checks() }) { check(ok, what) } // M-13, M-14
         for (ok, what) in MainActor.assumeIsolated({ MacSketchUISelfTest.checks() }) { check(ok, what) } // M-1, M-3, M-9, M-10, M-11
         for (ok, what) in MainActor.assumeIsolated({ MacDocsSelfTest.checks() }) { check(ok, what) } // M-20, sketch ribbon tools
+        for (ok, what) in MainActor.assumeIsolated({ RenderWorkspaceMacSelfTest.checks() }) { check(ok, what) } // A3 Fusion Render
         #endif
         for (ok, what) in MainActor.assumeIsolated({ MacAssembleSelfTest.checks() }) { check(ok, what) } // A2 Mac assemble chrome
         #if os(iOS)

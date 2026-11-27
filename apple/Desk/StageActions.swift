@@ -107,7 +107,7 @@ struct StageActions {
         case "render.shots":
             open(.render)
             openTab(.render, "RENDER")
-            if let c = model.commands.first(where: { $0.id == "render.start" }) { CommandRouter.run(c, model) }
+            NotificationCenter.default.post(name: .vfRenderDialog, object: model)
         case "robot.connect":
             // The only link today: the simulated robot (the Robot stage card shows the choice).
             open(.robot)

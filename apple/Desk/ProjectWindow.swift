@@ -823,7 +823,7 @@ struct ProjectWindow: View {
     /// Simulate shows the articulated simulation for an arm assembly.
     private var armSimActive: Bool { assemble.isActive && assemble.dragsTool }
 
-    private var hasBottom: Bool { [.design, .assemble, .electronics, .train, .robot].contains(workspace) }
+    private var hasBottom: Bool { [.design, .assemble, .electronics, .train, .robot, .render].contains(workspace) }
 
     /// The status bar's trailing controls: the selection filter in the 3D stages (M-9), then
     /// the bottom panel toggle.
@@ -867,6 +867,7 @@ struct ProjectWindow: View {
                                 DesignOutline(model: model, title: ProjectTitle.of(flow: flow, design: model), fusion: true)
                             }) : nil,
                             status: fusionStatus(screen)))
+                .renderWorkspace(model: model, flow: flow, active: workspace == .render)
         case .generate:
             // iPhone folds the study's side panel into a sheet. A compact Mac window has no room
             // for a floating inspector beside the study panel: the inspector takes the panel's
@@ -928,6 +929,8 @@ struct ProjectWindow: View {
         case .robot:
             VFHairline()
             RobotTelemetryPanel()
+        case .render:
+            RenderGalleryPanel(model: model, flow: flow)
         default:
             EmptyView()
         }

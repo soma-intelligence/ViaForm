@@ -339,6 +339,7 @@ enum CommandRouter {
         case "sketch.finish": m.finishSketch(); return
         case "edit.undo": m.undo(); return
         case "edit.redo": m.redo(); return
+        case "render.start", "render.batch": NotificationCenter.default.post(name: .vfRenderDialog, object: m); return
         case "solid.combine": m.genericCommand = c; return
         case "motion.study": NotificationCenter.default.post(name: .vfOpenMotionStudy, object: m); return
         case "solid.remove": m.deleteSelection(); return
