@@ -1,6 +1,7 @@
 import Foundation
 
 /// Launch flags of the Assemble and Simulate stages, for screenshots and checks:
+/// `--asm-sample=arm|hand` (open a sample project in Assemble), `--hand-kin` (the grasp demo),
 /// `--asm-tab=JOINTS|MOTION|CHECK|ASSEMBLY`, `--asm-tool=drag|grasp|rotate`, `--asm-joint=elbow`,
 /// `--asm-q=elbow:80,wrist_pitch:-30`, `--ik-target=x,y,z` (mm), `--asm-check`,
 /// `--asm-study=home_to_ready`, `--asm-scrub=1.2` (s). `--sim-run`, `--sim-demo` and
@@ -8,6 +9,16 @@ import Foundation
 enum AssembleLaunch {
     static func value(_ args: [String], _ flag: String) -> String? {
         args.first { $0.hasPrefix("--\(flag)=") }.map { String($0.dropFirst(flag.count + 3)) }
+    }
+
+    /// The sample project a launch opens: `--asm-sample=arm|hand` (then the Assemble stage),
+    /// `--hand` (the HandKit design with its joints), `--arm` or `--sample=arm`. `--hand-kin`
+    /// opens the kin `hand5` grasp demo instead (`AssembleModel.openHand`).
+    static func sample(_ args: [String]) -> SampleProjects.Name? {
+        if let s = value(args, "asm-sample") { return SampleProjects.Name(rawValue: s) }
+        if args.contains("--hand") { return .hand }
+        if args.contains("--arm") || args.contains("--sample=arm") { return .arm }
+        return nil
     }
 
     static func apply(_ args: [String], assemble: AssembleModel, sim: ArmSimModel, flow: FlowModel,

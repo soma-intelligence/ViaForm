@@ -6,6 +6,11 @@ import simd
 /// its joints, drives, mass properties, interference and motion studies, plus the kinematic
 /// tools on top of it: the end effector drag (7.10.4) and the hand grasp editor (7.10.5).
 ///
+/// On the open project (`.design`) the design is the source of truth: its components and joints
+/// (SolidCraft `joint.*`) are mated into the document (`mate_cad`) whenever the design changes,
+/// driving a joint here drives the design, and the checks read the user's bodies at home. The
+/// document keeps what only it has: motors, damping, poses and studies.
+///
 /// The document lives in the Rust assembly engine (`vf_asm_*`); the kinematic model is built
 /// from it once per document change (`kin_model`) and loaded into `vf_kin_*`. Joint values are
 /// degrees (mm for sliders) here and in the document, radians inside kin.
@@ -14,7 +19,12 @@ import simd
 /// the playback timer and the study task can hold it.
 @Observable
 final class AssembleModel: @unchecked Sendable {
-    enum Product: String { case none, arm, hand }
+    /// `.design`: the open project (the arm and hand samples are projects too); `.hand`: the
+    /// kin `hand5` grasp demo (`--hand-kin`).
+    enum Product: String { case none, design, hand }
+
+    /// Which history Undo reaches in Assemble: the design's or the assembly's.
+    enum UndoSide { case design, assembly }
 
     /// The ribbon tabs of the Assemble stage.
     enum Tab: String, CaseIterable, Identifiable {
@@ -152,8 +162,36 @@ final class AssembleModel: @unchecked Sendable {
     /// A scrub or a play asked for while the study was still being sampled.
     @ObservationIgnored private var pendingScrub: Double?
     @ObservationIgnored private var playWhenReady = false
+    /// The open design (`.design`): the project's design model, held weakly.
+    @ObservationIgnored weak var design: DesignModel?
+    /// What the last mate said about joints with no physical match (shown in Assemble).
+    private(set) var mateWarnings: [String] = []
+    /// The kinematic model loaded with a tool frame (Drag Tip can run).
+    private(set) var kinToolAvailable = false
+    /// The assembly has a tool frame the drag can move (the arm sample): Drag Tip, the gizmo
+    /// and the arm simulation work on it.
+    var dragsTool: Bool { product == .design && kinToolAvailable }
+    /// The design's last run serial when this model last made an edit (the Undo target).
+    @ObservationIgnored private var editedAtDesignSerial: Int?
+    /// When the design was last driven from a scrub (at most 15 times a second).
+    @ObservationIgnored private var lastScrubDrive = 0.0
+    @ObservationIgnored private var scrubQ: [String: Double]?
 
     var isActive: Bool { product != .none && doc != nil }
+    /// The proxy canvas shows (the hand demo, Drag Tip, Grasp, or an assembly with no design
+    /// bodies); otherwise Assemble works on the design canvas.
+    var usesKinematicView: Bool {
+        if product == .hand || tool == .dragTip || tool == .grasp { return true }
+        return product == .design && !components.isEmpty && components.allSatisfy { ($0.bodies ?? []).isEmpty }
+    }
+    /// The design engine ops run against (`.design` only).
+    private var designEngine: CADEngine? { product == .design ? design?.engine : nil }
+
+    /// One assembly op, against the design when this is the open project.
+    @discardableResult
+    private func call(_ op: String, _ params: [String: Any] = [:]) throws -> [String: Any] {
+        try engine.call(op, params, design: designEngine)
+    }
     var joints: [AsmJoint] { doc?.joints ?? [] }
     var components: [AsmComponent] { doc?.components ?? [] }
     var selected: AsmJoint? { joints.first { $0.id == selectedJoint } }
@@ -166,30 +204,65 @@ final class AssembleModel: @unchecked Sendable {
 
     // MARK: Open
 
-    /// Opens the template arm: six STS3215 joints, BOM lines, saved poses; posed at "ready".
-    func openArm(flow: FlowModel?) {
+    /// Attaches to the window's design: the assembly becomes the open project's, mated from
+    /// the design's joints. The hand demo stays as it is until it is closed.
+    func attach(design: DesignModel, flow: FlowModel) {
+        self.design = design
         self.flow = flow
+        guard product == .none || product == .design else { return }
+        product = .design
+        syncFromDesign(force: true)
+    }
+
+    /// Mates the document to the design (`mate_cad`). Without `force`, a change that only moved
+    /// joint values reads the values and leaves the document as it is.
+    func syncFromDesign(force: Bool = false) {
+        guard product == .design, let design else { return }
         do {
-            cancelStudy()
-            try engine.call("template", ["name": "arm"])
-            // A stowed pose and a second study from it: the wrist folds the gripper back onto
-            // the shoulder near the top of its range.
-            try engine.call("save_pose", ["id": "tuck", "q_deg": ["shoulder_pan": 0, "shoulder_lift": -30, "elbow": 135,
-                                                                  "wrist_pitch": 0, "wrist_roll": 0, "gripper": 0]])
-            try engine.call("add_study", ["study": ["id": "wrist_sweep", "joint": "wrist_pitch", "steps": 40,
-                                                    "pose": "tuck", "duration_s": 3.0]])
-            product = .arm
-            undoNames = []
-            redoNames = []
+            let r = try engine.call("mate_cad", ["if_changed": !force], design: design.engine)
+            if r["unchanged"] as? Bool == true {
+                if let s = (try? engine.call("get"))?["state"] as? [String: Any] { applyState(s) }
+                return
+            }
+            mateWarnings = (r["warnings"] as? [Any] ?? []).map { "\($0)" }
             try reloadDocument()
-            if let ready = doc?.poses?.first(where: { $0.id == "ready" }) { try drive(ready.q_deg) }
-            selectedJoint = "elbow"
-            studyID = "elbow_sweep"
-            computeMass()
             commit()
         } catch {
             self.error = error.localizedDescription
         }
+    }
+
+    /// Writes `assembly.json` into the project at `url`. nil, or why it was not written.
+    func saveInto(_ url: URL) -> String? {
+        do {
+            try engine.call("save", ["path": url.path])
+            return nil
+        } catch {
+            return error.localizedDescription
+        }
+    }
+
+    /// Reads the assembly of the project at `url` and mates it to the design (opened with it),
+    /// so motors, poses and studies typed in Assemble come back; a project without
+    /// `assembly.json` derives its assembly from its design joints.
+    func openFrom(_ url: URL) {
+        cancelStudy()
+        do {
+            try engine.call("open", ["path": url.path])
+            undoNames = []
+            redoNames = []
+            product = .design
+            syncFromDesign(force: true)
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+
+    /// Undo in Assemble: the assembly's when its last edit came after the design's last command.
+    func undoTarget(designSerial: Int) -> UndoSide {
+        guard product == .design else { return .assembly }
+        guard canUndo, let at = editedAtDesignSerial, at >= designSerial else { return .design }
+        return .assembly
     }
 
     /// The hand product: the five-finger kinematic hand (kin `hand5`, tendons and couplings) as
@@ -226,7 +299,13 @@ final class AssembleModel: @unchecked Sendable {
         doc = nil
         q = [:]
         poses = [:]
+        mateWarnings = []
         documentRevision += 1
+        // A window's assembly is its project's: closing a demo goes back to the design's.
+        if let design, let flow {
+            _ = try? engine.call("set", ["assembly": ["format": "viaform-asm", "version": 1]])
+            attach(design: design, flow: flow)
+        }
     }
 
     /// Reads the document back and rebuilds the kinematic model from it.
@@ -242,19 +321,32 @@ final class AssembleModel: @unchecked Sendable {
             return (id, pose == "home" ? String(localized: "Sweep \(joint)")
                                        : String(localized: "Sweep \(joint) from \(pose.replacingOccurrences(of: "_", with: " "))"))
         }
-        if product == .arm, !studies.contains(where: { $0.id == Self.poseStudy }) { studies.append((Self.poseStudy, String(localized: "Home to ready"))) }
+        let poseIDs = Set((doc?.poses ?? []).map(\.id))
+        if poseIDs.contains("home"), poseIDs.contains("ready"), !studies.contains(where: { $0.id == Self.poseStudy }) {
+            studies.append((Self.poseStudy, String(localized: "Home to ready")))
+        }
         if !kinBuiltin {
-            let k = try engine.call("kin_model")
-            try engine.kinCall("model.load", ["model": k["model"] ?? [:]])
-            kinLinks = k["links"] as? [String] ?? []
-            kinJoints = k["joints"] as? [String] ?? []
-            let tool = k["tool"] as? [String: Any]
-            toolComponent = tool?["component"] as? String ?? ""
-            let tip = tool?["tip_mm"] as? [Double] ?? [0, 0, 0]
-            tipHomeMM = SIMD3(tip[0], tip[1], tip[2])
+            // A design assembly without joints, or one kin cannot take, still opens: only the
+            // kinematic tools (Drag Tip) are off.
+            kinToolAvailable = false
+            kinLinks = []
+            kinJoints = []
+            toolComponent = ""
+            if !joints.isEmpty || product != .design, let k = try? engine.call("kin_model") {
+                try engine.kinCall("model.load", ["model": k["model"] ?? [:]])
+                kinLinks = k["links"] as? [String] ?? []
+                kinJoints = k["joints"] as? [String] ?? []
+                let tool = k["tool"] as? [String: Any]
+                toolComponent = tool?["component"] as? String ?? ""
+                let tip = tool?["tip_mm"] as? [Double] ?? [0, 0, 0]
+                tipHomeMM = SIMD3(tip[0], tip[1], tip[2])
+                kinToolAvailable = !toolComponent.isEmpty
+            } else if product != .design {
+                _ = try engine.call("kin_model")
+            }
         }
         let zero = Array(repeating: 0.0, count: kinJoints.count)
-        let fk = try engine.kinCall("fk", ["q": zero])
+        let fk = kinLinks.isEmpty && !kinBuiltin ? [:] : try engine.kinCall("fk", ["q": zero])
         homeInverse = (fk["links"] as? [[String: Any]] ?? []).map { simd_inverse(Self.matrix(pose: $0)) }
         ik.solver = ((try? engine.kinCall("model.info"))?["frames"] as? [[String: Any]])?.first(where: { ($0["name"] as? String) == "tool" })?["analytic"] as? Bool == true ? "Analytic" : "Numerical"
         documentRevision += 1
@@ -281,8 +373,9 @@ final class AssembleModel: @unchecked Sendable {
 
     /// Drives joints to values (deg or mm), held at their limits.
     func drive(_ values: [String: Double]) throws {
-        let r = try engine.call("drive", ["q": values])
+        let r = try call("drive", ["q": values])
         if let s = r["state"] as? [String: Any] { applyState(s) }
+        if designEngine != nil { design?.refresh() }
         interference = nil
         syncTip()
     }
@@ -306,6 +399,21 @@ final class AssembleModel: @unchecked Sendable {
             else if patch["friction"] != nil { String(localized: "Change Friction") }
             else { String(localized: "Edit Joint") }
         let before = doc
+        if product == .design, let limits = patch["limits"] as? [String: Any], let design,
+           let j = joints.first(where: { $0.id == id }), let cad = j.cad_joint {
+            // The range lives in the design: set it there and mate again.
+            let lo = limits[j.angular ? "lower_deg" : "lower_mm"], hi = limits[j.angular ? "upper_deg" : "upper_mm"]
+            var lp: [String: Any] = ["joint": cad]
+            if let lo, !(lo is NSNull) { lp["min"] = lo }
+            if let hi, !(hi is NSNull) { lp["max"] = hi }
+            design.run("joint.limits", lp)
+            syncFromDesign(force: true)
+            var rest = patch
+            rest["limits"] = nil
+            guard !rest.isEmpty else { return }
+            editJoint(id, rest)
+            return
+        }
         do {
             try engine.call("set_joint", p)
             try reloadDocument()
@@ -357,6 +465,7 @@ final class AssembleModel: @unchecked Sendable {
     /// A named step went into the engine's undo stack (only when the document changed).
     private func recordStep(_ name: String, changed: Bool) {
         guard changed else { return }
+        editedAtDesignSerial = design?.lastRun?.serial ?? 0
         undoNames.append(name)
         redoNames = []
         refreshUndo()
@@ -382,7 +491,7 @@ final class AssembleModel: @unchecked Sendable {
 
     func computeMass() {
         do {
-            let r = try engine.call("mass_props")
+            let r = try call("mass_props")
             let t = r["total"] as? [String: Any] ?? [:]
             let com = t["center_of_mass_mm"] as? [Double] ?? [0, 0, 0]
             let rows = (r["components"] as? [[String: Any]] ?? []).map { ($0["component"] as? String ?? "", $0["mass_kg"] as? Double ?? 0) }
@@ -398,7 +507,7 @@ final class AssembleModel: @unchecked Sendable {
     /// Interference at the current pose; pairs drawn on the canvas.
     func checkInterference() {
         do {
-            let r = try engine.call("interference", ["include_adjacent": false])
+            let r = try call("interference", ["include_adjacent": false])
             interference = (r["pairs"] as? [[String: Any]] ?? []).map(Self.pair)
             poseRevision += 1
         } catch {
@@ -417,42 +526,33 @@ final class AssembleModel: @unchecked Sendable {
 
     static let poseStudy = "home_to_ready"
 
-    /// Samples the selected study. A sweep is one engine call; the pose-to-pose study samples
-    /// step by step off the event path, with progress and Stop (`stopWork`).
+    /// Samples the selected study off the main thread (one engine call, against the design on
+    /// the open project), with progress and Stop (`stopWork`): a sweep of one joint, or every
+    /// joint eased from one saved pose to another.
     func runStudy(thenPlay: Bool = false) {
         stop()
         cancelStudy()
         guard isActive, !studyID.isEmpty else { study = nil; return }
         playWhenReady = thenPlay
         let id = studyID
-        guard id == Self.poseStudy else {
-            do {
-                study = try sweep(id)
-                playhead = 0
-                studyReady()
-            } catch {
-                study = nil
-                fail(error, retry: { [weak self] in self?.runStudy(thenPlay: thenPlay) })
-            }
-            return
-        }
+        nonisolated(unsafe) let params: [String: Any] = id == Self.poseStudy ? ["from_pose": "home", "to_pose": "ready", "steps": 40, "duration_s": 4.0] : ["study": id]
+        let engine = engine
+        let designEngine = designEngine
         study = nil
         studyProgress = 0
         studyTask = Task { @MainActor [weak self] in
-            guard let self else { return }
-            do {
-                let s = try await self.poseToPose(from: "home", to: "ready", steps: 40, duration: 4)
-                guard !Task.isCancelled, self.studyID == id else { return }
-                self.study = s
+            let reply = await Task.detached { () -> StudyReply in
+                StudyReply(result: Result { try engine.call("motion_study", params, design: designEngine) })
+            }.value
+            guard let self, !Task.isCancelled, self.studyID == id else { return }
+            self.studyProgress = nil
+            self.studyTask = nil
+            switch reply.result {
+            case let .success(r):
+                self.study = self.decodeStudy(id, r)
                 self.playhead = 0
-                self.studyProgress = nil
-                self.studyTask = nil
                 self.studyReady()
-            } catch is CancellationError {
-                return
-            } catch {
-                self.studyProgress = nil
-                self.studyTask = nil
+            case let .failure(error):
                 self.study = nil
                 self.fail(error, retry: { [weak self] in self?.runStudy(thenPlay: thenPlay) })
             }
@@ -473,8 +573,9 @@ final class AssembleModel: @unchecked Sendable {
         if playWhenReady { playWhenReady = false; play() }
     }
 
-    private func sweep(_ id: String) throws -> AsmMotionStudy {
-        let r = try engine.call("motion_study", ["study": id])
+    /// A `motion_study` reply as a study: each step's values (`q` when the engine gives every
+    /// joint's, else the swept joint's on the study's pose), poses and collisions.
+    private func decodeStudy(_ id: String, _ r: [String: Any]) -> AsmMotionStudy {
         let joint = r["joint"] as? String ?? ""
         let raw = r["steps"] as? [[String: Any]] ?? []
         let n = max(raw.count - 1, 1)
@@ -483,7 +584,11 @@ final class AssembleModel: @unchecked Sendable {
         if let p = doc?.poses?.first(where: { $0.id == poseID }) { base = p.q_deg }
         let steps: [AsmMotionStudy.Step] = raw.enumerated().map { i, s in
             var qs = Dictionary(uniqueKeysWithValues: joints.map { ($0.id, base[$0.id] ?? 0) })
-            qs[joint] = s["value"] as? Double ?? 0
+            if let all = s["q"] as? [String: Double] {
+                qs.merge(all) { _, b in b }
+            } else {
+                qs[joint] = s["value"] as? Double ?? 0
+            }
             let t = s["time_s"] as? Double ?? Double(i) / Double(n) * 2
             let poses = AssembleEngine.decode([AsmComponentPose].self, s["poses"]) ?? []
             let hits = (s["collisions"] as? [[String: Any]] ?? []).map { "\($0["a"] as? String ?? "") / \($0["b"] as? String ?? "")" }
@@ -497,33 +602,6 @@ final class AssembleModel: @unchecked Sendable {
         return AsmMotionStudy(id: id, title: studies.first { $0.id == id }?.title ?? id, steps: steps, firstContacts: contacts)
     }
 
-    /// Every joint from one saved pose to another, eased, with interference at each step. Gives
-    /// the main thread back between steps so the window stays live; throws when cancelled.
-    @MainActor
-    private func poseToPose(from a: String, to b: String, steps n: Int, duration: Double) async throws -> AsmMotionStudy {
-        let pa = doc?.poses?.first { $0.id == a }?.q_deg ?? [:]
-        let pb = doc?.poses?.first { $0.id == b }?.q_deg ?? [:]
-        var steps: [AsmMotionStudy.Step] = []
-        var contacts: [AsmMotionStudy.Contact] = []
-        for i in 0...n {
-            let s = Double(i) / Double(n)
-            let e = s * s * (3 - 2 * s)
-            var qs: [String: Double] = [:]
-            for j in joints { qs[j.id] = (pa[j.id] ?? 0) + ((pb[j.id] ?? 0) - (pa[j.id] ?? 0)) * e }
-            let fk = try engine.call("fk", ["q": qs])
-            let poses = AssembleEngine.decode([AsmComponentPose].self, fk["poses"]) ?? []
-            let hits = ((try? engine.call("interference", ["q": qs]))?["pairs"] as? [[String: Any]] ?? []).map(Self.pair)
-            for h in hits where !contacts.contains(where: { $0.a == h.a && $0.b == h.b }) {
-                contacts.append(.init(a: h.a, b: h.b, time: s * duration))
-            }
-            steps.append(.init(time: s * duration, q: qs, poses: Dictionary(poses.map { ($0.component, $0.simd) }, uniquingKeysWith: { a, _ in a }),
-                               collisions: hits.map { "\($0.a) / \($0.b)" }))
-            studyProgress = Double(i + 1) / Double(n + 1)
-            try await Task.sleep(for: .milliseconds(1))
-        }
-        return AsmMotionStudy(id: Self.poseStudy, title: String(localized: "Home to ready"), steps: steps, firstContacts: contacts)
-    }
-
     /// Scrubs the study: the canvas shows the sampled pose at time t.
     func scrub(to t: Double) {
         if studyProgress != nil { pendingScrub = t; return }
@@ -534,6 +612,25 @@ final class AssembleModel: @unchecked Sendable {
         poses = step.poses
         q = step.q
         poseRevision += 1
+        // On the open project the design follows, at most 15 times a second (and on release).
+        if designEngine != nil {
+            scrubQ = step.q
+            let now = CACurrentMediaTimeShim.now()
+            if now - lastScrubDrive >= 1.0 / 15 { driveDesignToScrub() }
+        }
+    }
+
+    /// Drives the design to the scrubbed step's values.
+    private func driveDesignToScrub() {
+        guard let values = scrubQ else { return }
+        scrubQ = nil
+        lastScrubDrive = CACurrentMediaTimeShim.now()
+        if let r = try? call("drive", ["q": values]), let st = r["state"] as? [String: Any] {
+            let keep = poses
+            applyState(st)
+            poses = keep
+        }
+        design?.refresh()
     }
 
     func togglePlay() { playing ? stop() : play() }
@@ -555,12 +652,13 @@ final class AssembleModel: @unchecked Sendable {
         player?.invalidate()
         player = nil
         playing = false
+        if scrubQ != nil { driveDesignToScrub() }
     }
 
     /// Leaves the study: back to the live pose.
     func endScrub() {
         stop()
-        if let r = try? engine.call("fk") {
+        if let r = try? call("fk") {
             if let list = AssembleEngine.decode([AsmComponentPose].self, r["poses"]) {
                 poses = Dictionary(list.map { ($0.component, $0.simd) }, uniquingKeysWith: { a, _ in a })
             }
@@ -568,6 +666,9 @@ final class AssembleModel: @unchecked Sendable {
             poseRevision += 1
         }
     }
+
+    /// `export_mjcf` or `export_urdf`, against the design on the open project.
+    func export(_ op: String) throws -> [String: Any] { try call(op) }
 
     // MARK: Flow
 
@@ -610,7 +711,7 @@ final class AssembleModel: @unchecked Sendable {
     }
 
     private func toolFrameNow() -> (pos: SIMD3<Double>, rpy: SIMD3<Double>)? {
-        guard product == .arm, let r = try? engine.kinCall("fk", ["q": kinQ()]),
+        guard dragsTool, let r = try? engine.kinCall("fk", ["q": kinQ()]),
               let f = (r["frames"] as? [String: Any])?["tool"] as? [String: Any] else { return nil }
         let m = Self.matrix(pose: f)
         let p = SIMD3<Double>(Double(m.columns.3.x), Double(m.columns.3.y), Double(m.columns.3.z))
@@ -626,7 +727,7 @@ final class AssembleModel: @unchecked Sendable {
     }
 
     func beginDrag() -> Bool {
-        guard product == .arm, !kinJoints.isEmpty else { return false }
+        guard dragsTool, !kinJoints.isEmpty else { return false }
         stop()
         var p: [String: Any] = ["frame": "tool", "q": kinQ(), "keep_orientation": ik.keepOrientation,
                                 "locked": Array(ik.locked)]
@@ -853,6 +954,11 @@ final class AssembleModel: @unchecked Sendable {
         let qz = simd_quatd(angle: r.z, axis: SIMD3(0, 0, 1))
         return (qz * qy * qx).normalized
     }
+}
+
+/// A motion study reply handed from the worker to the main thread.
+private struct StudyReply: @unchecked Sendable {
+    let result: Result<[String: Any], Error>
 }
 
 /// Where the 60 fps drag writes: the canvas's nodes, without SwiftUI.

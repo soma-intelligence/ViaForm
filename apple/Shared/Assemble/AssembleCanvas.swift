@@ -180,7 +180,7 @@ final class AssembleInteraction: NSObject, SCNSceneRendererDelegate {
             return nil
         }
         start = p
-        if model.tool == .dragTip, model.product == .arm, !scene.gizmo.isHidden {
+        if model.tool == .dragTip, model.dragsTool, !scene.gizmo.isHidden {
             if let (_, name) = named("gizmo.") {
                 guard model.beginDrag() else { return false }
                 let tip = model.ik.reached ? scene.tipNow(model) : model.ik.target

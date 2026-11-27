@@ -27,9 +27,26 @@ struct AssembleInspector: View {
     // MARK: Joints
 
     @ViewBuilder private var jointSections: some View {
+        if !model.mateWarnings.isEmpty {
+            // Design joints with no physical match (a loop, a part in no component): they stay
+            // in the design and drive there.
+            AsmSection("Warnings (\(model.mateWarnings.count))") {
+                ForEach(model.mateWarnings, id: \.self) { w in
+                    Label(w, systemImage: "exclamationmark.triangle").font(VFFont.small).foregroundStyle(theme.warning)
+                }
+            }
+        }
         AsmSection("Joints (\(model.joints.count))") {
             if model.joints.isEmpty {
-                Text("This assembly has no joints yet.").font(VFFont.small).foregroundStyle(theme.inkSecondary)
+                if model.product == .design, let d = model.design {
+                    Text("No joints yet. Press J to join two parts.").font(VFFont.small).foregroundStyle(theme.inkSecondary)
+                    Button { d.genericCommand = d.commands.first { $0.id == "joint.create" } } label: {
+                        Label("Joint", systemImage: "link").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.vfSecondary)
+                } else {
+                    Text("This assembly has no joints yet.").font(VFFont.small).foregroundStyle(theme.inkSecondary)
+                }
             }
             ForEach(Array(model.joints.enumerated()), id: \.element.id) { i, j in
                 Button { model.selectedJoint = j.id } label: { jointRow(i, j, lockable: false) }

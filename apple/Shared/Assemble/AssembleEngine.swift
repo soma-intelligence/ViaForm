@@ -5,9 +5,11 @@ import ViaFormFFI
 /// The two engines behind the Assemble stage: the assembly document (`vf_asm_*`, viaform-asm v1)
 /// and the kinematic model built from it (`vf_kin_*`). JSON for the document ops; the binary
 /// `vf_kin_drag_move` for the end effector drag, called on the main thread per pointer event.
-final class AssembleEngine {
+final class AssembleEngine: @unchecked Sendable {
     private var asm: OpaquePointer?
     private let kin: OpaquePointer?
+    /// Every assembly call holds it, so a study on a worker and the main thread never overlap.
+    private let lock = NSLock()
 
     init() {
         asm = vf_asm_new()
@@ -21,18 +23,29 @@ final class AssembleEngine {
 
     /// Replaces the document with an `assembly.json` text. False when it does not read.
     func open(json: String) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
         guard let h = vf_asm_open(json) else { return false }
         vf_asm_free(asm)
         asm = h
         return true
     }
 
-    /// One `vf_asm_call`. Throws the engine's error message.
+    /// One `vf_asm_call`. Throws the engine's error message. With `design`, the op runs against
+    /// the open design (its session held for the call): geometry, masses and joints come from
+    /// it, `drive` moves it and `mate_cad` reads it.
     @discardableResult
-    func call(_ op: String, _ params: [String: Any] = [:]) throws -> [String: Any] {
+    func call(_ op: String, _ params: [String: Any] = [:], design: CADEngine? = nil) throws -> [String: Any] {
+        lock.lock()
+        defer { lock.unlock() }
         guard let asm else { throw AssembleError("the assembly engine did not start") }
         let text = Self.encode(params)
-        let reply = RustFlow.take(vf_asm_call(asm, nil, op, text))
+        let reply: String
+        if let design {
+            reply = design.withSession { RustFlow.take(vf_asm_call(asm, $0, op, text)) }
+        } else {
+            reply = RustFlow.take(vf_asm_call(asm, nil, op, text))
+        }
         return try Self.unwrap(reply)
     }
 
@@ -112,6 +125,8 @@ struct AsmPartRef: Codable, Equatable {
 struct AsmComponent: Codable, Identifiable, Equatable {
     var id: String
     var name: String?
+    /// Design bodies that move with it (empty for a template or an imported URDF).
+    var bodies: [String]?
     var proxy: AsmProxy?
     var parts: [AsmPartRef]?
     var title: String { (name?.isEmpty == false ? name : nil) ?? id.replacingOccurrences(of: "_", with: " ").capitalized }
@@ -147,6 +162,8 @@ struct AsmJoint: Codable, Identifiable, Equatable {
     var motor: AsmMotor?
     var damping: Double?
     var friction: Double?
+    /// The design joint it is mated to ("Rev1"), nil for a joint made in the assembly.
+    var cad_joint: String?
 
     var kind: String { type ?? "revolute" }
     var angular: Bool { kind != "prismatic" }
@@ -157,7 +174,7 @@ struct AsmJoint: Codable, Identifiable, Equatable {
         guard let lo, let hi, hi >= lo else { return nil }
         return lo...hi
     }
-    var title: String { id.replacingOccurrences(of: "_", with: " ").capitalized }
+    var title: String { cad_joint ?? id.replacingOccurrences(of: "_", with: " ").capitalized }
 }
 
 struct AsmPose: Codable, Equatable, Identifiable {

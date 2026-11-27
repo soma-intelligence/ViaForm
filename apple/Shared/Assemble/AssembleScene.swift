@@ -173,7 +173,7 @@ final class AssembleScene: NSObject, AssemblePoseSink {
             if let p = c.proxy { lo = simd_min(lo, SIMD3(p.min_mm.map(Float.init))); hi = simd_max(hi, SIMD3(p.max_mm.map(Float.init))) }
         }
         if !lo.x.isFinite { lo = SIMD3(-100, -100, 0); hi = SIMD3(100, 100, 300) }
-        if m.product == .arm {
+        if m.dragsTool {
             // The arm stands upright at home: frame its reach in front of it too, so a drag
             // out to the side stays in view.
             let reach = hi.z * 0.9
@@ -228,7 +228,7 @@ final class AssembleScene: NSObject, AssemblePoseSink {
             ring.simdTransform = Self.aligned(y: SIMD3(j.axis.map(Float.init)), at: SIMD3(j.origin.map(Float.init)))
             child.addChildNode(ring)
         }
-        gizmo.isHidden = !(m.tool == .dragTip && m.product == .arm)
+        gizmo.isHidden = !(m.tool == .dragTip && m.dragsTool)
         placeGizmo(m)
         placeGap(m, target: m.ik.target, short: m.tool == .dragTip ? m.ik.shortBy : 0)
         // Interference regions, red.
