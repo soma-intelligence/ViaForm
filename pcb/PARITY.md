@@ -46,3 +46,12 @@ Gate for swapping PCBCraft out of the bridge. Tests: `cargo test --release -p vi
 - The bridge still links PCBCraft: the swap (`pcb_*` in `bridge/src` calling `Session::execute`,
   `inspect`, `checks`, `commands`, and `vf_link_*` and `vf_bom_call` in core reading `Project`)
   is the next step and is outside this crate.
+
+## Legacy projects to migrate (2026-11-27)
+
+Found with `mdfind -name .viaform` (cross-checked with `find /`), keeping the files whose zip
+holds `board.pcbcraft`:
+
+- `samples/drone.viaform` (in this repository)
+
+PCBCraft leaves the binary when Quentin confirms each of these opened and saved as `board.vfpcb`.
