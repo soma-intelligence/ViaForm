@@ -17,12 +17,41 @@ read or driven. The implementation is new and written from the sources below onl
 
 ## ISO 286
 
-ISO 286 is a paid standard. `tolerance.rs` and `data/iso286.json` compute the standard tolerance
-grades and fundamental deviations from the published formulas (standard tolerance factor
-`i = 0.45 * D^(1/3) + 0.001 * D` micrometres with `D` the geometric mean of the size band, grade
-multipliers, the fundamental deviation formula of each letter) and the standard's rounding rules.
-No table was copied from the standard; well-known values (H7 and g6 at 25 mm, and others) are
-pinned by tests.
+ISO 286 is a paid standard. `tolerance.rs` computes the standard tolerance grades and the
+fundamental deviations from the published formulas only; no table was copied from the standard.
+`data/iso286.json` is that computation written out by the ignored test `write_iso286_table` and
+checked by `iso286_table_matches_formulas`, so the file can never drift from the code.
+
+What the computation uses:
+
+- Size bands: the 13 main bands up to 500 mm; a size on a band edge belongs to the lower band.
+- `D`: the geometric mean of the band (1 mm is used as the lower end of the first band).
+- Standard tolerance factor `i = 0.45 * D^(1/3) + 0.001 * D` micrometres.
+- Grade multipliers 7, 10, 16, 25, 40, 64 and 100 for IT5 to IT11.
+- Rounding: to 1 micrometre up to 100, to 10 above; IT6 and IT7 up to 18 mm round up.
+- Shaft fundamental deviations: f `es = -5.5 D^0.41`, g `es = -2.5 D^0.34`, h `es = 0`,
+  js `+/- IT/2`, k `ei = 0.6 D^(1/3)` for grades 4 to 7 (0 otherwise), m `ei = IT7 - IT6`,
+  n `ei = 5 D^0.34`.
+- Holes: H `EI = 0`, JS `+/- IT/2`; K, M and N mirror the shaft letter with the delta rule
+  (`ES = -ei + (IT_n - IT_n-1)`) up to IT8.
+- Shafts p and s and hole P are refused with a message: their deviations are tabulated in the
+  standard with no closed formula to compute them from.
+
+Pinned by tests (values every public fits chart quotes): H7 at 10, 25, 30, 30.001 and 50 mm,
+g6, h6 and js6 at 25 mm, f7 at 10 mm, k6 at 20 mm, n6 at 40 mm, h9 at 60 mm.
+
+Known differences from the values engineering references print, kept as computed (a value is
+fixed in the formulas or the rounding rule, never by editing one cell):
+
+- The 0 to 3 mm band: IT7 and coarser come out smaller (IT7 9 against 10, IT9 22 against 25,
+  IT10 35 against 40, IT11 54 against 60), and K at 0 to 3 mm keeps the delta rule where the
+  standard sets ES to 0.
+- Some IT9 to IT11 values above 100 micrometres, where the standard rounds to 5 or 20 rather
+  than 10 (for example IT9 at 180 to 250 mm: 120 against 115; IT11 at 400 to 500 mm: 390
+  against 400), and a few IT10 values 1 micrometre under the printed one in the 3 to 18 mm bands.
+
+Use a published table for these cells until the rounding is settled; the drawing shows the
+class name next to the deviations so the class stays the reference.
 
 ## Third-party crates
 

@@ -373,3 +373,120 @@ fn unverified_name_is_flagged() {
     let sc = d.scene(&sheet).unwrap();
     assert!(!dim_items(&sc, &id).is_empty() && dim_items(&sc, &id).iter().all(|i| i.layer() != Layer::Orphan), "drawn normally");
 }
+
+// Task 21: ISO 286 tolerances and fits, computed from the public formulas.
+
+use viaform_drawing::tolerance::{deviations, table, tol_parts};
+
+fn dev(d: f64, c: &str) -> (f64, f64) {
+    deviations(d, c).unwrap_or_else(|e| panic!("{c} at {d}: {e}"))
+}
+
+#[test]
+fn h7_at_25_mm() {
+    assert_eq!(dev(25.0, "H7"), (0.021, 0.0));
+}
+
+#[test]
+fn g6_at_25_mm() {
+    assert_eq!(dev(25.0, "g6"), (-0.007, -0.020));
+}
+
+#[test]
+fn h6_at_25_mm() {
+    assert_eq!(dev(25.0, "h6"), (0.0, -0.013));
+}
+
+#[test]
+fn h7_at_50_mm() {
+    assert_eq!(dev(50.0, "H7"), (0.025, 0.0));
+}
+
+#[test]
+fn f7_at_10_mm() {
+    assert_eq!(dev(10.0, "f7"), (-0.013, -0.028));
+}
+
+#[test]
+fn more_well_known_values() {
+    // Values every fits chart quotes, checked against the computation.
+    assert_eq!(dev(10.0, "H7"), (0.015, 0.0));
+    assert_eq!(dev(20.0, "k6"), (0.015, 0.002));
+    assert_eq!(dev(40.0, "n6"), (0.033, 0.017));
+    assert_eq!(dev(60.0, "h9"), (0.0, -0.074));
+    assert_eq!(dev(25.0, "js6"), (0.006, -0.006));
+}
+
+#[test]
+fn band_edges_belong_to_the_lower_band() {
+    assert_eq!(dev(30.0, "H7"), (0.021, 0.0), "30 mm is in 18-30");
+    assert_eq!(dev(30.001, "H7"), (0.025, 0.0), "30.001 mm is in 30-50");
+}
+
+/// The parts as one line: words joined, the plus-minus glyph written as text.
+fn flat(parts: &[viaform_drawing::dims::Part]) -> String {
+    use viaform_drawing::dims::Part;
+    use viaform_drawing::symbols::Symbol;
+    parts.iter().map(|p| match p {
+        Part::Text(t) => t.clone(),
+        Part::Sym(Symbol::PlusMinus) => "±".into(),
+        Part::Sym(s) => format!("{s:?}"),
+    }).collect()
+}
+
+#[test]
+fn fit_text_shows_class_and_deviations() {
+    use viaform_drawing::dims::Part;
+    use viaform_drawing::model::{FitShow, Tol};
+    let (inline, stack) = tol_parts(&Tol::Fit { class: "H7".into(), show: FitShow::Both }, 25.0);
+    let mut first = vec![Part::Text("25".into())];
+    first.extend(inline);
+    assert_eq!(flat(&first), "25 H7");
+    assert_eq!(stack.iter().map(|p| flat(std::slice::from_ref(p))).collect::<Vec<_>>(), vec!["+0.021", "0"]);
+    let (inline, stack) = tol_parts(&Tol::Fit { class: "H7".into(), show: FitShow::Class }, 25.0);
+    assert!(stack.is_empty());
+    assert_eq!(flat(&inline), " H7");
+    let (inline, stack) = tol_parts(&Tol::Symmetric { value: 0.1 }, 25.0);
+    assert!(stack.is_empty());
+    assert_eq!(flat(&inline), "±0.1");
+}
+
+#[test]
+fn fit_dimension_draws_stacked_deviations() {
+    let mut cad = fixtures::box_part();
+    let (mut d, sheet, v) = box_front(&mut cad);
+    let a = pick_ref(&mut d, &mut cad, &sheet, [185.0, 150.0]);
+    let b = pick_ref(&mut d, &mut cad, &sheet, [215.0, 150.0]);
+    let (id, _) = add_dim(&mut d, &mut cad, json!({"kind": "linear", "view": v, "refs": [a, b], "at": [200, 170], "orient": "horizontal", "tol": {"kind": "fit", "class": "h7", "show": "both"}}));
+    let sc = d.scene(&sheet).unwrap();
+    let t = texts(&sc, &id);
+    assert!(t.contains(&"30 h7".to_string()), "{t:?}");
+    assert!(t.contains(&"0".to_string()) && t.contains(&"-0.021".to_string()), "{t:?}");
+}
+
+#[test]
+fn unknown_class_is_named() {
+    let e = deviations(25.0, "Z9").unwrap_err();
+    assert!(e.message.contains("Z9"), "{}", e.message);
+    let e = deviations(600.0, "H7").unwrap_err();
+    assert!(e.message.contains("600"), "{}", e.message);
+    let e = deviations(25.0, "H14").unwrap_err();
+    assert!(e.message.contains("H14"), "{}", e.message);
+}
+
+/// Writes `data/iso286.json` from the computation. Run once with `--ignored` after a change to
+/// the formulas; `iso286_table_matches_formulas` then checks the file in the tree.
+#[test]
+#[ignore]
+fn write_iso286_table() {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("data/iso286.json");
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(&path, serde_json::to_string_pretty(&table()).unwrap() + "\n").unwrap();
+}
+
+#[test]
+fn iso286_table_matches_formulas() {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("data/iso286.json");
+    let file: Value = serde_json::from_str(&std::fs::read_to_string(&path).expect("data/iso286.json is checked in")).unwrap();
+    assert_eq!(file, table(), "data/iso286.json is out of date: run write_iso286_table");
+}
