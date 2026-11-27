@@ -1,0 +1,28 @@
+[package]
+name = "viaform-scancad"
+description = "ViaForm scan to CAD core: .vfscan packages, scale, alignment, sections, RANSAC primitives, deviation and prismatic solid descriptions (scan.* commands)"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+# Standalone until the workspace wiring step (roadmap section 2): an empty table keeps this
+# crate out of the root workspace, whose Cargo.toml other sessions are editing.
+[workspace]
+
+[dependencies]
+viaform-measure = { path = "../measure" }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+sha2 = "0.10"
+
+[[bin]]
+name = "viaform-scancad"
+path = "src/bin/viaform-scancad.rs"
+
+# RANSAC and sections run on tens of thousands of points: keep tests fast.
+[profile.test]
+opt-level = 3
+
+[profile.dev]
+opt-level = 1

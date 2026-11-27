@@ -1,0 +1,18 @@
+viaform-scancad
+Copyright 2026 Soma Labs
+Licensed under the MIT License or the Apache License, Version 2.0, at your option.
+
+This crate contains a Rust port of the efficient RANSAC primitive fitter of SomaScan
+(Soma Labs), files:
+
+  Packages/ScanKit/Sources/ScanCore/Parametric/PrimitiveFitter.swift
+  Packages/ScanKit/Sources/ScanCore/Parametric/ParametricModel.swift
+  Packages/ScanKit/Tests/ScanCoreTests/ParametricTests.swift
+
+taken from SomaScan commit 82ea53ec342a3d5a820a0908bd54c46f9c67278b. The port lives in
+src/ransac.rs (algorithm), src/geom.rs (eigen decomposition, sphere, circle and hull helpers)
+and tests/ransac.rs (synthetic test). SomaScan is a Soma Labs project; the port is
+distributed here under MIT OR Apache-2.0 with the rest of this crate.
+
+The algorithm follows R. Schnabel, R. Wahl and R. Klein, "Efficient RANSAC for Point-Cloud
+Shape Detection", Computer Graphics Forum 26(2), 2007.
