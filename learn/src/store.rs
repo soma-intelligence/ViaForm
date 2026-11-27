@@ -160,7 +160,7 @@ mod tests {
         let dir = temp_dir("roundtrip");
         let s = Store::open(&dir).unwrap();
         let a = sample(Brief::default(), Settings::default(), result(50.0), 1_709_164_800_000, Consent::LocalOnly);
-        let b = sample(Brief::default(), Settings { penal: 4.0, ..Settings::default() }, result(60.0), 1_795_780_800_000, Consent::pooled("v1"));
+        let b = sample(Brief::default(), Settings { penal: 4.0, ..Settings::default() }, result(60.0), 1_795_780_800_000, Consent::current());
         s.append(&a).unwrap();
         s.append(&b).unwrap();
         let got = s.load().unwrap();

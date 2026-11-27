@@ -52,26 +52,45 @@ impl MeasureLink {
 }
 
 /// Whether a record joins the shared model (P-D9). Everything pools by default once the user has
-/// read the collection notice; `notice` names the notice version they were shown, so what was
-/// said at collection time can be traced. `LocalOnly` keeps a record out of every export.
+/// read the collection notice; `notice_id` names the notice they were shown ([`crate::notice`])
+/// and `notice_sha256` hashes its text, so what was said at collection time can be traced without
+/// the text leaving the device. `LocalOnly` keeps a record out of every export.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", tag = "sharing")]
 pub enum Consent {
-    /// Shared with the common model; the user was shown notice `notice`.
-    Pooled { notice: String },
+    /// Shared with the common model; the user was shown notice `notice_id`. Records written
+    /// before notice ids carried the notice as `notice` and no hash: they read back unshareable
+    /// and stay local.
+    Pooled {
+        #[serde(alias = "notice")]
+        notice_id: String,
+        #[serde(default)]
+        notice_sha256: String,
+    },
     LocalOnly,
 }
 
 impl Consent {
-    /// Pooled under a notice version. An empty notice counts as not shown: the record stays local.
-    pub fn pooled(notice: &str) -> Self {
-        Self::Pooled { notice: notice.into() }
+    /// Pooled under the registered notice `notice_id`. An unknown id gets no hash: the record
+    /// stays local, since the cloud would refuse it.
+    pub fn pooled(notice_id: &str) -> Self {
+        Self::Pooled { notice_id: notice_id.into(), notice_sha256: crate::notice::find(notice_id).map(|n| n.sha256()).unwrap_or_default() }
     }
 
-    /// Pooled under a notice the cloud can record: not blank, at most
-    /// [`crate::export::MAX_NOTICE_LEN`] bytes (it travels as `consent.version`).
+    /// Pooled under the notice the app shows today ([`crate::notice::CURRENT`]).
+    pub fn current() -> Self {
+        Self::pooled(crate::notice::CURRENT.id)
+    }
+
+    /// Pooled under a notice the cloud knows: a registered id whose hash matches the text the
+    /// client holds for it.
     pub fn shareable(&self) -> bool {
-        matches!(self, Consent::Pooled { notice } if !notice.trim().is_empty() && notice.len() <= crate::export::MAX_NOTICE_LEN)
+        match self {
+            Consent::Pooled { notice_id, notice_sha256 } => {
+                crate::notice::valid_notice_id(notice_id) && crate::notice::find(notice_id).is_some_and(|n| n.sha256() == *notice_sha256)
+            }
+            Consent::LocalOnly => false,
+        }
     }
 }
 
@@ -221,7 +240,7 @@ pub(crate) mod tests {
 
     #[test]
     fn record_round_trips_with_schema() {
-        let r = sample(Brief::default(), Settings::default(), ResultSummary { max_stress_mpa: 50.0, ..Default::default() }, 1_700_000_000_000, Consent::pooled("2026-11"));
+        let r = sample(Brief::default(), Settings::default(), ResultSummary { max_stress_mpa: 50.0, ..Default::default() }, 1_700_000_000_000, Consent::current());
         let json = serde_json::to_string(&r).unwrap();
         assert!(json.contains("\"schema\":\"viaform.learn/1\""));
         assert!(json.contains("\"viaform.measure/1\""));
@@ -249,10 +268,24 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn consent_needs_a_notice() {
-        assert!(Consent::pooled("v1").shareable());
+    fn consent_needs_a_known_notice() {
+        use crate::notice::CURRENT;
+        assert!(Consent::current().shareable());
+        assert_eq!(Consent::current(), Consent::Pooled { notice_id: CURRENT.id.into(), notice_sha256: CURRENT.sha256() });
         assert!(!Consent::pooled("  ").shareable());
-        assert!(!Consent::pooled(&"v".repeat(65)).shareable(), "the cloud caps the notice version at 64 bytes");
+        assert!(!Consent::pooled("learn-notice-1999-01-01").shareable(), "an unknown notice stays local");
+        assert!(!Consent::pooled(CURRENT.text).shareable(), "the text is not an id");
+        assert!(!Consent::Pooled { notice_id: CURRENT.id.into(), notice_sha256: "0".repeat(64) }.shareable(), "a hash of another text");
         assert!(!Consent::LocalOnly.shareable());
+    }
+
+    #[test]
+    fn consent_reads_old_records_as_local() {
+        let old: Consent = serde_json::from_str(r#"{"sharing":"pooled","notice":"2026-11"}"#).unwrap();
+        assert_eq!(old, Consent::Pooled { notice_id: "2026-11".into(), notice_sha256: String::new() });
+        assert!(!old.shareable());
+        let json = serde_json::to_string(&Consent::current()).unwrap();
+        assert!(json.contains("\"notice_id\":\"learn-notice-2026-11-27\"") && json.contains("\"notice_sha256\""), "{json}");
+        assert!(!json.contains("ViaForm learns"), "the notice text stays out of the record: {json}");
     }
 }

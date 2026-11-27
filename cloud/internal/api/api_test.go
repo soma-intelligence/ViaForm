@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -21,6 +22,11 @@ import (
 
 func newServer(t *testing.T) *httptest.Server {
 	t.Helper()
+	return newServerLogging(t, zerolog.Nop())
+}
+
+func newServerLogging(t *testing.T, logger zerolog.Logger) *httptest.Server {
+	t.Helper()
 	st := memstore.New()
 	fs, err := blob.NewFS(t.TempDir())
 	if err != nil {
@@ -33,7 +39,7 @@ func newServer(t *testing.T) *httptest.Server {
 		t.Fatal(err)
 	}
 	s := &Server{Auth: a, App: app.New(st, fs, app.Config{MaxObjectBytes: 1 << 20}), DB: st,
-		Logger: zerolog.Nop(), MaxPackBytes: 4 << 20, MaxLearnBytes: 1 << 20}
+		Logger: logger, MaxPackBytes: 4 << 20, MaxLearnBytes: 1 << 20}
 	srv := httptest.NewServer(s.Handler())
 	t.Cleanup(srv.Close)
 	return srv
@@ -162,7 +168,7 @@ func TestEndToEnd(t *testing.T) {
 	}
 	bob.do("GET", "/v1/projects/"+pid+"/objects/"+sha([]byte("other")), nil, 404)
 
-	learn := `{"schema":"viaform.learn/1","records":[{"schema":"viaform.learn/1","id":"gen-1","consent":{"granted":true,"version":"2026-11"},"judge":{"score":0.8}}]}`
+	learn := `{"schema":"viaform.learn/1","records":[{"schema":"viaform.learn/1","id":"gen-1","consent":{"granted":true,"notice_id":"learn-notice-2026-11-27","notice_sha256":"c0a9f038c9eca66a415ac0bb164959f527786d26633cac4ef3c09c8fc81eafed"},"judge":{"score":0.8}}]}`
 	res := bob.do("POST", "/v1/learn/records", json.RawMessage(learn), 200)
 	if res["stored"].(float64) != 1 {
 		t.Fatalf("learn: %v", res)
@@ -217,4 +223,65 @@ func TestPackTooLarge(t *testing.T) {
 
 	big := bytes.Repeat([]byte{9}, 2<<20)
 	c.do("POST", "/v1/projects/"+proj["id"].(string)+"/objects", mkPack(big), 400)
+}
+
+// syncBuffer collects log lines written from the server goroutines.
+type syncBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *syncBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Write(p)
+}
+
+func (b *syncBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
+}
+
+// TestLearnRefusesBadConsent: a record whose consent notice is too long or
+// unknown gets a 400 naming the problem, one log line, and nothing stored.
+func TestLearnRefusesBadConsent(t *testing.T) {
+	var logs syncBuffer
+	srv := newServerLogging(t, zerolog.New(&logs))
+	anon := &client{t: t, base: srv.URL}
+	reg := anon.do("POST", "/v1/auth/register", map[string]string{"email": "eve@example.com", "password": "long enough pass"}, 201)
+	eve := &client{t: t, base: srv.URL, token: reg["access_token"].(string)}
+
+	batch := func(id, noticeID string) json.RawMessage {
+		return json.RawMessage(`{"schema":"viaform.learn/1","records":[{"schema":"viaform.learn/1","id":"` + id + `",` +
+			`"consent":{"granted":true,"notice_id":"` + noticeID + `","notice_sha256":"c0a9f038c9eca66a415ac0bb164959f527786d26633cac4ef3c09c8fc81eafed"}}]}`)
+	}
+	long := strings.Repeat("viaform-learns-from-the-parts-it-generates-", 3)
+	cases := []struct{ noticeID, reason, says string }{
+		{long, "notice_id_too_long", "longer than 64 bytes"},
+		{"learn-notice-1999-01-01", "notice_id_unknown", "not a known notice"},
+		{"", "notice_id_missing", "notice_id is missing"},
+	}
+	for i, c := range cases {
+		before := strings.Count(logs.String(), "learn_consent_rejected")
+		bad := eve.do("POST", "/v1/learn/records", batch("gen-bad", c.noticeID), 400)
+		if bad["error"] != "invalid" || !strings.Contains(bad["message"].(string), "record 0: consent.notice_") || !strings.Contains(bad["message"].(string), c.says) {
+			t.Fatalf("case %d: error body %v", i, bad)
+		}
+		out := logs.String()
+		if n := strings.Count(out, "learn_consent_rejected") - before; n != 1 {
+			t.Fatalf("case %d: want one learn_consent_rejected line, got %d in %s", i, n, out)
+		}
+		if !strings.Contains(out, `"reason":"`+c.reason+`"`) {
+			t.Fatalf("case %d: log misses reason %s: %s", i, c.reason, out)
+		}
+	}
+	if strings.Contains(logs.String(), long) {
+		t.Fatal("the log carries the rejected notice")
+	}
+	// Nothing was stored: the same id under a good notice is new.
+	res := eve.do("POST", "/v1/learn/records", batch("gen-bad", "learn-notice-2026-11-27"), 200)
+	if res["stored"].(float64) != 1 {
+		t.Fatalf("a refused record was stored: %v", res)
+	}
 }

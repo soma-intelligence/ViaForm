@@ -15,6 +15,7 @@ import (
 	"github.com/soma-intelligence/viaform/cloud/internal/app"
 	"github.com/soma-intelligence/viaform/cloud/internal/auth"
 	"github.com/soma-intelligence/viaform/cloud/internal/domain"
+	"github.com/soma-intelligence/viaform/cloud/internal/learn"
 	"github.com/soma-intelligence/viaform/cloud/internal/logging"
 	"github.com/soma-intelligence/viaform/cloud/internal/logging/httplog"
 )
@@ -649,6 +650,12 @@ func (s *Server) submitLearn(w http.ResponseWriter, r *http.Request, uid string)
 	}
 	res, err := s.App.SubmitLearn(r.Context(), uid, body)
 	if err != nil {
+		// A consent refusal is a 4xx that fail does not log; it is logged here,
+		// once, so a client sending bad notices shows up in the service logs.
+		if ce, ok := learn.ConsentError(err); ok {
+			logging.Ctx(r.Context()).Info().Int("record_index", ce.Index).Str("reason", ce.Code).
+				Msg("learn_consent_rejected")
+		}
 		s.fail(w, r, err)
 		return
 	}

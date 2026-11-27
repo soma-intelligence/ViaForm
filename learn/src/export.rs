@@ -14,7 +14,8 @@
 //!     {
 //!       "schema": "viaform.learn/1",
 //!       "id": "…32 hex…",
-//!       "consent": { "granted": true, "version": "2026-11" },
+//!       "consent": { "granted": true, "notice_id": "learn-notice-2026-11-27",
+//!                    "notice_sha256": "…64 hex…" },
 //!       "created_at_ms": 0, "engine_version": "0.2.0",
 //!       "brief": { … }, "settings": { … }, "smoothing": { "kind": "taubin", … },
 //!       "result": { … },
@@ -30,19 +31,22 @@
 //!
 //! The cloud checks only the envelope (`schema`, `id`, `consent`) and keeps the rest as sent:
 //! batch and record `schema` are [`SCHEMA`], `id` matches `[A-Za-z0-9._:-]{1,128}` and is unique
-//! in the batch, `consent.granted` is true and `consent.version` is the notice the user was shown,
-//! copied word for word from [`Consent::Pooled`] (1 to [`MAX_NOTICE_LEN`] bytes). A batch holds 1
-//! to [`MAX_BATCH_RECORDS`] records: [`batches`] splits a store into batches the cloud accepts.
+//! in the batch, `consent.granted` is true, `consent.notice_id` names a notice the cloud knows
+//! ([`crate::notice`], `[a-z0-9._-]{1,64}`) and `consent.notice_sha256` is the SHA-256 of that
+//! notice's text. The text itself never leaves the device. The cloud refuses the whole batch
+//! (HTTP 400) on a missing, unknown or too long notice id, so only records whose consent is
+//! [`Consent::shareable`] are exported. A batch holds 1 to [`MAX_BATCH_RECORDS`] records:
+//! [`batches`] splits a store into batches the cloud accepts.
 //!
 //! The local store keeps its own consent form ([`Consent::Pooled`] / [`Consent::LocalOnly`]);
-//! only pooled records with a notice reach the wire, so `granted` is always true there.
+//! only pooled records under a known notice reach the wire, so `granted` is always true there.
 //!
 //! Kept: the brief, settings, smoothing, result figures, geometry fingerprint and counts,
-//! judge notes without their wording, the verdict, the measurement identifier and the notice
-//! version the user was shown. Left out: the record's label, the mesh path (local paths name
+//! judge notes without their wording, the verdict, the measurement identifier and the notice id
+//! and hash the user was shown. Left out: the record's label, the mesh path (local paths name
 //! people and folders), the judges' explanations (free text, an outside model may write anything
-//! there), and every record whose consent is `LocalOnly`, whose notice is empty or too long, or
-//! whose id the cloud would refuse.
+//! there), the notice text, and every record whose consent is `LocalOnly`, whose notice is not
+//! a registered one with a matching hash, or whose id the cloud would refuse.
 
 use std::collections::BTreeSet;
 
@@ -55,20 +59,18 @@ use crate::record::{Consent, GenerationRecord, SCHEMA, Smoothing};
 /// Most records the cloud takes in one batch.
 pub const MAX_BATCH_RECORDS: usize = 1000;
 
-/// Longest notice version the cloud takes, in bytes.
-pub const MAX_NOTICE_LEN: usize = 64;
-
 /// Whether the cloud accepts `id` as a record id: `[A-Za-z0-9._:-]{1,128}`.
 pub fn valid_record_id(id: &str) -> bool {
     (1..=128).contains(&id.len()) && id.bytes().all(|c| c.is_ascii_alphanumeric() || matches!(c, b'.' | b'_' | b':' | b'-'))
 }
 
-/// The consent the cloud reads: always granted on the wire, `version` is the notice shown.
+/// The consent the cloud reads: always granted on the wire, with the id and text hash of the
+/// notice shown, as stored in [`Consent::Pooled`].
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct SharedConsent {
     pub granted: bool,
-    /// Collection notice the user was shown, as stored in [`Consent::Pooled`].
-    pub version: String,
+    pub notice_id: String,
+    pub notice_sha256: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -120,17 +122,17 @@ impl ExportBatch {
     }
 }
 
-/// The shareable view of a record, or none when its consent keeps it local, its notice is
-/// empty or longer than [`MAX_NOTICE_LEN`], or its id is one the cloud refuses.
+/// The shareable view of a record, or none when its consent keeps it local, its notice is not
+/// a registered one with a matching hash, or its id is one the cloud refuses.
 pub fn share(r: &GenerationRecord) -> Option<SharedRecord> {
     if !r.consent.shareable() || !valid_record_id(&r.id) {
         return None;
     }
-    let Consent::Pooled { notice } = &r.consent else { return None };
+    let Consent::Pooled { notice_id, notice_sha256 } = &r.consent else { return None };
     Some(SharedRecord {
         schema: SCHEMA.into(),
         id: r.id.clone(),
-        consent: SharedConsent { granted: true, version: notice.clone() },
+        consent: SharedConsent { granted: true, notice_id: notice_id.clone(), notice_sha256: notice_sha256.clone() },
         created_at_ms: r.created_at_ms,
         engine_version: r.engine_version.clone(),
         brief: r.brief.clone(),
@@ -171,12 +173,13 @@ mod tests {
     use super::*;
     use crate::judge::{Aesthetic, Panel};
     use crate::mirror::ResultSummary;
+    use crate::notice::CURRENT;
     use crate::record::tests::sample;
 
     #[test]
     fn only_pooled_records_and_only_shareable_fields() {
         let result = ResultSummary { max_stress_mpa: 50.0, ..Default::default() };
-        let mut pooled = sample(Brief::default(), Settings::default(), result.clone(), 10, Consent::pooled("2026-11"));
+        let mut pooled = sample(Brief::default(), Settings::default(), result.clone(), 10, Consent::current());
         let (notes, verdict) = Panel::with_aesthetic(Aesthetic::scored(0.8, "model:x", vec!["see /Users/someone/secret".into()])).judge(&pooled.brief, &pooled.result);
         pooled.notes = notes;
         pooled.verdict = verdict;
@@ -189,16 +192,26 @@ mod tests {
         let r = &b.records[0];
         assert_eq!(r.id, pooled.id);
         assert_eq!(r.schema, SCHEMA);
-        assert_eq!(r.consent, SharedConsent { granted: true, version: "2026-11".into() });
+        assert_eq!(r.consent, SharedConsent { granted: true, notice_id: CURRENT.id.into(), notice_sha256: CURRENT.sha256() });
         assert_eq!(r.measure_id.as_deref(), Some("m-0001"));
         assert_eq!(r.notes.len(), pooled.notes.len());
 
         let json = b.to_json();
-        for leak in ["/Users/", "Quentin", "mesh_path", "label", "explanations", "secret"] {
+        for leak in ["/Users/", "Quentin", "mesh_path", "label", "explanations", "secret", CURRENT.text, "ViaForm learns"] {
             assert!(!json.contains(leak), "export must not carry {leak:?}: {json}");
         }
         let back: ExportBatch = serde_json::from_str(&json).unwrap();
         assert_eq!(back, b);
+    }
+
+    #[test]
+    fn records_under_an_unknown_or_old_notice_stay_local() {
+        let ok = sample(Brief::default(), Settings::default(), ResultSummary::default(), 1, Consent::current());
+        let unknown = sample(Brief::default(), Settings { penal: 4.0, ..Settings::default() }, ResultSummary::default(), 2, Consent::pooled("learn-notice-1999-01-01"));
+        let mut long = sample(Brief::default(), Settings { penal: 3.5, ..Settings::default() }, ResultSummary::default(), 3, Consent::LocalOnly);
+        long.consent = Consent::Pooled { notice_id: CURRENT.text.into(), notice_sha256: CURRENT.sha256() };
+        let b = batch(&[ok.clone(), unknown, long], 4);
+        assert_eq!(b.records.iter().map(|r| r.id.as_str()).collect::<Vec<_>>(), vec![ok.id.as_str()]);
     }
 
     #[test]
@@ -211,8 +224,8 @@ mod tests {
 
     #[test]
     fn duplicates_and_ids_the_cloud_refuses_are_left_out() {
-        let a = sample(Brief::default(), Settings::default(), ResultSummary::default(), 1, Consent::pooled("v1"));
-        let mut bad = sample(Brief::default(), Settings { penal: 4.0, ..Settings::default() }, ResultSummary::default(), 2, Consent::pooled("v1"));
+        let a = sample(Brief::default(), Settings::default(), ResultSummary::default(), 1, Consent::current());
+        let mut bad = sample(Brief::default(), Settings { penal: 4.0, ..Settings::default() }, ResultSummary::default(), 2, Consent::current());
         bad.id = "has space".into();
         let b = batch(&[a.clone(), a.clone(), bad], 3);
         assert_eq!(b.records.len(), 1);
@@ -223,7 +236,7 @@ mod tests {
     #[test]
     fn batches_respect_the_cloud_limit() {
         let records: Vec<_> = (0..MAX_BATCH_RECORDS as u64 + 5)
-            .map(|i| sample(Brief::default(), Settings::default(), ResultSummary::default(), i, Consent::pooled("v1")))
+            .map(|i| sample(Brief::default(), Settings::default(), ResultSummary::default(), i, Consent::current()))
             .collect();
         let all = batches(&records, 7);
         assert_eq!(all.iter().map(|b| b.records.len()).collect::<Vec<_>>(), vec![MAX_BATCH_RECORDS, 5]);
@@ -236,11 +249,11 @@ mod tests {
     #[test]
     fn cloud_testdata_matches_the_export() {
         let result = ResultSummary { max_stress_mpa: 50.0, ..Default::default() };
-        let mut pooled = sample(Brief::default(), Settings::default(), result.clone(), 1_795_780_800_000, Consent::pooled("2026-11"));
+        let mut pooled = sample(Brief::default(), Settings::default(), result.clone(), 1_795_780_800_000, Consent::current());
         let (notes, verdict) = Panel::with_aesthetic(Aesthetic::scored(0.8, "model:x", vec!["free text".into()])).judge(&pooled.brief, &pooled.result);
         pooled.notes = notes;
         pooled.verdict = verdict;
-        let second = sample(Brief::default(), Settings { volume_fraction: 0.35, ..Settings::default() }, result.clone(), 1_795_780_800_001, Consent::pooled("2026-11"));
+        let second = sample(Brief::default(), Settings { volume_fraction: 0.35, ..Settings::default() }, result.clone(), 1_795_780_800_001, Consent::current());
         let local = sample(Brief::default(), Settings { penal: 4.0, ..Settings::default() }, result, 1_795_780_800_002, Consent::LocalOnly);
         let b = batch(&[pooled, second, local], 1_795_780_900_000);
         assert_eq!(b.records.len(), 2);

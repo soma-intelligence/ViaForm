@@ -36,23 +36,30 @@ l'esthétique ne repêche jamais une pièce, et ne fait jamais échouer une piè
 
 ## Données partagées (P-D9)
 
-Chaque enregistrement local porte un `Consent` : `Pooled { notice }` (version de la notice de
-collecte montrée à l'utilisateur) ou `LocalOnly`. C'est la forme du magasin local.
+Chaque enregistrement local porte un `Consent` : `Pooled { notice_id, notice_sha256 }`
+(identifiant de la notice de collecte montrée à l'utilisateur et SHA-256 de son texte) ou
+`LocalOnly`. C'est la forme du magasin local. Le texte des notices reste côté client, dans
+`notice` (`notice::CURRENT`, `notice::NOTICES`) ; le cloud ne connaît que l'identifiant et
+l'empreinte (`KnownNotices` dans `cloud/internal/learn`). Une nouvelle notice prend un nouvel
+identifiant des deux côtés ; on ne modifie jamais le texte d'une notice publiée.
 
 La forme canonique sur le réseau est l'enveloppe du cloud, une seule pour les deux côtés :
 
 ```json
 {"schema": "viaform.learn/1", "learn_version": "0.1.0", "created_at_ms": 0,
  "records": [{"schema": "viaform.learn/1", "id": "<32 hex>",
-              "consent": {"granted": true, "version": "<notice, mot pour mot>"}, "...": "..."}]}
+              "consent": {"granted": true, "notice_id": "learn-notice-2026-11-27",
+                          "notice_sha256": "<64 hex>"}, "...": "..."}]}
 ```
 
-`consent.version` reprend le texte de `notice` tel quel. L'export ne prend que les
-enregistrements mis en commun avec une notice non vide d'au plus 64 octets et un identifiant
+L'export ne prend que les enregistrements mis en commun sous une notice enregistrée dont
+l'empreinte correspond (le cloud refuserait tout le lot sinon, en 400) et un identifiant
 accepté par le cloud (`[A-Za-z0-9._:-]{1,128}`), chacun une seule fois, et n'en garde que :
 cahier des charges, réglages, lissage, résumé de résultat, empreinte et taille de la géométrie,
-notes des juges sans leurs explications, verdict, identifiant de mesure, version de la notice.
-Jamais le libellé, le chemin du maillage ni les textes libres.
+notes des juges sans leurs explications, verdict, identifiant de mesure, identifiant et
+empreinte de la notice. Jamais le libellé, le chemin du maillage, le texte de la notice ni les
+textes libres. Les enregistrements écrits avant les identifiants de notice (`notice` sans
+empreinte) se relisent mais restent locaux.
 
 Un test écrit l'export de référence dans `cloud/testdata/learn-export.json`, que le validateur
 Go du cloud doit accepter (`cloud/internal/learn`). Après un changement de format :

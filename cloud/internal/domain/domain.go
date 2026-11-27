@@ -163,7 +163,7 @@ type LearnRecord struct {
 	UserID         string
 	RecordID       string
 	Schema         string
-	ConsentVersion string
+	ConsentVersion string // consent.notice_id, a known notice (learn.KnownNotices)
 	Payload        []byte
 	ReceivedAt     time.Time
 }

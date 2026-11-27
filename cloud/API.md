@@ -264,7 +264,8 @@ sent.
     {
       "schema": "viaform.learn/1",
       "id": "afa8222c4108975076b02bbec97af072",
-      "consent": {"granted": true, "version": "2026-11"},
+      "consent": {"granted": true, "notice_id": "learn-notice-2026-11-27",
+                  "notice_sha256": "c0a9f038c9eca66a415ac0bb164959f527786d26633cac4ef3c09c8fc81eafed"},
       "created_at_ms": 1795780800000,
       "engine_version": "0.2.0",
       "brief": {}, "settings": {}, "smoothing": {}, "result": {},
@@ -275,8 +276,11 @@ sent.
 }
 ```
 
-`consent.version` is the collection notice the user was shown, copied word for word from the
-crate's local consent (`Consent::Pooled { notice }`); local-only records never leave the device.
+`consent.notice_id` names the collection notice the user was shown and `consent.notice_sha256` is
+the SHA-256 of its text, both copied from the crate's local consent
+(`Consent::Pooled { notice_id, notice_sha256 }`). The notice text stays on the device
+(`learn/src/notice.rs`); the cloud knows each notice by id and hash (`KnownNotices` in
+`cloud/internal/learn`). Local-only records never leave the device.
 `learn_version` and `created_at_ms` of the batch are ignored.
 
 Envelope rules, each checked per record (the whole batch is refused at the first bad one, and
@@ -284,7 +288,15 @@ Envelope rules, each checked per record (the whole batch is refused at the first
 
 - batch and record `schema` are exactly `viaform.learn/1`;
 - `id` matches `[A-Za-z0-9._:-]{1,128}`, unique within the batch;
-- `consent` is an object with `granted: true` and a non-empty `version` (at most 64 characters).
+- `consent` is an object with `granted: true`, a `notice_id` that is present, at most 64 bytes,
+  matches `[a-z0-9._-]+` and is a known notice, and the `notice_sha256` registered for that id.
+
+A consent refusal is never a silent drop: the batch gets `400` with a message such as
+`record 0: consent.notice_id is longer than 64 bytes (send the notice id, not its text)` or
+`record 2: consent.notice_id "learn-notice-1999-01-01" is not a known notice`, and the service
+logs one `learn_consent_rejected` line (info) with `record_index` and a `reason` code
+(`consent_missing`, `consent_not_granted`, `notice_id_missing`, `notice_id_too_long`,
+`notice_id_malformed`, `notice_id_unknown`, `notice_sha256_mismatch`).
 
 1 to 1000 records per batch, body at most 16 MiB (`VIAFORM_CLOUD_MAX_LEARN_BYTES`).
 `cloud/testdata/learn-export.json` is written by the `learn` crate and must pass this validator.

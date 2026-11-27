@@ -321,7 +321,7 @@ func TestSubmitLearn(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
 	u := f.user(t, "l@example.com")
-	body := []byte(`{"schema":"viaform.learn/1","records":[{"schema":"viaform.learn/1","id":"g1","consent":{"granted":true,"version":"1"}}]}`)
+	body := []byte(`{"schema":"viaform.learn/1","records":[{"schema":"viaform.learn/1","id":"g1","consent":{"granted":true,"notice_id":"learn-notice-2026-11-27","notice_sha256":"c0a9f038c9eca66a415ac0bb164959f527786d26633cac4ef3c09c8fc81eafed"}}]}`)
 	res, err := f.app.SubmitLearn(ctx, u, body)
 	if err != nil || res.Stored != 1 {
 		t.Fatalf("submit: %v %+v", err, res)

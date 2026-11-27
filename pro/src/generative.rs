@@ -131,7 +131,7 @@ fn learn(id: &str, p: &Value) -> Res {
             let consent = match p.get("notice").and_then(Value::as_str) {
                 Some(n) => Consent::pooled(n),
                 None if p.get("local_only").and_then(Value::as_bool) == Some(true) => Consent::LocalOnly,
-                None => Consent::pooled("2026-11-27"),
+                None => Consent::current(),
             };
             let (notes, verdict) = panel(p)?.judge(&brief, &result);
             let draft = Draft {
@@ -207,7 +207,7 @@ fn learn_commands() -> Vec<Cmd> {
         ("settings", o("Optimiser settings; default the engine defaults for the brief")),
         ("geometry", o("{fingerprint, triangles, vertices, mesh_path}")),
         ("smoothing", o("{kind: none|taubin|laplacian|surface, ...}")),
-        ("notice", s("Collection notice version the user saw (pooled); default 2026-11-27")),
+        ("notice", s("Id of the collection notice the user saw (pooled), a registered one or the record stays local; default the current notice")),
         ("local_only", b("Keep the record out of every export")),
         ("label", s("Free label, local only")),
         ("measure_id", s("viaform.measure/1 record of a real test")),
