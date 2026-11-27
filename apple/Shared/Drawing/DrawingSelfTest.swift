@@ -5,6 +5,18 @@ import Foundation
 /// model on a real design, the tool grammar and the scene decoding.
 @MainActor
 enum DrawingSelfTest {
+    /// `--drawing-selftest`: runs only these checks once the window is up, prints them and quits
+    /// (0 when all pass). The full `--selftest` runs them too.
+    static func runIfAsked() {
+        guard ProcessInfo.processInfo.arguments.contains("--drawing-selftest") else { return }
+        let results = checks()
+        for (ok, what) in results { print(ok ? "PASS" : "FAIL", what) }
+        let failed = results.filter { !$0.0 }.count
+        print(failed == 0 ? "ALL PASS" : "\(failed) FAILED")
+        fflush(stdout)
+        exit(failed == 0 ? 0 : 1)
+    }
+
     static func checks() -> [(Bool, String)] {
         var out: [(Bool, String)] = []
         let design = DesignModel()
