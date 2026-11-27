@@ -138,11 +138,22 @@ impl Draw {
             "sheet.edit" => self.sheet_edit(p),
             "sheet.delete" => self.sheet_delete(p),
             "sheet.title" => self.sheet_title(p),
+            "sheet.scene" => {
+                let id = str_req(p, "sheet")?;
+                let sc = self.scene(id)?;
+                serde_json::to_value(sc).map_err(|e| DrawError::format(e.to_string()))
+            }
             _ if crate::commands::COMMANDS.iter().any(|(id, _, _)| *id == op) => {
                 Err(DrawError::params(format!("`{op}` is not available yet")))
             }
             _ => Err(DrawError::params(format!("unknown command `{op}`"))),
         }
+    }
+
+    /// The paper scene of sheet `id`.
+    pub fn scene(&self, id: &str) -> Result<crate::scene::Scene> {
+        let sheet = self.doc.sheet(id)?;
+        crate::sheet::sheet_scene(&self.doc, sheet)
     }
 
     fn drawing_new(&mut self, p: &Value) -> Result<Value> {

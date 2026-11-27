@@ -11,7 +11,11 @@
 pub mod commands;
 pub mod engine;
 pub mod error;
+pub mod font;
 pub mod model;
+pub mod scene;
+pub mod sheet;
+pub mod symbols;
 pub mod views;
 
 pub use commands::commands;
