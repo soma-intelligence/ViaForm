@@ -10,6 +10,8 @@
   Reste : 194 fichiers modifiés non commités sur fusion-layout, écarts restants dans docs/research/cad-ui/gaps.md, auto-tests Mac à relancer.
 - VF-3 P2 Module de contraintes mécaniques Stress `since:2026-11-27`
   Reste : core/src/stress.rs, bridge/src/stress.rs et vues Swift non suivis, rien commité ni testé sur appareil.
+- VF-4 P2 Main robotique HandKit, taux d'attrapage `since:2026-11-26`
+  Reste : attrapage à 46 % pour une cible 90/85 (rebond de balle 15 ms contre fermeture 88 ms), écart pouce-index 1,13 mm, 8 points DFM, avant-bras 116x104 mm pour 95x75 visé. Session 2026-11-27 : CAD, simulation, cartes, firmware et actuator.json repris ici ; rendu, rapport et FEA restent à l'autre session. Findings R5 transmis à l'agent mécanique, correction non confirmée : interpénétration 19 mm, 19 articulations sous leur limite, 13 pièces DFM, FEA sous SF 2 à 170 N, pronation absente (spec -80 à +80°), STEP 241 Mo. Attend le fichier FROZEN. Moteurs : 11 moteurs FPV XING2 2207, réducteurs cycloïdaux 6:1, encodeurs 14 bits, drivers 34 A.
 - VF-5 P2 Assemblage des pièces utilisateur, plan A2 `since:2026-11-27`
   Reste : correctifs Swift committés (42f1502, 7a55e4c, f2808bd, 81c46ee, 0f4f28b), Assemble 31/31 sur Mac et iPad, mises en plan 37/37 Mac et 36/36 iPad. Correctifs Rust dans core/src/asm committés (818fcc3, 26949ea, 4edbda5, 792fdfa, ca6e3f7, 0ac26ee, 1c7b1ef, ec0e61a). Correcteur Rust : 7 défauts corrigés, chacun avec un test qui échouait avant (undo d'un mate, assembly.json absent, composants suivant le design, joints renommés, vue orpheline, arrondis ISO 286), hashes à relever dans git log. Câblage app : close ou nouveau projet remet l'assemblage à zéro (1c7b1ef), undo/redo relance le mate (0ac26ee), Delete View supprime la vue (edfe78b). Tolérances : rien à faire côté UI. 55 cases ouvertes dans le plan A2, valider la dérivation de l'arbre sur des projets réels.
 - VF-6 P2 Rendu affiché et exporté, plan A3 `since:2026-11-27`
@@ -30,9 +32,6 @@
   Bloqué : Quentin doit obtenir l'avis du conseil juridique, et valider le retrait de PCBCraft et le remplacement du port top3d.
 - VF-10 P2 Mesure du rendu 4K sur M3 Pro
   Bloqué : Quentin doit lancer le benchmark d'acceptation sur le M3 Pro (docs/render-acceptance.md), et cliquer Allow une fois pour l'accès au Bureau avant les auto-tests.
-- VF-4 P2 Main robotique HandKit, taux d'attrapage `since:2026-11-26`
-  Bloqué : Quentin doit dire si la génération de la main (tous les actionneurs, révision R5) se reprend ici, et quand. La session « YouTube MP4 » travaille encore sur docs/handkit (32 fichiers non commités).
-  Reste : attrapage à 46 % pour une cible 90/85 (rebond de balle 15 ms contre fermeture 88 ms), écart pouce-index 1,13 mm, 8 points DFM, avant-bras 116x104 mm pour 95x75 visé. Session 2026-11-27 : CAD, simulation, cartes, firmware et actuator.json repris ici ; rendu, rapport et FEA restent à l'autre session. Findings R5 transmis à l'agent mécanique, correction non confirmée : interpénétration 19 mm, 19 articulations sous leur limite, 13 pièces DFM, FEA sous SF 2 à 170 N, pronation absente (spec -80 à +80°), STEP 241 Mo. Attend le fichier FROZEN. Moteurs : 11 moteurs FPV XING2 2207, réducteurs cycloïdaux 6:1, encodeurs 14 bits, drivers 34 A.
 
 ## Todo
 - VF-11 P2 Poignées de glisser sur faces et profils d'extrusion
