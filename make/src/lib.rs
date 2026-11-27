@@ -7,6 +7,7 @@
 pub mod check;
 pub mod manifest;
 pub mod names;
+pub mod parts;
 pub mod settings;
 pub mod source;
 pub mod zipout;
@@ -14,6 +15,7 @@ pub mod zipout;
 pub use check::{Area, Check, Severity, Target, sort_checks};
 pub use manifest::{FileEntry, Manifest, SourceRev, hash_tree, read_manifest, sha256_hex, write_manifest};
 pub use names::{Names, safe_name};
+pub use parts::{Orientation, Part, Process};
 pub use settings::{Outputs, PartSettings, Settings};
 pub use source::Source;
 pub use zipout::zip_folder;
