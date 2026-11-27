@@ -86,6 +86,14 @@ enum AssembleSelfTest {
         out.append((!sflow.isProjectFile, "A2 a sample opens untitled: Save asks where"))
         sasm.checkInterference()
         out.append((sasm.interference?.isEmpty == true, "A2 the hand sample has no interference at home (\(sasm.interference?.count ?? -1))"))
+        #if os(iOS)
+        // A2-6: while a joint dialog runs, the rail footer under the tool column is its tile.
+        d2.genericCommand = d2.commands.first { $0.id == "joint.create" }
+        let footer = TouchJointChrome.railFooter(d2, runningTool: true)
+        d2.genericCommand = nil
+        out.append((footer == .joint && TouchJointChrome.railFooter(d2, runningTool: false) == nil,
+                    "A2-6 iPad: the rail footer is the joint panel while a joint dialog runs (\(String(describing: footer)))"))
+        #endif
         return out
     }
 

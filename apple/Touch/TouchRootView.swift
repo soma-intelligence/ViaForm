@@ -443,10 +443,12 @@ struct TouchShell: View {
 
     /// Under the column: Delete in a sketch; Done, the options and Cancel while a tool runs.
     private var railFooter: AnyView? {
-        if runningTool { return AnyView(TouchToolRailFooter(model: model)) }
-        if model.sketchOpen { return AnyView(TouchSketchDeleteTile(model: model)) }
-        return nil
-        if JointSession.handles(model.genericCommand?.id ?? "") { return AnyView(TouchJointChrome(model: model)) }
+        switch TouchJointChrome.railFooter(model, runningTool: runningTool) {
+        case .joint: AnyView(TouchJointChrome(model: model))
+        case .tool: AnyView(TouchToolRailFooter(model: model))
+        case .sketchDelete: AnyView(TouchSketchDeleteTile(model: model))
+        case nil: nil
+        }
     }
 
     @ViewBuilder private var rightCard: some View {

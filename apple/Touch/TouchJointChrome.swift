@@ -9,6 +9,18 @@ struct TouchJointChrome: View {
     @Environment(\.viaFormTheme) private var theme
     @Bindable var model: DesignModel
 
+    /// What sits under the tool column (the rail footer): the joint tile while a joint dialog
+    /// runs (before any other tool's footer), Done and Cancel while a tool runs, Delete in a
+    /// sketch, else nothing.
+    enum RailFooter: Equatable { case joint, tool, sketchDelete }
+
+    static func railFooter(_ model: DesignModel, runningTool: Bool) -> RailFooter? {
+        if JointSession.handles(model.genericCommand?.id ?? "") { return .joint }
+        if runningTool { return .tool }
+        if model.sketchOpen { return .sketchDelete }
+        return nil
+    }
+
     /// The option rows of the running joint dialog, in column order. Numeric rows (offset,
     /// angle, minimum, maximum, value, ratio) carry no choices: the view draws a number field.
     static func rows(_ model: DesignModel) -> [ToolOptionRow] {
