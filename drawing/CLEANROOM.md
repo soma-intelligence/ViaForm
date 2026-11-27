@@ -17,41 +17,59 @@ read or driven. The implementation is new and written from the sources below onl
 
 ## ISO 286
 
-ISO 286 is a paid standard. `tolerance.rs` computes the standard tolerance grades and the
-fundamental deviations from the published formulas only; no table was copied from the standard.
-`data/iso286.json` is that computation written out by the ignored test `write_iso286_table` and
-checked by `iso286_table_matches_formulas`, so the file can never drift from the code.
+ISO 286 is a paid standard and no table was copied from it (nor from any copy of it).
+`tolerance.rs` computes the standard tolerance grades and the fundamental deviations from the
+formulas published in engineering references, then checks every computed cell against openly
+published tables in `tests/iso286.rs`. A cell the computation cannot reproduce is refused with
+a message (the drawing then shows the class name without deviations): no value is ever printed
+that the computation does not give. `data/iso286.json` is the computation written out by the
+ignored test `write_iso286_table` (refused cells are `null` or left out) and checked by
+`iso286_table_matches_formulas`, so the file can never drift from the code.
 
 What the computation uses:
 
 - Size bands: the 13 main bands up to 500 mm; a size on a band edge belongs to the lower band.
 - `D`: the geometric mean of the band (1 mm is used as the lower end of the first band).
-- Standard tolerance factor `i = 0.45 * D^(1/3) + 0.001 * D` micrometres.
-- Grade multipliers 7, 10, 16, 25, 40, 64 and 100 for IT5 to IT11.
-- Rounding: to 1 micrometre up to 100, to 10 above; IT6 and IT7 up to 18 mm round up.
-- Shaft fundamental deviations: f `es = -5.5 D^0.41`, g `es = -2.5 D^0.34`, h `es = 0`,
-  js `+/- IT/2`, k `ei = 0.6 D^(1/3)` for grades 4 to 7 (0 otherwise), m `ei = IT7 - IT6`,
+- Standard tolerance factor `i = 0.45 * D^(1/3) + 0.001 * D` micrometres, grade multipliers
+  7, 10, 16, 25, 40 and 64 for IT5 to IT10, and IT11 = 10 x IT6 (from IT6 on, the tolerance is
+  multiplied by 10 every fifth grade, as Wikipedia "IT Grade" states).
+- Rounding of IT values: to 1 micrometre up to 100, to 5 above 100 up to 200, to 10 above 200.
+  Rounding of fundamental deviations: 1 up to 45, 2 above 45 up to 60, 5 above 60. No openly
+  published source was found that states these intervals (the standard holds them); they are
+  the commonly taught ones, and the per-cell check against public tables is what guards every
+  printed value.
+- Shafts: f `es = -5.5 D^0.41`, g `es = -2.5 D^0.34`, h `es = 0`, js `+/- IT/2` exactly,
+  k `ei = 0.6 D^(1/3)` for grades 4 to 7 above 3 mm and `ei = 0` otherwise, m `ei = IT7 - IT6`,
   n `ei = 5 D^0.34`.
-- Holes: H `EI = 0`, JS `+/- IT/2`; K, M and N mirror the shaft letter with the delta rule
-  (`ES = -ei + (IT_n - IT_n-1)`) up to IT8.
-- Shafts p and s and hole P are refused with a message: their deviations are tabulated in the
-  standard with no closed formula to compute them from.
+- Holes: H `EI = 0`, JS `+/- IT/2`. K, M (grades 6 to 8) and N (grades 6 to 8) use the delta
+  rule above 3 mm, `ES = -ei + (IT_n - IT_n-1)`, with k's ei of grades 4 to 7 for K; up to 3 mm
+  delta is 0. N from grade 9: `ES = 0` above 3 mm, `-ei` up to 3 mm. K5, M5, N5 (they need
+  IT4) and K, M above grade 8 are refused (not checked against two public sources).
+- Shafts p and s and hole P are refused: no closed formula.
 
-Pinned by tests (values every public fits chart quotes): H7 at 10, 25, 30, 30.001 and 50 mm,
-g6, h6 and js6 at 25 mm, f7 at 10 mm, k6 at 20 mm, n6 at 40 mm, h9 at 60 mm.
+### Checks against public tables
 
-Known differences from the values engineering references print, kept as computed (a value is
-fixed in the formulas or the rounding rule, never by editing one cell):
+| What | Public sources (at least two per cell) |
+|---|---|
+| IT5 to IT11, all 13 bands | Wikipedia "IT Grade" (https://en.wikipedia.org/wiki/IT_Grade); Engineers Edge "International Tolerance (IT) Grades" (https://www.engineersedge.com/international_tol.htm); mechsheet.com "ISO 286 IT grade table" (https://mechsheet.com/it-grades/). All three agree on every cell. |
+| f7, g6, k5, k6, m6, n6, js6; K6, K7, M6, M7, N6, N7, all bands | Mitsubishi Materials fit tolerance tables (https://www.mitsubishicarbide.net/contents/mhg/enuk/html/product/technical_information/information/pdf/fit_tolerance_table_shaft.pdf and ..._hole.pdf); MISUMI tolerance tables (https://uk.misumi-ec.com/files/images/techblog/1_general-tolerances/tolerance-tables-according-to-ji.pdf); mechsheet.com per class (https://mechsheet.com/tolerance/<class>); RoyMech ISO 286-2 tables, 3 to 500 mm (https://www.roymech.co.uk/Useful_Tables/ISO_Tolerances/ISO_286_2s.html, ISO_286_2H.html, ISO_286_2s_2.html, ISO_286_2H_2.html); Miki Pulley JIS B 0401 extract, 3 to 500 mm (https://www.mikipulley.co.jp/en/resources/standards-fitting-tolerances) |
+| k7, K8, M8, N8 | mechsheet.com (all bands) and RoyMech (3 to 500 mm); up to 3 mm only mechsheet prints the cell, and it is recomputed from RoyMech's fundamental deviation tables (k ei 0, K/M/N ES 0, -2, -4) and IT7 = 10, IT8 = 14 |
+| N9 | mechsheet.com (all bands) and Elesa+Ganter (https://www.elesa-ganter.si/siteassets/technical/DIN_ISO_286_ISO_Fundamental_Tolerances_SL.pdf, up to 250 mm); above 250 mm mechsheet with RoyMech's ES = 0 for N beyond grade 8 |
+| k ei = 0 up to 3 mm | RoyMech shaft fundamental deviations (https://www.roymech.co.uk/Useful_Tables/ISO_Tolerances/ISO_SHAFT_LIM_1.html); engineeringwiki (https://engineeringwiki.org/tables/limits-and-fits) |
+| Delta rule for K, M, N | skill-lync limits and fits notes (https://skill-lync.com/tools/limits-and-fits-calculator); every K, M, N cell above is the check |
 
-- The 0 to 3 mm band: IT7 and coarser come out smaller (IT7 9 against 10, IT9 22 against 25,
-  IT10 35 against 40, IT11 54 against 60), and K at 0 to 3 mm keeps the delta rule where the
-  standard sets ES to 0.
-- Some IT9 to IT11 values above 100 micrometres, where the standard rounds to 5 or 20 rather
-  than 10 (for example IT9 at 180 to 250 mm: 120 against 115; IT11 at 400 to 500 mm: 390
-  against 400), and a few IT10 values 1 micrometre under the printed one in the 3 to 18 mm bands.
+### Refused cells (the computation differs from the public tables)
 
-Use a published table for these cells until the rounding is settled; the drawing shows the
-class name next to the deviations so the class stays the reference.
+- IT6: up to 3, 3 to 6, 315 to 400, 400 to 500 mm. IT7: up to 3, 6 to 10, 10 to 18, 400 to
+  500 mm. IT9: up to 3, 3 to 6 mm. IT10: up to 3, 3 to 6, 6 to 10, 10 to 18 mm. IT11 (ten
+  times IT6): where IT6 is refused. Every class of a refused grade and band is refused with it
+  (H7 at 2 mm, for example, is refused rather than printed +0.009).
+- Fundamental deviations: f up to 3, 315 to 400, 400 to 500 mm; g up to 3 mm; n up to 3 and 80
+  to 120 mm; m wherever IT6 or IT7 is refused.
+- M6 at 250 to 315 mm, where the standard departs from the delta rule.
+
+`tests/iso286.rs` pins the full list, so a change that refuses more or fewer cells, or prints
+a value other than the public one, fails.
 
 ## Third-party crates
 

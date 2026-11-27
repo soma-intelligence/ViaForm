@@ -403,18 +403,20 @@ fn h7_at_50_mm() {
 }
 
 #[test]
-fn f7_at_10_mm() {
-    assert_eq!(dev(10.0, "f7"), (-0.013, -0.028));
+fn f7_at_10_mm_is_refused() {
+    // IT7 over 6 up to 10 mm cannot be derived from the published formula and rounding.
+    assert!(deviations(10.0, "f7").is_err());
+    assert_eq!(dev(25.0, "f7"), (-0.020, -0.041));
 }
 
 #[test]
 fn more_well_known_values() {
     // Values every fits chart quotes, checked against the computation.
-    assert_eq!(dev(10.0, "H7"), (0.015, 0.0));
+    assert!(deviations(10.0, "H7").is_err(), "IT7 over 6 up to 10 mm is refused");
     assert_eq!(dev(20.0, "k6"), (0.015, 0.002));
     assert_eq!(dev(40.0, "n6"), (0.033, 0.017));
     assert_eq!(dev(60.0, "h9"), (0.0, -0.074));
-    assert_eq!(dev(25.0, "js6"), (0.006, -0.006));
+    assert_eq!(dev(25.0, "js6"), (0.0065, -0.0065));
 }
 
 #[test]
@@ -665,10 +667,11 @@ fn diameter_with_fit_draws_its_deviations() {
     let mut cad = fixtures::plate_with_holes();
     let (mut d, sheet, v) = plate_top(&mut cad);
     let hole = pick_ref(&mut d, &mut cad, &sheet, [178.3, 150.0]);
-    let (id, _) = add_dim(&mut d, &mut cad, json!({"kind": "diameter", "view": v, "refs": [hole], "at": [150, 165], "tol": {"kind": "fit", "class": "H7", "show": "both"}}));
+    let (id, _) = add_dim(&mut d, &mut cad, json!({"kind": "diameter", "view": v, "refs": [hole], "at": [150, 165], "tol": {"kind": "fit", "class": "H8", "show": "both"}}));
     let sc = d.scene(&sheet).unwrap();
     let t = texts(&sc, &id);
-    assert!(t.contains(&"6.6 H7".to_string()) && t.contains(&"+0.015".to_string()) && t.contains(&"0".to_string()), "{t:?}");
+    // H8: H7 over 6 up to 10 mm is refused (its IT7 cannot be derived from the formula).
+    assert!(t.contains(&"6.6 H8".to_string()) && t.contains(&"+0.022".to_string()) && t.contains(&"0".to_string()), "{t:?}");
     // On the left of the hole: the whole text ends at the leader's shoulder, left of the click.
     let right = dim_items(&sc, &id).into_iter().filter(|i| matches!(i, Item::Text { .. })).map(|i| i.bbox()[2]).fold(f64::MIN, f64::max);
     assert!(right <= 150.0, "{right}");
