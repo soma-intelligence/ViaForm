@@ -15,6 +15,7 @@ pub mod font;
 pub mod model;
 pub mod scene;
 pub mod sheet;
+pub mod source;
 pub mod symbols;
 pub mod views;
 

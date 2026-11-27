@@ -201,3 +201,61 @@ fn sheet_scene_command_answers_json_and_last_sheet_stays() {
     assert!(r["size_mm"].is_array() && !r["items"].as_array().unwrap().is_empty());
     assert_eq!(d.call(None, "sheet.delete", &json!({"sheet": sheet})).unwrap_err().code, "invalid_params");
 }
+
+// Task 3: reading the design.
+
+mod fixtures;
+use viaform_drawing::source;
+
+#[test]
+fn box_reads_twelve_named_edges() {
+    let s = fixtures::box_part();
+    let b = source::read(&s, &[], 1).unwrap();
+    assert_eq!(b.bodies.len(), 1);
+    assert_eq!(b.bodies[0].record.edges.len(), 12);
+    assert_eq!(b.bodies[0].edge_names.len(), 12);
+    assert!(b.bodies[0].edge_names.iter().all(|n| n.contains('|')), "{:?}", b.bodies[0].edge_names);
+}
+
+#[test]
+fn names_follow_record_order() {
+    for s in [fixtures::box_part(), fixtures::plate_with_holes()] {
+        let b = source::read(&s, &[], 1).unwrap();
+        let body = &b.bodies[0];
+        assert_eq!(body.mesh.edges.len(), body.record.edges.len());
+        for (i, poly) in body.mesh.edges.iter().enumerate() {
+            for p in [poly[0], poly[poly.len() - 1]] {
+                let d = source::distance_to_edge(&body.record, i, [p.x, p.y, p.z]).unwrap();
+                assert!(d < 1e-6, "edge {i}: mesh end {p:?} is {d} mm off the record curve");
+            }
+        }
+    }
+}
+
+#[test]
+fn hidden_body_is_left_out() {
+    let mut s = fixtures::box_part();
+    fixtures::run(&mut s, "browser.visibility", json!({"items": ["Block"], "visible": false}));
+    assert_eq!(source::read(&s, &[], 1).unwrap().bodies.len(), 0);
+}
+
+#[test]
+fn unknown_body_is_named() {
+    let s = fixtures::box_part();
+    let e = source::read(&s, &["Nope".to_string()], 1).unwrap_err();
+    assert_eq!(e.code, "not_found");
+    assert!(e.message.contains("Nope"));
+}
+
+#[test]
+fn occurrence_body_is_drawn_where_the_world_puts_it() {
+    let s = fixtures::moved_component();
+    let b = source::read(&s, &[], 1).unwrap();
+    assert_eq!(b.bodies.len(), 1);
+    let body = &b.bodies[0];
+    // The world state carries placed records: every vertex lies in x 100 to 130, and the placement is the identity.
+    for v in &body.record.vertices {
+        assert!(v.point[0] >= 100.0 - 1e-6 && v.point[0] <= 130.0 + 1e-6, "{:?}", v.point);
+    }
+    assert!(body.placement.translation.x.abs() < 1e-12);
+}
