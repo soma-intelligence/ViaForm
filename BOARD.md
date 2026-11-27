@@ -17,7 +17,7 @@
 - VF-29 P2 Dossier Make : STEP, 3MF et fichiers de fabrication, plan A5 `since:2026-11-27`
   Reste : tâches 0 à 4 du plan faites et testées dans le crate make/ (commit 84f82ae à relever) : un STEP par pièce, un 3MF par pièce imprimée posée sur sa face d'impression (matériau, buse, orientation), contrôles d'imprimabilité (porte-à-faux et paroi fine : avertissement avec correction ; maillage ouvert ou pièce plus grande que le plateau : blocage). 22 tests verts sur 5 passes, deux builds identiques à l'octet. Reste : tâches 5 à 13 du plan. Lire le rapport A5 (finding tronqué dans le log) avant de clore le lot.
 - VF-30 P1 Brancher les crates pro dans l'app Mac et iPad `since:2026-11-27`
-  Reste : workspace Cargo (c8c1c88, ef69f0e), bridge vf_pro_run (29f1f52) et écrans Pro Lab Mac et iPad (19d410c, a63f771, 4db4ec9, 2f24416, 6a44ac2, 46990b7) committés. Reste : valider les écrans dans l'app Mac et iPad. Lire git status et git log avant de reprendre.
+  Reste : dispatcher pro 3637ff0 (157 commandes), écrans Pro Lab committés, Mac et iOS compilent, autotest Mac ALL PASS, Pro Lab vérifié sur simulateur iPhone (Measure, Validate). Reste : installer sur l'iPhone 18 Pro Max (injoignable le 2026-11-27), essayer micro, LiDAR et Bluetooth sur appareil, valider chaque écran à l'oeil, commiter project.pbxproj une fois les fichiers Stress* des autres committés.
 - VF-31 P2 Routeur push-and-shove viaform-router `since:2026-11-27`
   Reste : crate committé (e0eee16), résultat de l'agent non relu. Relire le résultat et relancer les tests du crate.
 
