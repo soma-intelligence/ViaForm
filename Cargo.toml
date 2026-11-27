@@ -2,7 +2,7 @@
 # copy of each engine.
 [workspace]
 resolver = "3"
-members = ["core", "bridge", "node", "generative", "sim", "library", "bom", "fluid", "kin", "phys", "pcb", "mujoco", "handkit/cad", "handkit/sim", "handkit/fw-core", "handkit/pcb"]
+members = ["core", "bridge", "node", "generative", "sim", "library", "bom", "fluid", "kin", "phys", "pcb", "mujoco", "handkit/cad", "handkit/sim", "handkit/fw-core", "handkit/pcb", "drawing"]
 # The engines are workspaces of their own.
 exclude = ["engines", "handkit/fw-pico"]
 
@@ -25,6 +25,7 @@ viaform-kin = { path = "kin" }
 viaform-phys = { path = "phys" }
 viaform-mujoco = { path = "mujoco" }
 viaform-pcb = { path = "pcb" }
+viaform-drawing = { path = "drawing" }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 
