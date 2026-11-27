@@ -1,0 +1,100 @@
+{
+ "printer": "Bambu Lab A1, 0.4 mm nozzle, 0.20 mm Standard, textured PEI",
+ "petg": "Bambu PETG Basic, 3 walls, 15 % gyroid, tree supports (40 deg)",
+ "tpu": "Bambu TPU 95A, 3 walls, 20 % gyroid, tree supports (40 deg)",
+ "plates": [
+  {
+   "plate": "plates/plate_petg_01.3mf",
+   "material": "PETG",
+   "returncode": 0,
+   "sliced": "plates/plate_petg_01.gcode.3mf",
+   "time_s": 51244.0,
+   "time_h": 14.23,
+   "grams": 198.01,
+   "support_features": 3874,
+   "support_mm3": 51959.0
+  },
+  {
+   "plate": "plates/plate_petg_02.3mf",
+   "material": "PETG",
+   "returncode": 0,
+   "sliced": "plates/plate_petg_02.gcode.3mf",
+   "time_s": 38108.0,
+   "time_h": 10.59,
+   "grams": 145.48,
+   "support_features": 2231,
+   "support_mm3": 56706.5
+  },
+  {
+   "plate": "plates/plate_petg_03.3mf",
+   "material": "PETG",
+   "returncode": 0,
+   "sliced": "plates/plate_petg_03.gcode.3mf",
+   "time_s": 28420.0,
+   "time_h": 7.89,
+   "grams": 105.2,
+   "support_features": 1736,
+   "support_mm3": 42417.9
+  },
+  {
+   "plate": "plates/plate_petg_04.3mf",
+   "material": "PETG",
+   "returncode": 0,
+   "sliced": "plates/plate_petg_04.gcode.3mf",
+   "time_s": 20384.0,
+   "time_h": 5.66,
+   "grams": 123.9,
+   "support_features": 827,
+   "support_mm3": 20844.7
+  },
+  {
+   "plate": "plates/plate_petg_05.3mf",
+   "material": "PETG",
+   "returncode": 0,
+   "sliced": "plates/plate_petg_05.gcode.3mf",
+   "time_s": 25538.0,
+   "time_h": 7.09,
+   "grams": 142.06,
+   "support_features": 1050,
+   "support_mm3": 30634.5
+  },
+  {
+   "plate": "plates/plate_petg_06.3mf",
+   "material": "PETG",
+   "returncode": 0,
+   "sliced": "plates/plate_petg_06.gcode.3mf",
+   "time_s": 28342.0,
+   "time_h": 7.87,
+   "grams": 120.8,
+   "support_features": 2000,
+   "support_mm3": 14217.9
+  },
+  {
+   "plate": "plates/plate_petg_07.3mf",
+   "material": "PETG",
+   "returncode": 0,
+   "sliced": "plates/plate_petg_07.gcode.3mf",
+   "time_s": 15484.0,
+   "time_h": 4.3,
+   "grams": 54.46,
+   "support_features": 2158,
+   "support_mm3": 13981.0
+  },
+  {
+   "plate": "plates/plate_tpu_01.3mf",
+   "material": "TPU",
+   "returncode": 0,
+   "sliced": "plates/plate_tpu_01.gcode.3mf",
+   "time_s": 26727.0,
+   "time_h": 7.42,
+   "grams": 77.19,
+   "support_features": 2002,
+   "support_mm3": 20830.6
+  }
+ ],
+ "total_hours": 65.07,
+ "total_grams": 967.1,
+ "petg_grams": 889.9,
+ "tpu_grams": 77.2,
+ "support_mm3_total": 251592.1
+}

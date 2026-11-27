@@ -826,6 +826,46 @@ dependencies = [
 ]
 
 [[package]]
+name = "handkit-cad"
+version = "0.2.0"
+dependencies = [
+ "png",
+ "rayon",
+ "serde",
+ "serde_json",
+ "viaform-core",
+ "viaform-generative",
+ "zip",
+]
+
+[[package]]
+name = "handkit-fw-core"
+version = "0.2.0"
+
+[[package]]
+name = "handkit-pcb"
+version = "0.2.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "viaform-pcb",
+]
+
+[[package]]
+name = "handkit-sim"
+version = "0.2.0"
+dependencies = [
+ "handkit-fw-core",
+ "nalgebra",
+ "rayon",
+ "serde",
+ "serde_json",
+ "viaform-kin",
+ "viaform-mujoco",
+ "viaform-phys",
+]
+
+[[package]]
 name = "harfrust"
 version = "0.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"

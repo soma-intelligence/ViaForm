@@ -1,0 +1,4121 @@
+{
+  "abduction_clearance": [
+    {
+      "pair": [
+        "index",
+        "middle"
+      ],
+      "results": [
+        {
+          "free_toward_each_other_deg_each": 2.99560546875,
+          "mcp_deg": 0.0,
+          "touch_at_zero_mm": 0.0
+        },
+        {
+          "free_toward_each_other_deg_each": 3.336181640625,
+          "mcp_deg": 45.0,
+          "touch_at_zero_mm": 0.0
+        }
+      ]
+    },
+    {
+      "pair": [
+        "middle",
+        "ring"
+      ],
+      "results": [
+        {
+          "free_toward_each_other_deg_each": 2.83447265625,
+          "mcp_deg": 0.0,
+          "touch_at_zero_mm": 0.0
+        },
+        {
+          "free_toward_each_other_deg_each": 3.2080078125,
+          "mcp_deg": 45.0,
+          "touch_at_zero_mm": 0.0
+        }
+      ]
+    },
+    {
+      "pair": [
+        "ring",
+        "little"
+      ],
+      "results": [
+        {
+          "free_toward_each_other_deg_each": 3.299560546875,
+          "mcp_deg": 0.0,
+          "touch_at_zero_mm": 0.0
+        },
+        {
+          "free_toward_each_other_deg_each": 4.031982421875,
+          "mcp_deg": 45.0,
+          "touch_at_zero_mm": 0.0
+        }
+      ]
+    }
+  ],
+  "dfm": {
+    "glue_count": 0,
+    "glue_pass": true,
+    "items": [
+      {
+        "check": "distinct printed parts and copies",
+        "id": "K1",
+        "measured": {
+          "copies": 104,
+          "designs": 69
+        },
+        "status": "red",
+        "target": "55 designs or fewer"
+      },
+      {
+        "check": "DFA index per module",
+        "id": "K2",
+        "measured": null,
+        "status": "not_computed",
+        "target": "finger module 0.25 or more"
+      },
+      {
+        "check": "fastener types, count, tools",
+        "id": "K3",
+        "measured": {
+          "dowel_lengths_mm": [
+            6,
+            8,
+            10,
+            12,
+            14,
+            16,
+            18,
+            20,
+            24,
+            30
+          ],
+          "lines": [
+            "ISO 10642 M2x6 x4 into the STS3215 horn disc",
+            "ISO 4762 M",
+            "ISO 4762 M2x8 into M2 heat-set inserts",
+            "ISO 4762 M3x10 + ISO 4032 M3 nut",
+            "ISO 4762 M3x10 into M3 heat-set inserts",
+            "ISO 4762 M3x8 into M3 heat-set inserts",
+            "M3 ball stud",
+            "M3 ball stud + ISO 10511 M3 nyloc nut",
+            "SC09 horn screw"
+          ],
+          "screws_total": 120,
+          "self_tapping_lines": 0,
+          "thread_families": [
+            "M2",
+            "M3"
+          ]
+        },
+        "status": "red",
+        "target": "60 screws or fewer, 2 types (M2.5 ISO 4762, M3 ISO 7380) plus servo horn screws, 0 self-tapping, 3 dowel lengths, one 2.0 mm hex key"
+      },
+      {
+        "check": "glue count",
+        "id": "K4",
+        "measured": 0,
+        "status": "pass",
+        "target": "0"
+      },
+      {
+        "check": "insertion directions (upward insertions)",
+        "id": "K5",
+        "measured": null,
+        "status": "not_computed",
+        "target": "0 upward"
+      },
+      {
+        "check": "poka-yoke (other rotations do not fit)",
+        "id": "K6",
+        "measured": null,
+        "status": "not_computed",
+        "target": "no wrong fit"
+      },
+      {
+        "check": "debossed part codes on hidden faces",
+        "id": "K7",
+        "measured": 0,
+        "status": "red",
+        "target": "every part"
+      },
+      {
+        "check": "tendon path width, funnels, constant loop length",
+        "id": "K8",
+        "measured": {
+          "channel_radius_mm": 0.65
+        },
+        "status": "not_computed",
+        "target": "1.2 mm channels with funnels, loop length constant over the sweep"
+      },
+      {
+        "check": "service time estimate (tendon swap, servo swap)",
+        "id": "K9",
+        "measured": null,
+        "status": "not_computed",
+        "target": "tendon under 10 min, servo under 15 min"
+      },
+      {
+        "check": "overhang and support",
+        "id": "K10",
+        "measured": {
+          "max_overhang_share_visible_parts": 0.24732689392139276,
+          "parts": [
+            {
+              "overhang_share": 0.17205224299829913,
+              "part": "index_knuckle",
+              "visible": true
+            },
+            {
+              "overhang_share": 0.2670980133468097,
+              "part": "index_proximal_core",
+              "visible": false
+            },
+            {
+              "overhang_share": 0.07026525639575613,
+              "part": "index_proximal_shell",
+              "visible": true
+            },
+            {
+              "overhang_share": 0.2133200361054518,
+              "part": "index_proximal_pad",
+              "visible": true
+            },
+            {
+              "overhang_share": 0.29467047909712657,
+              "part": "index_middle_core",
+              "visible": false
+            },
+            {
+              "overhang_share": 0.07527243069542928,
+              "part": "index_middle_shell",
+              "visible": true
+            },
+            {
+              "overhang_share": 0.16959857307419393,
+              "part": "index_middle_pad",
+              "visible": true
+            },
+            {
+              "overhang_share": 0.2442458112099994,
+              "part": "index_distal_core",
+              "visible": false
+            },
+            {
+              "overhang_share": 0.1655531272767349,
+              "part": "index_distal_shell",
+              "visible": true
+            },
+            {
+              "overhang_share": 0.19720720468295258,
+              "part": "index_distal_pad",
+              "visible": true
+            },
+            {
+              "overhang_share": 0.17378212348611682,
+              "part": "middle_knuckle",
+              "visible": true
+            },
+            {
+              "overhang_share": 0.26380547551662653,
+              "part": "middle_proximal_core",
+              "visible": false
+            },
+            {
+              "overhang_share": 0.06511676484183057,
+              "part": "middle_proximal_shell",
+              "visible": true
+            },
+            {
+              "overhang_share": 0.2168164641240731,
+              "part": "middle_proximal_pad",
+              "visible": true
+            },
+            {
+              "overhang_share": 0.2818261524504074,
+              "part": "middle_middle_core",
+              "visible": false
+            },
+            {
+              "overhang_share": 0.06881164046527476,
+              "part": "middle_middle_shell",
+              "visible": true
+            },
+            {
+              "overhang_share": 0.18995987516493595,
+              "part": "middle_middle_pad",
+              "visible": true
+            },
+            {
+              "overhang_share": 0.2380388086660406,
+              "part": "middle_distal_core",
+              "visible": false
+            },
+            {
+              "overhang_share": 0.1673585879602465,
+              "part": "middle_distal_shell",
+              "visible": true
+            },
+            {
+              "overhang_share": 0.2169646370736236,
+              "part": "middle_distal_pad",
+              "visible": true
+            },
+            {
+              "overhang_share": 0.1703476667824636,
+              "part": "ring_knuckle",
+              "visible": true
+            },
+            {
+              "overhang_share": 0.26489867000241735,
+              "part": "ring_proximal_core",
+              "visible": false
+            },
+            {
+              "overhang_share": 0.06500475495924829,
+              "part": "ring_proximal_shell",
+              "visible": true
+            },
+            {
+              "overhang_share": 0.20756225759584632,
+              "part": "ring_proximal_pad",
+              "visible": true
+            },
+            {
+              "overhang_share": 0.27530787751629354,
+              "part": "ring_middle_core",
+              "visible": false
+            },
+            {
+              "overhang_share": 0.07202953701574454,
+              "part": "ring_middle_shell",
+              "visible": true
+            },
+            {
+              "overhang_share": 0.17039961572869367,
+              "part": "ring_middle_pad",
+              "visible": true
+            },
+            {
+              "overhang_share": 0.24529585148896657,
+              "part": "ring_distal_core",
+              "visible": false
+            },
+            {
+              "overhang_share": 0.1671858106912313,
+              "part": "ring_distal_shell",
+              "visible": true
+            },
+            {
+              "overhang_share": 0.20832563135295462,
+              "part": "ring_distal_pad",
+              "visible": true
+            },
+            {
+              "overhang_share": 0.1721478584377984,
+              "part": "little_knuckle",
+              "visible": true
+            },
+            {
+              "overhang_share": 0.2655389811765298,
+              "part": "little_proximal_core",
+              "visible": false
+            },
+            {
+              "overhang_share": 0.07068713527114784,
+              "part": "little_proximal_shell",
+              "visible": true
+            },
+            {
+              "overhang_share": 0.18306674087519983,
+              "part": "little_proximal_pad",
+              "visible": true
+            },
+            {
+              "overhang_share": 0.29840097437138424,
+              "part": "little_middle_core",
+              "visible": false
+            },
+            {
+              "overhang_share": 0.07481608002149381,
+              "part": "little_middle_shell",
+              "visible": true
+            },
+            {
+              "overhang_share": 0.11915056590276252,
+              "part": "little_middle_pad",
+              "visible": true
+            },
+            {
+              "overhang_share": 0.26020164707122273,
+              "part": "little_distal_core",
+              "visible": false
+            },
+            {
+              "overhang_share": 0.1694615888971227,
+              "part": "little_distal_shell",
+              "visible": true
+            },
+            {
+              "overhang_share": 0.21128597549738184,
+              "part": "little_distal_pad",
+              "visible": true
+            },
+            {
+              "overhang_share": 0.1354294026810214,
+              "part": "thumb_cmc",
+              "visible": true
+            },
+            {
+              "overhang_share": 0.23278657358101665,
+              "part": "thumb_metacarpal_core",
+              "visible": false
+            },
+            {
+              "overhang_share": 0.06836614038900621,
+              "part": "thumb_metacarpal_shell",
+              "visible": true
+            },
+            {
+              "overhang_share": 0.2001873286864484,
+              "part": "thumb_metacarpal_pad",
+              "visible": true
+            },
+            {
+              "overhang_share": 0.25370440809914774,
+              "part": "thumb_proximal_core",
+              "visible": false
+            },
+            {
+              "overhang_share": 0.0682100831902138,
+              "part": "thumb_proximal_shell",
+              "visible": true
+            },
+            {
+              "overhang_share": 0.20643469985110155,
+              "part": "thumb_proximal_pad",
+              "visible": true
+            },
+            {
+              "overhang_share": 0.19837370511409144,
+              "part": "thumb_distal_core",
+              "visible": false
+            },
+            {
+              "overhang_share": 0.14866066342886233,
+              "part": "thumb_distal_shell",
+              "visible": true
+            },
+            {
+              "overhang_share": 0.24732689392139276,
+              "part": "thumb_distal_pad",
+              "visible": true
+            },
+            {
+              "overhang_share": 0.2187309358905439,
+              "part": "palm_chassis",
+              "visible": false
+            },
+            {
+              "overhang_share": 0.19512132157498863,
+              "part": "palm_cover",
+              "visible": true
+            },
+            {
+              "overhang_share": 0.21407002974715367,
+              "part": "palm_pad",
+              "visible": true
+            },
+            {
+              "overhang_share": 0.11390289058138706,
+              "part": "forearm_spine_wrist",
+              "visible": false
+            },
+            {
+              "overhang_share": 0.13912407085352507,
+              "part": "forearm_spine_elbow",
+              "visible": false
+            },
+            {
+              "overhang_share": 0.07522821764329352,
+              "part": "wrist_cross",
+              "visible": false
+            },
+            {
+              "overhang_share": 0.13862617400687133,
+              "part": "wrist_bellows",
+              "visible": true
+            },
+            {
+              "overhang_share": 0.04308542073579137,
+              "part": "fit_coupon",
+              "visible": false
+            },
+            {
+              "overhang_share": 0.24953304779285357,
+              "part": "spool_sts3215_hub",
+              "visible": false
+            },
+            {
+              "overhang_share": 0.14629322642185058,
+              "part": "spool_sts3215_drum",
+              "visible": false
+            },
+            {
+              "overhang_share": 0.12924497661846915,
+              "part": "spool_sc09",
+              "visible": false
+            },
+            {
+              "overhang_share": 4.0943817150113206e-6,
+              "part": "stop_bar_radial",
+              "visible": false
+            },
+            {
+              "overhang_share": 4.8002939802998685e-6,
+              "part": "stop_bar_ulnar",
+              "visible": false
+            },
+            {
+              "overhang_share": 0.00027313367133519095,
+              "part": "horn_arm_w1",
+              "visible": false
+            },
+            {
+              "overhang_share": 0.000013206077842264278,
+              "part": "horn_arm_w2",
+              "visible": false
+            },
+            {
+              "overhang_share": 0.14453382902775103,
+              "part": "forearm_cover_dorsal_elbow",
+              "visible": true
+            },
+            {
+              "overhang_share": 0.1598049655863001,
+              "part": "forearm_cover_dorsal_wrist",
+              "visible": true
+            },
+            {
+              "overhang_share": 0.15816200121194376,
+              "part": "forearm_cover_palmar_elbow",
+              "visible": true
+            },
+            {
+              "overhang_share": 0.16411014370695765,
+              "part": "forearm_cover_palmar_wrist",
+              "visible": true
+            }
+          ],
+          "slicer_support_mm3": 251592.1
+        },
+        "status": "not_computed",
+        "target": "no support on visible faces; hidden support under 5 % of part volume"
+      },
+      {
+        "check": "bridges over 5 mm (visible) or 10 mm (hidden)",
+        "id": "K11",
+        "measured": null,
+        "status": "not_computed",
+        "target": "none"
+      },
+      {
+        "check": "minimum wall (p1)",
+        "id": "K12",
+        "measured": 0.11000000000000001,
+        "status": "red",
+        "target": "0.8 mm or more"
+      },
+      {
+        "check": "fit-critical holes vertical; teardrops on horizontal holes",
+        "id": "K13",
+        "measured": {
+          "not_vertical": [
+            "thumb_metacarpal_core (thumb_cmc_abd)",
+            "wrist_cross (wrist_dev)"
+          ],
+          "pin_bores": 17,
+          "teardrops": 0,
+          "vertical": 15
+        },
+        "status": "red",
+        "target": "every pin bore vertical, teardrops elsewhere"
+      },
+      {
+        "check": "0.6 mm chamfer on bed edges",
+        "id": "K14",
+        "measured": 0,
+        "status": "red",
+        "target": "every bed edge"
+      },
+      {
+        "check": "snap strain",
+        "id": "K15",
+        "measured": null,
+        "status": "not_computed",
+        "target": "2.5 % one-time, 1.5 % repeated"
+      },
+      {
+        "check": "clearances over the sweep and at home",
+        "id": "K16",
+        "measured": {
+          "rom_pass": false,
+          "static_pass": false
+        },
+        "status": "red",
+        "target": "no interference; shells clear by 0.5 mm"
+      },
+      {
+        "check": "visible seam gap and flush",
+        "id": "K17",
+        "measured": {
+          "modelled_gaps_mm": {
+            "hinge": 0.6,
+            "skin": 0.4
+          }
+        },
+        "status": "not_computed",
+        "target": "0.4 +/- 0.1 mm gap, 0 +/- 0.1 flush"
+      },
+      {
+        "check": "curvature continuity on shells (G1, G2)",
+        "id": "K18",
+        "measured": null,
+        "status": "not_computed",
+        "target": "G2 on every visible blend"
+      },
+      {
+        "check": "visible fasteners",
+        "id": "K19",
+        "measured": {
+          "shells_with_screws": []
+        },
+        "status": "pass",
+        "target": "none from any dorsal or side view"
+      },
+      {
+        "check": "magnet keying",
+        "id": "K20",
+        "measured": {
+          "magnets_per_shell": 1,
+          "off_centre": true
+        },
+        "status": "pass",
+        "target": "pattern not symmetric under a 180 deg flip"
+      },
+      {
+        "check": "tendon termination (540 deg on a grooved drum of 4 mm or more, hook pocket)",
+        "id": "K21",
+        "measured": {
+          "pin_d_mm": 3.0,
+          "wraps_deg": 1080
+        },
+        "status": "red",
+        "target": "4 mm drum or more"
+      },
+      {
+        "check": "fit coupon on the first plate",
+        "id": "K22",
+        "measured": {
+          "coupon_on_it": true,
+          "first_plate": "plates/plate_petg_01.3mf"
+        },
+        "status": "pass",
+        "target": "coupon on plate 1"
+      }
+    ],
+    "min_wall_p1_mm": 0.11000000000000001,
+    "not_computed": 11,
+    "printed_designs": 69,
+    "red": 8,
+    "screws_total": 120,
+    "source": "docs/handkit/research/dfa-dfm-id.md section 5.1",
+    "support_by_plate": [
+      {
+        "plate": "plates/plate_petg_01.3mf",
+        "support_mm3": 51959.0
+      },
+      {
+        "plate": "plates/plate_petg_02.3mf",
+        "support_mm3": 56706.5
+      },
+      {
+        "plate": "plates/plate_petg_03.3mf",
+        "support_mm3": 42417.9
+      },
+      {
+        "plate": "plates/plate_petg_04.3mf",
+        "support_mm3": 20844.7
+      },
+      {
+        "plate": "plates/plate_petg_05.3mf",
+        "support_mm3": 30634.5
+      },
+      {
+        "plate": "plates/plate_petg_06.3mf",
+        "support_mm3": 14217.9
+      },
+      {
+        "plate": "plates/plate_petg_07.3mf",
+        "support_mm3": 13981.0
+      },
+      {
+        "plate": "plates/plate_tpu_01.3mf",
+        "support_mm3": 20830.6
+      }
+    ],
+    "support_mm3": 251592.1,
+    "thread_families": [
+      "M2",
+      "M3"
+    ],
+    "thread_families_pass": true
+  },
+  "mass_properties": {
+    "empty_bought_meshes": [],
+    "links": [
+      {
+        "inertia_finite": true,
+        "inertia_valid": true,
+        "link": "forearm",
+        "mass_g": 1381.076965777846,
+        "parts_sum_g": 1381.0769657778458,
+        "pass": true,
+        "rel_diff": 1.6463505009307817e-16
+      },
+      {
+        "inertia_finite": true,
+        "inertia_valid": true,
+        "link": "wrist_cross",
+        "mass_g": 4.7293600896656525,
+        "parts_sum_g": 4.7293600896656525,
+        "pass": true,
+        "rel_diff": 0.0
+      },
+      {
+        "inertia_finite": true,
+        "inertia_valid": true,
+        "link": "palm",
+        "mass_g": 87.20501550614406,
+        "parts_sum_g": 87.20501550614406,
+        "pass": true,
+        "rel_diff": 0.0
+      },
+      {
+        "inertia_finite": true,
+        "inertia_valid": true,
+        "link": "index_knuckle",
+        "mass_g": 6.8736720974494885,
+        "parts_sum_g": 6.8736720974494885,
+        "pass": true,
+        "rel_diff": 0.0
+      },
+      {
+        "inertia_finite": true,
+        "inertia_valid": true,
+        "link": "index_proximal",
+        "mass_g": 15.558053599919537,
+        "parts_sum_g": 15.558053599919539,
+        "pass": true,
+        "rel_diff": 1.1417603288173767e-16
+      },
+      {
+        "inertia_finite": true,
+        "inertia_valid": true,
+        "link": "index_middle",
+        "mass_g": 7.556602082738133,
+        "parts_sum_g": 7.556602082738133,
+        "pass": true,
+        "rel_diff": 0.0
+      },
+      {
+        "inertia_finite": true,
+        "inertia_valid": true,
+        "link": "index_distal",
+        "mass_g": 5.6691366495064885,
+        "parts_sum_g": 5.669136649506487,
+        "pass": true,
+        "rel_diff": 3.1333815873972397e-16
+      },
+      {
+        "inertia_finite": true,
+        "inertia_valid": true,
+        "link": "middle_knuckle",
+        "mass_g": 6.873884649101904,
+        "parts_sum_g": 6.873884649101905,
+        "pass": true,
+        "rel_diff": 1.292105505169e-16
+      },
+      {
+        "inertia_finite": true,
+        "inertia_valid": true,
+        "link": "middle_proximal",
+        "mass_g": 16.017859649909898,
+        "parts_sum_g": 16.017859649909905,
+        "pass": true,
+        "rel_diff": 4.435940576892848e-16
+      },
+      {
+        "inertia_finite": true,
+        "inertia_valid": true,
+        "link": "middle_middle",
+        "mass_g": 9.04827135103893,
+        "parts_sum_g": 9.04827135103893,
+        "pass": true,
+        "rel_diff": 0.0
+      },
+      {
+        "inertia_finite": true,
+        "inertia_valid": true,
+        "link": "middle_distal",
+        "mass_g": 6.210782807118148,
+        "parts_sum_g": 6.210782807118146,
+        "pass": true,
+        "rel_diff": 4.290176201374432e-16
+      },
+      {
+        "inertia_finite": true,
+        "inertia_valid": true,
+        "link": "ring_knuckle",
+        "mass_g": 6.460963746348307,
+        "parts_sum_g": 6.460963746348307,
+        "pass": true,
+        "rel_diff": 0.0
+      },
+      {
+        "inertia_finite": true,
+        "inertia_valid": true,
+        "link": "ring_proximal",
+        "mass_g": 14.514606745612955,
+        "parts_sum_g": 14.514606745612955,
+        "pass": true,
+        "rel_diff": 0.0
+      },
+      {
+        "inertia_finite": true,
+        "inertia_valid": true,
+        "link": "ring_middle",
+        "mass_g": 8.381178722410342,
+        "parts_sum_g": 8.381178722410342,
+        "pass": true,
+        "rel_diff": 0.0
+      },
+      {
+        "inertia_finite": true,
+        "inertia_valid": true,
+        "link": "ring_distal",
+        "mass_g": 5.612719410232201,
+        "parts_sum_g": 5.6127194102322,
+        "pass": true,
+        "rel_diff": 3.164877325173043e-16
+      },
+      {
+        "inertia_finite": true,
+        "inertia_valid": true,
+        "link": "little_knuckle",
+        "mass_g": 5.748896097017353,
+        "parts_sum_g": 5.748896097017353,
+        "pass": true,
+        "rel_diff": 0.0
+      },
+      {
+        "inertia_finite": true,
+        "inertia_valid": true,
+        "link": "little_proximal",
+        "mass_g": 10.56131131986286,
+        "parts_sum_g": 10.561311319862861,
+        "pass": true,
+        "rel_diff": 1.681947237043777e-16
+      },
+      {
+        "inertia_finite": true,
+        "inertia_valid": true,
+        "link": "little_middle",
+        "mass_g": 4.831895080643605,
+        "parts_sum_g": 4.831895080643604,
+        "pass": true,
+        "rel_diff": 1.8381575031671025e-16
+      },
+      {
+        "inertia_finite": true,
+        "inertia_valid": true,
+        "link": "little_distal",
+        "mass_g": 4.718155579802544,
+        "parts_sum_g": 4.718155579802543,
+        "pass": true,
+        "rel_diff": 1.8824695470031446e-16
+      },
+      {
+        "inertia_finite": true,
+        "inertia_valid": true,
+        "link": "thumb_cmc",
+        "mass_g": 6.83938237592419,
+        "parts_sum_g": 6.83938237592419,
+        "pass": true,
+        "rel_diff": 0.0
+      },
+      {
+        "inertia_finite": true,
+        "inertia_valid": true,
+        "link": "thumb_metacarpal",
+        "mass_g": 14.434805648411793,
+        "parts_sum_g": 14.434805648411796,
+        "pass": true,
+        "rel_diff": 2.4612133791987644e-16
+      },
+      {
+        "inertia_finite": true,
+        "inertia_valid": true,
+        "link": "thumb_proximal",
+        "mass_g": 12.645994206322,
+        "parts_sum_g": 12.645994206322,
+        "pass": true,
+        "rel_diff": 0.0
+      },
+      {
+        "inertia_finite": true,
+        "inertia_valid": true,
+        "link": "thumb_distal",
+        "mass_g": 8.09279847086028,
+        "parts_sum_g": 8.09279847086028,
+        "pass": true,
+        "rel_diff": 0.0
+      }
+    ],
+    "pass": true,
+    "pins": [
+      {
+        "pass": true,
+        "pin": "pin_wrist_flex",
+        "triangles": 48072
+      },
+      {
+        "pass": true,
+        "pin": "pin_wrist_dev",
+        "triangles": 38772
+      },
+      {
+        "pass": true,
+        "pin": "pin_index_mcp",
+        "triangles": 30014
+      },
+      {
+        "pass": true,
+        "pin": "pin_index_pip",
+        "triangles": 16108
+      },
+      {
+        "pass": true,
+        "pin": "pin_index_dip",
+        "triangles": 13342
+      },
+      {
+        "pass": true,
+        "pin": "pin_middle_mcp",
+        "triangles": 30014
+      },
+      {
+        "pass": true,
+        "pin": "pin_middle_pip",
+        "triangles": 15978
+      },
+      {
+        "pass": true,
+        "pin": "pin_middle_dip",
+        "triangles": 13404
+      },
+      {
+        "pass": true,
+        "pin": "pin_ring_mcp",
+        "triangles": 29454
+      },
+      {
+        "pass": true,
+        "pin": "pin_ring_pip",
+        "triangles": 13294
+      },
+      {
+        "pass": true,
+        "pin": "pin_ring_dip",
+        "triangles": 13414
+      },
+      {
+        "pass": true,
+        "pin": "pin_little_mcp",
+        "triangles": 24584
+      },
+      {
+        "pass": true,
+        "pin": "pin_little_pip",
+        "triangles": 13284
+      },
+      {
+        "pass": true,
+        "pin": "pin_little_dip",
+        "triangles": 13390
+      },
+      {
+        "pass": true,
+        "pin": "pin_thumb_cmc_abd",
+        "triangles": 12048
+      },
+      {
+        "pass": true,
+        "pin": "pin_thumb_mcp",
+        "triangles": 21658
+      },
+      {
+        "pass": true,
+        "pin": "pin_thumb_ip",
+        "triangles": 5666
+      }
+    ],
+    "rule": "each link mass within 10 % of the sum of its printed parts (walls plus infill) and bought parts (catalogue); every inertia tensor finite with a valid diagonal; every joint pin and every bought part meshed",
+    "total_g": 1649.6623116638873
+  },
+  "parts": [
+    {
+      "bad_vertices": 0,
+      "bodies": 1,
+      "boundary_edges": 0,
+      "fits_256_bed": true,
+      "manifold": true,
+      "material": "PETG",
+      "part": "index_knuckle",
+      "print_size_mm": [
+        21.94062245717817,
+        31.615251160139866,
+        22.223262408505587
+      ],
+      "triangles": 137508,
+      "wall_min_mm": 0.07,
+      "wall_p1_mm": 0.4500000000000001,
+      "wall_p5_mm": 1.1700000000000006,
+      "wall_samples": 4014,
+      "wall_share_under_0p8": 0.02466367713004484
+    },
+    {
+      "bad_vertices": 0,
+      "bodies": 1,
+      "boundary_edges": 0,
+      "fits_256_bed": true,
+      "manifold": true,
+      "material": "PETG",
+      "part": "index_proximal_core",
+      "print_size_mm": [
+        62.92180043766398,
+        16.3858263353903,
+        15.812975030397302
+      ],
+      "triangles": 53630,
+      "wall_min_mm": 0.07,
+      "wall_p1_mm": 0.20999999999999996,
+      "wall_p5_mm": 0.5900000000000002,
+      "wall_samples": 4062,
+      "wall_share_under_0p8": 0.06523879862136879
+    },
+    {
+      "bad_vertices": 0,
+      "bodies": 1,
+      "boundary_edges": 0,
+      "fits_256_bed": true,
+      "manifold": true,
+      "material": "PETG",
+      "part": "index_proximal_shell",
+      "print_size_mm": [
+        21.14285389449082,
+        53.546774206335925,
+        13.378020968064305
+      ],
+      "triangles": 71238,
+      "wall_min_mm": 0.15,
+      "wall_p1_mm": 0.5900000000000002,
+      "wall_p5_mm": 1.2700000000000007,
+      "wall_samples": 4128,
+      "wall_share_under_0p8": 0.01986434108527132
+    },
+    {
+      "bad_vertices": 0,
+      "bodies": 1,
+      "boundary_edges": 0,
+      "fits_256_bed": true,
+      "manifold": true,
+      "material": "TPU 95A",
+      "part": "index_proximal_pad",
+      "print_size_mm": [
+        20.595879389605884,
+        33.03237588365978,
+        7.833172034844234
+      ],
+      "triangles": 33472,
+      "wall_min_mm": 0.07,
+      "wall_p1_mm": 0.31,
+      "wall_p5_mm": 0.8500000000000004,
+      "wall_samples": 4175,
+      "wall_share_under_0p8": 0.04574850299401197
+    },
+    {
+      "bad_vertices": 0,
+      "bodies": 1,
+      "boundary_edges": 0,
+      "fits_256_bed": true,
+      "manifold": true,
+      "material": "PETG",
+      "part": "index_middle_core",
+      "print_size_mm": [
+        37.25663066985147,
+        14.658199361233324,
+        14.581786725895448
+      ],
+      "triangles": 45566,
+      "wall_min_mm": 0.09000000000000001,
+      "wall_p1_mm": 0.20999999999999996,
+      "wall_p5_mm": 0.35000000000000003,
+      "wall_samples": 4099,
+      "wall_share_under_0p8": 0.21590631861429618
+    },
+    {
+      "bad_vertices": 0,
+      "bodies": 1,
+      "boundary_edges": 0,
+      "fits_256_bed": true,
+      "manifold": true,
+      "material": "PETG",
+      "part": "index_middle_shell",
+      "print_size_mm": [
+        20.161665535689266,
+        31.259103646806786,
+        12.43681199752292
+      ],
+      "triangles": 106286,
+      "wall_min_mm": 0.16999999999999998,
+      "wall_p1_mm": 0.5100000000000001,
+      "wall_p5_mm": 1.0700000000000005,
+      "wall_samples": 4054,
+      "wall_share_under_0p8": 0.029353724716329552
+    },
+    {
+      "bad_vertices": 0,
+      "bodies": 1,
+      "boundary_edges": 0,
+      "fits_256_bed": true,
+      "manifold": true,
+      "material": "TPU 95A",
+      "part": "index_middle_pad",
+      "print_size_mm": [
+        19.445494890605225,
+        13.226839461010735,
+        7.034107577667524
+      ],
+      "triangles": 11540,
+      "wall_min_mm": 0.07,
+      "wall_p1_mm": 0.15,
+      "wall_p5_mm": 0.22999999999999995,
+      "wall_samples": 5742,
+      "wall_share_under_0p8": 0.15064437478230583
+    },
+    {
+      "bad_vertices": 0,
+      "bodies": 1,
+      "boundary_edges": 0,
+      "fits_256_bed": true,
+      "manifold": true,
+      "material": "PETG",
+      "part": "index_distal_core",
+      "print_size_mm": [
+        26.911532944423705,
+        13.821956781813952,
+        12.429955235965895
+      ],
+      "triangles": 26606,
+      "wall_min_mm": 0.07,
+      "wall_p1_mm": 0.18999999999999997,
+      "wall_p5_mm": 0.4300000000000001,
+      "wall_samples": 4382,
+      "wall_share_under_0p8": 0.06983112733911456
+    },
+    {
+      "bad_vertices": 0,
+      "bodies": 1,
+      "boundary_edges": 0,
+      "fits_256_bed": true,
+      "manifold": true,
+      "material": "PETG",
+      "part": "index_distal_shell",
+      "print_size_mm": [
+        18.699425509665822,
+        16.74071094364668,
+        10.215537517022092
+      ],
+      "triangles": 13130,
+      "wall_min_mm": 0.18999999999999997,
+      "wall_p1_mm": 0.5500000000000002,
+      "wall_p5_mm": 0.9900000000000005,
+      "wall_samples": 4255,
+      "wall_share_under_0p8": 0.03290246768507638
+    },
+    {
+      "bad_vertices": 0,
+      "bodies": 1,
+      "boundary_edges": 0,
+      "fits_256_bed": true,
+      "manifold": true,
+      "material": "TPU 95A",
+      "part": "index_distal_pad",
+      "print_size_mm": [
+        17.742315801112362,
+        16.36474666071211,
+        10.045660721782664
+      ],
+      "triangles": 8348,
+      "wall_min_mm": 0.09000000000000001,
+      "wall_p1_mm": 0.26999999999999996,
+      "wall_p5_mm": 0.7100000000000003,
+      "wall_samples": 4156,
+      "wall_share_under_0p8": 0.07459095283926853
+    },
+    {
+      "bad_vertices": 0,
+      "bodies": 1,
+      "boundary_edges": 0,
+      "fits_256_bed": true,
+      "manifold": true,
+      "material": "PETG",
+      "part": "middle_knuckle",
+      "print_size_mm": [
+        21.94062245717817,
+        31.615251160139866,
+        22.223262408505587
+      ],
+      "triangles": 137390,
+      "wall_min_mm": 0.07,
+      "wall_p1_mm": 0.4300000000000001,
+      "wall_p5_mm": 1.1700000000000006,
+      "wall_samples": 4005,
+      "wall_share_under_0p8": 0.02746566791510612
+    },
+    {
+      "bad_vertices": 0,
+      "bodies": 1,
+      "boundary_edges": 0,
+      "fits_256_bed": true,
+      "manifold": true,
+      "material": "PETG",
+      "part": "middle_proximal_core",
+      "print_size_mm": [
+        65.12838121458898,
+        16.376110280503408,
+        15.831674562708155
+      ],
+      "triangles": 55926,
+      "wall_min_mm": 0.07,
+      "wall_p1_mm": 0.18999999999999997,
+      "wall_p5_mm": 0.6700000000000003,
+      "wall_samples": 4201,
+      "wall_share_under_0p8": 0.060223756248512256
+    },
+    {
+      "bad_vertices": 0,
+      "bodies": 1,
+      "boundary_edges": 0,
+      "fits_256_bed": true,
+      "manifold": true,
+      "material": "PETG",
+      "part": "middle_proximal_shell",
+      "print_size_mm": [
+        21.129303169509114,
+        55.741375629722945,
+        13.373091534819665
+      ],
+      "triangles": 72412,
+      "wall_min_mm": 0.22999999999999995,
+      "wall_p1_mm": 0.5300000000000001,
+      "wall_p5_mm": 1.1500000000000006,
+      "wall_samples": 3959,
+      "wall_share_under_0p8": 0.025006314725940892
+    },
+    {
+      "bad_vertices": 0,
+      "bodies": 1,
+      "boundary_edges": 0,
+      "fits_256_bed": true,
+      "manifold": true,
+      "material": "TPU 95A",
+      "part": "middle_proximal_pad",
+      "print_size_mm": [
+        20.58807959154857,
+        35.23809129701758,
+        7.839718124429661
+      ],
+      "triangles": 35030,
+      "wall_min_mm": 0.07,
+      "wall_p1_mm": 0.29,
+      "wall_p5_mm": 0.8700000000000004,
+      "wall_samples": 4372,
+      "wall_share_under_0p8": 0.04414455626715462
+    },
+    {
+      "bad_vertices": 0,
+      "bodies": 1,
+      "boundary_edges": 0,
+      "fits_256_bed": true,
+      "manifold": true,
+      "material": "PETG",
+      "part": "middle_middle_core",
+      "print_size_mm": [
+        42.36114408519364,
+        14.667095821216058,
+        14.653602049880385
+      ],
+      "triangles": 50986,
+      "wall_min_mm": 0.07,
+      "wall_p1_mm": 0.16999999999999998,
+      "wall_p5_mm": 0.35000000000000003,
+      "wall_samples": 4206,
+      "wall_share_under_0p8": 0.20423204945316215
+    },
+    {
+      "bad_vertices": 0,
+      "bodies": 1,
+      "boundary_edges": 0,
+      "fits_256_bed": true,
+      "manifold": true,
+      "material": "PETG",
+      "part": "middle_middle_shell",
+      "print_size_mm": [
+        20.160171578589292,
+        36.403456817428676,
+        12.433834335518469
+      ],
+      "triangles": 111154,
+      "wall_min_mm": 0.07,
+      "wall_p1_mm": 0.5900000000000002,
+      "wall_p5_mm": 1.2300000000000006,
+      "wall_samples": 4077,
+      "wall_share_under_0p8": 0.01888643610497915
+    },
+    {
+      "bad_vertices": 0,
+      "bodies": 1,
+      "boundary_edges": 0,
+      "fits_256_bed": true,
+      "manifold": true,
+      "material": "TPU 95A",
+      "part": "middle_middle_pad",
+      "print_size_mm": [
+        19.519529139710954,
+        17.146888200667448,
+        7.07948497131682
+      ],
+      "triangles": 18178,
+      "wall_min_mm": 0.07,
+      "wall_p1_mm": 0.18999999999999997,
+      "wall_p5_mm": 0.5300000000000001,
+      "wall_samples": 4522,
+      "wall_share_under_0p8": 0.07872622733303848
+    },
+    {
+      "bad_vertices": 0,
+      "bodies": 1,
+      "boundary_edges": 0,
+      "fits_256_bed": true,
+      "manifold": true,
+      "material": "PETG",
+      "part": "middle_distal_core",
+      "print_size_mm": [
+        29.01437435851843,
+        13.801462171437777,
+        12.560625886802228
+      ],
+      "triangles": 28214,
+      "wall_min_mm": 0.09000000000000001,
+      "wall_p1_mm": 0.18999999999999997,
+      "wall_p5_mm": 0.6100000000000002,
+      "wall_samples": 3995,
+      "wall_share_under_0p8": 0.06282853566958699
+    },
+    {
+      "bad_vertices": 0,
+      "bodies": 1,
+      "boundary_edges": 0,
+      "fits_256_bed": true,
+      "manifold": true,
+      "material": "PETG",
+      "part": "middle_distal_shell",
+      "print_size_mm": [
+        18.78498558937943,
+        18.8949120225627,
+        10.22541949518592
+      ],
+      "triangles": 15494,
+      "wall_min_mm": 0.35000000000000003,
+      "wall_p1_mm": 0.5100000000000001,
+      "wall_p5_mm": 1.1500000000000006,
+      "wall_samples": 5026,
+      "wall_share_under_0p8": 0.02865101472343812
+    },
+    {
+      "bad_vertices": 0,
+      "bodies": 1,
+      "boundary_edges": 0,
+      "fits_256_bed": true,
+      "manifold": true,
+      "material": "TPU 95A",
+      "part": "middle_distal_pad",
+      "print_size_mm": [
+        17.777991480476178,
+        18.252972008099547,
+        10.146687665799824
+      ],
+      "triangles": 9270,
+      "wall_min_mm": 0.11000000000000001,
+      "wall_p1_mm": 0.33,
+      "wall_p5_mm": 0.7500000000000003,
+      "wall_samples": 4621,
+      "wall_share_under_0p8": 0.0551828608526293
+    },
+    {
+      "bad_vertices": 0,
+      "bodies": 1,
+      "boundary_edges": 0,
+      "fits_256_bed": true,
+      "manifold": true,
+      "material": "PETG",
+      "part": "ring_knuckle",
+      "print_size_mm": [
+        20.91181000370681,
+        31.39989274264311,
+        21.719853490107226
+      ],
+      "triangles": 62422,
+      "wall_min_mm": 0.07,
+      "wall_p1_mm": 0.31,
+      "wall_p5_mm": 0.7700000000000004,
+      "wall_samples": 4086,
+      "wall_share_under_0p8": 0.05286343612334802
+    },
+    {
+      "bad_vertices": 0,
+      "bodies": 1,
+      "boundary_edges": 0,
+      "fits_256_bed": true,
+      "manifold": true,
+      "material": "PETG",
+      "part": "ring_proximal_core",
+      "print_size_mm": [
+        61.007672499121135,
+        16.0547325958628,
+        14.86516479324389
+      ],
+      "triangles": 52780,
+      "wall_min_mm": 0.07,
+      "wall_p1_mm": 0.15,
+      "wall_p5_mm": 0.5500000000000002,
+      "wall_samples": 3961,
+      "wall_share_under_0p8": 0.08356475637465287
+    },
+    {
+      "bad_vertices": 0,
+      "bodies": 1,
+      "boundary_edges": 0,
+      "fits_256_bed": true,
+      "manifold": true,
+      "material": "PETG",
+      "part": "ring_proximal_shell",
+      "print_size_mm": [
+        20.12244938728818,
+        52.13305044874316,
+        13.049086365470869
+      ],
+      "triangles": 59738,
+      "wall_min_mm": 0.24999999999999994,
+      "wall_p1_mm": 0.5700000000000002,
+      "wall_p5_mm": 1.1700000000000006,
+      "wall_samples": 4197,
+      "wall_share_under_0p8": 0.02049082678103407
+    },
+    {
+      "bad_vertices": 0,
+      "bodies": 1,
+      "boundary_edges": 0,
+      "fits_256_bed": true,
+      "manifold": true,
+      "material": "TPU 95A",
+      "part": "ring_proximal_pad",
+      "print_size_mm": [
+        19.555665842700755,
+        32.103027111357875,
+        7.634084812407407
+      ],
+      "triangles": 25836,
+      "wall_min_mm": 0.07,
+      "wall_p1_mm": 0.4100000000000001,
+      "wall_p5_mm": 1.4700000000000009,
+      "wall_samples": 4294,
+      "wall_share_under_0p8": 0.02654867256637168
+    },
+    {
+      "bad_vertices": 0,
+      "bodies": 1,
+      "boundary_edges": 0,
+      "fits_256_bed": true,
+      "manifold": true,
+      "material": "PETG",
+      "part": "ring_middle_core",
+      "print_size_mm": [
+        35.94943226718705,
+        14.356188815490617,
+        13.76838430429055
+      ],
+      "triangles": 44240,
+      "wall_min_mm": 0.09000000000000001,
+      "wall_p1_mm": 0.18999999999999997,
+      "wall_p5_mm": 0.35000000000000003,
+      "wall_samples": 3993,
+      "wall_share_under_0p8": 0.23566240921612822
+    },
+    {
+      "bad_vertices": 0,
+      "bodies": 1,
+      "boundary_edges": 0,
+      "fits_256_bed": true,
+      "manifold": true,
+      "material": "PETG",
+      "part": "ring_middle_shell",
+      "print_size_mm": [
+        19.208543988731,
+        35.343052089172886,
+        12.133172149252434
+      ],
+      "triangles": 47772,
+      "wall_min_mm": 0.16999999999999998,
+      "wall_p1_mm": 0.47000000000000014,
+      "wall_p5_mm": 0.8500000000000004,
+      "wall_samples": 4275,
+      "wall_share_under_0p8": 0.042339181286549704
+    },
+    {
+      "bad_vertices": 0,
+      "bodies": 1,
+      "boundary_edges": 0,
+      "fits_256_bed": true,
+      "manifold": true,
+      "material": "TPU 95A",
+      "part": "ring_middle_pad",
+      "print_size_mm": [
+        18.545115922503264,
+        16.582431086427256,
+        6.897835844520149
+      ],
+      "triangles": 18924,
+      "wall_min_mm": 0.09000000000000001,
+      "wall_p1_mm": 0.29,
+      "wall_p5_mm": 0.47000000000000014,
+      "wall_samples": 4714,
+      "wall_share_under_0p8": 0.12515910055154858
+    },
+    {
+      "bad_vertices": 0,
+      "bodies": 1,
+      "boundary_edges": 0,
+      "fits_256_bed": true,
+      "manifold": true,
+      "material": "PETG",
+      "part": "ring_distal_core",
+      "print_size_mm": [
+        27.80000765993396,
+        13.806353558738268,
+        11.738609644348966
+      ],
+      "triangles": 28794,
+      "wall_min_mm": 0.07,
+      "wall_p1_mm": 0.22999999999999995,
+      "wall_p5_mm": 0.6700000000000003,
+      "wall_samples": 4074,
+      "wall_share_under_0p8": 0.055964653902798235
+    },
+    {
+      "bad_vertices": 0,
+      "bodies": 1,
+      "boundary_edges": 0,
+      "fits_256_bed": true,
+      "manifold": true,
+      "material": "PETG",
+      "part": "ring_distal_shell",
+      "print_size_mm": [
+        17.840419555460223,
+        17.72619164165942,
+        9.970810523289675
+      ],
+      "triangles": 11514,
+      "wall_min_mm": 0.18999999999999997,
+      "wall_p1_mm": 0.5300000000000001,
+      "wall_p5_mm": 0.9700000000000005,
+      "wall_samples": 5628,
+      "wall_share_under_0p8": 0.03802416488983653
+    },
+    {
+      "bad_vertices": 0,
+      "bodies": 1,
+      "boundary_edges": 0,
+      "fits_256_bed": true,
+      "manifold": true,
+      "material": "TPU 95A",
+      "part": "ring_distal_pad",
+      "print_size_mm": [
+        16.896150536739004,
+        17.205427703433045,
+        9.77745026647916
+      ],
+      "triangles": 10708,
+      "wall_min_mm": 0.07,
+      "wall_p1_mm": 0.31,
+      "wall_p5_mm": 0.7700000000000004,
+      "wall_samples": 5342,
+      "wall_share_under_0p8": 0.05185323848745788
+    },
+    {
+      "bad_vertices": 0,
+      "bodies": 1,
+      "boundary_edges": 0,
+      "fits_256_bed": true,
+      "manifold": true,
+      "material": "PETG",
+      "part": "little_knuckle",
+      "print_size_mm": [
+        18.814807430258412,
+        30.79606751680516,
+        20.731448725398877
+      ],
+      "triangles": 53266,
+      "wall_min_mm": 0.07,
+      "wall_p1_mm": 0.29,
+      "wall_p5_mm": 0.7100000000000003,
+      "wall_samples": 4028,
+      "wall_share_under_0p8": 0.055362462760675274
+    },
+    {
+      "bad_vertices": 0,
+      "bodies": 1,
+      "boundary_edges": 0,
+      "fits_256_bed": true,
+      "manifold": true,
+      "material": "PETG",
+      "part": "little_proximal_core",
+      "print_size_mm": [
+        40.2087916612039,
+        15.815776429781806,
+        12.866682069092409
+      ],
+      "triangles": 37904,
+      "wall_min_mm": 0.07,
+      "wall_p1_mm": 0.16999999999999998,
+      "wall_p5_mm": 0.5300000000000001,
+      "wall_samples": 4071,
+      "wall_share_under_0p8": 0.07811348563006633
+    },
+    {
+      "bad_vertices": 0,
+      "bodies": 1,
+      "boundary_edges": 0,
+      "fits_256_bed": true,
+      "manifold": true,
+      "material": "PETG",
+      "part": "little_proximal_shell",
+      "print_size_mm": [
+        18.085753761153747,
+        41.619903778141406,
+        12.387918560983916
+      ],
+      "triangles": 45594,
+      "wall_min_mm": 0.24999999999999994,
+      "wall_p1_mm": 0.6500000000000002,
+      "wall_p5_mm": 1.1500000000000006,
+      "wall_samples": 4100,
+      "wall_share_under_0p8": 0.015365853658536585
+    },
+    {
+      "bad_vertices": 0,
+      "bodies": 1,
+      "boundary_edges": 0,
+      "fits_256_bed": true,
+      "manifold": true,
+      "material": "TPU 95A",
+      "part": "little_proximal_pad",
+      "print_size_mm": [
+        17.45323731269385,
+        22.769709137163694,
+        7.216407470186484
+      ],
+      "triangles": 17338,
+      "wall_min_mm": 0.09000000000000001,
+      "wall_p1_mm": 0.20999999999999996,
+      "wall_p5_mm": 0.8900000000000005,
+      "wall_samples": 4320,
+      "wall_share_under_0p8": 0.046064814814814815
+    },
+    {
+      "bad_vertices": 0,
+      "bodies": 1,
+      "boundary_edges": 0,
+      "fits_256_bed": true,
+      "manifold": true,
+      "material": "PETG",
+      "part": "little_middle_core",
+      "print_size_mm": [
+        21.53768711655023,
+        13.836719002563893,
+        11.881416202287006
+      ],
+      "triangles": 34202,
+      "wall_min_mm": 0.07,
+      "wall_p1_mm": 0.18999999999999997,
+      "wall_p5_mm": 0.35000000000000003,
+      "wall_samples": 4224,
+      "wall_share_under_0p8": 0.2630208333333333
+    },
+    {
+      "bad_vertices": 0,
+      "bodies": 1,
+      "boundary_edges": 0,
+      "fits_256_bed": true,
+      "manifold": true,
+      "material": "PETG",
+      "part": "little_middle_shell",
+      "print_size_mm": [
+        17.205718042463577,
+        25.734414593532826,
+        11.513230895368576
+      ],
+      "triangles": 28866,
+      "wall_min_mm": 0.07,
+      "wall_p1_mm": 0.18999999999999997,
+      "wall_p5_mm": 0.47000000000000014,
+      "wall_samples": 4050,
+      "wall_share_under_0p8": 0.08518518518518518
+    },
+    {
+      "bad_vertices": 0,
+      "bodies": 1,
+      "boundary_edges": 0,
+      "fits_256_bed": true,
+      "manifold": true,
+      "material": "TPU 95A",
+      "part": "little_middle_pad",
+      "print_size_mm": [
+        16.480668000037646,
+        10.195813429355491,
+        6.421551159996152
+      ],
+      "triangles": 8166,
+      "wall_min_mm": 0.11000000000000001,
+      "wall_p1_mm": 0.24999999999999994,
+      "wall_p5_mm": 0.49000000000000016,
+      "wall_samples": 4047,
+      "wall_share_under_0p8": 0.16061279960464542
+    },
+    {
+      "bad_vertices": 0,
+      "bodies": 1,
+      "boundary_edges": 0,
+      "fits_256_bed": true,
+      "manifold": true,
+      "material": "PETG",
+      "part": "little_distal_core",
+      "print_size_mm": [
+        25.19657453418409,
+        13.797375337441917,
+        10.018013200393105
+      ],
+      "triangles": 22686,
+      "wall_min_mm": 0.07,
+      "wall_p1_mm": 0.26999999999999996,
+      "wall_p5_mm": 0.7300000000000003,
+      "wall_samples": 4474,
+      "wall_share_under_0p8": 0.05565489494859186
+    },
+    {
+      "bad_vertices": 0,
+      "bodies": 1,
+      "boundary_edges": 0,
+      "fits_256_bed": true,
+      "manifold": true,
+      "material": "PETG",
+      "part": "little_distal_shell",
+      "print_size_mm": [
+        15.959045194818746,
+        15.489646160659639,
+        9.49316727937282
+      ],
+      "triangles": 12612,
+      "wall_min_mm": 0.07,
+      "wall_p1_mm": 0.20999999999999996,
+      "wall_p5_mm": 0.6100000000000002,
+      "wall_samples": 4111,
+      "wall_share_under_0p8": 0.07175869618097787
+    },
+    {
+      "bad_vertices": 0,
+      "bodies": 1,
+      "boundary_edges": 0,
+      "fits_256_bed": true,
+      "manifold": true,
+      "material": "TPU 95A",
+      "part": "little_distal_pad",
+      "print_size_mm": [
+        15.233531544287242,
+        14.291820675697304,
+        9.354410161805815
+      ],
+      "triangles": 8924,
+      "wall_min_mm": 0.09000000000000001,
+      "wall_p1_mm": 0.5700000000000002,
+      "wall_p5_mm": 1.3700000000000008,
+      "wall_samples": 4420,
+      "wall_share_under_0p8": 0.01832579185520362
+    },
+    {
+      "bad_vertices": 0,
+      "bodies": 1,
+      "boundary_edges": 0,
+      "fits_256_bed": true,
+      "manifold": true,
+      "material": "PETG",
+      "part": "thumb_cmc",
+      "print_size_mm": [
+        25.063367869201016,
+        30.085283451725836,
+        28.49219084882376
+      ],
+      "triangles": 51244,
+      "wall_min_mm": 0.07,
+      "wall_p1_mm": 0.16999999999999998,
+      "wall_p5_mm": 0.6100000000000002,
+      "wall_samples": 4246,
+      "wall_share_under_0p8": 0.05982100800753651
+    },
+    {
+      "bad_vertices": 0,
+      "bodies": 1,
+      "boundary_edges": 0,
+      "fits_256_bed": true,
+      "manifold": true,
+      "material": "PETG",
+      "part": "thumb_metacarpal_core",
+      "print_size_mm": [
+        49.54888306903842,
+        18.4740537790181,
+        20.108616826081118
+      ],
+      "triangles": 63906,
+      "wall_min_mm": 0.09000000000000001,
+      "wall_p1_mm": 0.26999999999999996,
+      "wall_p5_mm": 0.7900000000000004,
+      "wall_samples": 4227,
+      "wall_share_under_0p8": 0.05157321977762006
+    },
+    {
+      "bad_vertices": 0,
+      "bodies": 1,
+      "boundary_edges": 0,
+      "fits_256_bed": true,
+      "manifold": true,
+      "material": "PETG",
+      "part": "thumb_metacarpal_shell",
+      "print_size_mm": [
+        25.811069510251784,
+        48.04110507695679,
+        15.079520857460432
+      ],
+      "triangles": 161524,
+      "wall_min_mm": 0.11000000000000001,
+      "wall_p1_mm": 0.6300000000000002,
+      "wall_p5_mm": 1.3300000000000007,
+      "wall_samples": 4013,
+      "wall_share_under_0p8": 0.01395464739596312
+    },
+    {
+      "bad_vertices": 0,
+      "bodies": 1,
+      "boundary_edges": 0,
+      "fits_256_bed": true,
+      "manifold": true,
+      "material": "TPU 95A",
+      "part": "thumb_metacarpal_pad",
+      "print_size_mm": [
+        25.435606411994527,
+        31.457336896979992,
+        8.79098086067621
+      ],
+      "triangles": 28484,
+      "wall_min_mm": 0.07,
+      "wall_p1_mm": 0.11000000000000001,
+      "wall_p5_mm": 0.39000000000000007,
+      "wall_samples": 4047,
+      "wall_share_under_0p8": 0.1067457375833951
+    },
+    {
+      "bad_vertices": 0,
+      "bodies": 1,
+      "boundary_edges": 0,
+      "fits_256_bed": true,
+      "manifold": true,
+      "material": "PETG",
+      "part": "thumb_proximal_core",
+      "print_size_mm": [
+        50.626511750254906,
+        16.499260982715416,
+        17.659563666062205
+      ],
+      "triangles": 58798,
+      "wall_min_mm": 0.07,
+      "wall_p1_mm": 0.35000000000000003,
+      "wall_p5_mm": 0.9100000000000005,
+      "wall_samples": 4161,
+      "wall_share_under_0p8": 0.03484739245373708
+    },
+    {
+      "bad_vertices": 0,
+      "bodies": 1,
+      "boundary_edges": 0,
+      "fits_256_bed": true,
+      "manifold": true,
+      "material": "PETG",
+      "part": "thumb_proximal_shell",
+      "print_size_mm": [
+        23.548768616134428,
+        40.89169247808568,
+        13.1375191424569
+      ],
+      "triangles": 50844,
+      "wall_min_mm": 0.13,
+      "wall_p1_mm": 0.49000000000000016,
+      "wall_p5_mm": 0.9100000000000005,
+      "wall_samples": 4149,
+      "wall_share_under_0p8": 0.042419860207278864
+    },
+    {
+      "bad_vertices": 0,
+      "bodies": 1,
+      "boundary_edges": 0,
+      "fits_256_bed": true,
+      "manifold": true,
+      "material": "TPU 95A",
+      "part": "thumb_proximal_pad",
+      "print_size_mm": [
+        22.830462591110575,
+        24.709506206445234,
+        7.801216365283667
+      ],
+      "triangles": 23798,
+      "wall_min_mm": 0.09000000000000001,
+      "wall_p1_mm": 0.16999999999999998,
+      "wall_p5_mm": 0.4500000000000001,
+      "wall_samples": 4751,
+      "wall_share_under_0p8": 0.11597558408756051
+    },
+    {
+      "bad_vertices": 0,
+      "bodies": 1,
+      "boundary_edges": 0,
+      "fits_256_bed": true,
+      "manifold": true,
+      "material": "PETG",
+      "part": "thumb_distal_core",
+      "print_size_mm": [
+        34.807868252757714,
+        13.798503142309027,
+        15.292152126326993
+      ],
+      "triangles": 24506,
+      "wall_min_mm": 0.07,
+      "wall_p1_mm": 0.26999999999999996,
+      "wall_p5_mm": 1.2300000000000006,
+      "wall_samples": 4039,
+      "wall_share_under_0p8": 0.0319385986630354
+    },
+    {
+      "bad_vertices": 0,
+      "bodies": 1,
+      "boundary_edges": 0,
+      "fits_256_bed": true,
+      "manifold": true,
+      "material": "PETG",
+      "part": "thumb_distal_shell",
+      "print_size_mm": [
+        21.930614059499973,
+        24.828003432397615,
+        10.741418595528089
+      ],
+      "triangles": 24012,
+      "wall_min_mm": 0.13,
+      "wall_p1_mm": 0.49000000000000016,
+      "wall_p5_mm": 0.9900000000000005,
+      "wall_samples": 3921,
+      "wall_share_under_0p8": 0.039275694975771484
+    },
+    {
+      "bad_vertices": 0,
+      "bodies": 1,
+      "boundary_edges": 0,
+      "fits_256_bed": true,
+      "manifold": true,
+      "material": "TPU 95A",
+      "part": "thumb_distal_pad",
+      "print_size_mm": [
+        21.02638710905529,
+        23.489476493957074,
+        10.821891492155217
+      ],
+      "triangles": 17290,
+      "wall_min_mm": 0.09000000000000001,
+      "wall_p1_mm": 0.35000000000000003,
+      "wall_p5_mm": 1.2900000000000007,
+      "wall_samples": 4315,
+      "wall_share_under_0p8": 0.027346465816917728
+    },
+    {
+      "bad_vertices": 0,
+      "bodies": 1,
+      "boundary_edges": 0,
+      "fits_256_bed": true,
+      "manifold": true,
+      "material": "PETG",
+      "part": "palm_chassis",
+      "print_size_mm": [
+        84.55960579301782,
+        73.5954497515785,
+        42.715033450151296
+      ],
+      "triangles": 371856,
+      "wall_min_mm": 0.07,
+      "wall_p1_mm": 0.15,
+      "wall_p5_mm": 0.5900000000000002,
+      "wall_samples": 3879,
+      "wall_share_under_0p8": 0.06367620520752772
+    },
+    {
+      "bad_vertices": 0,
+      "bodies": 1,
+      "boundary_edges": 0,
+      "fits_256_bed": true,
+      "manifold": true,
+      "material": "PETG",
+      "part": "palm_cover",
+      "print_size_mm": [
+        84.99995,
+        74.91034064849754,
+        15.728838894082536
+      ],
+      "triangles": 324214,
+      "wall_min_mm": 0.07,
+      "wall_p1_mm": 0.24999999999999994,
+      "wall_p5_mm": 0.7700000000000004,
+      "wall_samples": 3802,
+      "wall_share_under_0p8": 0.05181483429773803
+    },
+    {
+      "bad_vertices": 0,
+      "bodies": 1,
+      "boundary_edges": 0,
+      "fits_256_bed": true,
+      "manifold": true,
+      "material": "TPU 95A",
+      "part": "palm_pad",
+      "print_size_mm": [
+        89.97377786168622,
+        67.39537279596988,
+        27.240034297621328
+      ],
+      "triangles": 356488,
+      "wall_min_mm": 0.07,
+      "wall_p1_mm": 0.22999999999999995,
+      "wall_p5_mm": 1.1900000000000006,
+      "wall_samples": 3780,
+      "wall_share_under_0p8": 0.034656084656084656
+    },
+    {
+      "bad_vertices": 0,
+      "bodies": 1,
+      "boundary_edges": 0,
+      "fits_256_bed": true,
+      "manifold": true,
+      "material": "PETG",
+      "part": "forearm_spine_wrist",
+      "print_size_mm": [
+        101.41428322750023,
+        199.14248690438617,
+        51.5049198885135
+      ],
+      "triangles": 637354,
+      "wall_min_mm": 0.07,
+      "wall_p1_mm": 1.1700000000000006,
+      "wall_p5_mm": 1.510000000000001,
+      "wall_samples": 3678,
+      "wall_share_under_0p8": 0.0065252854812398045
+    },
+    {
+      "bad_vertices": 0,
+      "bodies": 1,
+      "boundary_edges": 0,
+      "fits_256_bed": true,
+      "manifold": true,
+      "material": "PETG",
+      "part": "forearm_spine_elbow",
+      "print_size_mm": [
+        101.39588491153859,
+        133.28253054800848,
+        59.496282041226024
+      ],
+      "triangles": 1120664,
+      "wall_min_mm": 0.07,
+      "wall_p1_mm": 1.3900000000000008,
+      "wall_p5_mm": 1.8100000000000012,
+      "wall_samples": 3577,
+      "wall_share_under_0p8": 0.0019569471624266144
+    },
+    {
+      "bad_vertices": 0,
+      "bodies": 1,
+      "boundary_edges": 0,
+      "fits_256_bed": true,
+      "manifold": true,
+      "material": "PETG",
+      "part": "wrist_cross",
+      "print_size_mm": [
+        30.098683957655588,
+        19.801487120777654,
+        17.80033149200333
+      ],
+      "triangles": 51424,
+      "wall_min_mm": 0.49000000000000016,
+      "wall_p1_mm": 2.110000000000001,
+      "wall_p5_mm": 2.110000000000001,
+      "wall_samples": 4285,
+      "wall_share_under_0p8": 0.00023337222870478414
+    },
+    {
+      "bad_vertices": 0,
+      "bodies": 1,
+      "boundary_edges": 0,
+      "fits_256_bed": true,
+      "manifold": true,
+      "material": "TPU 95A",
+      "part": "wrist_bellows",
+      "print_size_mm": [
+        76.18196928986029,
+        49.721096865684565,
+        36.99996277709689
+      ],
+      "triangles": 266004,
+      "wall_min_mm": 0.09000000000000001,
+      "wall_p1_mm": 0.26999999999999996,
+      "wall_p5_mm": 0.4500000000000001,
+      "wall_samples": 4022,
+      "wall_share_under_0p8": 0.1484336151168573
+    },
+    {
+      "bad_vertices": 0,
+      "bodies": 1,
+      "boundary_edges": 0,
+      "fits_256_bed": true,
+      "manifold": true,
+      "material": "PETG",
+      "part": "fit_coupon",
+      "print_size_mm": [
+        100.0003132654484,
+        22.00347902487746,
+        8.000827242973513
+      ],
+      "triangles": 1104150,
+      "wall_min_mm": 1.3100000000000007,
+      "wall_p1_mm": 2.3100000000000014,
+      "wall_p5_mm": 2.5500000000000016,
+      "wall_samples": 3898,
+      "wall_share_under_0p8": 0.0
+    },
+    {
+      "bad_vertices": 0,
+      "bodies": 1,
+      "boundary_edges": 0,
+      "fits_256_bed": true,
+      "manifold": true,
+      "material": "PETG",
+      "part": "spool_sts3215_hub",
+      "print_size_mm": [
+        24.400000000000002,
+        24.400000000000002,
+        7.600000574981082
+      ],
+      "triangles": 628074,
+      "wall_min_mm": 0.07,
+      "wall_p1_mm": 0.22999999999999995,
+      "wall_p5_mm": 1.0100000000000005,
+      "wall_samples": 3995,
+      "wall_share_under_0p8": 0.03053817271589487
+    },
+    {
+      "bad_vertices": 0,
+      "bodies": 1,
+      "boundary_edges": 0,
+      "fits_256_bed": true,
+      "manifold": true,
+      "material": "PETG",
+      "part": "spool_sts3215_drum",
+      "print_size_mm": [
+        17.399980000000003,
+        17.408275961659413,
+        3.6075231875256746
+      ],
+      "triangles": 41518,
+      "wall_min_mm": 0.07,
+      "wall_p1_mm": 0.26999999999999996,
+      "wall_p5_mm": 0.6300000000000002,
+      "wall_samples": 4144,
+      "wall_share_under_0p8": 0.09025096525096525
+    },
+    {
+      "bad_vertices": 0,
+      "bodies": 1,
+      "boundary_edges": 0,
+      "fits_256_bed": true,
+      "manifold": true,
+      "material": "PETG",
+      "part": "spool_sc09",
+      "print_size_mm": [
+        17.39958620182704,
+        17.414811205440145,
+        7.204224771851134
+      ],
+      "triangles": 34316,
+      "wall_min_mm": 0.11000000000000001,
+      "wall_p1_mm": 1.2100000000000006,
+      "wall_p5_mm": 2.2300000000000013,
+      "wall_samples": 4281,
+      "wall_share_under_0p8": 0.001868722261153936
+    },
+    {
+      "bad_vertices": 0,
+      "bodies": 1,
+      "boundary_edges": 0,
+      "fits_256_bed": true,
+      "manifold": true,
+      "material": "PETG",
+      "part": "stop_bar_radial",
+      "print_size_mm": [
+        36.99995,
+        217.40297070767957,
+        5.000509644510597
+      ],
+      "triangles": 2145588,
+      "wall_min_mm": 0.7100000000000003,
+      "wall_p1_mm": 3.010000000000002,
+      "wall_p5_mm": 5.009999999999981,
+      "wall_samples": 3712,
+      "wall_share_under_0p8": 0.0005387931034482759
+    },
+    {
+      "bad_vertices": 0,
+      "bodies": 1,
+      "boundary_edges": 0,
+      "fits_256_bed": true,
+      "manifold": true,
+      "material": "PETG",
+      "part": "stop_bar_ulnar",
+      "print_size_mm": [
+        36.99995,
+        217.39997500149013,
+        5.000249187182217
+      ],
+      "triangles": 2145580,
+      "wall_min_mm": 0.6500000000000002,
+      "wall_p1_mm": 3.010000000000002,
+      "wall_p5_mm": 5.009999999999981,
+      "wall_samples": 3701,
+      "wall_share_under_0p8": 0.0013509862199405566
+    },
+    {
+      "bad_vertices": 0,
+      "bodies": 1,
+      "boundary_edges": 0,
+      "fits_256_bed": true,
+      "manifold": true,
+      "material": "PETG",
+      "part": "horn_arm_w1",
+      "print_size_mm": [
+        35.20589274575766,
+        21.99754437275496,
+        6.002381860737824
+      ],
+      "triangles": 32618,
+      "wall_min_mm": 0.09000000000000001,
+      "wall_p1_mm": 2.010000000000001,
+      "wall_p5_mm": 2.5100000000000016,
+      "wall_samples": 4077,
+      "wall_share_under_0p8": 0.0007358351729212656
+    },
+    {
+      "bad_vertices": 0,
+      "bodies": 1,
+      "boundary_edges": 0,
+      "fits_256_bed": true,
+      "manifold": true,
+      "material": "PETG",
+      "part": "horn_arm_w2",
+      "print_size_mm": [
+        30.20251221114283,
+        21.99819512162891,
+        6.00233992747316
+      ],
+      "triangles": 27654,
+      "wall_min_mm": 0.5700000000000002,
+      "wall_p1_mm": 1.9900000000000013,
+      "wall_p5_mm": 2.5100000000000016,
+      "wall_samples": 4609,
+      "wall_share_under_0p8": 0.00043393360815795185
+    },
+    {
+      "bad_vertices": 0,
+      "bodies": 1,
+      "boundary_edges": 0,
+      "fits_256_bed": true,
+      "manifold": true,
+      "material": "PETG",
+      "part": "forearm_cover_dorsal_elbow",
+      "print_size_mm": [
+        115.99684605024231,
+        231.8275197046346,
+        41.00906677004219
+      ],
+      "triangles": 523508,
+      "wall_min_mm": 0.31,
+      "wall_p1_mm": 1.4300000000000008,
+      "wall_p5_mm": 1.8100000000000012,
+      "wall_samples": 3970,
+      "wall_share_under_0p8": 0.0010075566750629723
+    },
+    {
+      "bad_vertices": 0,
+      "bodies": 1,
+      "boundary_edges": 0,
+      "fits_256_bed": true,
+      "manifold": true,
+      "material": "PETG",
+      "part": "forearm_cover_dorsal_wrist",
+      "print_size_mm": [
+        115.99235417770345,
+        84.76718953090906,
+        41.00584651903727
+      ],
+      "triangles": 178722,
+      "wall_min_mm": 0.35000000000000003,
+      "wall_p1_mm": 1.4100000000000008,
+      "wall_p5_mm": 1.650000000000001,
+      "wall_samples": 3953,
+      "wall_share_under_0p8": 0.003794586390083481
+    },
+    {
+      "bad_vertices": 0,
+      "bodies": 1,
+      "boundary_edges": 0,
+      "fits_256_bed": true,
+      "manifold": true,
+      "material": "PETG",
+      "part": "forearm_cover_palmar_elbow",
+      "print_size_mm": [
+        116.00140762484794,
+        231.8010564456156,
+        63.508767086597786
+      ],
+      "triangles": 814520,
+      "wall_min_mm": 0.13,
+      "wall_p1_mm": 0.6500000000000002,
+      "wall_p5_mm": 1.8100000000000012,
+      "wall_samples": 3940,
+      "wall_share_under_0p8": 0.012944162436548223
+    },
+    {
+      "bad_vertices": 0,
+      "bodies": 1,
+      "boundary_edges": 0,
+      "fits_256_bed": true,
+      "manifold": true,
+      "material": "PETG",
+      "part": "forearm_cover_palmar_wrist",
+      "print_size_mm": [
+        115.99778170475025,
+        84.80140488382732,
+        46.00215759106205
+      ],
+      "triangles": 172680,
+      "wall_min_mm": 0.13,
+      "wall_p1_mm": 0.6500000000000002,
+      "wall_p5_mm": 1.4500000000000008,
+      "wall_samples": 3795,
+      "wall_share_under_0p8": 0.04242424242424243
+    }
+  ],
+  "pin_fits_by_joint": [
+    {
+      "joint": "index_abd",
+      "parts": [
+        "index_knuckle (slip)",
+        "palm_chassis (press)"
+      ],
+      "pass": true,
+      "press_parts": 1,
+      "slip_parts": 1
+    },
+    {
+      "joint": "index_dip",
+      "parts": [
+        "index_middle_core (press)",
+        "index_distal_core (slip)"
+      ],
+      "pass": true,
+      "press_parts": 1,
+      "slip_parts": 1
+    },
+    {
+      "joint": "index_mcp",
+      "parts": [
+        "index_knuckle (press)",
+        "index_proximal_core (slip)"
+      ],
+      "pass": true,
+      "press_parts": 1,
+      "slip_parts": 1
+    },
+    {
+      "joint": "index_pip",
+      "parts": [
+        "index_proximal_core (press)",
+        "index_middle_core (slip)"
+      ],
+      "pass": true,
+      "press_parts": 1,
+      "slip_parts": 1
+    },
+    {
+      "joint": "little_abd",
+      "parts": [
+        "little_knuckle (slip)",
+        "palm_chassis (press)"
+      ],
+      "pass": true,
+      "press_parts": 1,
+      "slip_parts": 1
+    },
+    {
+      "joint": "little_dip",
+      "parts": [
+        "little_distal_core (slip)"
+      ],
+      "pass": false,
+      "press_parts": 0,
+      "slip_parts": 1
+    },
+    {
+      "joint": "little_mcp",
+      "parts": [
+        "little_knuckle (press)",
+        "little_proximal_core (slip)"
+      ],
+      "pass": true,
+      "press_parts": 1,
+      "slip_parts": 1
+    },
+    {
+      "joint": "little_pip",
+      "parts": [
+        "little_middle_core (slip)"
+      ],
+      "pass": false,
+      "press_parts": 0,
+      "slip_parts": 1
+    },
+    {
+      "joint": "middle_abd",
+      "parts": [
+        "middle_knuckle (slip)",
+        "palm_chassis (press)"
+      ],
+      "pass": true,
+      "press_parts": 1,
+      "slip_parts": 1
+    },
+    {
+      "joint": "middle_dip",
+      "parts": [
+        "middle_middle_core (press)",
+        "middle_distal_core (slip)"
+      ],
+      "pass": true,
+      "press_parts": 1,
+      "slip_parts": 1
+    },
+    {
+      "joint": "middle_mcp",
+      "parts": [
+        "middle_knuckle (press)",
+        "middle_proximal_core (slip)"
+      ],
+      "pass": true,
+      "press_parts": 1,
+      "slip_parts": 1
+    },
+    {
+      "joint": "middle_pip",
+      "parts": [
+        "middle_proximal_core (press)",
+        "middle_middle_core (slip)"
+      ],
+      "pass": true,
+      "press_parts": 1,
+      "slip_parts": 1
+    },
+    {
+      "joint": "ring_abd",
+      "parts": [
+        "ring_knuckle (slip)",
+        "palm_chassis (press)"
+      ],
+      "pass": true,
+      "press_parts": 1,
+      "slip_parts": 1
+    },
+    {
+      "joint": "ring_dip",
+      "parts": [
+        "ring_distal_core (slip)"
+      ],
+      "pass": false,
+      "press_parts": 0,
+      "slip_parts": 1
+    },
+    {
+      "joint": "ring_mcp",
+      "parts": [
+        "ring_knuckle (press)",
+        "ring_proximal_core (slip)"
+      ],
+      "pass": true,
+      "press_parts": 1,
+      "slip_parts": 1
+    },
+    {
+      "joint": "ring_pip",
+      "parts": [
+        "ring_proximal_core (press)",
+        "ring_middle_core (slip)"
+      ],
+      "pass": true,
+      "press_parts": 1,
+      "slip_parts": 1
+    },
+    {
+      "joint": "thumb_cmc_abd",
+      "parts": [
+        "thumb_cmc (press)",
+        "thumb_metacarpal_core (slip)"
+      ],
+      "pass": true,
+      "press_parts": 1,
+      "slip_parts": 1
+    },
+    {
+      "joint": "thumb_cmc_flex",
+      "parts": [
+        "thumb_cmc (slip)",
+        "palm_chassis (press)"
+      ],
+      "pass": true,
+      "press_parts": 1,
+      "slip_parts": 1
+    },
+    {
+      "joint": "thumb_ip",
+      "parts": [
+        "thumb_proximal_core (press)",
+        "thumb_distal_core (slip)"
+      ],
+      "pass": true,
+      "press_parts": 1,
+      "slip_parts": 1
+    },
+    {
+      "joint": "thumb_mcp",
+      "parts": [
+        "thumb_metacarpal_core (press)",
+        "thumb_proximal_core (slip)"
+      ],
+      "pass": true,
+      "press_parts": 1,
+      "slip_parts": 1
+    },
+    {
+      "joint": "wrist_dev",
+      "parts": [
+        "palm_chassis (press)",
+        "wrist_cross (slip)"
+      ],
+      "pass": true,
+      "press_parts": 1,
+      "slip_parts": 1
+    },
+    {
+      "joint": "wrist_flex",
+      "parts": [
+        "forearm_spine_wrist (press)",
+        "wrist_cross (slip)"
+      ],
+      "pass": true,
+      "press_parts": 1,
+      "slip_parts": 1
+    }
+  ],
+  "pins": [
+    {
+      "bore_length_mm": 10.0,
+      "bore_mesh_median_mm": 3.000042000522648,
+      "bore_model_max_mm": 2.999999999953436,
+      "bore_model_median_mm": 2.999999999953436,
+      "bore_model_min_mm": 2.999999999953436,
+      "bore_target_mm": 3.0,
+      "fit": "press",
+      "joint": "wrist_flex",
+      "part": "forearm_spine_wrist",
+      "pass": true
+    },
+    {
+      "bore_length_mm": 17.5,
+      "bore_mesh_median_mm": 3.299531743901049,
+      "bore_model_max_mm": 3.2999999999534353,
+      "bore_model_median_mm": 3.2999999999534353,
+      "bore_model_min_mm": 3.2999999999534353,
+      "bore_target_mm": 3.3,
+      "fit": "slip",
+      "joint": "wrist_flex",
+      "part": "wrist_cross",
+      "pass": true
+    },
+    {
+      "bore_length_mm": 10.0,
+      "bore_mesh_median_mm": 3.003633710566371,
+      "bore_model_max_mm": 2.999999999953436,
+      "bore_model_median_mm": 2.999999999953436,
+      "bore_model_min_mm": 2.999999999953436,
+      "bore_target_mm": 3.0,
+      "fit": "press",
+      "joint": "wrist_dev",
+      "part": "palm_chassis",
+      "pass": true
+    },
+    {
+      "bore_length_mm": 12.5,
+      "bore_mesh_median_mm": 3.2995317439010465,
+      "bore_model_max_mm": 3.2999999999534353,
+      "bore_model_median_mm": 3.2999999999534353,
+      "bore_model_min_mm": 3.2999999999534353,
+      "bore_target_mm": 3.3,
+      "fit": "slip",
+      "joint": "wrist_dev",
+      "part": "wrist_cross",
+      "pass": true
+    },
+    {
+      "bore_length_mm": 6.5,
+      "bore_mesh_median_mm": 3.847058096987881,
+      "bore_model_max_mm": 3.2999999999534353,
+      "bore_model_median_mm": 3.2999999999534353,
+      "bore_model_min_mm": 3.2999999999534353,
+      "bore_target_mm": 3.3,
+      "fit": "slip",
+      "joint": "index_abd",
+      "part": "index_knuckle",
+      "pass": true
+    },
+    {
+      "bore_length_mm": 12.0,
+      "bore_mesh_median_mm": 2.999966660542316,
+      "bore_model_max_mm": 2.9999999999883604,
+      "bore_model_median_mm": 2.9999999999883604,
+      "bore_model_min_mm": 2.9999999999883604,
+      "bore_target_mm": 3.0,
+      "fit": "press",
+      "joint": "index_abd",
+      "part": "palm_chassis",
+      "pass": true
+    },
+    {
+      "bore_length_mm": 13.0,
+      "bore_mesh_median_mm": 2.9999760001706735,
+      "bore_model_max_mm": 2.9999999999767186,
+      "bore_model_median_mm": 2.9999999999767186,
+      "bore_model_min_mm": 2.9999999999767186,
+      "bore_target_mm": 3.0,
+      "fit": "press",
+      "joint": "index_mcp",
+      "part": "index_knuckle",
+      "pass": true
+    },
+    {
+      "bore_length_mm": 5.5,
+      "bore_mesh_median_mm": 3.3263223550842866,
+      "bore_model_max_mm": 4.900000000046565,
+      "bore_model_median_mm": 4.900000000046565,
+      "bore_model_min_mm": 3.2999999999534353,
+      "bore_target_mm": 4.9,
+      "fit": "slip",
+      "joint": "index_mcp",
+      "part": "index_proximal_core",
+      "pass": true
+    },
+    {
+      "bore_length_mm": 3.0,
+      "bore_mesh_median_mm": 3.0444016391261983,
+      "bore_model_max_mm": 2.999999999970898,
+      "bore_model_median_mm": 2.999999999970898,
+      "bore_model_min_mm": 2.999999999970898,
+      "bore_target_mm": 3.0,
+      "fit": "press",
+      "joint": "index_pip",
+      "part": "index_proximal_core",
+      "pass": true
+    },
+    {
+      "bore_length_mm": 5.5,
+      "bore_mesh_median_mm": 3.2999703427049725,
+      "bore_model_max_mm": 3.2999999999534353,
+      "bore_model_median_mm": 3.2999999999534353,
+      "bore_model_min_mm": 3.2999999999534353,
+      "bore_target_mm": 3.3,
+      "fit": "slip",
+      "joint": "index_pip",
+      "part": "index_middle_core",
+      "pass": true
+    },
+    {
+      "bore_length_mm": 1.0,
+      "bore_mesh_median_mm": 3.100041154425767,
+      "bore_model_max_mm": 2.999999999988361,
+      "bore_model_median_mm": 2.999999999988361,
+      "bore_model_min_mm": 2.999999999988361,
+      "bore_target_mm": 3.0,
+      "fit": "press",
+      "joint": "index_dip",
+      "part": "index_middle_core",
+      "pass": true
+    },
+    {
+      "bore_length_mm": 3.0,
+      "bore_mesh_median_mm": 3.2999959789392674,
+      "bore_model_max_mm": 3.2999999999534353,
+      "bore_model_median_mm": 3.2999999999534353,
+      "bore_model_min_mm": 3.2999999999534353,
+      "bore_target_mm": 3.3,
+      "fit": "slip",
+      "joint": "index_dip",
+      "part": "index_distal_core",
+      "pass": true
+    },
+    {
+      "bore_length_mm": 6.5,
+      "bore_mesh_median_mm": 3.8405001570449886,
+      "bore_model_max_mm": 3.2999999999534353,
+      "bore_model_median_mm": 3.2999999999534353,
+      "bore_model_min_mm": 3.2999999999534353,
+      "bore_target_mm": 3.3,
+      "fit": "slip",
+      "joint": "middle_abd",
+      "part": "middle_knuckle",
+      "pass": true
+    },
+    {
+      "bore_length_mm": 12.5,
+      "bore_mesh_median_mm": 3.000000000599986,
+      "bore_model_max_mm": 2.999999999970898,
+      "bore_model_median_mm": 2.999999999970898,
+      "bore_model_min_mm": 2.999999999970898,
+      "bore_target_mm": 3.0,
+      "fit": "press",
+      "joint": "middle_abd",
+      "part": "palm_chassis",
+      "pass": true
+    },
+    {
+      "bore_length_mm": 13.0,
+      "bore_mesh_median_mm": 2.9999760001706735,
+      "bore_model_max_mm": 2.9999999999767186,
+      "bore_model_median_mm": 2.9999999999767186,
+      "bore_model_min_mm": 2.9999999999767186,
+      "bore_target_mm": 3.0,
+      "fit": "press",
+      "joint": "middle_mcp",
+      "part": "middle_knuckle",
+      "pass": true
+    },
+    {
+      "bore_length_mm": 5.5,
+      "bore_mesh_median_mm": 3.3284201627841923,
+      "bore_model_max_mm": 4.900000000046565,
+      "bore_model_median_mm": 4.900000000046565,
+      "bore_model_min_mm": 3.2999999999534353,
+      "bore_target_mm": 4.9,
+      "fit": "slip",
+      "joint": "middle_mcp",
+      "part": "middle_proximal_core",
+      "pass": true
+    },
+    {
+      "bore_length_mm": 3.0,
+      "bore_mesh_median_mm": 3.0452093744042434,
+      "bore_model_max_mm": 2.999999999970898,
+      "bore_model_median_mm": 2.999999999970898,
+      "bore_model_min_mm": 2.999999999970898,
+      "bore_target_mm": 3.0,
+      "fit": "press",
+      "joint": "middle_pip",
+      "part": "middle_proximal_core",
+      "pass": true
+    },
+    {
+      "bore_length_mm": 5.5,
+      "bore_mesh_median_mm": 3.299940204434036,
+      "bore_model_max_mm": 3.2999999999534353,
+      "bore_model_median_mm": 3.2999999999534353,
+      "bore_model_min_mm": 3.2999999999534353,
+      "bore_target_mm": 3.3,
+      "fit": "slip",
+      "joint": "middle_pip",
+      "part": "middle_middle_core",
+      "pass": true
+    },
+    {
+      "bore_length_mm": 1.0,
+      "bore_mesh_median_mm": 3.0821299646615024,
+      "bore_model_max_mm": 2.9999999999708984,
+      "bore_model_median_mm": 2.9999999999708984,
+      "bore_model_min_mm": 2.9999999999708984,
+      "bore_target_mm": 3.0,
+      "fit": "press",
+      "joint": "middle_dip",
+      "part": "middle_middle_core",
+      "pass": true
+    },
+    {
+      "bore_length_mm": 3.0,
+      "bore_mesh_median_mm": 3.2999959789392674,
+      "bore_model_max_mm": 3.2999999999534353,
+      "bore_model_median_mm": 3.2999999999534353,
+      "bore_model_min_mm": 3.2999999999534353,
+      "bore_target_mm": 3.3,
+      "fit": "slip",
+      "joint": "middle_dip",
+      "part": "middle_distal_core",
+      "pass": true
+    },
+    {
+      "bore_length_mm": 6.5,
+      "bore_mesh_median_mm": 3.29996784171894,
+      "bore_model_max_mm": 3.2999999999534353,
+      "bore_model_median_mm": 3.2999999999534353,
+      "bore_model_min_mm": 3.2999999999534353,
+      "bore_target_mm": 3.3,
+      "fit": "slip",
+      "joint": "ring_abd",
+      "part": "ring_knuckle",
+      "pass": true
+    },
+    {
+      "bore_length_mm": 12.0,
+      "bore_mesh_median_mm": 2.9996081445615315,
+      "bore_model_max_mm": 3.0000000000000027,
+      "bore_model_median_mm": 3.0000000000000027,
+      "bore_model_min_mm": 3.0000000000000027,
+      "bore_target_mm": 3.0,
+      "fit": "press",
+      "joint": "ring_abd",
+      "part": "palm_chassis",
+      "pass": true
+    },
+    {
+      "bore_length_mm": 12.0,
+      "bore_mesh_median_mm": 2.999848017370861,
+      "bore_model_max_mm": 2.9999999999767186,
+      "bore_model_median_mm": 2.9999999999767186,
+      "bore_model_min_mm": 2.9999999999767186,
+      "bore_target_mm": 3.0,
+      "fit": "press",
+      "joint": "ring_mcp",
+      "part": "ring_knuckle",
+      "pass": true
+    },
+    {
+      "bore_length_mm": 5.5,
+      "bore_mesh_median_mm": 3.3903346069698377,
+      "bore_model_max_mm": 4.900000000046565,
+      "bore_model_median_mm": 4.900000000046565,
+      "bore_model_min_mm": 3.2999999999534353,
+      "bore_target_mm": 4.9,
+      "fit": "slip",
+      "joint": "ring_mcp",
+      "part": "ring_proximal_core",
+      "pass": true
+    },
+    {
+      "bore_length_mm": 2.0,
+      "bore_mesh_median_mm": 3.0799013472680943,
+      "bore_model_max_mm": 2.999999999970898,
+      "bore_model_median_mm": 2.999999999970898,
+      "bore_model_min_mm": 2.999999999970898,
+      "bore_target_mm": 3.0,
+      "fit": "press",
+      "joint": "ring_pip",
+      "part": "ring_proximal_core",
+      "pass": true
+    },
+    {
+      "bore_length_mm": 5.5,
+      "bore_mesh_median_mm": 3.3721147145142814,
+      "bore_model_max_mm": 3.2999999999534353,
+      "bore_model_median_mm": 3.2999999999534353,
+      "bore_model_min_mm": 3.2999999999534353,
+      "bore_target_mm": 3.3,
+      "fit": "slip",
+      "joint": "ring_pip",
+      "part": "ring_middle_core",
+      "pass": true
+    },
+    {
+      "bore_length_mm": 3.0,
+      "bore_mesh_median_mm": 3.2999965515318475,
+      "bore_model_max_mm": 3.2999999999534353,
+      "bore_model_median_mm": 3.2999999999534353,
+      "bore_model_min_mm": 3.2999999999534353,
+      "bore_target_mm": 3.3,
+      "fit": "slip",
+      "joint": "ring_dip",
+      "part": "ring_distal_core",
+      "pass": true
+    },
+    {
+      "bore_length_mm": 6.5,
+      "bore_mesh_median_mm": 3.299900724136845,
+      "bore_model_max_mm": 3.2999999999534353,
+      "bore_model_median_mm": 3.2999999999534353,
+      "bore_model_min_mm": 3.2999999999534353,
+      "bore_target_mm": 3.3,
+      "fit": "slip",
+      "joint": "little_abd",
+      "part": "little_knuckle",
+      "pass": true
+    },
+    {
+      "bore_length_mm": 11.5,
+      "bore_mesh_median_mm": 2.9999964341730285,
+      "bore_model_max_mm": 2.9999999999883604,
+      "bore_model_median_mm": 2.9999999999883604,
+      "bore_model_min_mm": 2.9999999999883604,
+      "bore_target_mm": 3.0,
+      "fit": "press",
+      "joint": "little_abd",
+      "part": "palm_chassis",
+      "pass": true
+    },
+    {
+      "bore_length_mm": 10.0,
+      "bore_mesh_median_mm": 2.999876122236682,
+      "bore_model_max_mm": 2.9999999999767186,
+      "bore_model_median_mm": 2.9999999999767186,
+      "bore_model_min_mm": 2.9999999999767186,
+      "bore_target_mm": 3.0,
+      "fit": "press",
+      "joint": "little_mcp",
+      "part": "little_knuckle",
+      "pass": true
+    },
+    {
+      "bore_length_mm": 5.5,
+      "bore_mesh_median_mm": 3.3133757636630756,
+      "bore_model_max_mm": 4.900000000046565,
+      "bore_model_median_mm": 4.900000000046565,
+      "bore_model_min_mm": 3.2999999999534353,
+      "bore_target_mm": 4.9,
+      "fit": "slip",
+      "joint": "little_mcp",
+      "part": "little_proximal_core",
+      "pass": true
+    },
+    {
+      "bore_length_mm": 5.5,
+      "bore_mesh_median_mm": 3.3619219508894047,
+      "bore_model_max_mm": 3.2999999999534353,
+      "bore_model_median_mm": 3.2999999999534353,
+      "bore_model_min_mm": 3.2999999999534353,
+      "bore_target_mm": 3.3,
+      "fit": "slip",
+      "joint": "little_pip",
+      "part": "little_middle_core",
+      "pass": true
+    },
+    {
+      "bore_length_mm": 3.0,
+      "bore_mesh_median_mm": 3.3220489734443457,
+      "bore_model_max_mm": 3.2999999999534353,
+      "bore_model_median_mm": 3.2999999999534353,
+      "bore_model_min_mm": 3.2999999999534353,
+      "bore_target_mm": 3.3,
+      "fit": "slip",
+      "joint": "little_dip",
+      "part": "little_distal_core",
+      "pass": true
+    },
+    {
+      "bore_length_mm": 6.5,
+      "bore_mesh_median_mm": 3.300314629255458,
+      "bore_model_max_mm": 3.299999999959256,
+      "bore_model_median_mm": 3.2999999999534353,
+      "bore_model_min_mm": 3.2999999999534353,
+      "bore_target_mm": 3.3,
+      "fit": "slip",
+      "joint": "thumb_cmc_flex",
+      "part": "thumb_cmc",
+      "pass": true
+    },
+    {
+      "bore_length_mm": 6.0,
+      "bore_mesh_median_mm": 3.000470571615187,
+      "bore_model_max_mm": 3.0000000000058233,
+      "bore_model_median_mm": 2.999999999994181,
+      "bore_model_min_mm": 2.999999999976719,
+      "bore_target_mm": 3.0,
+      "fit": "press",
+      "joint": "thumb_cmc_flex",
+      "part": "palm_chassis",
+      "pass": true
+    },
+    {
+      "bore_length_mm": 19.0,
+      "bore_mesh_median_mm": 2.9999837664033655,
+      "bore_model_max_mm": 3.268468945857605,
+      "bore_model_median_mm": 2.99999999998254,
+      "bore_model_min_mm": 2.999999999953436,
+      "bore_target_mm": 3.0,
+      "fit": "press",
+      "joint": "thumb_cmc_abd",
+      "part": "thumb_cmc",
+      "pass": true
+    },
+    {
+      "bore_length_mm": 5.5,
+      "bore_mesh_median_mm": 3.3045147474112486,
+      "bore_model_max_mm": 3.2999999999650766,
+      "bore_model_median_mm": 3.299999999959256,
+      "bore_model_min_mm": 3.2999999999534353,
+      "bore_target_mm": 3.3,
+      "fit": "slip",
+      "joint": "thumb_cmc_abd",
+      "part": "thumb_metacarpal_core",
+      "pass": true
+    },
+    {
+      "bore_length_mm": 6.0,
+      "bore_mesh_median_mm": 3.5077002839376132,
+      "bore_model_max_mm": 2.999999999970898,
+      "bore_model_median_mm": 2.999999999970898,
+      "bore_model_min_mm": 2.999999999970898,
+      "bore_target_mm": 3.0,
+      "fit": "press",
+      "joint": "thumb_mcp",
+      "part": "thumb_metacarpal_core",
+      "pass": true
+    },
+    {
+      "bore_length_mm": 5.5,
+      "bore_mesh_median_mm": 3.7504335282779,
+      "bore_model_max_mm": 4.900000000046565,
+      "bore_model_median_mm": 4.900000000046565,
+      "bore_model_min_mm": 3.2999999999534353,
+      "bore_target_mm": 4.9,
+      "fit": "slip",
+      "joint": "thumb_mcp",
+      "part": "thumb_proximal_core",
+      "pass": true
+    },
+    {
+      "bore_length_mm": 4.0,
+      "bore_mesh_median_mm": 3.033122939548435,
+      "bore_model_max_mm": 3.000000000000002,
+      "bore_model_median_mm": 2.999999999994182,
+      "bore_model_min_mm": 2.999999999994181,
+      "bore_target_mm": 3.0,
+      "fit": "press",
+      "joint": "thumb_ip",
+      "part": "thumb_proximal_core",
+      "pass": true
+    },
+    {
+      "bore_length_mm": 3.5,
+      "bore_mesh_median_mm": 3.300194180764858,
+      "bore_model_max_mm": 3.299999999959256,
+      "bore_model_median_mm": 3.2999999999534353,
+      "bore_model_min_mm": 3.2999999999534353,
+      "bore_target_mm": 3.3,
+      "fit": "slip",
+      "joint": "thumb_ip",
+      "part": "thumb_distal_core",
+      "pass": true
+    }
+  ],
+  "rom_sweeps": [
+    {
+      "max_penetration_mm": 0.5933751727442454,
+      "pass": false,
+      "poses": 55,
+      "sweep": "index abd x mcp",
+      "worst_at_hand_mm": [
+        16.31703540155557,
+        -8.197002114510568,
+        77.14525498285631
+      ],
+      "worst_at_link_mm": "index_proximal -8.9 -2.0 8.2",
+      "worst_parts": [
+        "index_knuckle",
+        "index_proximal_shell"
+      ],
+      "worst_pose_deg": {
+        "index_abd": 7.5,
+        "index_mcp": 90.0
+      }
+    },
+    {
+      "max_penetration_mm": 0.11949638481330795,
+      "pass": true,
+      "poses": 90,
+      "sweep": "index mcp x pip (dip coupled)",
+      "worst_at_hand_mm": [
+        24.82916977172232,
+        -79.42349508561945,
+        107.76354051482396
+      ],
+      "worst_at_link_mm": "index_distal -0.8 1.2 7.4",
+      "worst_parts": [
+        "index_middle_shell",
+        "index_distal_core"
+      ],
+      "worst_pose_deg": {
+        "index_mcp": 70.0,
+        "index_pip": 0.0
+      }
+    },
+    {
+      "max_penetration_mm": 0.9160858689772526,
+      "pass": false,
+      "poses": 55,
+      "sweep": "middle abd x mcp",
+      "worst_at_hand_mm": [
+        0.0064734212675978675,
+        4.219449257245834,
+        75.11164488039643
+      ],
+      "worst_at_link_mm": "middle_proximal 1.7 -4.9 -4.6",
+      "worst_parts": [
+        "palm_cover",
+        "middle_proximal_core"
+      ],
+      "worst_pose_deg": {
+        "middle_abd": -10.0,
+        "middle_mcp": 80.0
+      }
+    },
+    {
+      "max_penetration_mm": 0.08810501180221109,
+      "pass": true,
+      "poses": 90,
+      "sweep": "middle mcp x pip (dip coupled)",
+      "worst_at_hand_mm": [
+        -1.0999999999999996,
+        -28.468621603891236,
+        133.35078389869594
+      ],
+      "worst_at_link_mm": "middle_middle -1.1 1.3 7.6",
+      "worst_parts": [
+        "middle_proximal_shell",
+        "middle_middle_core"
+      ],
+      "worst_pose_deg": {
+        "middle_mcp": 30.0,
+        "middle_pip": 0.0
+      }
+    },
+    {
+      "max_penetration_mm": 0.48307115209008084,
+      "pass": false,
+      "poses": 55,
+      "sweep": "ring abd x mcp",
+      "worst_at_hand_mm": [
+        -29.9220118807915,
+        -10.0,
+        74.14764313705726
+      ],
+      "worst_at_link_mm": "ring_proximal -7.6 -1.9 9.0",
+      "worst_parts": [
+        "ring_knuckle",
+        "ring_proximal_shell"
+      ],
+      "worst_pose_deg": {
+        "ring_abd": 0.0,
+        "ring_mcp": 90.0
+      }
+    },
+    {
+      "max_penetration_mm": 0.09202416794170776,
+      "pass": true,
+      "poses": 90,
+      "sweep": "ring mcp x pip (dip coupled)",
+      "worst_at_hand_mm": [
+        -25.067101931710866,
+        -53.89351274811188,
+        97.09551203248279
+      ],
+      "worst_at_link_mm": "ring_middle -1.1 1.3 7.6",
+      "worst_parts": [
+        "ring_proximal_shell",
+        "ring_middle_core"
+      ],
+      "worst_pose_deg": {
+        "ring_mcp": 70.0,
+        "ring_pip": 0.0
+      }
+    },
+    {
+      "max_penetration_mm": 0.4122493664221176,
+      "pass": false,
+      "poses": 55,
+      "sweep": "little abd x mcp",
+      "worst_at_hand_mm": [
+        -41.40053116202521,
+        -2.670982532583114,
+        60.01648964794896
+      ],
+      "worst_at_link_mm": "little_proximal 1.1 -0.8 -6.7",
+      "worst_parts": [
+        "palm_pad",
+        "little_proximal_core"
+      ],
+      "worst_pose_deg": {
+        "little_abd": 7.5,
+        "little_mcp": 10.0
+      }
+    },
+    {
+      "max_penetration_mm": 0.13485042457894686,
+      "pass": true,
+      "poses": 90,
+      "sweep": "little mcp x pip (dip coupled)",
+      "worst_at_hand_mm": [
+        -51.13853661588732,
+        -54.85451187722907,
+        110.83577113861027
+      ],
+      "worst_at_link_mm": "little_distal -1.6 1.2 7.4",
+      "worst_parts": [
+        "little_middle_shell",
+        "little_distal_core"
+      ],
+      "worst_pose_deg": {
+        "little_mcp": 50.0,
+        "little_pip": 0.0
+      }
+    },
+    {
+      "max_penetration_mm": 0.7273095170834969,
+      "pass": false,
+      "poses": 81,
+      "sweep": "thumb cmc flex x abd",
+      "worst_at_hand_mm": [
+        20.779018680270962,
+        -33.965636433129916,
+        20.50944478468343
+      ],
+      "worst_at_link_mm": "thumb_metacarpal 2.2 1.6 4.8",
+      "worst_parts": [
+        "thumb_cmc",
+        "thumb_metacarpal_core"
+      ],
+      "worst_pose_deg": {
+        "thumb_cmc_abd": 70.0,
+        "thumb_cmc_flex": 25.625
+      }
+    },
+    {
+      "max_penetration_mm": 0.12721535957036822,
+      "pass": true,
+      "poses": 99,
+      "sweep": "thumb mcp x ip",
+      "worst_at_hand_mm": [
+        46.89036863216552,
+        -69.0853408300356,
+        91.8676600730067
+      ],
+      "worst_at_link_mm": "thumb_distal -0.6 1.3 7.6",
+      "worst_parts": [
+        "thumb_proximal_shell",
+        "thumb_distal_core"
+      ],
+      "worst_pose_deg": {
+        "thumb_ip": -10.0,
+        "thumb_mcp": 33.75
+      }
+    },
+    {
+      "max_penetration_mm": 0.0,
+      "pass": true,
+      "poses": 154,
+      "sweep": "wrist flex x dev",
+      "worst_at_hand_mm": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "worst_at_link_mm": "",
+      "worst_parts": [
+        "",
+        ""
+      ],
+      "worst_pose_deg": {}
+    }
+  ],
+  "static_clearance": {
+    "bought_vs_printed": [
+      {
+        "a": "thumb_cmc",
+        "at_hand_mm": [
+          33.683669407559584,
+          -31.233792023756443,
+          29.28096594455331
+        ],
+        "b": "knot_pin_thumb_metacarpal_1",
+        "depth_mm": 3.351250217078139
+      },
+      {
+        "a": "thumb_cmc",
+        "at_hand_mm": [
+          22.511626120200106,
+          -39.323754414160106,
+          28.987965197743108
+        ],
+        "b": "knot_pin_thumb_metacarpal_0",
+        "depth_mm": 1.5253267953166165
+      },
+      {
+        "a": "index_distal_shell",
+        "at_hand_mm": [
+          31.48109521246742,
+          5.942477210286762,
+          164.6052072533649
+        ],
+        "b": "knot_pin_index_distal_1",
+        "depth_mm": 1.514294945104435
+      },
+      {
+        "a": "little_distal_shell",
+        "at_hand_mm": [
+          -51.266248052231035,
+          1.75,
+          138.48330065771785
+        ],
+        "b": "knot_pin_little_distal_1",
+        "depth_mm": 1.1333876461104513
+      },
+      {
+        "a": "ring_distal_shell",
+        "at_hand_mm": [
+          -28.050089355870274,
+          4.432991788558787,
+          167.76791759129733
+        ],
+        "b": "knot_pin_ring_distal_1",
+        "depth_mm": 1.125642574023717
+      },
+      {
+        "a": "little_distal_pad",
+        "at_hand_mm": [
+          -53.80175392930757,
+          -8.350014999999999,
+          137.8086984115591
+        ],
+        "b": "knot_pin_little_distal_0",
+        "depth_mm": 1.1065723775251743
+      },
+      {
+        "a": "index_proximal_shell",
+        "at_hand_mm": [
+          22.522306824869357,
+          -0.1428740674782372,
+          126.69491911628782
+        ],
+        "b": "pin_index_pip",
+        "depth_mm": 0.9999999999999996
+      },
+      {
+        "a": "middle_proximal_shell",
+        "at_hand_mm": [
+          -4.4,
+          0.34999999999999987,
+          131.70752278971324
+        ],
+        "b": "pin_middle_pip",
+        "depth_mm": 0.9999999999999996
+      },
+      {
+        "a": "little_proximal_shell",
+        "at_hand_mm": [
+          -47.800047870938215,
+          0.25,
+          97.45071332143269
+        ],
+        "b": "knot_pin_little_proximal_2",
+        "depth_mm": 0.9999999999999991
+      },
+      {
+        "a": "thumb_metacarpal_shell",
+        "at_hand_mm": [
+          38.132637901864214,
+          -57.250751108586556,
+          48.24359868184777
+        ],
+        "b": "pin_thumb_mcp",
+        "depth_mm": 0.9999999999999987
+      },
+      {
+        "a": "index_distal_pad",
+        "at_hand_mm": [
+          24.229748205064634,
+          -5.349984999999999,
+          166.16483482487394
+        ],
+        "b": "knot_pin_index_distal_0",
+        "depth_mm": 0.9998571351507664
+      },
+      {
+        "a": "middle_distal_shell",
+        "at_hand_mm": [
+          -3.851428571428572,
+          3.4571259325217634,
+          174.95712593252176
+        ],
+        "b": "knot_pin_middle_distal_1",
+        "depth_mm": 0.9998400181433353
+      },
+      {
+        "a": "little_proximal_shell",
+        "at_hand_mm": [
+          -43.26041543695262,
+          0.9590100717026062,
+          77.87891707509888
+        ],
+        "b": "knot_pin_little_proximal_1",
+        "depth_mm": 0.9995846034282332
+      },
+      {
+        "a": "middle_proximal_shell",
+        "at_hand_mm": [
+          6.044471692015208,
+          6.849984999999999,
+          90.5
+        ],
+        "b": "knot_pin_middle_proximal_1",
+        "depth_mm": 0.9994999530118847
+      },
+      {
+        "a": "thumb_proximal_shell",
+        "at_hand_mm": [
+          46.74151568634378,
+          -67.08208524903363,
+          51.13064874288746
+        ],
+        "b": "knot_pin_thumb_proximal_1",
+        "depth_mm": 0.9992060107112006
+      },
+      {
+        "a": "little_middle_shell",
+        "at_hand_mm": [
+          -49.53513897066467,
+          -2.4989473973316243,
+          119.00870249629389
+        ],
+        "b": "magnet_little_middle_1",
+        "depth_mm": 0.9991357957646327
+      },
+      {
+        "a": "middle_middle_shell",
+        "at_hand_mm": [
+          -2.3436532507739942,
+          6.15,
+          142.400015
+        ],
+        "b": "knot_pin_middle_middle_1",
+        "depth_mm": 0.998989026808901
+      },
+      {
+        "a": "middle_distal_pad",
+        "at_hand_mm": [
+          -5.951413571428572,
+          -4.55,
+          175.700015
+        ],
+        "b": "knot_pin_middle_distal_0",
+        "depth_mm": 0.9988806035683921
+      },
+      {
+        "a": "thumb_distal_shell",
+        "at_hand_mm": [
+          67.14694725166386,
+          -82.99367915000869,
+          79.34353539704622
+        ],
+        "b": "knot_pin_thumb_distal_1",
+        "depth_mm": 0.9986596331723662
+      },
+      {
+        "a": "thumb_proximal_shell",
+        "at_hand_mm": [
+          53.61049121547009,
+          -82.7105287142765,
+          72.50925670784208
+        ],
+        "b": "pin_thumb_ip",
+        "depth_mm": 0.9986128042047007
+      },
+      {
+        "a": "little_proximal_pad",
+        "at_hand_mm": [
+          -39.361560054452816,
+          -9.94247721028676,
+          78.18357318164628
+        ],
+        "b": "knot_pin_little_proximal_0",
+        "depth_mm": 0.9985983877618851
+      },
+      {
+        "a": "ring_middle_shell",
+        "at_hand_mm": [
+          -29.37708124146094,
+          1.950015,
+          135.5639272261501
+        ],
+        "b": "knot_pin_ring_middle_1",
+        "depth_mm": 0.9979741701885241
+      },
+      {
+        "a": "index_middle_shell",
+        "at_hand_mm": [
+          24.234569283049176,
+          2.959010071702606,
+          138.35576710388722
+        ],
+        "b": "knot_pin_index_middle_1",
+        "depth_mm": 0.9978768820042743
+      },
+      {
+        "a": "ring_proximal_shell",
+        "at_hand_mm": [
+          -18.678802289457533,
+          2.959010071702606,
+          88.15370760049666
+        ],
+        "b": "knot_pin_ring_proximal_1",
+        "depth_mm": 0.9973719515230333
+      },
+      {
+        "a": "index_proximal_shell",
+        "at_hand_mm": [
+          25.713124449564763,
+          4.25,
+          89.32417975506958
+        ],
+        "b": "knot_pin_index_proximal_1",
+        "depth_mm": 0.9967524911652912
+      },
+      {
+        "a": "ring_distal_pad",
+        "at_hand_mm": [
+          -34.2556943970955,
+          -6.0499849999999995,
+          166.19822097555064
+        ],
+        "b": "knot_pin_ring_distal_0",
+        "depth_mm": 0.9967341945312176
+      },
+      {
+        "a": "thumb_proximal_pad",
+        "at_hand_mm": [
+          37.496600598038704,
+          -65.86961457189419,
+          61.35640308971318
+        ],
+        "b": "knot_pin_thumb_proximal_0",
+        "depth_mm": 0.9965490532382424
+      },
+      {
+        "a": "little_distal_pad",
+        "at_hand_mm": [
+          -57.10925901387373,
+          -7.0248650000001,
+          138.38338091832642
+        ],
+        "b": "fsr400_little_distal",
+        "depth_mm": 0.9961849999999002
+      },
+      {
+        "a": "ring_middle_pad",
+        "at_hand_mm": [
+          -32.97876032999717,
+          -6.65,
+          135.46243957455732
+        ],
+        "b": "knot_pin_ring_middle_0",
+        "depth_mm": 0.9947965129464347
+      },
+      {
+        "a": "middle_middle_pad",
+        "at_hand_mm": [
+          -6.843638250773994,
+          -5.2999849999999995,
+          143.750015
+        ],
+        "b": "knot_pin_middle_middle_0",
+        "depth_mm": 0.9915244348540231
+      },
+      {
+        "a": "ring_proximal_pad",
+        "at_hand_mm": [
+          -17.027514176725177,
+          -7.919641267583439,
+          88.41051112515302
+        ],
+        "b": "knot_pin_ring_proximal_0",
+        "depth_mm": 0.9859325543582742
+      },
+      {
+        "a": "index_proximal_shell",
+        "at_hand_mm": [
+          30.164474489284892,
+          1.4575227897132388,
+          119.38690054980685
+        ],
+        "b": "knot_pin_index_proximal_2",
+        "depth_mm": 0.9858249557149593
+      },
+      {
+        "a": "ring_proximal_shell",
+        "at_hand_mm": [
+          -21.380448873442106,
+          0.4803587324165606,
+          117.87864865222411
+        ],
+        "b": "knot_pin_ring_proximal_2",
+        "depth_mm": 0.9851192048604098
+      },
+      {
+        "a": "middle_proximal_shell",
+        "at_hand_mm": [
+          -0.920137091254753,
+          2.250015,
+          124.95
+        ],
+        "b": "knot_pin_middle_proximal_2",
+        "depth_mm": 0.9835103539737289
+      },
+      {
+        "a": "index_middle_pad",
+        "at_hand_mm": [
+          20.953934234671916,
+          -5.8,
+          138.8768869866438
+        ],
+        "b": "knot_pin_index_middle_0",
+        "depth_mm": 0.9823206233117205
+      },
+      {
+        "a": "middle_proximal_pad",
+        "at_hand_mm": [
+          7.394471692015208,
+          -6.0,
+          92.29998499999999
+        ],
+        "b": "knot_pin_middle_proximal_0",
+        "depth_mm": 0.9755704385398265
+      },
+      {
+        "a": "index_middle_shell",
+        "at_hand_mm": [
+          31.562171789973444,
+          1.267777945897694,
+          146.47578018171322
+        ],
+        "b": "magnet_index_middle_1",
+        "depth_mm": 0.9755354954242579
+      },
+      {
+        "a": "index_proximal_pad",
+        "at_hand_mm": [
+          31.688014306793477,
+          -6.500015,
+          88.75599343429931
+        ],
+        "b": "knot_pin_index_proximal_0",
+        "depth_mm": 0.9730550383841349
+      },
+      {
+        "a": "ring_distal_pad",
+        "at_hand_mm": [
+          -32.74216621764088,
+          -5.431635000000096,
+          170.0281288272981
+        ],
+        "b": "fsr400_ring_distal",
+        "depth_mm": 0.9527149999999045
+      },
+      {
+        "a": "index_distal_pad",
+        "at_hand_mm": [
+          26.130343967166546,
+          -4.635010000000097,
+          168.257343211758
+        ],
+        "b": "fsr400_index_distal",
+        "depth_mm": 0.9309899999999027
+      },
+      {
+        "a": "middle_distal_pad",
+        "at_hand_mm": [
+          -3.6,
+          -4.135010000000097,
+          179.675
+        ],
+        "b": "fsr400_middle_distal",
+        "depth_mm": 0.8884279216617768
+      },
+      {
+        "a": "thumb_distal_pad",
+        "at_hand_mm": [
+          60.94536614447233,
+          -79.69753732739568,
+          85.03660574257864
+        ],
+        "b": "knot_pin_thumb_distal_0",
+        "depth_mm": 0.8728147789300573
+      },
+      {
+        "a": "little_distal_shell",
+        "at_hand_mm": [
+          -49.41380652728468,
+          -3.797657915309342,
+          136.7384761708489
+        ],
+        "b": "magnet_little_distal_1",
+        "depth_mm": 0.7184170846906578
+      },
+      {
+        "a": "index_distal_shell",
+        "at_hand_mm": [
+          33.89653320843074,
+          -0.2082114171007686,
+          164.80002924193445
+        ],
+        "b": "magnet_index_distal_1",
+        "depth_mm": 0.699021804043841
+      },
+      {
+        "a": "middle_proximal_shell",
+        "at_hand_mm": [
+          1.2298480407380072,
+          -0.9500146238558664,
+          124.79999245993153
+        ],
+        "b": "knot_pin_middle_proximal_3",
+        "depth_mm": 0.6729853761441338
+      },
+      {
+        "a": "index_proximal_shell",
+        "at_hand_mm": [
+          27.809719490304825,
+          -1.450015,
+          119.40117973845292
+        ],
+        "b": "knot_pin_index_proximal_3",
+        "depth_mm": 0.6729850000000002
+      },
+      {
+        "a": "ring_proximal_shell",
+        "at_hand_mm": [
+          -24.467126794273078,
+          -2.450015,
+          117.36205949967118
+        ],
+        "b": "knot_pin_ring_proximal_3",
+        "depth_mm": 0.6199100000000004
+      },
+      {
+        "a": "index_middle_shell",
+        "at_hand_mm": [
+          32.93309067627734,
+          -1.349573634745045,
+          155.14573635907288
+        ],
+        "b": "pin_index_dip",
+        "depth_mm": 0.6007950191948752
+      },
+      {
+        "a": "ring_middle_shell",
+        "at_hand_mm": [
+          -24.072547577350782,
+          0.1127680230472512,
+          156.43778677285465
+        ],
+        "b": "pin_ring_dip",
+        "depth_mm": 0.6004855463213876
+      },
+      {
+        "a": "little_middle_shell",
+        "at_hand_mm": [
+          -48.30856964478352,
+          -3.8648441724368827,
+          128.84656590676857
+        ],
+        "b": "pin_little_dip",
+        "depth_mm": 0.6004517245292971
+      },
+      {
+        "a": "middle_middle_shell",
+        "at_hand_mm": [
+          4.000180312952985,
+          1.5893089857583613,
+          164.6345977270197
+        ],
+        "b": "pin_middle_dip",
+        "depth_mm": 0.6001803129529848
+      },
+      {
+        "a": "ring_proximal_shell",
+        "at_hand_mm": [
+          -22.01901559570164,
+          -1.8603542137719522,
+          127.06584359885534
+        ],
+        "b": "pin_ring_pip",
+        "depth_mm": 0.600132044442367
+      },
+      {
+        "a": "little_proximal_shell",
+        "at_hand_mm": [
+          -44.48563983495547,
+          -2.1950079177310737,
+          104.70672877836532
+        ],
+        "b": "pin_little_pip",
+        "depth_mm": 0.6000124172699786
+      },
+      {
+        "a": "ring_distal_shell",
+        "at_hand_mm": [
+          -24.878585142338036,
+          -1.4334464020480542,
+          167.44134410427435
+        ],
+        "b": "magnet_ring_distal_1",
+        "depth_mm": 0.4163295218926233
+      },
+      {
+        "a": "little_distal_core",
+        "at_hand_mm": [
+          -48.51160137906164,
+          -2.4778160856610882,
+          121.10532046433482
+        ],
+        "b": "magnet_little_middle_1",
+        "depth_mm": 0.35383078564161696
+      },
+      {
+        "a": "ring_proximal_pad",
+        "at_hand_mm": [
+          -24.621974918668524,
+          -5.3,
+          116.69891274721482
+        ],
+        "b": "knot_pin_ring_proximal_3",
+        "depth_mm": 0.35277842157173644
+      },
+      {
+        "a": "thumb_distal_pad",
+        "at_hand_mm": [
+          63.7018533382165,
+          -86.02494326558995,
+          89.97428211117757
+        ],
+        "b": "fsr400_thumb_distal",
+        "depth_mm": 0.28701647550672094
+      },
+      {
+        "a": "middle_proximal_pad",
+        "at_hand_mm": [
+          1.1683673769916103,
+          -3.7113452384849213,
+          123.98851099970462
+        ],
+        "b": "knot_pin_middle_proximal_3",
+        "depth_mm": 0.2285220205256202
+      },
+      {
+        "a": "index_proximal_pad",
+        "at_hand_mm": [
+          27.603500150376426,
+          -4.211404865516887,
+          118.60222880258263
+        ],
+        "b": "knot_pin_index_proximal_3",
+        "depth_mm": 0.22847029604014502
+      }
+    ],
+    "pairs_tested": 689,
+    "pass": false,
+    "pose": "home",
+    "printed_vs_printed": [
+      {
+        "a": "palm_chassis",
+        "at_hand_mm": [
+          14.989220861449644,
+          -12.807053591785742,
+          20.95193772680724
+        ],
+        "b": "palm_pad",
+        "depth_mm": 1.2358184300768542
+      },
+      {
+        "a": "stop_bar_radial",
+        "at_hand_mm": [
+          47.984475379483214,
+          26.484475379483214,
+          -317.15000000000003
+        ],
+        "b": "forearm_cover_dorsal_elbow",
+        "depth_mm": 0.9760704501979629
+      },
+      {
+        "a": "stop_bar_ulnar",
+        "at_hand_mm": [
+          -48.7738497062614,
+          25.0,
+          -318.90000000000003
+        ],
+        "b": "forearm_cover_dorsal_elbow",
+        "depth_mm": 0.8669590648369643
+      },
+      {
+        "a": "palm_cover",
+        "at_hand_mm": [
+          -29.538662816785024,
+          6.151146239298226,
+          7.998415167361545
+        ],
+        "b": "wrist_bellows",
+        "depth_mm": 0.5506955491740968
+      },
+      {
+        "a": "palm_pad",
+        "at_hand_mm": [
+          -24.603714556306503,
+          -10.203714556306505,
+          7.996285443693496
+        ],
+        "b": "wrist_bellows",
+        "depth_mm": 0.548798953313713
+      },
+      {
+        "a": "horn_arm_w2",
+        "at_hand_mm": [
+          -32.23551031808534,
+          -29.099999999999994,
+          -59.70000000000005
+        ],
+        "b": "forearm_cover_palmar_wrist",
+        "depth_mm": 0.4000000000000057
+      },
+      {
+        "a": "forearm_spine_wrist",
+        "at_hand_mm": [
+          25.0,
+          -0.6000299999999924,
+          -30.900000000000034
+        ],
+        "b": "forearm_cover_palmar_wrist",
+        "depth_mm": 0.3999700000000077
+      },
+      {
+        "a": "forearm_spine_wrist",
+        "at_hand_mm": [
+          46.899969999999996,
+          -0.6000299999999943,
+          -102.60000000000002
+        ],
+        "b": "forearm_cover_palmar_elbow",
+        "depth_mm": 0.3999700000000057
+      },
+      {
+        "a": "forearm_spine_elbow",
+        "at_hand_mm": [
+          47.79996999999999,
+          -0.6000299999999943,
+          -320.10003
+        ],
+        "b": "forearm_cover_palmar_elbow",
+        "depth_mm": 0.3999700000000057
+      },
+      {
+        "a": "palm_chassis",
+        "at_hand_mm": [
+          5.879188773576611,
+          12.072725171470125,
+          7.734477671610582
+        ],
+        "b": "wrist_bellows",
+        "depth_mm": 0.31930246010589874
+      },
+      {
+        "a": "middle_proximal_core",
+        "at_hand_mm": [
+          0.9518816610313414,
+          -0.5525107961739819,
+          73.8244065402787
+        ],
+        "b": "palm_cover",
+        "depth_mm": 0.25896896731769825
+      },
+      {
+        "a": "ring_proximal_core",
+        "at_hand_mm": [
+          -29.26351463736909,
+          -6.660062742665708,
+          112.5939688479564
+        ],
+        "b": "ring_proximal_pad",
+        "depth_mm": 0.24082796171086074
+      },
+      {
+        "a": "little_distal_core",
+        "at_hand_mm": [
+          -56.6513436715505,
+          -6.635808573303652,
+          139.26727945625467
+        ],
+        "b": "little_distal_pad",
+        "depth_mm": 0.21394618107129015
+      },
+      {
+        "a": "little_proximal_core",
+        "at_hand_mm": [
+          -50.14398319541188,
+          -8.209999999999999,
+          93.00002046065345
+        ],
+        "b": "little_proximal_pad",
+        "depth_mm": 0.20660888059319515
+      },
+      {
+        "a": "middle_proximal_core",
+        "at_hand_mm": [
+          -4.288271871354833,
+          -5.896598731513193,
+          96.45893475576703
+        ],
+        "b": "middle_proximal_pad",
+        "depth_mm": 0.16082601198877433
+      }
+    ],
+    "tolerance_mm": 0.15
+  },
+  "summary": {
+    "all_fit_256_bed": true,
+    "all_manifold": true,
+    "all_single_body": true,
+    "dfm_glue_pass": true,
+    "dfm_thread_families_pass": true,
+    "every_joint_has_press_and_slip": false,
+    "mass_pass": true,
+    "mesh_tolerance_mm": 0.15,
+    "min_wall_rule_mm": 0.8,
+    "opposition_pass": false,
+    "parts": 69,
+    "pins_pass": true,
+    "rom_pass": false,
+    "seconds": 51.846150542,
+    "static_clearance_pass": false
+  },
+  "thumb_opposition": [
+    {
+      "digit_penetration_mm": 0.25031324854010795,
+      "finger": "index",
+      "pad_gap_mm": 1.125857255064814,
+      "pass": false,
+      "pose_deg": {
+        "index_abd": -15.0,
+        "index_mcp": 61.0,
+        "index_pip": 60.75,
+        "thumb_cmc_abd": 36.0,
+        "thumb_cmc_flex": 8.25,
+        "thumb_ip": 80.0,
+        "thumb_mcp": 56.625
+      }
+    },
+    {
+      "digit_penetration_mm": 0.3007558670538106,
+      "finger": "middle",
+      "pad_gap_mm": 0.23729317941283964,
+      "pass": false,
+      "pose_deg": {
+        "middle_abd": 9.625,
+        "middle_mcp": 47.0,
+        "middle_pip": 47.375,
+        "thumb_cmc_abd": 23.0,
+        "thumb_cmc_flex": 13.375,
+        "thumb_ip": 37.375,
+        "thumb_mcp": 22.375
+      }
+    },
+    {
+      "digit_penetration_mm": 0.26897885391227583,
+      "finger": "ring",
+      "pad_gap_mm": 0.20257111375877068,
+      "pass": true,
+      "pose_deg": {
+        "ring_abd": 14.625,
+        "ring_mcp": 68.875,
+        "ring_pip": 60.0,
+        "thumb_cmc_abd": 48.0,
+        "thumb_cmc_flex": 33.0,
+        "thumb_ip": 65.875,
+        "thumb_mcp": 45.375
+      }
+    },
+    {
+      "digit_penetration_mm": 0.2605611541017744,
+      "finger": "little",
+      "pad_gap_mm": 0.3689574014617493,
+      "pass": true,
+      "pose_deg": {
+        "little_abd": 14.25,
+        "little_mcp": 50.0,
+        "little_pip": 71.5,
+        "thumb_cmc_abd": 38.0,
+        "thumb_cmc_flex": 50.0,
+        "thumb_ip": 32.25,
+        "thumb_mcp": 47.0
+      }
+    }
+  ]
+}

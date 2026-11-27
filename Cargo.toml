@@ -2,9 +2,9 @@
 # copy of each engine.
 [workspace]
 resolver = "3"
-members = ["core", "bridge", "node", "generative", "sim", "library", "bom", "fluid", "kin", "phys", "pcb", "mujoco"]
+members = ["core", "bridge", "node", "generative", "sim", "library", "bom", "fluid", "kin", "phys", "pcb", "mujoco", "handkit/cad", "handkit/sim", "handkit/fw-core", "handkit/pcb"]
 # The engines are workspaces of their own.
-exclude = ["engines"]
+exclude = ["engines", "handkit/fw-pico"]
 
 [workspace.package]
 version = "0.2.0"

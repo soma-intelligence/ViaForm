@@ -1,0 +1,3043 @@
+{
+  "actuation": {
+    "abduction_servo": {
+      "body_mm": [
+        23.2,
+        12.0,
+        25.5
+      ],
+      "count": 5,
+      "ids": [
+        1,
+        4,
+        7,
+        10,
+        14
+      ],
+      "mass_g": 13.2,
+      "name": "Feetech SCS0009 (Waveshare SC09)",
+      "stall_kg_cm": 2.3
+    },
+    "fingertip_sensor": {
+      "diameter_mm": 7.6,
+      "links": [
+        "index_distal",
+        "middle_distal",
+        "ring_distal",
+        "little_distal",
+        "thumb_distal"
+      ],
+      "thickness_mm": 0.35,
+      "type": "Interlink FSR 400"
+    },
+    "fits": {
+      "press_bore_mm": 3.0,
+      "slip_bore_mm": 3.3,
+      "source": "handkit/cad/fits.json, from the printed fit_coupon (B1)"
+    },
+    "flexion_servo": {
+      "body_mm": [
+        45.2,
+        24.7,
+        35.0
+      ],
+      "count": 11,
+      "ids": [
+        2,
+        3,
+        5,
+        6,
+        8,
+        9,
+        11,
+        12,
+        13,
+        15,
+        16
+      ],
+      "mass_g": 55.0,
+      "name": "Feetech STS3215 (Waveshare ST3215)",
+      "stall_kg_cm_at_6v": 15.0
+    },
+    "joint_pulley_radius_mm": {
+      "abduction": 5.0,
+      "dip_coupling_on_dip": 6.0,
+      "dip_coupling_on_pip": 4.5,
+      "mcp": 7.0,
+      "pip": 6.0,
+      "thumb_cmc_abd": 5.0,
+      "thumb_cmc_flex": 5.0,
+      "thumb_ip": 6.0,
+      "thumb_mcp": 7.0
+    },
+    "pins": {
+      "diameter_mm": 3.0,
+      "press_bore_mm": 3.0,
+      "slip_bore_mm": 3.3
+    },
+    "revision": "R2 (SPEC 4R) with the R3 changes the CAD applies (SPEC 4S): STS3215 on every flexion axis, SC09 on the abductions (still in the forearm, see README)",
+    "servo_bays": [
+      {
+        "id": 2,
+        "kind": "Sts",
+        "row": "radial",
+        "spool_axis_origin_mm": [
+          40.0,
+          8.0,
+          -117.94999999999999
+        ],
+        "z_mm": -117.94999999999999
+      },
+      {
+        "id": 3,
+        "kind": "Sts",
+        "row": "radial",
+        "spool_axis_origin_mm": [
+          40.0,
+          8.0,
+          -145.85
+        ],
+        "z_mm": -145.85
+      },
+      {
+        "id": 13,
+        "kind": "Sts",
+        "row": "radial",
+        "spool_axis_origin_mm": [
+          40.0,
+          8.0,
+          -173.75
+        ],
+        "z_mm": -173.75
+      },
+      {
+        "id": 15,
+        "kind": "Sts",
+        "row": "radial",
+        "spool_axis_origin_mm": [
+          40.0,
+          8.0,
+          -211.65
+        ],
+        "z_mm": -211.65
+      },
+      {
+        "id": 16,
+        "kind": "Sts",
+        "row": "radial",
+        "spool_axis_origin_mm": [
+          40.0,
+          8.0,
+          -239.55
+        ],
+        "z_mm": -239.55
+      },
+      {
+        "id": 1,
+        "kind": "Sc09",
+        "row": "radial",
+        "spool_axis_origin_mm": [
+          28.6,
+          8.0,
+          -262.5
+        ],
+        "z_mm": -262.5
+      },
+      {
+        "id": 4,
+        "kind": "Sc09",
+        "row": "radial",
+        "spool_axis_origin_mm": [
+          28.6,
+          8.0,
+          -280.5
+        ],
+        "z_mm": -280.5
+      },
+      {
+        "id": 14,
+        "kind": "Sc09",
+        "row": "radial",
+        "spool_axis_origin_mm": [
+          28.6,
+          8.0,
+          -298.5
+        ],
+        "z_mm": -298.5
+      },
+      {
+        "id": 5,
+        "kind": "Sts",
+        "row": "ulnar",
+        "spool_axis_origin_mm": [
+          -40.0,
+          8.0,
+          -117.94999999999999
+        ],
+        "z_mm": -117.94999999999999
+      },
+      {
+        "id": 6,
+        "kind": "Sts",
+        "row": "ulnar",
+        "spool_axis_origin_mm": [
+          -40.0,
+          8.0,
+          -145.85
+        ],
+        "z_mm": -145.85
+      },
+      {
+        "id": 8,
+        "kind": "Sts",
+        "row": "ulnar",
+        "spool_axis_origin_mm": [
+          -40.0,
+          8.0,
+          -173.75
+        ],
+        "z_mm": -173.75
+      },
+      {
+        "id": 9,
+        "kind": "Sts",
+        "row": "ulnar",
+        "spool_axis_origin_mm": [
+          -40.0,
+          8.0,
+          -211.65
+        ],
+        "z_mm": -211.65
+      },
+      {
+        "id": 11,
+        "kind": "Sts",
+        "row": "ulnar",
+        "spool_axis_origin_mm": [
+          -40.0,
+          8.0,
+          -239.55
+        ],
+        "z_mm": -239.55
+      },
+      {
+        "id": 12,
+        "kind": "Sts",
+        "row": "ulnar",
+        "spool_axis_origin_mm": [
+          -40.0,
+          8.0,
+          -267.45000000000005
+        ],
+        "z_mm": -267.45000000000005
+      },
+      {
+        "id": 7,
+        "kind": "Sc09",
+        "row": "ulnar",
+        "spool_axis_origin_mm": [
+          -28.6,
+          8.0,
+          -290.40000000000003
+        ],
+        "z_mm": -290.40000000000003
+      },
+      {
+        "id": 10,
+        "kind": "Sc09",
+        "row": "ulnar",
+        "spool_axis_origin_mm": [
+          -28.6,
+          8.0,
+          -308.40000000000003
+        ],
+        "z_mm": -308.40000000000003
+      }
+    ],
+    "sheath": {
+      "id_mm": 1.0,
+      "od_mm": 2.0,
+      "seat_liner_d_mm": 2.1,
+      "seat_spring_d_mm": 3.4,
+      "spring_od_mm": 3.2,
+      "type": "PTFE liner inside a steel spring (C5)"
+    },
+    "spool_grooves": 2,
+    "spool_pull_at_stall_n": {
+      "sc09": 30.084,
+      "sts3215_6v": 196.20000000000002
+    },
+    "spool_radius_mm": 7.5,
+    "spool_sts3215": {
+      "parts": [
+        "spool_sts3215_hub",
+        "spool_sts3215_drum x2"
+      ],
+      "spline_teeth": 24.0,
+      "tendon_per_tooth_mm": 1.9634954084936205
+    },
+    "tendon": {
+      "antagonist_pre_n": 10.0,
+      "diameter_mm": 0.5,
+      "peak_cap_n": 110.0,
+      "peak_max_s": 2.0,
+      "pull_cap_n": 110.0,
+      "sustained_cap_n": 55.0,
+      "termination": "three wraps round a 3 mm steel pin, then the knot (C3)",
+      "type": "braided UHMWPE (Dyneema) 100 lb"
+    },
+    "thermal": {
+      "cut_c": 65.0,
+      "derate_start_c": 60.0,
+      "fan_mm": [
+        40.0,
+        40.0,
+        10.0
+      ],
+      "fans": 2
+    },
+    "wrist_linkage": [
+      {
+        "horn_arm_mm": 20.0,
+        "horn_ball_at_mid_mm": [
+          -5.85,
+          29.5,
+          -62.2
+        ],
+        "horn_deg_at_home": -94.94208550471066,
+        "joint": "wrist_flex",
+        "least_transmission_margin_deg": 25.30512536400356,
+        "lever_ball_home_mm": [
+          0.0,
+          20.0,
+          -4.0
+        ],
+        "note": "the flexion lever is on the cross, so deviation does not move it",
+        "reachable_over_range": false,
+        "rod_length_mm_between_ball_centres": 60.945639771430855,
+        "servo_id": 17,
+        "table": [
+          {
+            "horn_deg": -132.73288640677788,
+            "joint_deg": -60.0
+          },
+          {
+            "horn_deg": -132.74720513329248,
+            "joint_deg": -55.0
+          },
+          {
+            "horn_deg": -131.90673453245498,
+            "joint_deg": -50.0
+          },
+          {
+            "horn_deg": -130.27434166075884,
+            "joint_deg": -45.0
+          },
+          {
+            "horn_deg": -127.9376266797252,
+            "joint_deg": -40.0
+          },
+          {
+            "horn_deg": -124.99729740988005,
+            "joint_deg": -35.0
+          },
+          {
+            "horn_deg": -121.55618187158777,
+            "joint_deg": -30.0
+          },
+          {
+            "horn_deg": -117.71095052839271,
+            "joint_deg": -25.0
+          },
+          {
+            "horn_deg": -113.54708677270875,
+            "joint_deg": -20.0
+          },
+          {
+            "horn_deg": -109.1366101724792,
+            "joint_deg": -15.0
+          },
+          {
+            "horn_deg": -104.53767745001842,
+            "joint_deg": -10.0
+          },
+          {
+            "horn_deg": -99.7952327400681,
+            "joint_deg": -5.0
+          },
+          {
+            "horn_deg": -94.94208550471066,
+            "joint_deg": 0.0
+          },
+          {
+            "horn_deg": -90.00000000000003,
+            "joint_deg": 5.0
+          },
+          {
+            "horn_deg": -84.98052028405841,
+            "joint_deg": 10.0
+          },
+          {
+            "horn_deg": -79.8853142778446,
+            "joint_deg": 15.0
+          },
+          {
+            "horn_deg": -74.70579194266209,
+            "joint_deg": 20.0
+          },
+          {
+            "horn_deg": -69.42160418161524,
+            "joint_deg": 25.0
+          },
+          {
+            "horn_deg": -63.997256081277676,
+            "joint_deg": 30.0
+          },
+          {
+            "horn_deg": -58.37516349481384,
+            "joint_deg": 35.0
+          },
+          {
+            "horn_deg": -52.46108082244697,
+            "joint_deg": 40.0
+          },
+          {
+            "horn_deg": -46.09037060981355,
+            "joint_deg": 45.0
+          },
+          {
+            "horn_deg": -38.934101806087426,
+            "joint_deg": 50.0
+          },
+          {
+            "horn_deg": -30.125711529484718,
+            "joint_deg": 55.0
+          }
+        ]
+      },
+      {
+        "horn_arm_mm": 15.0,
+        "horn_ball_at_mid_mm": [
+          -29.15,
+          -29.5,
+          -62.2
+        ],
+        "horn_deg_at_home": 79.6162084490147,
+        "joint": "wrist_dev",
+        "least_transmission_margin_deg": 29.51720132043385,
+        "lever_ball_home_mm": [
+          -31.0,
+          0.0,
+          0.0
+        ],
+        "note": "the deviation ball sits on the flexion axis at zero deviation; away from it, flexion moves the ball, so the firmware solves both servos from (flex, dev) with lever_ball and horn_ball (hand frame, mm)",
+        "reachable_over_range": false,
+        "rod_length_mm_between_ball_centres": 66.44141643131516,
+        "servo_id": 18,
+        "table": [
+          {
+            "horn_deg": 40.66446538639761,
+            "joint_deg": -15.0
+          },
+          {
+            "horn_deg": 56.184470549044974,
+            "joint_deg": -10.0
+          },
+          {
+            "horn_deg": 68.56160508170315,
+            "joint_deg": -5.0
+          },
+          {
+            "horn_deg": 79.6162084490147,
+            "joint_deg": 0.0
+          },
+          {
+            "horn_deg": 90.00000000000003,
+            "joint_deg": 5.0
+          },
+          {
+            "horn_deg": 100.06900539023044,
+            "joint_deg": 10.0
+          },
+          {
+            "horn_deg": 110.08835032669552,
+            "joint_deg": 15.0
+          },
+          {
+            "horn_deg": 120.32719432849399,
+            "joint_deg": 20.0
+          },
+          {
+            "horn_deg": 131.15858935450063,
+            "joint_deg": 25.0
+          },
+          {
+            "horn_deg": 143.2892843410324,
+            "joint_deg": 30.0
+          }
+        ]
+      }
+    ],
+    "wrist_servo": {
+      "body_mm": [
+        45.2,
+        24.7,
+        35.0
+      ],
+      "count": 2,
+      "ids": [
+        17,
+        18
+      ],
+      "mass_g": 55.0,
+      "name": "Feetech STS3215 (Waveshare ST3215)",
+      "stall_kg_cm_at_6v": 15.0
+    }
+  },
+  "checks_summary": {
+    "all_fit_256_bed": true,
+    "all_manifold": true,
+    "all_single_body": true,
+    "dfm_glue_pass": true,
+    "dfm_thread_families_pass": true,
+    "every_joint_has_press_and_slip": false,
+    "mass_pass": true,
+    "mesh_tolerance_mm": 0.15,
+    "min_wall_rule_mm": 0.8,
+    "opposition_pass": false,
+    "parts": 69,
+    "pins_pass": true,
+    "rom_pass": false,
+    "seconds": 51.846150542,
+    "static_clearance_pass": false
+  },
+  "coordinates": "hand frame: origin at the wrist flexion pin, +Z distal, +Y dorsal, +X radial; right hand",
+  "counts": {
+    "actuators": 18,
+    "coupled": 4,
+    "driven": 18,
+    "joints": 22
+  },
+  "electronics": {
+    "board_mm": [
+      90.0,
+      60.0,
+      1.6
+    ],
+    "bus_baud": 1000000,
+    "buses": [
+      {
+        "name": "fingers",
+        "pins": "GP0/GP1/GP2",
+        "servos": "1..12"
+      },
+      {
+        "name": "thumb",
+        "pins": "GP7/GP8/GP9",
+        "servos": "13..16"
+      },
+      {
+        "name": "wrist",
+        "pins": "GP10/GP11/GP12",
+        "servos": "17..18"
+      }
+    ],
+    "controller": "Raspberry Pi Pico 2 (RP2350)",
+    "fsr_inputs": 5,
+    "logic": "5 V buck to VSYS",
+    "supply": "6 V 20 A (SPEC 4R), firmware total cap 16 A"
+  },
+  "generative": [],
+  "joints": [
+    {
+      "axis_hand_at_home": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "axis_in_joint_frame": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "child": "wrist_cross",
+      "coupled_to": null,
+      "limits_deg": [
+        -60.0,
+        70.0
+      ],
+      "name": "wrist_flex",
+      "origin_hand_at_home_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "origin_in_parent_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "parent": "forearm",
+      "rotation_in_parent": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "servo_id": 17,
+      "type": "revolute"
+    },
+    {
+      "axis_hand_at_home": [
+        0.0,
+        -1.0,
+        0.0
+      ],
+      "axis_in_joint_frame": [
+        0.0,
+        -1.0,
+        0.0
+      ],
+      "child": "palm",
+      "coupled_to": null,
+      "limits_deg": [
+        -20.0,
+        30.0
+      ],
+      "name": "wrist_dev",
+      "origin_hand_at_home_m": [
+        0.0,
+        0.0,
+        0.006
+      ],
+      "origin_in_parent_m": [
+        0.0,
+        0.0,
+        0.006
+      ],
+      "parent": "wrist_cross",
+      "rotation_in_parent": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "servo_id": 18,
+      "type": "revolute"
+    },
+    {
+      "axis_hand_at_home": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "axis_in_joint_frame": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "child": "index_knuckle",
+      "coupled_to": null,
+      "limits_deg": [
+        -15.0,
+        15.0
+      ],
+      "name": "index_abd",
+      "origin_hand_at_home_m": [
+        0.022453652893838123,
+        0.0,
+        0.06263653924610263
+      ],
+      "origin_in_parent_m": [
+        0.022453652893838123,
+        0.0,
+        0.05663653924610263
+      ],
+      "parent": "palm",
+      "rotation_in_parent": [
+        [
+          0.9975640502598242,
+          0.0,
+          0.0697564737441253
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          -0.0697564737441253,
+          0.0,
+          0.9975640502598242
+        ]
+      ],
+      "servo_id": 1,
+      "type": "revolute"
+    },
+    {
+      "axis_hand_at_home": [
+        0.9975640502598244,
+        0.0,
+        -0.06975647374412532
+      ],
+      "axis_in_joint_frame": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "child": "index_proximal",
+      "coupled_to": null,
+      "limits_deg": [
+        -10.0,
+        90.0
+      ],
+      "name": "index_mcp",
+      "origin_hand_at_home_m": [
+        0.0235,
+        0.0,
+        0.0776
+      ],
+      "origin_in_parent_m": [
+        0.0,
+        0.0,
+        0.015
+      ],
+      "parent": "index_knuckle",
+      "rotation_in_parent": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "servo_id": 2,
+      "type": "revolute"
+    },
+    {
+      "axis_hand_at_home": [
+        0.9975640502598244,
+        0.0,
+        -0.06975647374412532
+      ],
+      "axis_in_joint_frame": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "child": "index_middle",
+      "coupled_to": null,
+      "limits_deg": [
+        0.0,
+        105.0
+      ],
+      "name": "index_pip",
+      "origin_hand_at_home_m": [
+        0.027015726276703917,
+        0.0,
+        0.12787722813309513
+      ],
+      "origin_in_parent_m": [
+        0.0,
+        0.0,
+        0.0504
+      ],
+      "parent": "index_proximal",
+      "rotation_in_parent": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "servo_id": 3,
+      "type": "revolute"
+    },
+    {
+      "axis_hand_at_home": [
+        0.9975640502598244,
+        0.0,
+        -0.06975647374412532
+      ],
+      "axis_in_joint_frame": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "child": "index_distal",
+      "coupled_to": {
+        "joint": "index_pip",
+        "ratio": 0.75
+      },
+      "limits_deg": [
+        0.0,
+        80.0
+      ],
+      "name": "index_dip",
+      "origin_hand_at_home_m": [
+        0.028913102362544123,
+        0.0,
+        0.15501097030016234
+      ],
+      "origin_in_parent_m": [
+        0.0,
+        0.0,
+        0.0272
+      ],
+      "parent": "index_middle",
+      "rotation_in_parent": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "servo_id": null,
+      "type": "revolute"
+    },
+    {
+      "axis_hand_at_home": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "axis_in_joint_frame": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "child": "middle_knuckle",
+      "coupled_to": null,
+      "limits_deg": [
+        -10.0,
+        10.0
+      ],
+      "name": "middle_abd",
+      "origin_hand_at_home_m": [
+        0.0,
+        0.0005,
+        0.06559999999999999
+      ],
+      "origin_in_parent_m": [
+        0.0,
+        0.0005,
+        0.05959999999999999
+      ],
+      "parent": "palm",
+      "rotation_in_parent": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "servo_id": 4,
+      "type": "revolute"
+    },
+    {
+      "axis_hand_at_home": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "axis_in_joint_frame": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "child": "middle_proximal",
+      "coupled_to": null,
+      "limits_deg": [
+        -10.0,
+        90.0
+      ],
+      "name": "middle_mcp",
+      "origin_hand_at_home_m": [
+        0.0,
+        0.0005,
+        0.08059999999999999
+      ],
+      "origin_in_parent_m": [
+        0.0,
+        0.0,
+        0.015
+      ],
+      "parent": "middle_knuckle",
+      "rotation_in_parent": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "servo_id": 5,
+      "type": "revolute"
+    },
+    {
+      "axis_hand_at_home": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "axis_in_joint_frame": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "child": "middle_middle",
+      "coupled_to": null,
+      "limits_deg": [
+        0.0,
+        105.0
+      ],
+      "name": "middle_pip",
+      "origin_hand_at_home_m": [
+        0.0,
+        0.0005,
+        0.13319999999999999
+      ],
+      "origin_in_parent_m": [
+        0.0,
+        0.0,
+        0.0526
+      ],
+      "parent": "middle_proximal",
+      "rotation_in_parent": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "servo_id": 6,
+      "type": "revolute"
+    },
+    {
+      "axis_hand_at_home": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "axis_in_joint_frame": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "child": "middle_distal",
+      "coupled_to": {
+        "joint": "middle_pip",
+        "ratio": 0.75
+      },
+      "limits_deg": [
+        0.0,
+        80.0
+      ],
+      "name": "middle_dip",
+      "origin_hand_at_home_m": [
+        0.0,
+        0.0005,
+        0.1655
+      ],
+      "origin_in_parent_m": [
+        0.0,
+        0.0,
+        0.032299999999999995
+      ],
+      "parent": "middle_middle",
+      "rotation_in_parent": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "servo_id": null,
+      "type": "revolute"
+    },
+    {
+      "axis_hand_at_home": [
+        0.0,
+        -1.0,
+        0.0
+      ],
+      "axis_in_joint_frame": [
+        0.0,
+        -1.0,
+        0.0
+      ],
+      "child": "ring_knuckle",
+      "coupled_to": null,
+      "limits_deg": [
+        -15.0,
+        15.0
+      ],
+      "name": "ring_abd",
+      "origin_hand_at_home_m": [
+        -0.02145365289383812,
+        -0.001,
+        0.06163653924610263
+      ],
+      "origin_in_parent_m": [
+        -0.02145365289383812,
+        -0.001,
+        0.05563653924610263
+      ],
+      "parent": "palm",
+      "rotation_in_parent": [
+        [
+          0.9975640502598242,
+          0.0,
+          -0.0697564737441253
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0697564737441253,
+          0.0,
+          0.9975640502598242
+        ]
+      ],
+      "servo_id": 7,
+      "type": "revolute"
+    },
+    {
+      "axis_hand_at_home": [
+        0.9975640502598244,
+        0.0,
+        0.06975647374412532
+      ],
+      "axis_in_joint_frame": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "child": "ring_proximal",
+      "coupled_to": null,
+      "limits_deg": [
+        -10.0,
+        90.0
+      ],
+      "name": "ring_mcp",
+      "origin_hand_at_home_m": [
+        -0.0225,
+        -0.001,
+        0.0766
+      ],
+      "origin_in_parent_m": [
+        0.0,
+        0.0,
+        0.015
+      ],
+      "parent": "ring_knuckle",
+      "rotation_in_parent": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "servo_id": 8,
+      "type": "revolute"
+    },
+    {
+      "axis_hand_at_home": [
+        0.9975640502598244,
+        0.0,
+        0.06975647374412532
+      ],
+      "axis_in_joint_frame": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "child": "ring_middle",
+      "coupled_to": null,
+      "limits_deg": [
+        0.0,
+        105.0
+      ],
+      "name": "ring_pip",
+      "origin_hand_at_home_m": [
+        -0.025932018508210967,
+        -0.001,
+        0.12568015127278334
+      ],
+      "origin_in_parent_m": [
+        0.0,
+        0.0,
+        0.0492
+      ],
+      "parent": "ring_proximal",
+      "rotation_in_parent": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "servo_id": 9,
+      "type": "revolute"
+    },
+    {
+      "axis_hand_at_home": [
+        0.9975640502598244,
+        0.0,
+        0.06975647374412532
+      ],
+      "axis_in_joint_frame": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "child": "ring_distal",
+      "coupled_to": {
+        "joint": "ring_pip",
+        "ratio": 0.75
+      },
+      "limits_deg": [
+        0.0,
+        80.0
+      ],
+      "name": "ring_dip",
+      "origin_hand_at_home_m": [
+        -0.028122371783776502,
+        -0.001,
+        0.15700366245094183
+      ],
+      "origin_in_parent_m": [
+        0.0,
+        0.0,
+        0.0314
+      ],
+      "parent": "ring_middle",
+      "rotation_in_parent": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "servo_id": null,
+      "type": "revolute"
+    },
+    {
+      "axis_hand_at_home": [
+        0.0,
+        -1.0,
+        0.0
+      ],
+      "axis_in_joint_frame": [
+        0.0,
+        -1.0,
+        0.0
+      ],
+      "child": "little_knuckle",
+      "coupled_to": null,
+      "limits_deg": [
+        -15.0,
+        15.0
+      ],
+      "name": "little_abd",
+      "origin_hand_at_home_m": [
+        -0.04015348302439654,
+        -0.003,
+        0.05178467489107293
+      ],
+      "origin_in_parent_m": [
+        -0.04015348302439654,
+        -0.003,
+        0.04578467489107293
+      ],
+      "parent": "palm",
+      "rotation_in_parent": [
+        [
+          0.9876883405951378,
+          0.0,
+          -0.15643446504023087
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.15643446504023087,
+          0.0,
+          0.9876883405951378
+        ]
+      ],
+      "servo_id": 10,
+      "type": "revolute"
+    },
+    {
+      "axis_hand_at_home": [
+        0.9876883405951378,
+        0.0,
+        0.15643446504023087
+      ],
+      "axis_in_joint_frame": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "child": "little_proximal",
+      "coupled_to": null,
+      "limits_deg": [
+        -10.0,
+        90.0
+      ],
+      "name": "little_mcp",
+      "origin_hand_at_home_m": [
+        -0.0425,
+        -0.003,
+        0.06659999999999999
+      ],
+      "origin_in_parent_m": [
+        0.0,
+        0.0,
+        0.015
+      ],
+      "parent": "little_knuckle",
+      "rotation_in_parent": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "servo_id": 11,
+      "type": "revolute"
+    },
+    {
+      "axis_hand_at_home": [
+        0.9876883405951378,
+        0.0,
+        0.15643446504023087
+      ],
+      "axis_in_joint_frame": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "child": "little_middle",
+      "coupled_to": null,
+      "limits_deg": [
+        0.0,
+        105.0
+      ],
+      "name": "little_pip",
+      "origin_hand_at_home_m": [
+        -0.04861658758307303,
+        -0.003,
+        0.10521861411726988
+      ],
+      "origin_in_parent_m": [
+        0.0,
+        0.0,
+        0.0391
+      ],
+      "parent": "little_proximal",
+      "rotation_in_parent": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "servo_id": 12,
+      "type": "revolute"
+    },
+    {
+      "axis_hand_at_home": [
+        0.9876883405951378,
+        0.0,
+        0.15643446504023087
+      ],
+      "axis_in_joint_frame": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "child": "little_distal",
+      "coupled_to": {
+        "joint": "little_pip",
+        "ratio": 0.75
+      },
+      "limits_deg": [
+        0.0,
+        80.0
+      ],
+      "name": "little_dip",
+      "origin_hand_at_home_m": [
+        -0.05208943270696615,
+        -0.003,
+        0.12714529527848195
+      ],
+      "origin_in_parent_m": [
+        0.0,
+        0.0,
+        0.0222
+      ],
+      "parent": "little_middle",
+      "rotation_in_parent": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "servo_id": null,
+      "type": "revolute"
+    },
+    {
+      "axis_hand_at_home": [
+        -7.677315569717896e-17,
+        -0.7181832268395658,
+        -0.6958540455341975
+      ],
+      "axis_in_joint_frame": [
+        0.5104108201490332,
+        0.8599306917855598,
+        -5.551115123125783e-17
+      ],
+      "child": "thumb_cmc",
+      "coupled_to": null,
+      "limits_deg": [
+        -15.0,
+        50.0
+      ],
+      "name": "thumb_cmc_flex",
+      "origin_hand_at_home_m": [
+        0.024,
+        -0.025,
+        0.018000000000000002
+      ],
+      "origin_in_parent_m": [
+        0.024,
+        -0.025,
+        0.012
+      ],
+      "parent": "palm",
+      "rotation_in_parent": [
+        [
+          -0.7943516279259275,
+          0.47148644625594766,
+          0.38302222155948906
+        ],
+        [
+          -0.5957637209444456,
+          -0.4815492473671763,
+          -0.6427876096865394
+        ],
+        [
+          -0.11862158327158581,
+          -0.7387901280858072,
+          0.6634139481689385
+        ]
+      ],
+      "servo_id": 13,
+      "type": "revolute"
+    },
+    {
+      "axis_hand_at_home": [
+        0.7356801722333424,
+        -0.22205448314346946,
+        -0.6398956873574055
+      ],
+      "axis_in_joint_frame": [
+        -0.37619129775343807,
+        0.9265420160438405,
+        5.551115123125783e-17
+      ],
+      "child": "thumb_metacarpal",
+      "coupled_to": null,
+      "limits_deg": [
+        0.0,
+        70.0
+      ],
+      "name": "thumb_cmc_abd",
+      "origin_hand_at_home_m": [
+        0.0274471999940354,
+        -0.030785088487178855,
+        0.02397072553352045
+      ],
+      "origin_in_parent_m": [
+        0.0,
+        0.0,
+        0.009000000000000001
+      ],
+      "parent": "thumb_cmc",
+      "rotation_in_parent": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "servo_id": 14,
+      "type": "revolute"
+    },
+    {
+      "axis_hand_at_home": [
+        -0.7943516279259275,
+        -0.5957637209444456,
+        -0.11862158327158581
+      ],
+      "axis_in_joint_frame": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "child": "thumb_proximal",
+      "coupled_to": null,
+      "limits_deg": [
+        -10.0,
+        60.0
+      ],
+      "name": "thumb_mcp",
+      "origin_hand_at_home_m": [
+        0.04227015996838763,
+        -0.055660968982047934,
+        0.04964484532765837
+      ],
+      "origin_in_parent_m": [
+        0.0,
+        0.0,
+        0.038700000000000005
+      ],
+      "parent": "thumb_metacarpal",
+      "rotation_in_parent": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "servo_id": 15,
+      "type": "revolute"
+    },
+    {
+      "axis_hand_at_home": [
+        -0.8351093179989344,
+        -0.5129868845694613,
+        -0.1985872182469782
+      ],
+      "axis_in_joint_frame": [
+        0.992546151641322,
+        0.0,
+        -0.12186934340514748
+      ],
+      "child": "thumb_distal",
+      "coupled_to": null,
+      "limits_deg": [
+        -10.0,
+        80.0
+      ],
+      "name": "thumb_ip",
+      "origin_hand_at_home_m": [
+        0.05651858661040063,
+        -0.07957266806238719,
+        0.0743238441995429
+      ],
+      "origin_in_parent_m": [
+        0.0,
+        0.0,
+        0.037200000000000004
+      ],
+      "parent": "thumb_proximal",
+      "rotation_in_parent": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "servo_id": 16,
+      "type": "revolute"
+    }
+  ],
+  "links": [
+    {
+      "com_m": [
+        -0.0006812098389685242,
+        -0.002561012029139174,
+        -0.18403535566698526
+      ],
+      "frame_at_home_hand_m": {
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          [
+            1.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            1.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ]
+        ]
+      },
+      "inertia_about_com_kg_m2": {
+        "ixx": 0.009190667640027853,
+        "ixy": -2.4559896560277e-7,
+        "ixz": -0.00006163309815433168,
+        "iyy": 0.009623752908851205,
+        "iyz": -0.00006847805241101333,
+        "izz": 0.0013751944623841762
+      },
+      "mass_kg": 1.381076965777846,
+      "name": "forearm",
+      "parts": [
+        "forearm_spine_wrist",
+        "forearm_spine_elbow",
+        "wrist_bellows",
+        "spool_sts3215_hub",
+        "spool_sts3215_drum",
+        "spool_sc09",
+        "stop_bar_radial",
+        "stop_bar_ulnar",
+        "horn_arm_w1",
+        "horn_arm_w2",
+        "forearm_cover_dorsal_elbow",
+        "forearm_cover_dorsal_wrist",
+        "forearm_cover_palmar_elbow",
+        "forearm_cover_palmar_wrist"
+      ],
+      "parts_sum_g": 1381.0769657778458
+    },
+    {
+      "com_m": [
+        -1.0061940379080924e-6,
+        0.0016084714788370937,
+        0.0031246879732925482
+      ],
+      "frame_at_home_hand_m": {
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          [
+            1.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            1.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ]
+        ]
+      },
+      "inertia_about_com_kg_m2": {
+        "ixx": 3.2612462727199394e-7,
+        "ixy": -1.3133707017704594e-11,
+        "ixz": 2.03680908392614e-11,
+        "iyy": 1.8672272577244485e-7,
+        "iyz": 5.273116999529625e-8,
+        "izz": 2.8798385702858247e-7
+      },
+      "mass_kg": 0.004729360089665653,
+      "name": "wrist_cross",
+      "parts": [
+        "wrist_cross"
+      ],
+      "parts_sum_g": 4.7293600896656525
+    },
+    {
+      "com_m": [
+        -0.0029880914848062576,
+        -0.0041269642513375214,
+        0.030200443698964446
+      ],
+      "frame_at_home_hand_m": {
+        "origin": [
+          0.0,
+          0.0,
+          0.006
+        ],
+        "rotation": [
+          [
+            1.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            1.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ]
+        ]
+      },
+      "inertia_about_com_kg_m2": {
+        "ixx": 0.000034967953220031505,
+        "ixy": 2.589308895474172e-6,
+        "ixz": -4.430077215468659e-7,
+        "iyy": 0.00007536761290267482,
+        "iyz": -9.330345512325484e-7,
+        "izz": 0.000054793025750394684
+      },
+      "mass_kg": 0.08720501550614407,
+      "name": "palm",
+      "parts": [
+        "palm_chassis",
+        "palm_cover",
+        "palm_pad"
+      ],
+      "parts_sum_g": 87.20501550614406
+    },
+    {
+      "com_m": [
+        -6.565358133640215e-7,
+        0.0006644524830373533,
+        0.011906244582512868
+      ],
+      "frame_at_home_hand_m": {
+        "origin": [
+          0.022453652893838123,
+          0.0,
+          0.06263653924610263
+        ],
+        "rotation": [
+          [
+            0.9975640502598242,
+            0.0,
+            0.0697564737441253
+          ],
+          [
+            0.0,
+            1.0,
+            0.0
+          ],
+          [
+            -0.0697564737441253,
+            0.0,
+            0.9975640502598242
+          ]
+        ]
+      },
+      "inertia_about_com_kg_m2": {
+        "ixx": 4.433021654297013e-7,
+        "ixy": 1.3086727884563443e-11,
+        "ixz": 5.7842585006109585e-11,
+        "iyy": 5.368893391319249e-7,
+        "iyz": -4.4807164942417835e-9,
+        "izz": 4.302380400739091e-7
+      },
+      "mass_kg": 0.0068736720974494885,
+      "name": "index_knuckle",
+      "parts": [
+        "index_knuckle"
+      ],
+      "parts_sum_g": 6.8736720974494885
+    },
+    {
+      "com_m": [
+        0.0005020236206415461,
+        0.000399296098071681,
+        0.027737091518122925
+      ],
+      "frame_at_home_hand_m": {
+        "origin": [
+          0.0235,
+          0.0,
+          0.0776
+        ],
+        "rotation": [
+          [
+            0.9975640502598242,
+            0.0,
+            0.0697564737441253
+          ],
+          [
+            0.0,
+            1.0,
+            0.0
+          ],
+          [
+            -0.0697564737441253,
+            0.0,
+            0.9975640502598242
+          ]
+        ]
+      },
+      "inertia_about_com_kg_m2": {
+        "ixx": 3.593407744434708e-6,
+        "ixy": -8.026155348388504e-9,
+        "ixz": 1.7069787289855344e-8,
+        "iyy": 3.6753390941885812e-6,
+        "iyz": -6.893788856547776e-8,
+        "izz": 7.704091212077667e-7
+      },
+      "mass_kg": 0.015558053599919538,
+      "name": "index_proximal",
+      "parts": [
+        "index_proximal_core",
+        "index_proximal_shell",
+        "index_proximal_pad"
+      ],
+      "parts_sum_g": 15.558053599919539
+    },
+    {
+      "com_m": [
+        -0.00021432163950153025,
+        0.0010438258197198772,
+        0.015372173321380744
+      ],
+      "frame_at_home_hand_m": {
+        "origin": [
+          0.027015726276703917,
+          0.0,
+          0.12787722813309513
+        ],
+        "rotation": [
+          [
+            0.9975640502598242,
+            0.0,
+            0.0697564737441253
+          ],
+          [
+            0.0,
+            1.0,
+            0.0
+          ],
+          [
+            -0.0697564737441253,
+            0.0,
+            0.9975640502598242
+          ]
+        ]
+      },
+      "inertia_about_com_kg_m2": {
+        "ixx": 6.916487217398097e-7,
+        "ixy": -5.469189028903e-9,
+        "ixz": -9.875692003739084e-9,
+        "iyy": 7.322466753757681e-7,
+        "iyz": -1.8636044795811862e-8,
+        "izz": 3.077522025649477e-7
+      },
+      "mass_kg": 0.007556602082738132,
+      "name": "index_middle",
+      "parts": [
+        "index_middle_core",
+        "index_middle_shell",
+        "index_middle_pad"
+      ],
+      "parts_sum_g": 7.556602082738133
+    },
+    {
+      "com_m": [
+        -0.00016998083570382217,
+        -0.00015005341829795626,
+        0.010390129754195874
+      ],
+      "frame_at_home_hand_m": {
+        "origin": [
+          0.028913102362544123,
+          0.0,
+          0.15501097030016234
+        ],
+        "rotation": [
+          [
+            0.9975640502598242,
+            0.0,
+            0.0697564737441253
+          ],
+          [
+            0.0,
+            1.0,
+            0.0
+          ],
+          [
+            -0.0697564737441253,
+            0.0,
+            0.9975640502598242
+          ]
+        ]
+      },
+      "inertia_about_com_kg_m2": {
+        "ixx": 2.800879237679477e-7,
+        "ixy": -1.8954527957160533e-9,
+        "ixz": -3.2057906819613388e-9,
+        "iyy": 2.6893865514836276e-7,
+        "iyz": 1.2815812552009916e-8,
+        "izz": 1.6443791410795357e-7
+      },
+      "mass_kg": 0.0056691366495064885,
+      "name": "index_distal",
+      "parts": [
+        "index_distal_core",
+        "index_distal_shell",
+        "index_distal_pad"
+      ],
+      "parts_sum_g": 5.669136649506487
+    },
+    {
+      "com_m": [
+        -4.910975011139621e-7,
+        0.0006645625011447734,
+        0.011906805322018947
+      ],
+      "frame_at_home_hand_m": {
+        "origin": [
+          0.0,
+          0.0005,
+          0.06559999999999999
+        ],
+        "rotation": [
+          [
+            1.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            1.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ]
+        ]
+      },
+      "inertia_about_com_kg_m2": {
+        "ixx": 4.43297101885654e-7,
+        "ixy": 1.0747750813091955e-11,
+        "ixz": 5.6414616373322486e-11,
+        "iyy": 5.368892237747172e-7,
+        "iyz": -4.477651374075804e-9,
+        "izz": 4.302497389411773e-7
+      },
+      "mass_kg": 0.006873884649101904,
+      "name": "middle_knuckle",
+      "parts": [
+        "middle_knuckle"
+      ],
+      "parts_sum_g": 6.873884649101905
+    },
+    {
+      "com_m": [
+        0.0004441913258093419,
+        0.00031513702521660376,
+        0.02909663002308291
+      ],
+      "frame_at_home_hand_m": {
+        "origin": [
+          0.0,
+          0.0005,
+          0.08059999999999999
+        ],
+        "rotation": [
+          [
+            1.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            1.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ]
+        ]
+      },
+      "inertia_about_com_kg_m2": {
+        "ixx": 4.045735205446999e-6,
+        "ixy": -6.167666408657544e-9,
+        "ixz": 4.7140131414026485e-8,
+        "iyy": 4.136547583041851e-6,
+        "iyz": -8.960911770354801e-8,
+        "izz": 7.939127604137828e-7
+      },
+      "mass_kg": 0.0160178596499099,
+      "name": "middle_proximal",
+      "parts": [
+        "middle_proximal_core",
+        "middle_proximal_shell",
+        "middle_proximal_pad"
+      ],
+      "parts_sum_g": 16.017859649909905
+    },
+    {
+      "com_m": [
+        -0.0000865965734605234,
+        0.0006909334582824826,
+        0.01764022605411455
+      ],
+      "frame_at_home_hand_m": {
+        "origin": [
+          0.0,
+          0.0005,
+          0.13319999999999999
+        ],
+        "rotation": [
+          [
+            1.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            1.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ]
+        ]
+      },
+      "inertia_about_com_kg_m2": {
+        "ixx": 1.0154012027588646e-6,
+        "ixy": -9.911733945433166e-9,
+        "ixz": -2.262776614765719e-8,
+        "iyy": 1.072613007912431e-6,
+        "iyz": -1.5680991354224954e-8,
+        "izz": 3.781300045425946e-7
+      },
+      "mass_kg": 0.009048271351038929,
+      "name": "middle_middle",
+      "parts": [
+        "middle_middle_core",
+        "middle_middle_shell",
+        "middle_middle_pad"
+      ],
+      "parts_sum_g": 9.04827135103893
+    },
+    {
+      "com_m": [
+        -0.0001668124214381192,
+        -0.0001346425936299032,
+        0.011374060245648505
+      ],
+      "frame_at_home_hand_m": {
+        "origin": [
+          0.0,
+          0.0005,
+          0.1655
+        ],
+        "rotation": [
+          [
+            1.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            1.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ]
+        ]
+      },
+      "inertia_about_com_kg_m2": {
+        "ixx": 3.415178031066827e-7,
+        "ixy": -1.9855048730818303e-9,
+        "ixz": -5.079493115641965e-9,
+        "iyy": 3.3361429906848797e-7,
+        "iyz": 1.5394769472414318e-8,
+        "izz": 1.8529211913437418e-7
+      },
+      "mass_kg": 0.006210782807118148,
+      "name": "middle_distal",
+      "parts": [
+        "middle_distal_core",
+        "middle_distal_shell",
+        "middle_distal_pad"
+      ],
+      "parts_sum_g": 6.210782807118146
+    },
+    {
+      "com_m": [
+        -4.757528220375889e-6,
+        0.0006616441074377424,
+        0.011685007507775595
+      ],
+      "frame_at_home_hand_m": {
+        "origin": [
+          -0.02145365289383812,
+          -0.001,
+          0.06163653924610263
+        ],
+        "rotation": [
+          [
+            0.9975640502598242,
+            0.0,
+            -0.0697564737441253
+          ],
+          [
+            0.0,
+            1.0,
+            0.0
+          ],
+          [
+            0.0697564737441253,
+            0.0,
+            0.9975640502598242
+          ]
+        ]
+      },
+      "inertia_about_com_kg_m2": {
+        "ixx": 4.1224960223956367e-7,
+        "ixy": 3.016357258471596e-11,
+        "ixz": 1.7344013191242403e-10,
+        "iyy": 4.826114931197878e-7,
+        "iyz": -5.179029884290011e-9,
+        "izz": 3.7277451398177787e-7
+      },
+      "mass_kg": 0.006460963746348307,
+      "name": "ring_knuckle",
+      "parts": [
+        "ring_knuckle"
+      ],
+      "parts_sum_g": 6.460963746348307
+    },
+    {
+      "com_m": [
+        0.0004812077497323503,
+        0.0003899886615596199,
+        0.02694073173451853
+      ],
+      "frame_at_home_hand_m": {
+        "origin": [
+          -0.0225,
+          -0.001,
+          0.0766
+        ],
+        "rotation": [
+          [
+            0.9975640502598242,
+            0.0,
+            -0.0697564737441253
+          ],
+          [
+            0.0,
+            1.0,
+            0.0
+          ],
+          [
+            0.0697564737441253,
+            0.0,
+            0.9975640502598242
+          ]
+        ]
+      },
+      "inertia_about_com_kg_m2": {
+        "ixx": 3.289667065111627e-6,
+        "ixy": -7.1866814293840174e-9,
+        "ixz": 2.4325197856167884e-8,
+        "iyy": 3.343203317763e-6,
+        "iyz": -8.08541606547315e-8,
+        "izz": 6.561466421737346e-7
+      },
+      "mass_kg": 0.014514606745612954,
+      "name": "ring_proximal",
+      "parts": [
+        "ring_proximal_core",
+        "ring_proximal_shell",
+        "ring_proximal_pad"
+      ],
+      "parts_sum_g": 14.514606745612955
+    },
+    {
+      "com_m": [
+        -0.000052959777377952096,
+        0.0007611368734334931,
+        0.01694042375827798
+      ],
+      "frame_at_home_hand_m": {
+        "origin": [
+          -0.025932018508210967,
+          -0.001,
+          0.12568015127278334
+        ],
+        "rotation": [
+          [
+            0.9975640502598242,
+            0.0,
+            -0.0697564737441253
+          ],
+          [
+            0.0,
+            1.0,
+            0.0
+          ],
+          [
+            0.0697564737441253,
+            0.0,
+            0.9975640502598242
+          ]
+        ]
+      },
+      "inertia_about_com_kg_m2": {
+        "ixx": 8.99256802075427e-7,
+        "ixy": -9.042026839871298e-9,
+        "ixz": -2.4299507908912626e-8,
+        "iyy": 9.335829558769072e-7,
+        "iyz": -1.3502007438561262e-8,
+        "izz": 3.252463876777326e-7
+      },
+      "mass_kg": 0.008381178722410341,
+      "name": "ring_middle",
+      "parts": [
+        "ring_middle_core",
+        "ring_middle_shell",
+        "ring_middle_pad"
+      ],
+      "parts_sum_g": 8.381178722410342
+    },
+    {
+      "com_m": [
+        -0.00012893350852413726,
+        -0.00006697446549359986,
+        0.01070509484255047
+      ],
+      "frame_at_home_hand_m": {
+        "origin": [
+          -0.028122371783776502,
+          -0.001,
+          0.15700366245094183
+        ],
+        "rotation": [
+          [
+            0.9975640502598242,
+            0.0,
+            -0.0697564737441253
+          ],
+          [
+            0.0,
+            1.0,
+            0.0
+          ],
+          [
+            0.0697564737441253,
+            0.0,
+            0.9975640502598242
+          ]
+        ]
+      },
+      "inertia_about_com_kg_m2": {
+        "ixx": 2.918267265029997e-7,
+        "ixy": -2.4453937803492645e-9,
+        "ixz": -3.5642730618230797e-9,
+        "iyy": 2.7936159388811213e-7,
+        "iyz": 1.3555974540500468e-8,
+        "izz": 1.5437931082826372e-7
+      },
+      "mass_kg": 0.005612719410232201,
+      "name": "ring_distal",
+      "parts": [
+        "ring_distal_core",
+        "ring_distal_shell",
+        "ring_distal_pad"
+      ],
+      "parts_sum_g": 5.6127194102322
+    },
+    {
+      "com_m": [
+        -2.073215908028612e-6,
+        0.0006388704671668857,
+        0.011199490009197103
+      ],
+      "frame_at_home_hand_m": {
+        "origin": [
+          -0.04015348302439654,
+          -0.003,
+          0.05178467489107293
+        ],
+        "rotation": [
+          [
+            0.9876883405951378,
+            0.0,
+            -0.15643446504023087
+          ],
+          [
+            0.0,
+            1.0,
+            0.0
+          ],
+          [
+            0.15643446504023087,
+            0.0,
+            0.9876883405951378
+          ]
+        ]
+      },
+      "inertia_about_com_kg_m2": {
+        "ixx": 3.560691412973932e-7,
+        "ixy": 3.739582323087722e-11,
+        "ixz": 9.73942312563445e-11,
+        "iyy": 3.9782076544942194e-7,
+        "iyz": -6.199015190603648e-9,
+        "izz": 2.8162138714010497e-7
+      },
+      "mass_kg": 0.005748896097017352,
+      "name": "little_knuckle",
+      "parts": [
+        "little_knuckle"
+      ],
+      "parts_sum_g": 5.748896097017353
+    },
+    {
+      "com_m": [
+        0.0005148832800178196,
+        0.000671279081909462,
+        0.020419928446957218
+      ],
+      "frame_at_home_hand_m": {
+        "origin": [
+          -0.0425,
+          -0.003,
+          0.06659999999999999
+        ],
+        "rotation": [
+          [
+            0.9876883405951378,
+            0.0,
+            -0.15643446504023087
+          ],
+          [
+            0.0,
+            1.0,
+            0.0
+          ],
+          [
+            0.15643446504023087,
+            0.0,
+            0.9876883405951378
+          ]
+        ]
+      },
+      "inertia_about_com_kg_m2": {
+        "ixx": 1.6168405243104572e-6,
+        "ixy": -1.168475062896765e-8,
+        "ixz": 1.1674962048643082e-8,
+        "iyy": 1.6130882717200498e-6,
+        "iyz": -4.327817007985193e-8,
+        "izz": 3.943572051814328e-7
+      },
+      "mass_kg": 0.01056131131986286,
+      "name": "little_proximal",
+      "parts": [
+        "little_proximal_core",
+        "little_proximal_shell",
+        "little_proximal_pad"
+      ],
+      "parts_sum_g": 10.561311319862861
+    },
+    {
+      "com_m": [
+        0.0002499595737349454,
+        0.0012747890107170637,
+        0.012938574210445804
+      ],
+      "frame_at_home_hand_m": {
+        "origin": [
+          -0.04861658758307303,
+          -0.003,
+          0.10521861411726988
+        ],
+        "rotation": [
+          [
+            0.9876883405951378,
+            0.0,
+            -0.15643446504023087
+          ],
+          [
+            0.0,
+            1.0,
+            0.0
+          ],
+          [
+            0.15643446504023087,
+            0.0,
+            0.9876883405951378
+          ]
+        ]
+      },
+      "inertia_about_com_kg_m2": {
+        "ixx": 3.702969908910927e-7,
+        "ixy": -3.354059010835948e-9,
+        "ixz": -3.827867802152566e-9,
+        "iyy": 3.889840438652263e-7,
+        "iyz": -1.2150628685404183e-8,
+        "izz": 1.4973053409625585e-7
+      },
+      "mass_kg": 0.004831895080643605,
+      "name": "little_middle",
+      "parts": [
+        "little_middle_core",
+        "little_middle_shell",
+        "little_middle_pad"
+      ],
+      "parts_sum_g": 4.831895080643604
+    },
+    {
+      "com_m": [
+        4.3460231780212576e-6,
+        -0.00007388734668467074,
+        0.009264453582178239
+      ],
+      "frame_at_home_hand_m": {
+        "origin": [
+          -0.05208943270696615,
+          -0.003,
+          0.12714529527848195
+        ],
+        "rotation": [
+          [
+            0.9876883405951378,
+            0.0,
+            -0.15643446504023087
+          ],
+          [
+            0.0,
+            1.0,
+            0.0
+          ],
+          [
+            0.15643446504023087,
+            0.0,
+            0.9876883405951378
+          ]
+        ]
+      },
+      "inertia_about_com_kg_m2": {
+        "ixx": 2.1285180837055846e-7,
+        "ixy": -2.5383525056339193e-9,
+        "ixz": -1.7116253115626869e-9,
+        "iyy": 1.923261865063481e-7,
+        "iyz": 8.949376246524056e-9,
+        "izz": 1.094627441345484e-7
+      },
+      "mass_kg": 0.0047181555798025444,
+      "name": "little_distal",
+      "parts": [
+        "little_distal_core",
+        "little_distal_shell",
+        "little_distal_pad"
+      ],
+      "parts_sum_g": 4.718155579802543
+    },
+    {
+      "com_m": [
+        -0.0009115525127587683,
+        -0.00003346744596382124,
+        0.009539436354417159
+      ],
+      "frame_at_home_hand_m": {
+        "origin": [
+          0.024,
+          -0.025,
+          0.018000000000000002
+        ],
+        "rotation": [
+          [
+            -0.7943516279259275,
+            0.47148644625594766,
+            0.38302222155948906
+          ],
+          [
+            -0.5957637209444456,
+            -0.4815492473671763,
+            -0.6427876096865394
+          ],
+          [
+            -0.11862158327158581,
+            -0.7387901280858072,
+            0.6634139481689385
+          ]
+        ]
+      },
+      "inertia_about_com_kg_m2": {
+        "ixx": 4.526447911588537e-7,
+        "ixy": 4.313955528056202e-8,
+        "ixz": -5.577469282660242e-9,
+        "iyy": 3.6818686449151445e-7,
+        "iyz": 1.0593075694385054e-8,
+        "izz": 5.372089417081108e-7
+      },
+      "mass_kg": 0.00683938237592419,
+      "name": "thumb_cmc",
+      "parts": [
+        "thumb_cmc"
+      ],
+      "parts_sum_g": 6.83938237592419
+    },
+    {
+      "com_m": [
+        -0.00011000880077456396,
+        0.0008116012848521059,
+        0.02350225036742046
+      ],
+      "frame_at_home_hand_m": {
+        "origin": [
+          0.0274471999940354,
+          -0.030785088487178855,
+          0.02397072553352045
+        ],
+        "rotation": [
+          [
+            -0.7943516279259275,
+            0.47148644625594766,
+            0.38302222155948906
+          ],
+          [
+            -0.5957637209444456,
+            -0.4815492473671763,
+            -0.6427876096865394
+          ],
+          [
+            -0.11862158327158581,
+            -0.7387901280858072,
+            0.6634139481689385
+          ]
+        ]
+      },
+      "inertia_about_com_kg_m2": {
+        "ixx": 2.1201689649316703e-6,
+        "ixy": -1.3931356641496674e-8,
+        "ixz": -4.779652506386064e-8,
+        "iyy": 2.383868879662297e-6,
+        "iyz": -4.582380443443619e-8,
+        "izz": 1.0192773872425188e-6
+      },
+      "mass_kg": 0.014434805648411793,
+      "name": "thumb_metacarpal",
+      "parts": [
+        "thumb_metacarpal_core",
+        "thumb_metacarpal_shell",
+        "thumb_metacarpal_pad"
+      ],
+      "parts_sum_g": 14.434805648411796
+    },
+    {
+      "com_m": [
+        0.00043197648218740875,
+        0.0005302625499631094,
+        0.02066609576460107
+      ],
+      "frame_at_home_hand_m": {
+        "origin": [
+          0.04227015996838763,
+          -0.055660968982047934,
+          0.04964484532765837
+        ],
+        "rotation": [
+          [
+            -0.7943516279259275,
+            0.47148644625594766,
+            0.38302222155948906
+          ],
+          [
+            -0.5957637209444456,
+            -0.4815492473671763,
+            -0.6427876096865394
+          ],
+          [
+            -0.11862158327158581,
+            -0.7387901280858072,
+            0.6634139481689385
+          ]
+        ]
+      },
+      "inertia_about_com_kg_m2": {
+        "ixx": 1.8836846823225177e-6,
+        "ixy": -1.180273582211363e-8,
+        "ixz": 4.4656076254576425e-8,
+        "iyy": 2.0289465372225705e-6,
+        "iyz": -5.2035996734049706e-8,
+        "izz": 6.893374569149146e-7
+      },
+      "mass_kg": 0.012645994206322,
+      "name": "thumb_proximal",
+      "parts": [
+        "thumb_proximal_core",
+        "thumb_proximal_shell",
+        "thumb_proximal_pad"
+      ],
+      "parts_sum_g": 12.645994206322
+    },
+    {
+      "com_m": [
+        -0.00007232229130201204,
+        -0.00030345489100684327,
+        0.014358730097501082
+      ],
+      "frame_at_home_hand_m": {
+        "origin": [
+          0.05651858661040063,
+          -0.07957266806238719,
+          0.0743238441995429
+        ],
+        "rotation": [
+          [
+            -0.7943516279259275,
+            0.47148644625594766,
+            0.38302222155948906
+          ],
+          [
+            -0.5957637209444456,
+            -0.4815492473671763,
+            -0.6427876096865394
+          ],
+          [
+            -0.11862158327158581,
+            -0.7387901280858072,
+            0.6634139481689385
+          ]
+        ]
+      },
+      "inertia_about_com_kg_m2": {
+        "ixx": 5.912521524189053e-7,
+        "ixy": -5.206341171720878e-9,
+        "ixz": -1.1501197477877076e-8,
+        "iyy": 6.423280088336091e-7,
+        "iyz": 3.440944074273938e-8,
+        "izz": 3.2725751889190476e-7
+      },
+      "mass_kg": 0.008092798470860281,
+      "name": "thumb_distal",
+      "parts": [
+        "thumb_distal_core",
+        "thumb_distal_shell",
+        "thumb_distal_pad"
+      ],
+      "parts_sum_g": 8.09279847086028
+    }
+  ],
+  "masses": {
+    "note": "printed masses are walls plus infill: a 1.2 mm skin (3 walls of 0.42 mm) solid, the rest at 15 % (PETG 1.27 g/cm3) or 20 % (TPU 1.21 g/cm3); bought parts at catalogue mass (see links[].parts_sum_g and docs/handkit/cad/assembly.json bought); the sliced masses in docs/handkit/cad/slice.json include supports",
+    "per_part_g": {
+      "fit_coupon": 14.166692180288354,
+      "forearm_cover_dorsal_elbow": 60.6236953101374,
+      "forearm_cover_dorsal_wrist": 21.202245147619887,
+      "forearm_cover_palmar_elbow": 78.8503701500912,
+      "forearm_cover_palmar_wrist": 21.176304317488214,
+      "forearm_spine_elbow": 130.89350073668547,
+      "forearm_spine_wrist": 119.91959548714512,
+      "horn_arm_w1": 2.3375710856159753,
+      "horn_arm_w2": 2.1641715118644633,
+      "index_distal_core": 1.7332697139667133,
+      "index_distal_pad": 0.9035614737728117,
+      "index_distal_shell": 1.2718663589252543,
+      "index_knuckle": 5.768525737695616,
+      "index_middle_core": 2.2508454266582145,
+      "index_middle_pad": 0.7237298200159143,
+      "index_middle_shell": 3.100912956104437,
+      "index_proximal_core": 6.161020277918719,
+      "index_proximal_pad": 2.2528813474952245,
+      "index_proximal_shell": 4.77961616278152,
+      "little_distal_core": 1.411500478879451,
+      "little_distal_pad": 0.6875093732733446,
+      "little_distal_shell": 0.9692160920513118,
+      "little_knuckle": 4.864883947486343,
+      "little_middle_core": 1.230407049085057,
+      "little_middle_pad": 0.4135138585954903,
+      "little_middle_shell": 2.369242817038872,
+      "little_proximal_core": 3.874951343646515,
+      "little_proximal_pad": 1.3209896310834834,
+      "little_proximal_shell": 3.5530816699672814,
+      "middle_distal_core": 1.9499667244415475,
+      "middle_distal_pad": 1.034296771277861,
+      "middle_distal_shell": 1.4660780663562876,
+      "middle_knuckle": 5.768738289348033,
+      "middle_middle_core": 3.2121558880127177,
+      "middle_middle_pad": 1.0572433109369899,
+      "middle_middle_shell": 3.2977994239578905,
+      "middle_proximal_core": 6.400600562321767,
+      "middle_proximal_pad": 2.4073817569341265,
+      "middle_proximal_shell": 4.845394961253879,
+      "palm_chassis": 39.84930107166322,
+      "palm_cover": 20.000958661563004,
+      "palm_pad": 27.354755772917844,
+      "ring_distal_core": 1.7507271206102986,
+      "ring_distal_pad": 0.9156663798504031,
+      "ring_distal_shell": 1.2964132755118554,
+      "ring_knuckle": 5.466432016967291,
+      "ring_middle_core": 2.770750933964297,
+      "ring_middle_pad": 0.978436595069844,
+      "ring_middle_shell": 3.1508658436434507,
+      "ring_proximal_core": 5.656451502560323,
+      "ring_proximal_pad": 2.0827150403975057,
+      "ring_proximal_shell": 4.5215331196548085,
+      "spool_sc09": 1.7259297192971859,
+      "spool_sts3215_drum": 0.5632354285692774,
+      "spool_sts3215_hub": 0.9978908380284086,
+      "stop_bar_radial": 31.648189771916076,
+      "stop_bar_ulnar": 31.64967600082951,
+      "thumb_cmc": 5.516535216944215,
+      "thumb_distal_core": 2.747387321311231,
+      "thumb_distal_pad": 1.6107405497116996,
+      "thumb_distal_shell": 1.9740774826761023,
+      "thumb_metacarpal_core": 5.280757623080234,
+      "thumb_metacarpal_pad": 1.8523684005993837,
+      "thumb_metacarpal_shell": 5.267725830151546,
+      "thumb_proximal_core": 4.790570836348764,
+      "thumb_proximal_pad": 1.6312443205070635,
+      "thumb_proximal_shell": 4.304129827064017,
+      "wrist_bellows": 10.955972270657925,
+      "wrist_cross": 3.402911646640922
+    },
+    "printed_parts_g": 778.6735567140657
+  },
+  "range_of_motion_deg": {
+    "dip_to_pip_ratio": 0.75,
+    "finger_abd": [
+      -15.0,
+      15.0
+    ],
+    "finger_dip": [
+      0.0,
+      80.0
+    ],
+    "finger_mcp": [
+      -10.0,
+      90.0
+    ],
+    "finger_pip": [
+      0.0,
+      105.0
+    ],
+    "middle_abd": [
+      -10.0,
+      10.0
+    ],
+    "thumb_cmc_abd": [
+      0.0,
+      70.0
+    ],
+    "thumb_cmc_flex": [
+      -15.0,
+      50.0
+    ],
+    "thumb_ip": [
+      -10.0,
+      80.0
+    ],
+    "thumb_mcp": [
+      -10.0,
+      60.0
+    ],
+    "wrist_dev": [
+      -20.0,
+      30.0
+    ],
+    "wrist_flex": [
+      -60.0,
+      70.0
+    ]
+  },
+  "servo_ids": [
+    {
+      "id": 1,
+      "joint": "index_abd",
+      "model": "SC09"
+    },
+    {
+      "id": 2,
+      "joint": "index_mcp",
+      "model": "STS3215"
+    },
+    {
+      "id": 3,
+      "joint": "index_pip",
+      "model": "STS3215"
+    },
+    {
+      "id": 4,
+      "joint": "middle_abd",
+      "model": "SC09"
+    },
+    {
+      "id": 5,
+      "joint": "middle_mcp",
+      "model": "STS3215"
+    },
+    {
+      "id": 6,
+      "joint": "middle_pip",
+      "model": "STS3215"
+    },
+    {
+      "id": 7,
+      "joint": "ring_abd",
+      "model": "SC09"
+    },
+    {
+      "id": 8,
+      "joint": "ring_mcp",
+      "model": "STS3215"
+    },
+    {
+      "id": 9,
+      "joint": "ring_pip",
+      "model": "STS3215"
+    },
+    {
+      "id": 10,
+      "joint": "little_abd",
+      "model": "SC09"
+    },
+    {
+      "id": 11,
+      "joint": "little_mcp",
+      "model": "STS3215"
+    },
+    {
+      "id": 12,
+      "joint": "little_pip",
+      "model": "STS3215"
+    },
+    {
+      "id": 13,
+      "joint": "thumb_cmc_flex",
+      "model": "STS3215"
+    },
+    {
+      "id": 14,
+      "joint": "thumb_cmc_abd",
+      "model": "SC09"
+    },
+    {
+      "id": 15,
+      "joint": "thumb_mcp",
+      "model": "STS3215"
+    },
+    {
+      "id": 16,
+      "joint": "thumb_ip",
+      "model": "STS3215"
+    },
+    {
+      "id": 17,
+      "joint": "wrist_flex",
+      "model": "STS3215"
+    },
+    {
+      "id": 18,
+      "joint": "wrist_dev",
+      "model": "STS3215"
+    }
+  ],
+  "size": {
+    "abd_offset_mm": 15.0,
+    "breadth_mm": 86.0,
+    "cmc_abd_offset_mm": 9.0,
+    "digits": [
+      {
+        "dp_mm": 30.0,
+        "mc_mm": 47.7,
+        "mp_mm": null,
+        "name": "thumb",
+        "pp_mm": 37.2,
+        "width_at_pip_mm": 22.0
+      },
+      {
+        "dp_mm": 22.4,
+        "mc_mm": 71.1,
+        "mp_mm": 27.2,
+        "name": "index",
+        "pp_mm": 50.4,
+        "width_at_pip_mm": 20.0
+      },
+      {
+        "dp_mm": 24.5,
+        "mc_mm": 70.9,
+        "mp_mm": 32.3,
+        "name": "middle",
+        "pp_mm": 52.6,
+        "width_at_pip_mm": 20.0
+      },
+      {
+        "dp_mm": 23.3,
+        "mc_mm": 63.8,
+        "mp_mm": 31.4,
+        "name": "ring",
+        "pp_mm": 49.2,
+        "width_at_pip_mm": 19.0
+      },
+      {
+        "dp_mm": 20.7,
+        "mc_mm": 56.1,
+        "mp_mm": 22.2,
+        "name": "little",
+        "pp_mm": 39.1,
+        "width_at_pip_mm": 17.0
+      }
+    ],
+    "finger_thickness_mm": [
+      18.0,
+      20.0
+    ],
+    "hand_length_mm": 190.0,
+    "mcp_centres_mm": [
+      {
+        "centre": [
+          23.5,
+          0.0,
+          77.6
+        ],
+        "finger": "index",
+        "splay_deg": 4.0
+      },
+      {
+        "centre": [
+          0.0,
+          0.5,
+          80.6
+        ],
+        "finger": "middle",
+        "splay_deg": 0.0
+      },
+      {
+        "centre": [
+          -22.5,
+          -1.0,
+          76.6
+        ],
+        "finger": "ring",
+        "splay_deg": -4.0
+      },
+      {
+        "centre": [
+          -42.5,
+          -3.0,
+          66.6
+        ],
+        "finger": "little",
+        "splay_deg": -9.0
+      }
+    ],
+    "palm_thickness_mm": 28.0,
+    "thumb_axis_from_palm_plane_deg": 40.0,
+    "thumb_cmc_mm": [
+      24.0,
+      -25.0,
+      18.0
+    ],
+    "thumb_radial_deg": 30.0,
+    "wrist_dev_offset_mm": 6.0
+  },
+  "source": "handkit/SPEC.md sections 2 to 6, written by handkit-cad from the constants in handkit/cad/src (model.rs, parts.rs, forearm.rs)",
+  "units": {
+    "cad": "mm, deg",
+    "links_and_joints": "m, kg, kg m2 (SI)"
+  }
+}

@@ -1,0 +1,49 @@
+newmtl shell_petg_black
+Kd 0.0280 0.0300 0.0340
+Ks 0.1 0.1 0.1
+Ns 90
+d 1
+illum 2
+
+newmtl core_petg_graphite
+Kd 0.0750 0.0780 0.0850
+Ks 0.1 0.1 0.1
+Ns 80
+d 1
+illum 2
+
+newmtl pad_tpu_grey
+Kd 0.0850 0.0880 0.0940
+Ks 0.1 0.1 0.1
+Ns 20
+d 1
+illum 2
+
+newmtl servo_black
+Kd 0.0120 0.0120 0.0140
+Ks 0.1 0.1 0.1
+Ns 120
+d 1
+illum 2
+
+newmtl steel
+Kd 0.6000 0.6000 0.6200
+Ks 0.1 0.1 0.1
+Ns 140
+d 1
+illum 2
+
+newmtl board_green
+Kd 0.0200 0.1200 0.0500
+Ks 0.1 0.1 0.1
+Ns 100
+d 1
+illum 2
+
+newmtl mech_petg_dark
+Kd 0.0500 0.0520 0.0580
+Ks 0.1 0.1 0.1
+Ns 90
+d 1
+illum 2
+

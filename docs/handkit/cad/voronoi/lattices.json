@@ -1,0 +1,148 @@
+{
+  "flat_cells": 175,
+  "flat_tile_mm": 120.0,
+  "pixels_per_mm": 12.0,
+  "strut_mm": 1.8,
+  "surfaces": [
+    {
+      "cells": 29,
+      "open": 10,
+      "size_max_mm": 8.398741413053417,
+      "size_min_mm": 7.0,
+      "surface": "index_proximal"
+    },
+    {
+      "cells": 20,
+      "open": 5,
+      "size_max_mm": 8.323145958795523,
+      "size_min_mm": 7.0,
+      "surface": "index_middle"
+    },
+    {
+      "cells": 8,
+      "open": 0,
+      "size_max_mm": 8.245287239249913,
+      "size_min_mm": 7.067260572127365,
+      "surface": "index_distal"
+    },
+    {
+      "cells": 32,
+      "open": 11,
+      "size_max_mm": 8.409287413642216,
+      "size_min_mm": 7.0,
+      "surface": "middle_proximal"
+    },
+    {
+      "cells": 20,
+      "open": 6,
+      "size_max_mm": 8.294231796271202,
+      "size_min_mm": 7.0,
+      "surface": "middle_middle"
+    },
+    {
+      "cells": 8,
+      "open": 0,
+      "size_max_mm": 8.26558852785965,
+      "size_min_mm": 7.179564964862995,
+      "surface": "middle_distal"
+    },
+    {
+      "cells": 28,
+      "open": 9,
+      "size_max_mm": 8.408363596651236,
+      "size_min_mm": 7.0,
+      "surface": "ring_proximal"
+    },
+    {
+      "cells": 19,
+      "open": 5,
+      "size_max_mm": 8.337579333550696,
+      "size_min_mm": 7.0,
+      "surface": "ring_middle"
+    },
+    {
+      "cells": 8,
+      "open": 0,
+      "size_max_mm": 8.277587352913702,
+      "size_min_mm": 7.119053716890019,
+      "surface": "ring_distal"
+    },
+    {
+      "cells": 22,
+      "open": 5,
+      "size_max_mm": 8.344394256441236,
+      "size_min_mm": 7.0,
+      "surface": "little_proximal"
+    },
+    {
+      "cells": 12,
+      "open": 1,
+      "size_max_mm": 8.281868729648988,
+      "size_min_mm": 7.0,
+      "surface": "little_middle"
+    },
+    {
+      "cells": 8,
+      "open": 0,
+      "size_max_mm": 8.220885415805158,
+      "size_min_mm": 7.183719883737016,
+      "surface": "little_distal"
+    },
+    {
+      "cells": 31,
+      "open": 9,
+      "size_max_mm": 8.6,
+      "size_min_mm": 7.0,
+      "surface": "thumb_metacarpal"
+    },
+    {
+      "cells": 26,
+      "open": 7,
+      "size_max_mm": 8.310482407517362,
+      "size_min_mm": 7.0,
+      "surface": "thumb_proximal"
+    },
+    {
+      "cells": 13,
+      "open": 2,
+      "size_max_mm": 8.3542113452695,
+      "size_min_mm": 7.114647541402894,
+      "surface": "thumb_distal"
+    },
+    {
+      "cells": 90,
+      "open": 13,
+      "size_max_mm": 9.6,
+      "size_min_mm": 7.0,
+      "surface": "palm"
+    },
+    {
+      "cells": 324,
+      "open": 238,
+      "size_max_mm": 10.0,
+      "size_min_mm": 8.104860723939067,
+      "surface": "forearm_cover_0"
+    },
+    {
+      "cells": 213,
+      "open": 145,
+      "size_max_mm": 8.098076210362953,
+      "size_min_mm": 5.2,
+      "surface": "forearm_cover_1"
+    },
+    {
+      "cells": 388,
+      "open": 239,
+      "size_max_mm": 10.0,
+      "size_min_mm": 8.103209134723357,
+      "surface": "forearm_cover_2"
+    },
+    {
+      "cells": 211,
+      "open": 130,
+      "size_max_mm": 8.094581300380618,
+      "size_min_mm": 5.2,
+      "surface": "forearm_cover_3"
+    }
+  ]
+}

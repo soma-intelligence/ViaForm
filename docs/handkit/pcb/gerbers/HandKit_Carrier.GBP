@@ -1,0 +1,31 @@
+%TF.GenerationSoftware,ViaForm,viaform-pcb,0.2.0*%
+%TF.ProjectId,HandKit carrier,00000000-0000-4000-8000-000000000000,1*%
+%TF.SameCoordinates,Original*%
+%TF.FileFunction,Paste,Bot*%
+%TF.FilePolarity,Positive*%
+%FSLAX46Y46*%
+%MOMM*%
+G04 Made by ViaForm viaform-pcb*
+%LPD*%
+G01*
+%TA.AperFunction,SMDPad,CuDef*%
+%ADD10R,2.2X3.4*%
+%TD*%
+%TO.P,R1,1*%
+%TO.N,GND_S*%
+D10*
+X74000000Y-57900000D03*
+%TD*%
+%TO.P,R1,2*%
+%TO.N,GND*%
+X80000000Y-57900000D03*
+%TD*%
+%TO.P,R25,1*%
+%TO.N,GND_S*%
+X74000000Y-53600000D03*
+%TD*%
+%TO.P,R25,2*%
+%TO.N,GND*%
+X80000000Y-53600000D03*
+%TD*%
+M02*

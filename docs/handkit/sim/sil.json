@@ -1,0 +1,108 @@
+{
+  "direct": {
+    "outcomes": {
+      "foam floor": 264,
+      "foam held": 236,
+      "tennis floor": 274,
+      "tennis held": 226
+    },
+    "seconds": 48.072282042,
+    "success": {
+      "all": {
+        "ci95": [
+          0.4313041304842406,
+          0.49298670316523213
+        ],
+        "held": 462,
+        "n": 1000,
+        "rate": 0.462
+      },
+      "foam": {
+        "ci95": [
+          0.4286227343921801,
+          0.5158042286803511
+        ],
+        "held": 236,
+        "n": 500,
+        "rate": 0.472
+      },
+      "tennis": {
+        "ci95": [
+          0.40890733747481184,
+          0.49582459922095606
+        ],
+        "held": 226,
+        "n": 500,
+        "rate": 0.452
+      }
+    },
+    "timing": {
+      "contact_minus_predicted_ms_mean": -10.836000000000002,
+      "n": 1000,
+      "sd": 10.903352878816682
+    }
+  },
+  "paired_direct_vs_sil": {
+    "agreement": 0.927,
+    "both": 428,
+    "first_only": 34,
+    "neither": 499,
+    "second_only": 39
+  },
+  "per_ball": 500,
+  "policy": "tuned",
+  "sil": {
+    "bus_us_max_per_tick_fingers_thumb_wrist": [
+      1760,
+      1630,
+      700
+    ],
+    "episodes_current_limited": 0,
+    "episodes_where_firmware_fired": 1000,
+    "outcomes": {
+      "foam floor": 255,
+      "foam held": 245,
+      "tennis floor": 278,
+      "tennis held": 222
+    },
+    "seconds": 47.42625875,
+    "success": {
+      "all": {
+        "ci95": [
+          0.43626306473301274,
+          0.497989501331003
+        ],
+        "held": 467,
+        "n": 1000,
+        "rate": 0.467
+      },
+      "foam": {
+        "ci95": [
+          0.4464261743998208,
+          0.5337263124117976
+        ],
+        "held": 245,
+        "n": 500,
+        "rate": 0.49
+      },
+      "tennis": {
+        "ci95": [
+          0.40104081884845594,
+          0.4878131072966066
+        ],
+        "held": 222,
+        "n": 500,
+        "rate": 0.444
+      }
+    },
+    "supply_current_peak_ma_max": 12724,
+    "supply_current_peak_ma_mean": 12273.441,
+    "telemetry_frames_per_episode": 265.176,
+    "tick_budget_us": 2000,
+    "timing": {
+      "contact_minus_predicted_ms_mean": -10.837000000000002,
+      "n": 1000,
+      "sd": 11.031610535184798
+    }
+  }
+}

@@ -1,0 +1,494 @@
+{
+  "actuator_sweep": [
+    {
+      "expected_slope": 1.0714285373687744,
+      "r2": 0.9977986418277145,
+      "servo": "index_mcp",
+      "slope": 1.0681371418178118
+    },
+    {
+      "expected_slope": 1.25,
+      "r2": 0.9997251498899595,
+      "servo": "index_pip",
+      "slope": 1.245730255239225
+    },
+    {
+      "expected_slope": 1.0714285373687744,
+      "r2": 0.9938315087176707,
+      "servo": "thumb_cmc_flex",
+      "slope": 1.0655882602248006
+    },
+    {
+      "expected_slope": 1.0714285373687744,
+      "r2": 0.996419578477758,
+      "servo": "thumb_mcp",
+      "slope": 1.0676357970655053
+    },
+    {
+      "expected_slope": 1.25,
+      "r2": 0.9970686375839548,
+      "servo": "thumb_ip",
+      "slope": 1.2466449268587878
+    }
+  ],
+  "cad": [
+    {
+      "collision_method": "approximate convex decomposition by recursive plane splitting (cad_sync); each hull is the convex hull of the part's vertices in one cell, at most 48 vertices",
+      "hulls": 405,
+      "links": 23,
+      "mass_forearm_g": 1381.076965777846,
+      "mass_hand_g": 268.58534588604067,
+      "max_pos_err_mm": 3.1031676915590914e-14,
+      "max_rot_err_deg": 0.0,
+      "pad_hulls": 108,
+      "pose": "home"
+    },
+    {
+      "collision_method": "approximate convex decomposition by recursive plane splitting (cad_sync); each hull is the convex hull of the part's vertices in one cell, at most 48 vertices",
+      "hulls": 405,
+      "links": 23,
+      "mass_forearm_g": 1381.076965777846,
+      "mass_hand_g": 268.58534588604067,
+      "max_pos_err_mm": 6.700804524642233e-7,
+      "max_rot_err_deg": 6.83784751985864e-8,
+      "pad_hulls": 108,
+      "pose": "power_grasp"
+    }
+  ],
+  "close_time": [
+    {
+      "from": "open",
+      "mcp_travel_deg": 75.0,
+      "rise_10_90_ms": 226.0,
+      "time_95_ms": 284.0
+    },
+    {
+      "from": "catch pre-shape",
+      "mcp_travel_deg": 29.25,
+      "rise_10_90_ms": 88.0,
+      "time_95_ms": 120.0
+    }
+  ],
+  "fingertip_force": [
+    {
+      "capstan_eff": 0.8546359991532334,
+      "grasp": "straight",
+      "phys_n": 5.454674183467898,
+      "phys_plate_total_n": 7.340266846414892,
+      "pose_deg": [
+        0.0,
+        0.0
+      ],
+      "statics_hold_n": 3.8483982978567126,
+      "statics_peak_n": 7.696796595713425
+    },
+    {
+      "capstan_eff": 0.8546359991532334,
+      "grasp": "curled",
+      "phys_n": 11.331578461244392,
+      "phys_plate_total_n": 11.964948709414173,
+      "pose_deg": [
+        30.0,
+        30.0
+      ],
+      "statics_hold_n": 4.4702400200322225,
+      "statics_peak_n": 8.940480040064445
+    },
+    {
+      "capstan_eff": 0.8546359991532334,
+      "grasp": "curled",
+      "phys_n": 11.393701005971263,
+      "phys_plate_total_n": 11.593220840620265,
+      "pose_deg": [
+        45.0,
+        45.0
+      ],
+      "statics_hold_n": 5.565655978571747,
+      "statics_peak_n": 11.131311957143494
+    },
+    {
+      "capstan_eff": 0.8546359991532334,
+      "grasp": "curled",
+      "phys_n": 11.018567321441646,
+      "phys_plate_total_n": 15.037463194872553,
+      "pose_deg": [
+        20.0,
+        70.0
+      ],
+      "statics_hold_n": 6.601798716077228,
+      "statics_peak_n": 13.203597432154456
+    },
+    {
+      "capstan_eff": 0.8546359991532334,
+      "grasp": "curled",
+      "phys_n": 9.611758772405533,
+      "phys_plate_total_n": 12.30519891190083,
+      "pose_deg": [
+        60.0,
+        60.0
+      ],
+      "statics_hold_n": 6.7236075642326725,
+      "statics_peak_n": 13.447215128465345
+    }
+  ],
+  "opposition": [
+    {
+      "finger": "index",
+      "gap_mm": 0.9136979930555543,
+      "iterations": 587,
+      "reached": true
+    },
+    {
+      "finger": "middle",
+      "gap_mm": 0.5908543943369455,
+      "iterations": 1387,
+      "reached": true
+    },
+    {
+      "finger": "ring",
+      "gap_mm": 0.8337951393887033,
+      "iterations": 1483,
+      "reached": true
+    },
+    {
+      "finger": "little",
+      "gap_mm": 0.8884112060808232,
+      "iterations": 1888,
+      "reached": true
+    }
+  ],
+  "rebound": [
+    {
+      "ball": "Tennis",
+      "drop_m": 0.3,
+      "restitution": 0.1914622922073182
+    },
+    {
+      "ball": "Foam",
+      "drop_m": 0.3,
+      "restitution": 0.10252801150373864
+    }
+  ],
+  "reference_params": {
+    "note": "Reference numbers quoted from docs/handkit/research/design-rules.md (H1, H3, H5) and sources.md; the Menagerie model folders themselves were not downloaded in this pass (needs the owner's go-ahead), so the comparison is parameter by parameter, not a side-by-side simulation.",
+    "rows": [
+      {
+        "handkit": "servo loop 1.62 N m / 5 deg in series with 2 x 10000 N/m strands at r = 7.5 mm",
+        "item": "tendon actuator gain",
+        "reference": "Aero Hand Open: position actuator on tendon length, kp 1e4 N/m [S45]",
+        "verdict": "same order: one strand 1e4 N/m"
+      },
+      {
+        "handkit": "110 N peak 2 s, 55 N hold (firmware), capstan exp(-0.1 theta)",
+        "item": "tendon force limit",
+        "reference": "Aero: forcerange per actuator; design-rules C2",
+        "verdict": "matches the rule"
+      },
+      {
+        "handkit": "stall 1.62 N m, 4.4 rad/s, 2 A, 345:1, backlash 0.5 deg, 4096 counts",
+        "item": "servo (STS3215 6 V)",
+        "reference": "datasheet [S57]; SO-101 MJCF 12 V part: kp 998, kv 2.73, frictionloss 0.052, forcerange 2.94 [S54]",
+        "verdict": "datasheet used; SO-101 is the 12 V part (sanity only)"
+      },
+      {
+        "handkit": "phys compliant point contact 13 kN/m (tennis) / 2.5 kN/m (foam) in series with the pad, mu 1.1 x DR 0.55 to 1.1",
+        "item": "pad contact",
+        "reference": "DEX-EE pads condim 6, friction 1 0.005 0.0001, solref -2500 -100 [S43]; Aero tips mu 0.7 [S45]; LEAP 0.5 [S10]",
+        "verdict": "stiffness in DEX-EE's range (2.5 kN/m); friction randomised over Aero/LEAP/DEX-EE values"
+      },
+      {
+        "handkit": "PETG hulls mu 0.45",
+        "item": "hard links",
+        "reference": "DEX-EE hard class condim 4, solref -7000 -167 [S43]",
+        "verdict": "MuJoCo twin uses this class"
+      },
+      {
+        "handkit": "kinematic 0.75 PIP (coupling, MuJoCo joint equality)",
+        "item": "DIP coupling",
+        "reference": "H2: joint equality polycoef 0 0.75",
+        "verdict": "matches"
+      },
+      {
+        "handkit": "convex decomposition of every CAD part (cad_sync.py)",
+        "item": "collision geometry",
+        "reference": "H6: primitives first, CoACD where a mesh is needed, maxhullvert 32 to 64",
+        "verdict": "meshes everywhere (owner rule), 48 vertices per hull"
+      }
+    ]
+  },
+  "rom": [
+    {
+      "cad_deg": [
+        -59.99999999999999,
+        70.0
+      ],
+      "joint": "wrist_flex",
+      "reached_deg": [
+        -60.00000573166887,
+        69.9999803907407
+      ]
+    },
+    {
+      "cad_deg": [
+        -20.0,
+        29.999999999999996
+      ],
+      "joint": "wrist_dev",
+      "reached_deg": [
+        -20.000009171078432,
+        30.000008689019843
+      ]
+    },
+    {
+      "cad_deg": [
+        -14.999999999999998,
+        14.999999999999998
+      ],
+      "joint": "index_abd",
+      "reached_deg": [
+        -14.97859956389088,
+        14.96612146015392
+      ]
+    },
+    {
+      "cad_deg": [
+        -10.0,
+        90.0
+      ],
+      "joint": "index_mcp",
+      "reached_deg": [
+        -9.999782004699734,
+        89.99956953355222
+      ]
+    },
+    {
+      "cad_deg": [
+        0.0,
+        105.0
+      ],
+      "joint": "index_pip",
+      "reached_deg": [
+        0.0,
+        104.9986359180871
+      ]
+    },
+    {
+      "cad_deg": [
+        0.0,
+        80.0
+      ],
+      "joint": "index_dip",
+      "reached_deg": [
+        0.0,
+        78.7489769385653
+      ]
+    },
+    {
+      "cad_deg": [
+        -10.0,
+        10.0
+      ],
+      "joint": "middle_abd",
+      "reached_deg": [
+        -9.923127072568153,
+        9.933590285406112
+      ]
+    },
+    {
+      "cad_deg": [
+        -10.0,
+        90.0
+      ],
+      "joint": "middle_mcp",
+      "reached_deg": [
+        -9.999999220210714,
+        89.9994760905239
+      ]
+    },
+    {
+      "cad_deg": [
+        0.0,
+        105.0
+      ],
+      "joint": "middle_pip",
+      "reached_deg": [
+        0.0,
+        104.99864510642986
+      ]
+    },
+    {
+      "cad_deg": [
+        0.0,
+        80.0
+      ],
+      "joint": "middle_dip",
+      "reached_deg": [
+        0.0,
+        78.7489838298224
+      ]
+    },
+    {
+      "cad_deg": [
+        -14.999999999999998,
+        14.999999999999998
+      ],
+      "joint": "ring_abd",
+      "reached_deg": [
+        -14.970780634843921,
+        14.960481818057186
+      ]
+    },
+    {
+      "cad_deg": [
+        -10.0,
+        90.0
+      ],
+      "joint": "ring_mcp",
+      "reached_deg": [
+        -9.999952252188107,
+        89.99958102795145
+      ]
+    },
+    {
+      "cad_deg": [
+        0.0,
+        105.0
+      ],
+      "joint": "ring_pip",
+      "reached_deg": [
+        0.0,
+        104.99864072014252
+      ]
+    },
+    {
+      "cad_deg": [
+        0.0,
+        80.0
+      ],
+      "joint": "ring_dip",
+      "reached_deg": [
+        0.0,
+        78.74898054010688
+      ]
+    },
+    {
+      "cad_deg": [
+        -14.999999999999998,
+        14.999999999999998
+      ],
+      "joint": "little_abd",
+      "reached_deg": [
+        -14.999438096638903,
+        14.999920094689347
+      ]
+    },
+    {
+      "cad_deg": [
+        -10.0,
+        90.0
+      ],
+      "joint": "little_mcp",
+      "reached_deg": [
+        -9.999488881953896,
+        89.99946438481233
+      ]
+    },
+    {
+      "cad_deg": [
+        0.0,
+        105.0
+      ],
+      "joint": "little_pip",
+      "reached_deg": [
+        0.0,
+        104.99862748479183
+      ]
+    },
+    {
+      "cad_deg": [
+        0.0,
+        80.0
+      ],
+      "joint": "little_dip",
+      "reached_deg": [
+        0.0,
+        78.74897061359385
+      ]
+    },
+    {
+      "cad_deg": [
+        -14.999999999999998,
+        50.0
+      ],
+      "joint": "thumb_cmc_flex",
+      "reached_deg": [
+        -14.999773267300215,
+        49.99913363505606
+      ]
+    },
+    {
+      "cad_deg": [
+        0.0,
+        70.0
+      ],
+      "joint": "thumb_cmc_abd",
+      "reached_deg": [
+        0.0,
+        69.99927358790663
+      ]
+    },
+    {
+      "cad_deg": [
+        -10.0,
+        59.99999999999999
+      ],
+      "joint": "thumb_mcp",
+      "reached_deg": [
+        -9.99953560928542,
+        59.99949204154655
+      ]
+    },
+    {
+      "cad_deg": [
+        -10.0,
+        80.0
+      ],
+      "joint": "thumb_ip",
+      "reached_deg": [
+        -9.999217116821384,
+        79.99921254766967
+      ]
+    }
+  ],
+  "source": "handkit/spec.json (size.digits (5), forearm 1.381 kg (R2 file), link masses (17)) over handkit/SPEC.md",
+  "staircase": [
+    {
+      "joint": "index_mcp",
+      "rms_tendon_mm": 0.6295385800524359
+    },
+    {
+      "joint": "index_pip",
+      "rms_tendon_mm": 0.5278073095655926
+    }
+  ],
+  "thermal_endurance": [
+    {
+      "cycle": "free open-close",
+      "cycles": 2000,
+      "derate_from_cycle": null,
+      "hottest_c": 25.53255954002725,
+      "hottest_servo": "wrist_flex",
+      "period_s": 1.0,
+      "reached_cutoff": false
+    },
+    {
+      "cycle": "squeeze 2 s peak + 2 s hold",
+      "cycles": 2000,
+      "derate_from_cycle": null,
+      "hottest_c": 31.30116121132011,
+      "hottest_servo": "index_mcp",
+      "period_s": 5.0,
+      "reached_cutoff": false
+    }
+  ]
+}

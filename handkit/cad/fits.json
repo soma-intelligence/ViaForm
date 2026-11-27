@@ -1,0 +1,5 @@
+{
+  "note": "FDM fit offsets for the 3 mm steel pins (design-rules B1). Print the fit_coupon first, measure which modelled hole gives a press fit and which a running fit, and put the offsets here (hole = 3.00 + offset). Then drill press holes 2.9 mm and running holes 3.1 mm (B2).",
+  "press_offset": 0.0,
+  "slip_offset": 0.3
+}

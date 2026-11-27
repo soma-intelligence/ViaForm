@@ -1,0 +1,196 @@
+{
+ "source": "docs/handkit/cad/assembly_home.obj",
+ "link_rule": "centroid in the hand frame proximal of the wrist pin (z < 0) -> forearm, else palm; all of them sit at z < -60 mm and do not move between the home and power_grasp exports",
+ "objects": {
+  "carrier_board": {
+   "link": "forearm",
+   "style": "board",
+   "centroid_hand_mm": [
+    2.18,
+    -35.47,
+    -262.84
+   ],
+   "triangles_cached": 300
+  },
+  "sc09_01": {
+   "link": "forearm",
+   "style": "servo",
+   "centroid_hand_mm": [
+    15.62,
+    2.09,
+    -262.47
+   ],
+   "triangles_cached": 5000
+  },
+  "sc09_04": {
+   "link": "forearm",
+   "style": "servo",
+   "centroid_hand_mm": [
+    15.63,
+    2.11,
+    -280.46
+   ],
+   "triangles_cached": 5000
+  },
+  "sc09_07": {
+   "link": "forearm",
+   "style": "servo",
+   "centroid_hand_mm": [
+    -15.6,
+    2.04,
+    -290.35
+   ],
+   "triangles_cached": 5000
+  },
+  "sc09_10": {
+   "link": "forearm",
+   "style": "servo",
+   "centroid_hand_mm": [
+    -15.61,
+    2.05,
+    -308.44
+   ],
+   "triangles_cached": 5000
+  },
+  "sc09_14": {
+   "link": "forearm",
+   "style": "servo",
+   "centroid_hand_mm": [
+    15.64,
+    2.12,
+    -298.53
+   ],
+   "triangles_cached": 5000
+  },
+  "st3215_17": {
+   "link": "forearm",
+   "style": "servo",
+   "centroid_hand_mm": [
+    11.14,
+    2.88,
+    -74.67
+   ],
+   "triangles_cached": 5000
+  },
+  "st3215_18": {
+   "link": "forearm",
+   "style": "servo",
+   "centroid_hand_mm": [
+    -17.02,
+    -2.74,
+    -74.63
+   ],
+   "triangles_cached": 5000
+  },
+  "sts3215_02": {
+   "link": "forearm",
+   "style": "servo",
+   "centroid_hand_mm": [
+    22.11,
+    -4.31,
+    -120.69
+   ],
+   "triangles_cached": 5000
+  },
+  "sts3215_03": {
+   "link": "forearm",
+   "style": "servo",
+   "centroid_hand_mm": [
+    21.99,
+    -4.24,
+    -148.62
+   ],
+   "triangles_cached": 5000
+  },
+  "sts3215_05": {
+   "link": "forearm",
+   "style": "servo",
+   "centroid_hand_mm": [
+    -22.31,
+    -4.28,
+    -120.72
+   ],
+   "triangles_cached": 5000
+  },
+  "sts3215_06": {
+   "link": "forearm",
+   "style": "servo",
+   "centroid_hand_mm": [
+    -22.2,
+    -4.22,
+    -148.6
+   ],
+   "triangles_cached": 5000
+  },
+  "sts3215_08": {
+   "link": "forearm",
+   "style": "servo",
+   "centroid_hand_mm": [
+    -22.25,
+    -4.24,
+    -176.47
+   ],
+   "triangles_cached": 5000
+  },
+  "sts3215_09": {
+   "link": "forearm",
+   "style": "servo",
+   "centroid_hand_mm": [
+    -22.26,
+    -4.28,
+    -214.29
+   ],
+   "triangles_cached": 5000
+  },
+  "sts3215_11": {
+   "link": "forearm",
+   "style": "servo",
+   "centroid_hand_mm": [
+    -22.29,
+    -4.22,
+    -242.43
+   ],
+   "triangles_cached": 5000
+  },
+  "sts3215_12": {
+   "link": "forearm",
+   "style": "servo",
+   "centroid_hand_mm": [
+    -22.29,
+    -4.17,
+    -270.17
+   ],
+   "triangles_cached": 5000
+  },
+  "sts3215_13": {
+   "link": "forearm",
+   "style": "servo",
+   "centroid_hand_mm": [
+    22.05,
+    -4.28,
+    -176.46
+   ],
+   "triangles_cached": 5000
+  },
+  "sts3215_15": {
+   "link": "forearm",
+   "style": "servo",
+   "centroid_hand_mm": [
+    22.05,
+    -4.27,
+    -214.3
+   ],
+   "triangles_cached": 5000
+  },
+  "sts3215_16": {
+   "link": "forearm",
+   "style": "servo",
+   "centroid_hand_mm": [
+    22.08,
+    -4.27,
+    -242.45
+   ],
+   "triangles_cached": 5000
+  }
+ }
+}

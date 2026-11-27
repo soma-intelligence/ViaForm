@@ -1,0 +1,18 @@
+{
+  "assemble": {
+    "joints": 102,
+    "parts": 103,
+    "seconds": 122.567425167
+  },
+  "round_trip_error": "/Users/quentin/Desktop/Soma/Soma_Tools/ViaForm/handkit/cad/../../docs/handkit/cad/handkit.sc: design container: No such file or directory (os error 2)",
+  "sc_error": "design container: resolved payloads too large",
+  "step_error": "invalid input: STEP export needs a solid body; mesh bodies can only be moved, measured and exported",
+  "step_faceted": {
+    "breps": 103,
+    "bytes": 244263256,
+    "decimation": "a quadric copy of each part, 1.5 k to 6 k triangles (STEP stays near 100 MB)",
+    "entities": "MANIFOLD_SOLID_BREP of planar ADVANCED_FACEs (SHELL_BASED_SURFACE_MODEL where a light mesh is not closed)",
+    "file": "handkit_assembly.step",
+    "triangles": 257918
+  }
+}
