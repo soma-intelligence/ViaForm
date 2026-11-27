@@ -57,11 +57,11 @@ carte, placement, autorouteur, DRC, zones, Gerber, Excellon, BOM, placement CSV,
 7. Fabrication : Gerber (cuivre, masque, sérigraphie, contour), Excellon, placement CSV,
    KiCad. La sérigraphie demande un rendu de texte (manque connu) : police vectorielle simple
    intégrée au crate.
-8. IPC-2581 (A-D4) : écrivain dans `pcb/src/ipc2581.rs` d'après la spécification publique IPC-2581
-   Design (version 8.1). Clean-room : spécification seule, aucun code tiers lu.
+8. IPC-2581 (A-D4) : écrivain dans `pcb/src/ipc2581.rs` d'après la spécification publique IPC-2581 (révision C,
+   diffusée gratuitement par le consortium IPC-2581). Clean-room : spécification seule, aucun code tiers lu.
 9. Barrières de parité restantes : Gerber et perçage ouverts sans erreur dans gerbv et
-   tracespace ; `.kicad_pcb` ouvert dans KiCad 10 ; fichier IPC-2581 ouverte dans un visualiseur
-   public (IPC-2581 Viewer de Siemens ou équivalent gratuit).
+   tracespace ; `.kicad_pcb` ouvert dans KiCad 10 ; fichier IPC-2581 ouvert dans un
+   visualiseur public gratuit.
 
 **Hors lot.** Routeur 4 couches, push and shove, paires différentielles, accord de longueur,
 feuilles hiérarchiques : piste B ou plus tard.
