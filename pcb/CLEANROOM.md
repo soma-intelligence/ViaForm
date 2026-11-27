@@ -43,3 +43,25 @@ Glyphs drawn new on a 4 x 6 grid from general knowledge of stroke lettering; no 
 no third-party glyph table read (in particular not `handkit/pcb/src/silk.rs`, which is under
 another licence). The Gerber legend layers follow the same general knowledge of the public
 Gerber X2 specification as Task 1 (`FileFunction,Legend,Top|Bot`). No new crate.
+
+## Task 3: ODB++ licence check (2026-11-27), stopped
+
+The ODB++ Design Format Specification (release 8.1) was **not** downloaded and not read: the
+check used Siemens' public web pages and public search results only. What they say:
+
+- Siemens' ODB++ FAQ: the specification is free for anyone to download after signing up as a
+  user on the website (https://www.siemens.com/en-us/products/pcb/odb-plus-plus/).
+- The front matter of the 8.1 specification (August 2024, as quoted by search results, not
+  opened here) marks it as unpublished work holding trade secrets or confidential
+  information, and puts its use under a signed licence agreement or, failing one, the Siemens
+  Universal Customer Agreement.
+- The earlier v7 format description states that downloading the specification does not grant
+  a licence to develop software interfaces based on it, and points developers to the ODB++
+  Solutions Alliance (a partner programme, free to join, whose development licence is limited
+  to interfaces with the partner's own products).
+
+Summary: access to the text is free, but nothing public clearly grants the right to write and
+distribute an independent open source (MIT OR Apache-2.0) implementation, and the terms that
+govern the text point to a Siemens customer agreement. Per the plan, `pcb/src/odb.rs` is not
+written. Fallback for Quentin to decide (spec section 8): an IPC-2581C writer
+(`pcb/src/ipc2581.rs`, `export.ipc2581`) from the public IPC-2581 standard.
