@@ -369,7 +369,7 @@ struct FeatureTimeline: View {
             let layout = TimelineLayout(features: s.timeline, folders: folders, collapsed: collapsed)
             ScrollViewReader { proxy in
                 ScrollView(.horizontal, showsIndicators: false) {
-                    rail(s, layout).padding(.horizontal, VFSpace.xs)
+                    HStack(spacing: 0) { rail(s, layout); JointTimelineTiles(model: model) }.padding(.horizontal, VFSpace.xs)
                 }
                 // Keep the marker in view: at the end, scroll to the room after the last icon.
                 .onAppear { proxy.scrollTo(layout.scrollKey(marker: s.marker, count: s.timeline.count), anchor: .center) }

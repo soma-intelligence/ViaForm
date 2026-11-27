@@ -298,6 +298,7 @@ struct DesignOutline: View {
                         .accessibilityAction(named: Text("Sketch on \(p)")) { model.startSketch(p) }
                 }
             }
+            JointsBrowserFolder(model: model)
             if !construction.isEmpty {
                 folder("Construction", String(localized: "Construction"), "square.on.square.dashed",
                        eye: eye(construction.contains { !data.hiddenOrigin.contains($0.name) }) { v in run(["folder": "construction"], v) }) {
