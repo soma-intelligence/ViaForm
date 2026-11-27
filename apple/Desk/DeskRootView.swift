@@ -340,6 +340,7 @@ enum CommandRouter {
         case "edit.undo": m.undo(); return
         case "edit.redo": m.redo(); return
         case "solid.combine": m.genericCommand = c; return
+        case "motion.study": NotificationCenter.default.post(name: .vfOpenMotionStudy, object: m); return
         case "solid.remove": m.deleteSelection(); return
         case "inspect.measure":
             // The mass properties report (M-21); the window presents it.
@@ -387,6 +388,7 @@ struct BrowserPanel: View {
                             row(2, "square", p).onTapGesture(count: 2) { model.startSketch(p) }
                         }
                     }
+                    JointsBrowserFolder(model: model).padding(.horizontal, VFSpace.s)
                     if !model.assembly.isEmpty {
                         folder("Components", "square.stack.3d.up") {
                             ForEach(model.assembly) { c in
@@ -513,7 +515,7 @@ struct CommandDialog: View {
             if folded {
                 EmptyView()
             } else if let c = model.genericCommand {
-                GenericCommandForm(model: model, command: c)
+                if JointSession.handles(c.id) { JointDialog(model: model) } else { GenericCommandForm(model: model, command: c) }
             } else {
                 VStack(alignment: .leading, spacing: Self.rowGap) {
                     if FeatureOptions.tools.contains(session.tool) {
@@ -618,6 +620,7 @@ struct CommandDialog: View {
 
     /// What the running command still needs before OK, or nil.
     static func missing(_ model: DesignModel) -> String? {
+        if JointSession.handles(model.genericCommand?.id ?? "") { return JointSession.of(model).missingInput() }
         if model.genericCommand != nil { return nil }
         return FeatureSession.of(model).missingInput()
     }
@@ -629,6 +632,7 @@ struct CommandDialog: View {
 
     /// What OK does for the running command, from the dialog, the ribbon or the marking menu.
     static func finish(_ model: DesignModel) {
+        if JointSession.handles(model.genericCommand?.id ?? "") { JointSession.of(model).commit(); return }
         if model.genericCommand != nil { return }
         if let why = missing(model) {
             model.flash(why, error: true)
@@ -644,6 +648,7 @@ struct CommandDialog: View {
 
     /// Cancel: the preview (or the edit) goes back and the tool ends.
     static func cancel(_ model: DesignModel) {
+        if JointSession.handles(model.genericCommand?.id ?? "") { JointSession.of(model).cancel(); return }
         if model.genericCommand != nil { model.genericCommand = nil } else { FeatureSession.of(model).cancel() }
     }
 
