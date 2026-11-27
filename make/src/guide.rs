@@ -190,8 +190,9 @@ fn created_key(v: &Value) -> (u8, f64, String) {
 }
 
 /// The cover image: the latest pinned render of the current design revision, else the latest
-/// pinned one with a warning; none pinned is a warning too. Returns the PNG file name and bytes.
-pub fn cover(src: &Source) -> (Option<(String, Vec<u8>)>, Vec<Check>) {
+/// pinned one with a warning; none pinned is a warning too. Returns the PNG file name, its bytes
+/// and the render's record (written as the bundle's `source/renders/index.json`).
+pub fn cover(src: &Source) -> (Option<(String, Vec<u8>, Value)>, Vec<Check>) {
     let missing = || {
         Check::warning(
             "guide.cover_missing",
@@ -240,7 +241,14 @@ pub fn cover(src: &Source) -> (Option<(String, Vec<u8>)>, Vec<Check>) {
             .at("render", None),
         );
     }
-    (Some((file, bytes)), checks)
+    let record = json!({
+        "name": chosen["name"].as_str().unwrap_or("Cover"),
+        "png": file,
+        "designRevision": chosen["designRevision"],
+        "pinned": true,
+        "created": chosen["created"],
+    });
+    (Some((file, bytes, record)), checks)
 }
 
 /// RGB rows of a PNG, alpha flattened on white.
@@ -286,8 +294,8 @@ fn ansi(s: &str) -> String {
 }
 
 /// `guide/assembly-guide.pdf`, A4 landscape: the cover, then one page per step. When a cover
-/// render is used, its PNG is copied to `source/renders/<file>`. Without an assembly, nothing
-/// is written and the `guide.no_assembly` info comes back.
+/// render is used, its PNG is copied to `source/renders/<file>` beside an `index.json` naming
+/// it. Without an assembly, nothing is written and the `guide.no_assembly` info comes back.
 pub fn write_guide(src: &mut Source, out: &Path) -> Result<Vec<Check>, String> {
     let Some(asm) = src.assembly.clone() else { return Ok(vec![no_assembly()]) };
     let (steps, mut checks) = steps(src)?;
@@ -343,7 +351,7 @@ pub fn write_guide(src: &mut Source, out: &Path) -> Result<Vec<Check>, String> {
         let scene = d.scene(id).map_err(|e| format!("assembly guide: {}", e.message))?;
         let mut images = Vec::new();
         if i == 0
-            && let Some((_, bytes)) = &cover
+            && let Some((_, bytes, _)) = &cover
         {
             let (rgb, w, h) = decode_png(bytes)?;
             let k = (250.0 / w as f64).min(140.0 / h as f64);
@@ -356,10 +364,14 @@ pub fn write_guide(src: &mut Source, out: &Path) -> Result<Vec<Check>, String> {
     let dir = out.join("guide");
     std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     std::fs::write(dir.join("assembly-guide.pdf"), pdf).map_err(|e| format!("assembly-guide.pdf: {e}"))?;
-    if let Some((file, bytes)) = &cover {
+    if let Some((file, bytes, record)) = &cover {
+        // The render and an index naming only it, so a rebuild from the bundle finds the same cover.
         let rd = out.join("source").join("renders");
         std::fs::create_dir_all(&rd).map_err(|e| format!("{}: {e}", rd.display()))?;
         std::fs::write(rd.join(file), bytes).map_err(|e| format!("source/renders/{file}: {e}"))?;
+        let mut index = serde_json::to_string_pretty(&json!({"version": 1, "renders": [record]})).map_err(|e| e.to_string())?;
+        index.push('\n');
+        std::fs::write(rd.join("index.json"), index).map_err(|e| format!("source/renders/index.json: {e}"))?;
     }
     Ok(checks)
 }
