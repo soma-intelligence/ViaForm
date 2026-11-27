@@ -1,21 +1,21 @@
 # Board
-<!-- board v1 prefix:VF next:29 -->
+<!-- board v1 prefix:VF next:30 -->
 
 ## Roadmap
 
 ## Doing
 - VF-1 P1 Moteur PCB maison à la place de PCBCraft `since:2026-11-27`
-  Reste : plan A1 (80 cases ouvertes), bridge/src/pcb.rs et pcb_link.rs non commités, routage avec Stop, silkscreen, inventaire des anciens projets.
+  Reste : plan A1 (80 cases ouvertes), tâches 4 à 12 en cours dans un agent, bridge/src/pcb.rs et pcb_link.rs non commités, routage avec Stop, silkscreen, inventaire des anciens projets. Travail 4 couches dans pcb/ (48/48 tests verts) non commité, attend l'accord de Quentin. Outils gerbv, tracespace et kicad-cli à installer par Quentin pour les tests de fabrication.
 - VF-2 P1 Mac identique à Fusion, iPad identique à Shapr3D `since:2026-11-24`
   Reste : 194 fichiers modifiés non commités sur fusion-layout, écarts restants dans docs/research/cad-ui/gaps.md, auto-tests Mac à relancer.
 - VF-3 P2 Module de contraintes mécaniques Stress `since:2026-11-27`
   Reste : core/src/stress.rs, bridge/src/stress.rs et vues Swift non suivis, rien commité ni testé sur appareil.
-- VF-4 P2 Main robotique HandKit, taux d'attrapage `since:2026-11-26`
-  Reste : attrapage à 46 % pour une cible 90/85 (rebond de balle 15 ms contre fermeture 88 ms), écart pouce-index 1,13 mm, 8 points DFM, avant-bras 116x104 mm pour 95x75 visé.
 - VF-5 P2 Assemblage des pièces utilisateur, plan A2 `since:2026-11-27`
-  Reste : 55 cases ouvertes dans le plan A2, joints et étude de mouvement faits sur Mac et iPad, valider la dérivation de l'arbre sur des projets réels.
+  Reste : 55 cases ouvertes dans le plan A2, joints et étude de mouvement faits sur Mac et iPad, valider la dérivation de l'arbre sur des projets réels. Revue A2 : 25 défauts (ouvrir un projet B garde l'assemblage de A, Cmd-Z dans Assemble défait la synchro au lieu du joint). Correctifs en cours, non vérifiés ni commités.
 - VF-6 P2 Rendu affiché et exporté, plan A3 `since:2026-11-27`
-  Reste : 57 cases ouvertes, 4K à 512 échantillons mesuré au-dessus des 3 minutes sous charge sur M5 Max.
+  Reste : 57 cases ouvertes, 4K à 512 échantillons mesuré au-dessus des 3 minutes sous charge sur M5 Max. Revue A3 : Save As déplace les rendus de A vers B, à corriger.
+- VF-29 P2 Dossier Make : STEP, 3MF et fichiers de fabrication, plan A5 `since:2026-11-27`
+  Reste : 14 tâches du plan commitées en 84f82ae dans le crate make/, implémentation non confirmée.
 
 ## Blocked
 - VF-7 P1 Mises à jour automatiques macOS signées
@@ -26,6 +26,9 @@
   Bloqué : Quentin doit obtenir l'avis du conseil juridique, et valider le retrait de PCBCraft et le remplacement du port top3d.
 - VF-10 P2 Mesure du rendu 4K sur M3 Pro
   Bloqué : Quentin doit lancer le benchmark d'acceptation sur le M3 Pro (docs/render-acceptance.md), et cliquer Allow une fois pour l'accès au Bureau avant les auto-tests.
+- VF-4 P2 Main robotique HandKit, taux d'attrapage `since:2026-11-26`
+  Bloqué : Quentin doit dire si la génération de la main (tous les actionneurs, révision R5) se reprend ici, et quand. La session « YouTube MP4 » travaille encore sur docs/handkit (32 fichiers non commités).
+  Reste : attrapage à 46 % pour une cible 90/85 (rebond de balle 15 ms contre fermeture 88 ms), écart pouce-index 1,13 mm, 8 points DFM, avant-bras 116x104 mm pour 95x75 visé. Reprise R5 non démarrée : 11 moteurs FPV XING2 2207, réducteurs cycloïdaux 6:1, encodeurs 14 bits, drivers 34 A.
 
 ## Todo
 - VF-11 P2 Poignées de glisser sur faces et profils d'extrusion
