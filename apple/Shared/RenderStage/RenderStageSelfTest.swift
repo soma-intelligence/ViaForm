@@ -5,7 +5,7 @@ import SwiftUI
 /// the queue as engine jobs, result actions, library materials and the shared views.
 enum RenderStageSelfTest {
     @MainActor static func checks() -> [(Bool, String)] {
-        requestChecks() + storeChecks() + queueChecks() + resultChecks() + libraryChecks()
+        requestChecks() + storeChecks() + queueChecks() + resultChecks() + libraryChecks() + viewChecks()
     }
 
     // MARK: Task 2
@@ -210,6 +210,34 @@ enum RenderStageSelfTest {
         lib.query = "zzzz-no-match"
         lib.reload()
         out.append((lib.items.isEmpty, "A3 a search with no match lists nothing"))
+        return out
+    }
+
+    // MARK: Task 7
+
+    @MainActor static func viewChecks() -> [(Bool, String)] {
+        var out: [(Bool, String)] = []
+        out.append((RenderCompareGeometry.split(width: 1000, position: 0.5) == 500 && RenderCompareGeometry.position(x: 2000, width: 1000) == 0.95
+                    && RenderCompareGeometry.position(x: -5, width: 1000) == 0.05, "A3 the compare divider geometry is clamped"))
+        let req = RenderRequest(name: "V", width: 64, height: 48)
+        var running = RenderQueueEntry(id: UUID(), request: req, state: .running(.running))
+        running.fraction = 0.42
+        out.append((rowStateText(running) == "Rendering 42 %", "A3 a running row reads Rendering 42 % (\(rowStateText(running)))"))
+        var done = RenderQueueEntry(id: UUID(), request: req, state: .completed)
+        done.record = RenderRecord(id: done.id, name: "V", png: "v.png", exr: nil, width: 64, height: 48, samples: 0, method: "cpu_raster",
+                                   seconds: 134, sceneGeneration: 1, designRevision: nil, created: Date(), pinned: false)
+        out.append((rowStateText(done) == "Saved in 2 min 14 s", "A3 a saved row reads Saved in 2 min 14 s (\(rowStateText(done)))"))
+        out.append((rowStateText(RenderQueueEntry(id: UUID(), request: req, state: .failed("Out of memory"))) == "Out of memory", "A3 a failed row shows why"))
+        let d = DesignModel()
+        d.run("solid.box", ["length": 40, "width": 20, "height": 10], quiet: true)
+        let q = RenderQueueModel.of(d, flow: FlowModel(service: RustFlow(), autosave: nil))
+        _ = q.enqueue(req)
+        _ = q.drain(timeout: 30)
+        let strip = ImageRenderer(content: RenderQueueStrip(queue: q, compact: false).frame(width: 800, height: 120).viaFormTheme())
+        out.append((strip.cgImage != nil, "A3 the queue strip draws"))
+        var draft = RenderRequest()
+        let form = ImageRenderer(content: RenderSettingsForm(request: Binding(get: { draft }, set: { draft = $0 }), host: q.host, onRender: {}).frame(width: 320).viaFormTheme())
+        out.append((form.cgImage != nil, "A3 the render settings form draws"))
         return out
     }
 
