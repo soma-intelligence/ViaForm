@@ -29,25 +29,13 @@ pub struct Source {
     pub renders: Option<PathBuf>,
 }
 
-/// Held around every `viaform_core::project::open` and `save` in this process. The core names its
-/// scratch folder after the process and the clock, which on macOS ticks in microseconds, so two
-/// threads opening or saving in the same microsecond share the folder and one removes the
-/// other's design file. Taking this lock keeps them apart.
-pub fn project_lock() -> std::sync::MutexGuard<'static, ()> {
-    static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-    LOCK.lock().unwrap_or_else(|e| e.into_inner())
-}
-
 impl Source {
     /// Opens the saved project at `path`. `renders` is the renders folder, else the project's
     /// `<path>-data/renders` (`/a/Foo.viaform` keeps them in `/a/Foo.viaform-data/renders`) when
     /// it exists.
     pub fn open(path: &Path, renders: Option<&Path>) -> Result<Source, String> {
         let mut ws = Workspace::default();
-        {
-            let _held = project_lock();
-            viaform_core::project::open(&mut ws, path)?;
-        }
+        viaform_core::project::open(&mut ws, path)?;
         let assembly = viaform_core::asm::store::read_from(path)?;
         let bom = viaform_bom::project::read_from(path)?;
         let drawings = viaform_drawing::store::read_all(path).map_err(|e| e.message)?;

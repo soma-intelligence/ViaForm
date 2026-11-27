@@ -57,10 +57,7 @@ pub fn project(dir: &Path, with: Fixture) -> PathBuf {
 
 /// Saves `ws` at `path` with the entries `with` asks for.
 pub fn save(ws: &mut Workspace, path: &Path, with: Fixture) {
-    {
-        let _held = viaform_make::source::project_lock();
-        viaform_core::project::save(ws, path).unwrap();
-    }
+    viaform_core::project::save(ws, path).unwrap();
     if with.assembly {
         let asm = viaform_core::asm::model::Assembly::from_json(&json!({
             "format": "viaform-asm",

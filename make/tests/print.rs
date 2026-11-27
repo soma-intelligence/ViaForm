@@ -58,10 +58,7 @@ fn thin_walls_and_overhangs_are_warnings_not_errors() {
         .unwrap();
     ws.cad_execute("solid.move", &json!({"bodies": ["Tilt"], "axis": [1, 0, 0], "angle": 60})).unwrap();
     let p = dir.join("Thin.viaform");
-    {
-        let _held = viaform_make::source::project_lock();
-        viaform_core::project::save(&mut ws, &p).unwrap();
-    }
+    viaform_core::project::save(&mut ws, &p).unwrap();
     let src = Source::open(&p, None).unwrap();
     let (list, _) = parts::list(&src);
     let plate = list.iter().find(|p| p.key == "Plate").unwrap();
