@@ -5,19 +5,19 @@
 
 ## Doing
 - VF-1 P1 Moteur PCB maison à la place de PCBCraft `since:2026-11-27`
-  Reste : plan A1 (80 cases ouvertes), tâches 4 à 12 en cours dans un agent, bridge/src/pcb.rs et pcb_link.rs non commités, routage avec Stop, silkscreen, inventaire des anciens projets. Travail 4 couches dans pcb/ (48/48 tests verts) non commité, attend l'accord de Quentin. Outils gerbv, tracespace et kicad-cli à installer par Quentin pour les tests de fabrication.
+  Reste : A1 tâches 4 à 12 faites et committées : moteur viaform-pcb à la place de PCBCraft, format .viaform version 2 avec migration des board.pcbcraft, autoroute en tâche de fond, Send to 3D refait, ruban Mac et outils iPad. Self-tests verts (539 Mac, 528 iPad). Reste : travail 4 couches dans pcb/ (48/48 tests verts) non commité, attend l'accord de Quentin. Routage avec Stop, silkscreen, inventaire des anciens projets. Outils gerbv, tracespace et kicad-cli à installer par Quentin pour les tests de fabrication.
 - VF-2 P1 Mac identique à Fusion, iPad identique à Shapr3D `since:2026-11-24`
   Reste : 194 fichiers modifiés non commités sur fusion-layout, écarts restants dans docs/research/cad-ui/gaps.md, auto-tests Mac à relancer.
 - VF-3 P2 Module de contraintes mécaniques Stress `since:2026-11-27`
   Reste : core/src/stress.rs, bridge/src/stress.rs et vues Swift non suivis, rien commité ni testé sur appareil.
 - VF-5 P2 Assemblage des pièces utilisateur, plan A2 `since:2026-11-27`
-  Reste : correctifs Swift committés (42f1502, 7a55e4c, f2808bd, 81c46ee, 0f4f28b), Assemble 31/31 sur Mac et iPad, mises en plan 37/37 Mac et 36/36 iPad. Correctifs Rust dans core/src/asm committés (818fcc3, 26949ea, 4edbda5, 792fdfa, ca6e3f7, 0ac26ee, 1c7b1ef, ec0e61a). 55 cases ouvertes dans le plan A2, valider la dérivation de l'arbre sur des projets réels.
+  Reste : correctifs Swift committés (42f1502, 7a55e4c, f2808bd, 81c46ee, 0f4f28b), Assemble 31/31 sur Mac et iPad, mises en plan 37/37 Mac et 36/36 iPad. Correctifs Rust dans core/src/asm committés (818fcc3, 26949ea, 4edbda5, 792fdfa, ca6e3f7, 0ac26ee, 1c7b1ef, ec0e61a). Correcteur Rust : 7 défauts corrigés, chacun avec un test qui échouait avant (undo d'un mate, assembly.json absent, composants suivant le design, joints renommés, vue orpheline, arrondis ISO 286), hashes à relever dans git log. Câblage app : close ou nouveau projet remet l'assemblage à zéro (1c7b1ef), undo/redo relance le mate (0ac26ee), Delete View supprime la vue (edfe78b). Tolérances : rien à faire côté UI. 55 cases ouvertes dans le plan A2, valider la dérivation de l'arbre sur des projets réels.
 - VF-6 P2 Rendu affiché et exporté, plan A3 `since:2026-11-27`
   Reste : corrections de la revue A3 committées en 6461d0a (Save As copie les rendus au lieu de les déplacer). 57 cases ouvertes, 4K à 512 échantillons mesuré au-dessus des 3 minutes sous charge sur M5 Max. Deux échecs de l'autotest Mac viennent de ce correcteur, à vérifier.
 - VF-29 P2 Dossier Make : STEP, 3MF et fichiers de fabrication, plan A5 `since:2026-11-27`
-  Reste : 14 tâches du plan commitées en 84f82ae dans le crate make/, implémentation non confirmée.
+  Reste : tâches 0 à 4 du plan faites et testées dans le crate make/ (commit 84f82ae à relever) : un STEP par pièce, un 3MF par pièce imprimée posée sur sa face d'impression (matériau, buse, orientation), contrôles d'imprimabilité (porte-à-faux et paroi fine : avertissement avec correction ; maillage ouvert ou pièce plus grande que le plateau : blocage). 22 tests verts sur 5 passes, deux builds identiques à l'octet. Reste : tâches 5 à 13 du plan. Lire le rapport A5 (finding tronqué dans le log) avant de clore le lot.
 - VF-30 P1 Brancher les crates pro dans l'app Mac et iPad `since:2026-11-27`
-  Reste : workspace Cargo (c8c1c88, ef69f0e) et bridge vf_pro_run (29f1f52) committés. Écrans Swift non faits, rien de visible dans l'app. Lire git status et git log avant de reprendre.
+  Reste : workspace Cargo (c8c1c88, ef69f0e), bridge vf_pro_run (29f1f52) et écrans Pro Lab Mac et iPad (19d410c, a63f771, 4db4ec9, 2f24416, 6a44ac2, 46990b7) committés. Reste : valider les écrans dans l'app Mac et iPad. Lire git status et git log avant de reprendre.
 - VF-31 P2 Routeur push-and-shove viaform-router `since:2026-11-27`
   Reste : crate committé (e0eee16), résultat de l'agent non relu. Relire le résultat et relancer les tests du crate.
 
