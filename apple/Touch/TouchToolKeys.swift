@@ -64,6 +64,7 @@ enum TouchKeymap {
         case "solid.combine": m.genericCommand = c; return
         case "solid.remove": m.deleteSelection(); return
         case "inspect.measure": m.measureSelection(); return
+        case "render.start", "render.batch": NotificationCenter.default.post(name: .vfRenderDialog, object: m); return
         default: break
         }
         if let t = Tool.allCases.first(where: { $0.commandID == c.id }), t != .union, t != .subtract, t != .intersect {

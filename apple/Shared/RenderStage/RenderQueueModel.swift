@@ -49,6 +49,9 @@ final class RenderQueueModel {
     var retainLimit: Int
     var presentingSettings = false
     var presentingAppearance = false
+    /// The iPad Visualization panel's tab, and whether its gallery strip is shown.
+    var touchTab: TouchVisualizationTab = .material
+    var showGallery = false
     var draft = RenderRequest()
     /// The result view state (`RenderResults.swift`).
     var viewMode: RenderViewMode = .model
@@ -90,7 +93,10 @@ final class RenderQueueModel {
         // The Render and Appearance commands of both layouts post these with the design.
         let center = NotificationCenter.default
         observers.append(center.addObserver(forName: .vfRenderDialog, object: design, queue: nil) { [weak self] _ in
-            MainActor.assumeIsolated { self?.presentingSettings = true }
+            MainActor.assumeIsolated {
+                self?.presentingSettings = true
+                self?.touchTab = .render
+            }
         })
         observers.append(center.addObserver(forName: .vfAppearanceDialog, object: design, queue: nil) { [weak self] _ in
             MainActor.assumeIsolated { self?.presentingAppearance = true }
@@ -359,5 +365,26 @@ final class RenderQueueModel {
         runCount = 0
         runSaved = 0
         runFailure = nil
+    }
+}
+
+/// The iPad Visualization panel's tabs (Shapr3D 2.6: Material, Environment, Render).
+enum TouchVisualizationTab: String, CaseIterable {
+    case material, environment, render
+
+    var title: String {
+        switch self {
+        case .material: String(localized: "Material")
+        case .environment: String(localized: "Environment")
+        case .render: String(localized: "Render")
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .material: "paintpalette"
+        case .environment: "sun.max"
+        case .render: "camera.aperture"
+        }
     }
 }

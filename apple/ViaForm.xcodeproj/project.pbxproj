@@ -295,6 +295,7 @@
 		D32A8EC23E1C59D8DC8F2974 /* ConstructForm.swift in Sources */ = {isa = PBXBuildFile; fileRef = 294E87AF689E5B684B300ACA /* ConstructForm.swift */; };
 		D3EE8A3C3C6BF6D6CED784E0 /* InspectorPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C631454225F4CE5F91F2235 /* InspectorPanel.swift */; };
 		D3FE12CE344C83E7B6F17AEA /* SketchSelection.swift in Sources */ = {isa = PBXBuildFile; fileRef = CBFE5393C4D3F40064B24E54 /* SketchSelection.swift */; };
+		D599DADCFF8249D7A8C05C0D /* TouchRenderStage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 573079B88021290034205868 /* TouchRenderStage.swift */; };
 		D5A19D201868F9BD3E45426E /* DeskRootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4703D95C4A9E63AA156A562F /* DeskRootView.swift */; };
 		D5E3F63A4519A6519B15E2FA /* ShaprControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 243C9CB8898B37C7D9531350 /* ShaprControls.swift */; };
 		D5FEAF7C926A04FD3586CBCC /* AssembleScene.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6521408DCC9EB4E95F5402BD /* AssembleScene.swift */; };
@@ -448,6 +449,7 @@
 		5193B22542D7E3A58A4F9758 /* AssembleModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssembleModel.swift; sourceTree = "<group>"; };
 		53C5402D0D3498EFB386796E /* FlowSelfTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlowSelfTest.swift; sourceTree = "<group>"; };
 		55521679B4C4AE4DA2FA5599 /* PhysService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhysService.swift; sourceTree = "<group>"; };
+		573079B88021290034205868 /* TouchRenderStage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TouchRenderStage.swift; sourceTree = "<group>"; };
 		5907100BEAAE876FD18D1BBA /* SketchInfo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SketchInfo.swift; sourceTree = "<group>"; };
 		5A133B5F9BA2AAB553C67CD5 /* ToolValueHandles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToolValueHandles.swift; sourceTree = "<group>"; };
 		5A4371F4E1DDDCB1BAC2C62E /* GenerateStudy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GenerateStudy.swift; sourceTree = "<group>"; };
@@ -699,6 +701,7 @@
 				284FABB0F02E8307B8FCE2FF /* TouchKeypad.swift */,
 				D08BF28BFF34B87DB2D1D583 /* TouchPCBView.swift */,
 				E0B0746D575BE03F2FC39B08 /* TouchRail.swift */,
+				573079B88021290034205868 /* TouchRenderStage.swift */,
 				30A581FD8803976EB9B39F2B /* TouchRobotStage.swift */,
 				2F18CF1ADA30DC3F5AE17EC9 /* TouchRootView.swift */,
 				3891112F94DFE17B5406D2A9 /* TouchSampleDrone.swift */,
@@ -1257,6 +1260,7 @@
 				64CD2BBD8D38E7BE142B57D7 /* TouchPCBView.swift in Sources */,
 				0F22FE29D69E0E2327F4D32A /* TouchPanelsModel.swift in Sources */,
 				DA6A0DBBCAC977A31EC7CEE2 /* TouchRail.swift in Sources */,
+				D599DADCFF8249D7A8C05C0D /* TouchRenderStage.swift in Sources */,
 				C15F2A6622C1F54919E1ADA7 /* TouchRobotStage.swift in Sources */,
 				8DB44EC6B2450897226E575D /* TouchRootView.swift in Sources */,
 				9CB48732FE11C3C28CB182DF /* TouchSampleDrone.swift in Sources */,

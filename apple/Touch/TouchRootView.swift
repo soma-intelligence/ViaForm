@@ -263,6 +263,7 @@ struct TouchShell: View {
             ZStack {
                 // The sketch state is the readout's business here (TouchSketchStateChip is off).
                 Viewport(model: model, theme: theme.viewportTheme.touchGrid(gridVisible), sketchStatus: false)
+                if stage == .render { TouchRenderLayer(model: model, flow: flow) }
                 if stage == .design || stage == .assemble {
                     DesignAnchorLayer(model: model, stage: stage, extra: crossStageVerbs)
                 }
@@ -434,7 +435,7 @@ struct TouchShell: View {
         case .assemble:
             TouchToolColumn(model: model, showPalette: { showPalette = true }, constraintSlot: nil, footer: railFooter, assembleStage: true)
         case .render:
-            CatalogToolGroups(ribbon: StageScreen.ribbon(flow.commands(stage: stage.stage), perGroup: 8), groups: stage == .render ? 1 : 2, run: run)
+            TouchVisualizationColumn(model: model, flow: flow)
         default:
             EmptyView()
         }
@@ -452,7 +453,7 @@ struct TouchShell: View {
         Group {
             switch stage {
             case .assemble: TouchAssembleInspector(assemble: assemble, model: model, pcb: pcb, flow: flow, open: open)
-            case .render: TouchRenderInspector(model: model, flow: flow, open: open)
+            case .render: TouchVisualizationPanel(model: model, flow: flow, open: open)
             case .make: TouchMakeInspector(flow: flow, open: open, export: { exporting = $0 }, showBom: { showBom = true })
             default: TouchDesignInspector(model: model, flow: flow, stage: stage, open: open)
             }
@@ -586,7 +587,7 @@ struct TouchShell: View {
         case .generate: return generate.running ? nil : (String(localized: "Run Study"), { verb("generate.run") })
         case .simulation: return flow.isHandProduct ? nil : (String(localized: "Fly"), { verb("simulate.fly") })
         case .train: return sim.training.running ? nil : (String(localized: "Start Training"), { verb("train.start") })
-        case .render: return (String(localized: "Render Shot"), { _ = model.run("render.start") })
+        case .render: return (String(localized: "Render Shot"), { NotificationCenter.default.post(name: .vfRenderDialog, object: model) })
         case .make: return (String(localized: "Export STEP"), { exporting = .step })
         default: return nil
         }
@@ -718,7 +719,7 @@ struct TouchShell: View {
         case "train.fly_policy":
             if let b = sim.training.brainJSON { sim.flyTrained(b) }
             open(.simulation)
-        case "render.shots": open(.render); model.run("render.start")
+        case "render.shots": open(.render); NotificationCenter.default.post(name: .vfRenderDialog, object: model)
         case "make.export": exporting = .step
         case "make.bom": showBom = true
         case "make.kicad", "electronics.drc": open(.electronics)

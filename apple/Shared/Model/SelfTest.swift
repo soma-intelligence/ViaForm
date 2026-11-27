@@ -160,6 +160,7 @@ enum SelfTest {
         for (ok, what) in MainActor.assumeIsolated({ TouchChromeSelfTest.checks() }) { check(ok, what) } // T-4, T-5, T-12, T-15
         for (ok, what) in MainActor.assumeIsolated({ TouchSketchUISelfTest.checks() }) { check(ok, what) } // T-2, T-12, T-14, T-17
         for (ok, what) in MainActor.assumeIsolated({ TouchSketchToolsSelfTest.checks() }) { check(ok, what) } // B-11 on touch
+        for (ok, what) in MainActor.assumeIsolated({ TouchRenderStageSelfTest.checks() }) { check(ok, what) } // A3 Shapr3D Visualization
         #endif
         for (ok, what) in MainActor.assumeIsolated({ TouchAssembleSelfTest.checks() }) { check(ok, what) } // A2 iPad assemble
         #if os(macOS)

@@ -234,40 +234,6 @@ struct TouchTextExport: FileDocument {
     }
 }
 
-/// Render: shots of the current design through the engine's renderer.
-struct TouchRenderInspector: View {
-    @Environment(\.viaFormTheme) private var theme
-    let model: DesignModel
-    let flow: FlowModel
-    let open: (Workspace) -> Void
-
-    var body: some View {
-        TouchInspectorCard(title: String(localized: "Render"), symbol: "camera.aperture",
-                           subtitle: flow.revisionName(of: "render") ?? String(localized: "No shots yet")) {
-            TouchKVRow(label: String(localized: "Subject"), value: ProjectTitle.of(flow: flow, design: model))
-            TouchKVRow(label: String(localized: "Bodies"), value: "\(model.snapshot.bodies.count)", divider: false)
-            HStack(spacing: VFSpace.m) {
-                Button("Check Scene") { model.run("render.preflight") }
-                    .buttonStyle(.vfSecondary).frame(minHeight: VFSize.touchTarget)
-                    .vfEngineGate()
-                Spacer()
-                Button("Render Shot") { model.run("render.start") }
-                    .buttonStyle(.vfPrimary).frame(minHeight: VFSize.touchTarget)
-                    .vfEngineGate()
-            }
-            .padding(.vertical, VFSpace.m)
-            if let m = model.message {
-                if model.messageIsError {
-                    InlineError(m, retryTitle: String(localized: "Check Scene"), retry: { model.run("render.preflight") }, dismiss: { model.flash(nil) })
-                } else {
-                    Text(m).font(VFFont.small).foregroundStyle(theme.inkSecondary)
-                }
-            }
-            TouchFlowRows(flow: flow, stage: .render, open: open)
-        }
-    }
-}
-
 /// Make: what the build bundle needs, the stale inputs, and the exports.
 struct TouchMakeInspector: View {
     @Environment(\.viaFormTheme) private var theme
