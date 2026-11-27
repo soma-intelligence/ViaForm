@@ -3215,6 +3215,7 @@ dependencies = [
  "viaform-drawing",
  "viaform-kin",
  "viaform-library",
+ "viaform-make",
  "viaform-mujoco",
  "viaform-pcb",
  "viaform-phys",

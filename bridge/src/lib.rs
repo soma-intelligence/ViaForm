@@ -13,6 +13,7 @@ mod flow;
 mod generate;
 mod kin;
 mod library;
+mod make;
 mod pcb;
 mod pcb_link;
 mod pcb_route;
