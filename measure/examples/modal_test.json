@@ -1,0 +1,178 @@
+{
+  "schema": "viaform.measure/1",
+  "id": "7a9e4c21-3b5d-4e8f-a1c2-d3e4f5a6b7c8",
+  "created_utc": "2026-11-27T18:02:11Z",
+  "producer": {
+    "app": "viaform",
+    "version": "0.9.0",
+    "engine": "testlab 0.1"
+  },
+  "operator": "op-3f2a",
+  "model": {
+    "project": "prj-handkit",
+    "revision": "r14",
+    "anchor": {
+      "type": "body",
+      "body": "Finger"
+    }
+  },
+  "fabrication": {
+    "process": "fdm",
+    "machine": "Prusa MK4",
+    "material": {
+      "family": "PETG",
+      "brand": "Prusament"
+    },
+    "settings": {
+      "build_dir": [
+        0,
+        0,
+        1
+      ],
+      "infill_pct": 100,
+      "layer_mm": 0.2,
+      "nozzle_mm": 0.4,
+      "walls": 3
+    }
+  },
+  "instruments": [
+    {
+      "id": "mic",
+      "kind": "iphone_microphone",
+      "host": "iPhone18,2",
+      "settings": {
+        "mode": "measurement",
+        "rate_hz": 48000
+      }
+    },
+    {
+      "id": "scale",
+      "kind": "manual_entry",
+      "resolution": {
+        "value": 0.01,
+        "unit": "g"
+      }
+    }
+  ],
+  "conditions": {
+    "temperature": {
+      "value": 21.5,
+      "unit": "degC",
+      "uncertainty": {
+        "standard": 0.5,
+        "k": 2.0,
+        "evaluation": "b"
+      }
+    },
+    "humidity": {
+      "value": 41.0,
+      "unit": "%"
+    }
+  },
+  "consent": {
+    "shared_model": true,
+    "notice_version": "2026-11-27",
+    "accepted_utc": "2026-11-20T09:12:00Z"
+  },
+  "related": [
+    {
+      "role": "scan",
+      "record": "0f5c2b8e-6a1d-4f3e-9b2a-1c7d8e9f0a11"
+    }
+  ],
+  "notes": "second batch, same spool",
+  "kind": "modal_test",
+  "content": {
+    "excitation": "tap",
+    "support": {
+      "kind": "free"
+    },
+    "sensor": "mic",
+    "tap_points_mm": [
+      [
+        12.0,
+        8.0,
+        6.0
+      ]
+    ],
+    "sensor_spot_mm": [
+      20.0,
+      8.0,
+      40.0
+    ],
+    "mass": {
+      "value": 4.31,
+      "unit": "g",
+      "uncertainty": {
+        "standard": 0.006,
+        "k": 2.0,
+        "evaluation": "b"
+      }
+    },
+    "hits": 5,
+    "rejected": 1,
+    "modes": [
+      {
+        "order": 1,
+        "frequency": {
+          "value": 1184.2,
+          "unit": "Hz",
+          "uncertainty": {
+            "standard": 3.1,
+            "k": 2.0,
+            "evaluation": "a",
+            "dof": 4.0
+          }
+        },
+        "damping_ratio": {
+          "value": 0.018,
+          "unit": "1",
+          "uncertainty": {
+            "standard": 0.004,
+            "k": 2.0,
+            "evaluation": "a"
+          }
+        },
+        "hits": 5
+      },
+      {
+        "order": 2,
+        "frequency": {
+          "value": 3.2481,
+          "unit": "kHz",
+          "uncertainty": {
+            "standard": 0.0062,
+            "k": 2.0,
+            "evaluation": "a"
+          }
+        },
+        "hits": 4
+      }
+    ],
+    "raw": [
+      {
+        "id": "audio",
+        "quantity": "ratio",
+        "unit": "1",
+        "instrument": "mic",
+        "start_utc": "2026-11-27T18:01:40Z",
+        "timing": {
+          "type": "uniform",
+          "rate_hz": 48000.0
+        },
+        "clock": {
+          "source": "host_monotonic"
+        },
+        "data": {
+          "storage": "external",
+          "blob": {
+            "uri": "measures/7a9e4c21/audio.flac",
+            "media_type": "audio/flac",
+            "sha256": "sha256:6ed8919ce20490a5e3ad8630a4fab69475297abd07db73918dd5f36fcfaeb11b"
+          },
+          "count": 1440000
+        }
+      }
+    ]
+  }
+}
