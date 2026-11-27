@@ -98,7 +98,7 @@ struct ProjectWindow: View {
     /// Design, Assemble (parts) and Render draw Fusion's window: no sidebar column, the browser
     /// floating over the canvas, no inspector unless asked, no status bar (FusionChrome.swift).
     private var fusionLayout: Bool {
-        StageActions.designLike.contains(workspace) && !(workspace == .assemble && assemble.isActive)
+        StageActions.designLike.contains(workspace) && !(workspace == .assemble && assemble.isActive && assemble.usesKinematicView)
     }
 
     /// The split view's columns: the sidebar never shows in the Fusion layout.
@@ -161,15 +161,10 @@ struct ProjectWindow: View {
             flow.newDocument(product: t.product)
             generate.openSample("drone")
         case "hand":
-            DeskSampleHand.build(into: model)
-            flow.newDocument(product: t.product, graph: "hand")
             generate.openSample("hand")
-            assemble.openHand(flow: flow)
+            Task { await SampleProjects.open(.hand, in: ctx) }
         case "arm":
-            // The Desk robot arm: graph arm(), the six-joint assembly and its BOM lines.
-            model.newDesign()
-            flow.newDocument(product: t.product, graph: "arm")
-            assemble.openArm(flow: flow)
+            Task { await SampleProjects.open(.arm, in: ctx) }
         case let preset?:
             // A preset with no sample model yet (the arm until phase 2): its graph and name.
             model.newDesign()
@@ -243,7 +238,7 @@ struct ProjectWindow: View {
                     HStack(spacing: 0) {
                         dropdown(actions)
                         VFHairline(vertical: true)
-                        AssembleRibbon(model: assemble, flow: flow, showBottom: { showBottom = true })
+                        AssembleRibbon(model: assemble, flow: flow, design: model, showBottom: { showBottom = true })
                             .vfEngineGate()
                     }
                     .fixedSize(horizontal: false, vertical: true)
@@ -388,6 +383,8 @@ struct ProjectWindow: View {
         .focusedSceneValue(\.vfDesk, focus(screen, actions))
         .reportsToFlow(flow, design: model, pcb: pcb, generate: generate, sim: sim)
         .projectFilesContext(design: model, pcb: pcb, bom: bom, flow: flow, generate: generate, assemble: assemble)
+        .modifier(AssembleSync(design: model, assemble: assemble, flow: flow))
+        .onReceive(NotificationCenter.default.publisher(for: .vfOpenMotionStudy)) { _ in workspace = .assemble; showBottom = true }
         .background(WindowSizer())
         .background(DocTabHost())
         .background(FusionWindowStyle())
@@ -411,7 +408,7 @@ struct ProjectWindow: View {
     /// The check and X under the view cube while a sketch or a command runs (M-18). When the
     /// command dialog floats under the cube, the corner moves to the cube's left.
     @ViewBuilder private var confirmationCorner: some View {
-        if solidWorksExtras, StageActions.designLike.contains(workspace), !(workspace == .assemble && assemble.isActive),
+        if solidWorksExtras, StageActions.designLike.contains(workspace), !(workspace == .assemble && assemble.isActive && assemble.usesKinematicView),
            ConfirmationCorner.shown(model) {
             let dialogFloats = !(showInspector && inspectorMode == .inspector)
             ConfirmationCorner(model: model)
@@ -534,7 +531,7 @@ struct ProjectWindow: View {
             if showInspector && inspectorMode == .library { showInspector = false } else { inspectorMode = .library; showInspector = true }
         }
         f.showFlowGraph = { showGraph.toggle() }
-        if StageActions.designLike.contains(workspace) && !(workspace == .assemble && assemble.isActive) {
+        if StageActions.designLike.contains(workspace) && !(workspace == .assemble && assemble.isActive && assemble.usesKinematicView) {
             f.setView = { model.setView($0) }
             f.zoomToFit = { model.zoomToFit() }
         }
@@ -549,7 +546,7 @@ struct ProjectWindow: View {
                               undo: { bom.undo() }, redo: { bom.redo() })
         }
         switch workspace {
-        case .assemble where assemble.isActive:
+        case .assemble where assemble.isActive && assemble.undoTarget(designSerial: model.lastRun?.serial ?? 0) == .assembly:
             return UndoTarget(canUndo: assemble.canUndo, canRedo: assemble.canRedo, undoName: assemble.undoName,
                               redoName: assemble.redoName, undo: { assemble.undo() }, redo: { assemble.redo() })
         case .generate:
@@ -615,7 +612,7 @@ struct ProjectWindow: View {
         // command, a tool or a marking menu takes Esc first (they live in that inspector too).
         if e.keyCode == 53, mods.isEmpty, overlayShown, !(e.window?.firstResponder is NSTextView),
            model.markingMenu == nil, model.tool == .select, model.genericCommand == nil,
-           !(workspace == .assemble && assemble.isActive && assemble.tool != .select) {
+           !(workspace == .assemble && assemble.isActive && assemble.usesKinematicView && assemble.tool != .select) {
             closeOverlayInspector()
             return true
         }
@@ -630,9 +627,9 @@ struct ProjectWindow: View {
             if e.window?.firstResponder is NSTextView { return false }
             if mods.isEmpty {
                 switch ch.uppercased() {
-                case "T" where assemble.product == .arm: assemble.tab = .motion; assemble.tool = .dragTip; return true
+                case "T" where assemble.dragsTool: assemble.tab = .motion; assemble.tool = .dragTip; return true
                 case "G" where assemble.product == .hand: assemble.tab = .motion; assemble.tool = .grasp; return true
-                case "J": assemble.tab = .joints; assemble.tool = .rotateJoint; return true
+                case "J": if assemble.product == .design { model.genericCommand = model.commands.first { $0.id == "joint.create" } } else { assemble.tab = .joints; assemble.tool = .rotateJoint }; return true
                 default: break
                 }
                 if e.keyCode == 53, !assemble.ik.dragging, assemble.tool != .select { assemble.tool = .select; return true }
@@ -824,7 +821,7 @@ struct ProjectWindow: View {
     }
 
     /// Simulate shows the articulated simulation for an arm assembly.
-    private var armSimActive: Bool { assemble.isActive && assemble.product == .arm }
+    private var armSimActive: Bool { assemble.isActive && assemble.dragsTool }
 
     private var hasBottom: Bool { [.design, .assemble, .electronics, .train, .robot].contains(workspace) }
 
@@ -832,7 +829,7 @@ struct ProjectWindow: View {
     /// the bottom panel toggle.
     private var statusTrailing: some View {
         HStack(spacing: VFSpace.m) {
-            if StageActions.designLike.contains(workspace), !(workspace == .assemble && assemble.isActive) {
+            if StageActions.designLike.contains(workspace), !(workspace == .assemble && assemble.isActive && assemble.usesKinematicView) {
                 SelectFilterStatusControl(model: model)
             }
             bottomToggle
@@ -856,7 +853,7 @@ struct ProjectWindow: View {
 
     @ViewBuilder private func content(_ actions: StageActions) -> some View {
         switch workspace {
-        case .assemble where assemble.isActive:
+        case .assemble where assemble.isActive && assemble.usesKinematicView:
             AssembleCanvas(model: assemble)
         case .simulation where armSimActive:
             ArmSimulationView(sim: armSim, assemble: assemble, flow: flow,
@@ -1015,8 +1012,6 @@ struct ProjectWindow: View {
         if showBom { bom.applyLaunchFlags(); BomSnapshot.runIfAsked(model: bom, design: model, pcb: pcb) }
         generate.launchHooks(design: model)
         if args.contains("--hand") {
-            DeskSampleHand.build(into: model)
-            flow.newDocument(product: "Humanoid Hand", graph: "hand")
             // Generate opens the product's own project, not another product's studies.
             if GenerateProject.launchSample == nil, generate.project?.name != "hand" { generate.openSample("hand") }
         }
@@ -1027,13 +1022,17 @@ struct ProjectWindow: View {
             if GenerateProject.launchSample == nil, generate.project?.name != "drone" { generate.openSample("drone") }
         }
         if args.contains("--board") { workspace = .electronics; pcb.sheet = .board }
-        if args.contains("--hand") { assemble.openHand(flow: flow) }
-        if args.contains("--sample=arm") || args.contains("--arm") {
-            model.newDesign()
-            flow.newDocument(product: "Desk Arm", graph: "arm")
-            assemble.openArm(flow: flow)
+        if args.contains("--hand-kin") { assemble.openHand(flow: flow) }
+        let launchCtx = ProjectFiles.Context(design: model, pcb: pcb, bom: bom, flow: flow, generate: generate, assemble: assemble)
+        if let sample = AssembleLaunch.sample(args) {
+            Task {
+                guard await SampleProjects.open(sample, in: launchCtx) else { return }
+                if AssembleLaunch.value(args, "asm-sample") != nil { workspace = .assemble }
+                AssembleLaunch.apply(args, assemble: assemble, sim: armSim, flow: flow, open: { workspace = $0 }, showBottom: { showBottom = $0 })
+            }
+        } else {
+            AssembleLaunch.apply(args, assemble: assemble, sim: armSim, flow: flow, open: { workspace = $0 }, showBottom: { showBottom = $0 })
         }
-        AssembleLaunch.apply(args, assemble: assemble, sim: armSim, flow: flow, open: { workspace = $0 }, showBottom: { showBottom = $0 })
         if let plane = args.first(where: { $0.hasPrefix("--open-sketch=") })?.dropFirst("--open-sketch=".count) {
             // Screenshots of the sketch state: a sketch open on a plane (XY, XZ, YZ).
             DispatchQueue.main.async { model.startSketch(String(plane)) }
