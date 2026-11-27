@@ -22,6 +22,7 @@ viaform-mujoco.workspace = true
 solidcraft-engine.workspace = true
 solidcraft-gpu.workspace = true
 viaform-pcb.workspace = true
+viaform-pro = { path = "../pro" }
 serde_json.workspace = true
 
 [features]

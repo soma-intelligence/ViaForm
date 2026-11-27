@@ -3218,6 +3218,7 @@ dependencies = [
  "viaform-mujoco",
  "viaform-pcb",
  "viaform-phys",
+ "viaform-pro",
  "viaform-sim",
 ]
 

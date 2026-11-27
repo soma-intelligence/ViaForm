@@ -16,6 +16,7 @@ mod library;
 mod pcb;
 mod pcb_link;
 mod pcb_route;
+mod pro;
 mod phys;
 mod render;
 mod sim;
