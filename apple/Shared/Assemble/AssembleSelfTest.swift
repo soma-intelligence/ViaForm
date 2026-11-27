@@ -57,6 +57,12 @@ enum AssembleSelfTest {
         reopened.attach(design: design, flow: flow)
         reopened.openFrom(url)
         out.append((reopened.joints.first?.motor?.part == "lib:feetech/STS3215", "A2 a reopened project keeps the motors typed in Assemble"))
+        reopened.editJoint("rev1", ["damping": 0.5])
+        reopened.undo()
+        out.append((reopened.joints.count == 2, "A2 undo in Assemble mates to the design again (\(reopened.joints.count) joints)"))
+        reopened.close()
+        out.append((reopened.product == .design && reopened.joints.count == 2 && reopened.joints.first?.motor == nil && !reopened.canUndo,
+                    "A2 close empties the assembly: motors and history go, the design's joints are mated again"))
         // Joint dialog (A2, Fusion's Joint on the Mac, the same session on the iPad).
         let d2 = DesignModel()
         d2.newDesign()

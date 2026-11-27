@@ -23,29 +23,39 @@ Gate for swapping PCBCraft out of the bridge. Tests: `cargo test --release -p vi
 | Native file `board.vfpcb`, versioned, newer versions refused | Done | `save_and_open_vfpcb` |
 | Undo and redo, atomic errors | Done | `undo_redo_and_atomic_errors` |
 | Determinism (same input, same output) | Done for routing, file and Gerbers | `autoroute_is_deterministic` |
-| Send to 3D | **Partly**: `link.geometry` returns outline, thickness, holes, copper polygons and part boxes; `vf_link_push` in `viaform-core` still reads a PCBCraft session and must be rewritten on this output | `link_geometry_for_send_to_3d` |
-| Mount on a Part | **Open**: lives in `vf_link_mount` (core), unchanged until the bridge swap | none |
+| Send to 3D | Done (2026-11-27): `core::link` builds the outline polygon, merged copper per side (`merged::copper_merged`), every hole cut at its diameter and front and back part boxes from `link.geometry` | `link_geometry_for_send_to_3d`, `copper_merged_unions_each_layer`, core `board_follows_a_non_rectangular_outline`, `holes_are_cut_at_their_true_diameter`, `back_side_parts_hang_under_the_board` |
+| Mount on a Part | Done (2026-11-27): `vf_link_mount` mounts at the outline's centre on the viaform-pcb board | core `board_goes_to_3d_and_mounts_on_a_face` |
 | Every PCB command used by the Apple and Electron UIs | **Mostly**: all ids found in the Swift UI and in `drone.ts` exist (`commands_listing_covers_the_swift_surface`). Not checked: the Electron UI sources beyond `drone.ts`, and whether `component.metadata` is a PCB command | listing test |
+
+External gates (2026-11-27): `pcb/scripts/parity-gates.sh <out-dir>` writes the routed drone
+(`cargo run -p viaform-pcb --release --example drone_fab`) and runs gerbv, tracespace and
+`kicad-cli pcb drc` (KiCad 10) on it, one PASS, FAIL or SKIP line per gate. None of the three
+tools is installed on this Mac yet, so every gate reports SKIP and the rows above stay Open.
 
 ## Known gaps and differences
 
 - Pad rotation follows KiCad and `drone.ts` (offset turned by minus the angle on the y-down
-  board). `PCBFootprint.padPosition` in Swift turns by plus the angle; for symmetric two-pad
-  parts the set of positions is the same but the pad numbers swap. Fix the Swift helper at swap.
+  board). `PCBFootprint.padPosition` in Swift now does the same (mirror on the back, then minus
+  the angle), checked against the engine's airwire ends in the Mac self test.
 - `pcb_inspect` adds fields (`labels`, `vias`, `zones`, `outline`, pad `geometry`, `drill`); the
   Swift decoder ignores unknown keys. Pad `diameter` is the larger pad dimension.
-- Legacy `board.pcbcraft` migration on open: not written (needs sample files read as data).
+- Legacy `board.pcbcraft` migration on open: Done (2026-11-27), one way, in `core::migrate`
+  behind the default `pcbcraft-migration` feature; a failed migration opens the design without a
+  board, says why and keeps the original bytes in the next save. `cargo check -p viaform-core
+  --no-default-features` builds the core without PCBCraft, for the day the projects below are
+  confirmed migrated.
 - KiCad import: `.kicad_sym` symbols and `.kicad_mod` footprints, and `.kicad_pcb` boards. Not
   yet: `.kicad_sch` import and export, `.kicad_sym` and `.kicad_mod` export, IPC-356.
 - Router: two layers only (4 layers and 150 nets not measured yet), no push and shove, no
   differential pairs, no length tuning. Track width per net class is used by `track.add` and
   `track.route`; `route.auto` uses one width for all nets.
 - Zone fill: minimum width is enforced by area only (no erode and dilate), no hatch fill.
-- Buses, hierarchical sheets (one root sheet), and the `core::flow::Worker` job interface for
-  long routes are not done.
-- The bridge still links PCBCraft: the swap (`pcb_*` in `bridge/src` calling `Session::execute`,
-  `inspect`, `checks`, `commands`, and `vf_link_*` and `vf_bom_call` in core reading `Project`)
-  is the next step and is outside this crate.
+- Buses and hierarchical sheets (one root sheet) are not done. Long routes run as a
+  `core::flow::Worker` job in the bridge (`pcb_route_*`, `bridge/src/pcb_route.rs`) with
+  progress, cancel and `route.apply` against the revision they started from.
+- The bridge runs on viaform-pcb (2026-11-27): `pcb_*` call `Session::execute`, `inspect`,
+  `checks` and `commands`; `vf_link_*` and `vf_bom_call` read `Project`. PCBCraft stays linked
+  only for the migration.
 
 ## Legacy projects to migrate (2026-11-27)
 
