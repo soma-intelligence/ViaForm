@@ -1,0 +1,39 @@
+# Local development only: the service plus Postgres 17.
+#   cp .env.example .env   (then set VIAFORM_CLOUD_TOKEN_SECRET)
+#   docker compose up --build
+# Integration tests need only the database: docker compose up -d db
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: viaform
+      POSTGRES_PASSWORD: viaform-dev
+      POSTGRES_DB: viaform
+    ports:
+      - "127.0.0.1:55497:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U viaform -d viaform"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  cloud:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      VIAFORM_CLOUD_DATABASE_URL: postgres://viaform:viaform-dev@db:5432/viaform?sslmode=disable
+      VIAFORM_CLOUD_BLOB_BACKEND: fs
+      VIAFORM_CLOUD_BLOB_DIR: /data/blobs
+    ports:
+      - "127.0.0.1:8497:8080"
+    volumes:
+      - blob-data:/data/blobs
+
+volumes:
+  db-data:
+  blob-data:

@@ -1,0 +1,12 @@
+Proprietary, Soma Labs, all rights reserved.
+
+Copyright (c) 2026 Soma Labs.
+
+This directory (cloud/) and everything under it is the paid part of the
+ViaForm open core. It is not covered by the MIT OR Apache-2.0 license of the
+rest of the repository. No permission is granted to use, copy, modify,
+distribute or run this software, in whole or in part, without a written
+agreement with Soma Labs.
+
+The files under internal/logging are copies of Soma Labs' shared logging
+package and fall under the same terms.
