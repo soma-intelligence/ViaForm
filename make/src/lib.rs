@@ -4,6 +4,7 @@
 //!
 //! Nothing here places an order, opens a supplier cart or uploads anything.
 
+pub mod board;
 pub mod check;
 pub mod manifest;
 pub mod names;
