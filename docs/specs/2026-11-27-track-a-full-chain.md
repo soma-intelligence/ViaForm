@@ -57,11 +57,11 @@ carte, placement, autorouteur, DRC, zones, Gerber, Excellon, BOM, placement CSV,
 7. Fabrication : Gerber (cuivre, masque, sérigraphie, contour), Excellon, placement CSV,
    KiCad. La sérigraphie demande un rendu de texte (manque connu) : police vectorielle simple
    intégrée au crate.
-8. ODB++ (A-D4) : écrivain dans `pcb/src/odb.rs` d'après la spécification publique ODB++
+8. IPC-2581 (A-D4) : écrivain dans `pcb/src/ipc2581.rs` d'après la spécification publique IPC-2581
    Design (version 8.1). Clean-room : spécification seule, aucun code tiers lu.
 9. Barrières de parité restantes : Gerber et perçage ouverts sans erreur dans gerbv et
-   tracespace ; `.kicad_pcb` ouvert dans KiCad 10 ; archive ODB++ ouverte dans un visualiseur
-   public (ODB++ Viewer de Siemens ou équivalent gratuit).
+   tracespace ; `.kicad_pcb` ouvert dans KiCad 10 ; fichier IPC-2581 ouverte dans un visualiseur
+   public (IPC-2581 Viewer de Siemens ou équivalent gratuit).
 
 **Hors lot.** Routeur 4 couches, push and shove, paires différentielles, accord de longueur,
 feuilles hiérarchiques : piste B ou plus tard.
@@ -152,7 +152,7 @@ pas B.
 **Contenu** (VIAFORM-SPEC 7.8, sans la politique `policy.mpk`, Train hors champ) :
 - STEP par pièce, 3MF par pièce imprimée avec indications d'impression (orientation,
   matériau, buse) ;
-- Gerber, Excellon, placement CSV, `.kicad_pcb`, archive ODB++ (A1) ;
+- Gerber, Excellon, placement CSV, `.kicad_pcb`, fichier IPC-2581 (A1) ;
 - mises en plan PDF et DXF (A4) ;
 - `bom.csv` ;
 - guide d'assemblage PDF : vues éclatées issues de Render (A3), ordre de montage tiré des
@@ -183,7 +183,7 @@ bridge/  pcb_* -> viaform_pcb::call     vf_asm_call -> core::asm (mate_cad)
          vf_drawing_call -> drawing/    sc_* -> SolidCraft (joint.*, render.*)
    |
 core/    link (link.geometry), bom, flow::Worker (jobs longs), project (.viaform)
-pcb/     moteur PCB + Gerber, Excellon, ODB++, KiCad
+pcb/     moteur PCB + Gerber, Excellon, IPC-2581, KiCad
 drawing/ vues, lignes cachées, cotes, PDF, DXF
 ```
 
@@ -209,13 +209,13 @@ principal.
 ## 6. Tests
 
 - Rust : `cargo test --workspace --exclude viaform-node` vert à chaque commit ; nouveaux tests
-  dans `pcb/` (sérigraphie, ODB++), `drawing/` (projection, lignes cachées sur cas connus,
+  dans `pcb/` (sérigraphie, IPC-2581), `drawing/` (projection, lignes cachées sur cas connus,
   cotes qui suivent une modification amont, PDF et DXF relus), `core` (link sur
   `link.geometry`, migration `.pcbcraft`, `mate_cad` sur un design utilisateur).
 - Swift : `SolidCraft --selftest` étendu (joint créé et piloté, rendu récupéré, vue de mise en
   plan placée, dossier Make écrit) sur Mac et simulateur iPad.
 - Externes : gerbv et tracespace ouvrent les Gerber ; KiCad 10 ouvre le `.kicad_pcb` ;
-  visualiseur ODB++ ouvre l'archive. Ces outils sont installés pour le test, rien n'est
+  visualiseur IPC-2581 ouvre l'archive. Ces outils sont installés pour le test, rien n'est
   envoyé en ligne.
 - Bout en bout : le sample HandKit et le contrôleur de vol du drone refaits dans l'app
   (assemblage avec joints, carte routée, mise en plan d'une pièce, dossier Make complet) sur
@@ -226,7 +226,7 @@ principal.
 1. HandKit : assemblage piloté par ses joints, interférences vérifiées, mise en plan cotée
    de la paume, dossier Make complet et reproductible.
 2. Une carte simple (contrôleur de vol du drone) : routée, DRC propre, Gerber ouverts sans
-   erreur dans gerbv, archive ODB++ lisible, montée dans le boîtier.
+   erreur dans gerbv, fichier IPC-2581 lisible, montée dans le boîtier.
 3. Les deux sur Mac et sur iPad, vérifiés à la main par Quentin.
 4. PCBCraft ne reste que dans le code de migration.
 
