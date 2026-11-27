@@ -129,6 +129,7 @@ enum SelfTest {
 
         // UI-UX-AUDIT P0-11: project save and open, BOM part import and the joint list off the main actor.
         for (ok, what) in MainActor.assumeIsolated({ BomSelfTest.checks() }) { check(ok, what) }
+        for (ok, what) in MainActor.assumeIsolated({ DrawingSelfTest.checks() }) { check(ok, what) } // A4 drawings
         // P0-1, P0-2, P0-10 follow-ups: undo names, the edited mark, exact-step toasts.
         for (ok, what) in MainActor.assumeIsolated({ ProjectSelfTest.checks() }) { check(ok, what) }
         // P1-5 typed command forms, P1-12 body rename (CommonViews.swift).
