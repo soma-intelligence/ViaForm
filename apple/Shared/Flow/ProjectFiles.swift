@@ -136,6 +136,7 @@ enum ProjectFiles {
                 c.bom.say(e, error: true)
                 return false
             }
+            await DrawingFile.writeAll(into: url, design: c.design)
             return true
         }
         activity?.end()
@@ -158,6 +159,7 @@ enum ProjectFiles {
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
             let doc = await FlowFile.read(from: url, autosave: autosave)
+            await DrawingFile.readAll(from: url, design: c.design)
             c.flow.adoptOpenedProject(url, doc: doc)
             markSaved(c)
             return true
