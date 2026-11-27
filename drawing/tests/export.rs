@@ -140,3 +140,29 @@ fn qpdf_accepts_the_file_when_installed() {
     std::fs::remove_file(&path).ok();
     assert!(st.success());
 }
+
+#[test]
+fn write_pdf_is_unchanged_by_the_image_path() {
+    let (_, scenes) = box_drawing();
+    let pages: Vec<_> = scenes.iter().map(|(n, s)| (n.clone(), s.clone(), Vec::new())).collect();
+    let plain = write_pdf(&scenes).unwrap();
+    assert_eq!(plain, viaform_drawing::pdf::write_pdf_pages(&pages).unwrap());
+    assert!(!plain.windows(6).any(|w| w == b"/Image"));
+}
+
+#[test]
+fn an_image_is_placed_under_the_sheet() {
+    let (_, scenes) = box_drawing();
+    let img = viaform_drawing::pdf::PdfImage { rgb: vec![200; 2 * 3 * 3], width: 2, height: 3, rect_mm: [20.0, 30.0, 100.0, 150.0] };
+    let pages = vec![(scenes[0].0.clone(), scenes[0].1.clone(), vec![img.clone()]), (scenes[1].0.clone(), scenes[1].1.clone(), Vec::new())];
+    let bytes = viaform_drawing::pdf::write_pdf_pages(&pages).unwrap();
+    assert_eq!(bytes, viaform_drawing::pdf::write_pdf_pages(&pages).unwrap());
+    let doc = lopdf::Document::load_mem(&bytes).unwrap();
+    assert_eq!(doc.get_pages().len(), 2);
+    let first = *doc.get_pages().get(&1).unwrap();
+    let content = page_content(&doc, first);
+    assert!(content.starts_with("q 283.465 0 0 425.197 56.693 85.039 cm /Im1 Do Q\n"), "{}", &content[..80.min(content.len())]);
+    assert!(bytes.windows(15).any(|w| w == b"/Subtype /Image"));
+    let bad = viaform_drawing::pdf::PdfImage { rgb: vec![0; 5], ..img };
+    assert!(viaform_drawing::pdf::write_pdf_pages(&[(scenes[0].0.clone(), scenes[0].1.clone(), vec![bad])]).is_err());
+}

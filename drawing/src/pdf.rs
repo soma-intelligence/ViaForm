@@ -168,36 +168,83 @@ fn content(scene: &Scene) -> Result<String> {
     Ok(out)
 }
 
+/// A raster image placed on a page under the sheet's strokes: 8-bit RGB rows top to bottom,
+/// fitted into `rect_mm` (`[x, y, width, height]` in paper millimetres, `x, y` its lower left).
+#[derive(Clone, Debug, PartialEq)]
+pub struct PdfImage {
+    pub rgb: Vec<u8>,
+    pub width: u32,
+    pub height: u32,
+    pub rect_mm: [f64; 4],
+}
+
 /// The PDF of `scenes`, one page each (named by the sheet, unused in the file so the bytes stay
 /// the same when a sheet is renamed).
 pub fn write_pdf(scenes: &[(String, Scene)]) -> Result<Vec<u8>> {
-    if scenes.is_empty() {
+    let pages: Vec<(&Scene, &[PdfImage])> = scenes.iter().map(|(_, s)| (s, &[][..])).collect();
+    write(&pages)
+}
+
+/// The PDF of `pages`, each a scene with raster images drawn under it. Image objects come after
+/// every page and content object, so pages without images write exactly what [`write_pdf`] did
+/// before images existed.
+pub fn write_pdf_pages(pages: &[(String, Scene, Vec<PdfImage>)]) -> Result<Vec<u8>> {
+    let pages: Vec<(&Scene, &[PdfImage])> = pages.iter().map(|(_, s, i)| (s, i.as_slice())).collect();
+    write(&pages)
+}
+
+fn write(pages: &[(&Scene, &[PdfImage])]) -> Result<Vec<u8>> {
+    if pages.is_empty() {
         return Err(DrawError::params("no sheet to export"));
     }
     let mut objects: Vec<Vec<u8>> = Vec::new();
-    let n = scenes.len();
+    let n = pages.len();
     let kids: Vec<String> = (0..n).map(|i| format!("{} 0 R", 4 + 2 * i)).collect();
     objects.push(b"<< /Type /Catalog /Pages 2 0 R >>".to_vec());
     objects.push(format!("<< /Type /Pages /Kids [{}] /Count {n} >>", kids.join(" ")).into_bytes());
     objects.push(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>".to_vec());
-    for (i, (_, scene)) in scenes.iter().enumerate() {
+    let mut images: Vec<Vec<u8>> = Vec::new();
+    for (i, (scene, imgs)) in pages.iter().enumerate() {
         let [w, h] = scene.size_mm;
-        objects.push(
-            format!(
-                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {} {}] /Resources << /Font << /F1 3 0 R >> >> /Contents {} 0 R >>",
-                pt(w),
-                pt(h),
-                5 + 2 * i
+        let mut xobjects = String::new();
+        let mut draw = String::new();
+        for (k, img) in imgs.iter().enumerate() {
+            if img.width == 0 || img.height == 0 || img.rgb.len() != img.width as usize * img.height as usize * 3 {
+                return Err(DrawError::params(format!("image {} of page {} is not {} x {} RGB", k + 1, i + 1, img.width, img.height)));
+            }
+            let id = 4 + 2 * n + images.len();
+            let _ = write!(xobjects, " /Im{} {id} 0 R", k + 1);
+            let [x, y, iw, ih] = img.rect_mm;
+            let _ = writeln!(draw, "q {} 0 0 {} {} {} cm /Im{} Do Q", pt(iw), pt(ih), pt(x), pt(y), k + 1);
+            let z = miniz_oxide::deflate::compress_to_vec_zlib(&img.rgb, 6);
+            let mut obj = format!(
+                "<< /Type /XObject /Subtype /Image /Width {} /Height {} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Length {} /Filter /FlateDecode >>\nstream\n",
+                img.width,
+                img.height,
+                z.len()
             )
-            .into_bytes(),
+            .into_bytes();
+            obj.extend_from_slice(&z);
+            obj.extend_from_slice(b"\nendstream");
+            images.push(obj);
+        }
+        let resources = if xobjects.is_empty() {
+            "<< /Font << /F1 3 0 R >> >>".to_string()
+        } else {
+            format!("<< /Font << /F1 3 0 R >> /XObject <<{xobjects} >> >>")
+        };
+        objects.push(
+            format!("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {} {}] /Resources {resources} /Contents {} 0 R >>", pt(w), pt(h), 5 + 2 * i)
+                .into_bytes(),
         );
-        let raw = content(scene)?;
+        let raw = draw + &content(scene)?;
         let z = miniz_oxide::deflate::compress_to_vec_zlib(raw.as_bytes(), 6);
         let mut obj = format!("<< /Length {} /Filter /FlateDecode >>\nstream\n", z.len()).into_bytes();
         obj.extend_from_slice(&z);
         obj.extend_from_slice(b"\nendstream");
         objects.push(obj);
     }
+    objects.extend(images);
     let mut out: Vec<u8> = b"%PDF-1.7\n%\xE2\xE3\xCF\xD3\n".to_vec();
     let mut offsets = Vec::with_capacity(objects.len());
     for (i, o) in objects.iter().enumerate() {
