@@ -205,6 +205,40 @@ final class DrawingModel {
         messageIsError = false
     }
 
+    /// A demo sheet for screenshots (`--drawing-demo`): a base front view of every shown body at a
+    /// fitted scale, the views right of and under it, and an isometric view in the corner.
+    func demo() {
+        open()
+        guard let sheet = sheetID, let size = scene?.size else { return }
+        guard let r = run("view.base", ["sheet": sheet, "orientation": "front", "scale": "1:1", "at": [size.width * 0.3, size.height * 0.62]]),
+              let base = r["view"] as? String, var box = scene?.views.first(where: { $0.id == base })?.rect else { return }
+        // Four views share the sheet: the largest preset scale that leaves room for them.
+        let room = min(size.width * 0.32 / max(box.width, 1), size.height * 0.3 / max(box.height, 1))
+        if room < 1, let pick = [(2.0, "1:2"), (5.0, "1:5"), (10.0, "1:10"), (20.0, "1:20")].first(where: { 1 / $0.0 <= room }) {
+            run("view.edit", ["view": base, "scale": pick.1])
+            run("sheet.edit", ["sheet": sheet, "scale": pick.1])
+            box = scene?.views.first(where: { $0.id == base })?.rect ?? box
+        }
+        // Place each view, then slide it so a 15 mm gap separates it from the base view.
+        func placed(_ at: [Double]) -> (String, CGRect)? {
+            guard let v = run("view.projected", ["parent": base, "at": at])?["view"] as? String,
+                  let r = scene?.views.first(where: { $0.id == v })?.rect else { return nil }
+            return (v, r)
+        }
+        var right = box.maxX + 60, below = box.minY - 60
+        if let (v, r) = placed([box.midX + max(box.width, 20) + 40, box.midY]) {
+            right = box.maxX + 15 + r.width / 2
+            run("view.move", ["view": v, "at": [right, box.midY]])
+        }
+        if let (v, r) = placed([box.midX, box.midY - max(box.height, 20) - 40]) {
+            below = box.minY - 15 - r.height / 2
+            run("view.move", ["view": v, "at": [box.midX, below]])
+        }
+        // Diagonal from the base view (more than 30 degrees off both axes), so it is isometric.
+        _ = placed([right, min(below, box.midY - (right - box.midX))])
+        selection = []
+    }
+
     /// The document as saved in the project (`drawings/<id>.json`).
     func save(into url: URL) throws {
         guard hasDocument else { return }
