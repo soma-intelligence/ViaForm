@@ -136,6 +136,18 @@ enum TouchChromeSelfTest {
         m.finishSketch()
         out.append((TouchHandedness.toolEdge(leftHanded: true) == .trailing && TouchHandedness.panelEdge(leftHanded: true) == .leading
                     && TouchHandedness.toolEdge(leftHanded: false) == .leading, "T-18 the left-handed layout swaps the zones"))
+        // Electronics board tools (A1): the column's groups, the zone option row, Cancel on a route.
+        let pcb = PCBModel(sample: true)
+        let pcbGroups = TouchPCBTools.groups(pcb, open: { _ in }, export: {}).map(\.0)
+        out.append((pcbGroups == [.board, .route, .copper, .rules, .output], "A1 board column: Board, Route, Copper, Rules, Output"))
+        pcb.tool = .zone
+        out.append((TouchPCBTools.optionChips(pcb.tool).contains("thermal_gap"), "A1 Zone shows the option row with the thermal gap chip"))
+        let tracks = pcb.project?.board.tracks.count
+        pcb.autoroute(flow: nil)
+        pcb.cancelRoute()
+        let end = Date().addingTimeInterval(60)
+        while pcb.routing != nil && Date() < end { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
+        out.append((pcb.routing == nil && pcb.project?.board.tracks.count == tracks, "A1 autoroute Cancel leaves the board unchanged"))
         return out
     }
 

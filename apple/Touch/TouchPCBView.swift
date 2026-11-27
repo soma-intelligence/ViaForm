@@ -23,6 +23,11 @@ struct TouchPCBView: View {
     @State private var transform: PCBCanvasTransform?
     @State private var cardFrame: CGRect?
     @Environment(\.vfToasts) private var toasts
+    /// The project's pipeline handle, so an autoroute shows in the jobs list.
+    var flow: OpaquePointer?
+    @State private var card: TouchPCBTools.Card?
+    @State private var fabrication: PCBFabricationFolder?
+    @State private var fabricationName = "board fabrication"
 
     var body: some View {
         let info = BoardLinkInfo.read(design: design, pcb: model)
@@ -65,6 +70,10 @@ struct TouchPCBView: View {
                 }
                 Spacer(minLength: 0)
                 if let hint = model.toolHint { pill(hint) }
+                if model.sheet == .board {
+                    TouchPCBRouteProgress(model: model)
+                    TouchPCBOptionRow(model: model)
+                }
                 if let m = model.message {
                     if model.messageIsError {
                         ErrorBanner(message: m) { model.message = nil }
@@ -93,6 +102,11 @@ struct TouchPCBView: View {
         .vfAnimation(.snappy(duration: VFMotion.standard), value: side)
         .sheet(isPresented: Binding(get: { compact && side != nil }, set: { if !$0 { side = nil } })) {
             if let side { sidebar(side).presentationDetents([.medium, .large]).viaFormTheme() }
+        }
+        .sheet(item: $card) { c in TouchPCBCard(model: model, card: c, flow: flow).viaFormTheme() }
+        .fileExporter(isPresented: Binding(get: { fabrication != nil }, set: { if !$0 { fabrication = nil } }),
+                      document: fabrication, contentType: .folder, defaultFilename: fabricationName) { result in
+            if case let .failure(e) = result { model.message = e.localizedDescription; model.messageIsError = true }
         }
         .sheet(isPresented: $exporting) {
             // The same export flow as the design's: progress, overwrite check, share or retry.
@@ -155,11 +169,16 @@ struct TouchPCBView: View {
                 list.append((PCBSymbol.wire, String(localized: "Wire"), model.tool == .wire, { model.tool = .wire }))
                 list.append((PCBSymbol.update, String(localized: "To Board"), false, { model.updateBoard() }))
             } else {
-                list.append((PCBSymbol.route, String(localized: "Route"), model.tool == .route, { model.tool = .route }))
-                list.append((PCBSymbol.routeAll, String(localized: "Route All"), false, { model.routeAll() }))
+                // Board, Route, Copper, Rules, Output, then the layer switch.
+                for (_, group) in TouchPCBTools.groups(model, open: { opened in
+                    if opened == .part && model.selection == nil { return }
+                    card = opened
+                }, export: exportFabrication) {
+                    for i in group { list.append((i.symbol, i.title, i.on, i.action)) }
+                }
                 list.append(("square.2.layers.3d", model.layer == "F.Cu" ? String(localized: "Top Copper") : String(localized: "Bottom Copper"), false,
                              { model.layer = model.layer == "F.Cu" ? "B.Cu" : "F.Cu" }))
-                list.append((PCBSymbol.update, String(localized: "Update"), false, { model.updateBoard() }))
+                list.append(("slider.horizontal.3", String(localized: "Part"), false, { if model.selection != nil { card = .part } }))
             }
             list.append(("rotate.right", String(localized: "Rotate"), false, { model.rotateSelection() }))
             list.append(("trash", String(localized: "Delete"), false, {
@@ -192,6 +211,13 @@ struct TouchPCBView: View {
         }
         .fixedSize(horizontal: !compact, vertical: true)
         .vfSurface(.control, radius: compact ? VFRadius.touchCapsule : VFRadius.touchFloating)
+    }
+
+    private func exportFabrication() {
+        guard let (w, name) = TouchPCBTools.fabricationFolder(model) else { return }
+        model.message = nil
+        fabricationName = name
+        fabrication = PCBFabricationFolder(wrapper: w)
     }
 
     @ViewBuilder private func sidebar(_ side: Side) -> some View {

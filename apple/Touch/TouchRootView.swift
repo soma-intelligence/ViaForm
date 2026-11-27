@@ -204,7 +204,7 @@ struct TouchShell: View {
         case .generate:
             GenerateView(model: generate, design: model, theme: theme.viewportTheme, compact: true)
         case .electronics:
-            TouchPCBView(model: pcb, design: model, showProject: $showBrowser) { open(.design) }
+            TouchPCBView(model: pcb, design: model, showProject: $showBrowser, openDesign: { open(.design) }, flow: flow.pipelineHandle)
         case .simulation where flow.isHandProduct:
             // The hand flies nothing: its Simulation stage is the grasp test.
             HandGraspView(generate: generate, design: model, theme: theme.viewportTheme, compact: true)
