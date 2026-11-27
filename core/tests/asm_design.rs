@@ -270,3 +270,21 @@ fn mate_leaves_no_undo_step_and_undo_does_not_freeze_a_stale_mate() {
     assert!(r.get("unchanged").is_none(), "{r}");
     assert_eq!(h.doc.joints.len(), 1, "the joint the design still has is back");
 }
+
+/// Finding 2: scrubbing a study drives the design 200 times without touching its undo history.
+#[test]
+fn driving_the_design_leaves_its_undo_history_alone() {
+    let mut ws = Workspace::new(false);
+    chain(&mut ws);
+    let mut a = Asm::default();
+    a.call_with_cad("mate_cad", &json!({}), &mut ws.cad).unwrap();
+    let depth = ws.cad.undo.len();
+    let labels: Vec<String> = ws.cad.undo.iter().map(|u| u.label.clone()).collect();
+    for i in 0..200 {
+        let v = -90.0 + 180.0 * f64::from(i) / 199.0;
+        a.call_with_cad("drive", &json!({"q": {"rev1": v, "rev2": -v / 2.0}}), &mut ws.cad).unwrap();
+    }
+    assert_eq!(ws.cad.undo.len(), depth);
+    assert_eq!(ws.cad.undo.iter().map(|u| u.label.clone()).collect::<Vec<_>>(), labels);
+    assert!((design_value(&mut ws, "Rev1") - 90.0).abs() < 1e-6, "the design still follows the drive");
+}

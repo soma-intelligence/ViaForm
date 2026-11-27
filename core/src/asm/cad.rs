@@ -434,12 +434,21 @@ pub fn at_home<T>(cad: &mut Session, f: impl FnOnce(&mut Session) -> Result<T, S
     result
 }
 
-/// Drives the design's joints to `q` (the joints mated to one), so the viewport follows.
+/// Drives the design's joints to `q` (the joints mated to one), so the viewport follows. The
+/// drives follow the assembly (a scrub, a frame of a study): they leave the design's undo and
+/// redo history as it was, so playing a study never wipes the user's edits off the history.
 pub fn drive(cad: &mut Session, asm: &Assembly, q: &Q) -> Result<Vec<Value>, String> {
-    let mut out = Vec::new();
-    for j in &asm.joints {
-        let (Some(name), Some(v)) = (&j.cad_joint, q.get(&j.id)) else { continue };
-        out.push(exec(cad, "joint.drive", &json!({"joint": name, "value": v, "quiet": true}))?);
-    }
-    Ok(out)
+    let undo = std::mem::take(&mut cad.undo);
+    let redo = std::mem::take(&mut cad.redo);
+    let result = (|| {
+        let mut out = Vec::new();
+        for j in &asm.joints {
+            let (Some(name), Some(v)) = (&j.cad_joint, q.get(&j.id)) else { continue };
+            out.push(exec(cad, "joint.drive", &json!({"joint": name, "value": v, "quiet": true}))?);
+        }
+        Ok(out)
+    })();
+    cad.undo = undo;
+    cad.redo = redo;
+    result
 }
