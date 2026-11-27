@@ -34,6 +34,7 @@ struct TouchShell: View {
     @State private var pcb = PCBModel(sample: ProcessInfo.processInfo.arguments.contains("--sample"))
     @State private var sim = SimModel()
     @State private var generate = GenerateModel()
+    @State private var assemble = AssembleModel()
     @State private var stage: Workspace = TouchShell.launchStage
     /// Items slides in from the left, History from the right (T-6): two panels, both can be open.
     @State private var panels = TouchPanels(TouchShell.launchSide)
@@ -129,7 +130,8 @@ struct TouchShell: View {
             .onChange(of: telemetryOpen) { _, v in storedTelemetry = v }
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
             .reportsToFlow(flow, design: model, pcb: pcb, generate: generate, sim: sim)
-            .projectFilesContext(design: model, pcb: pcb, bom: bom, flow: flow, generate: generate)
+            .projectFilesContext(design: model, pcb: pcb, bom: bom, flow: flow, generate: generate, assemble: assemble)
+            .modifier(AssembleSync(design: model, assemble: assemble, flow: flow))
             .overlay(alignment: .bottom) {
                 StageIntro(workspace: stage)
                     .padding(.horizontal, VFSpace.l)
@@ -174,7 +176,7 @@ struct TouchShell: View {
                 .viaFormTheme()
                 .presentationDetents([.medium, .large])
             }
-            .sheet(item: Binding(get: { model.genericCommand }, set: { model.genericCommand = $0 })) { c in
+            .sheet(item: Binding(get: { TouchRootView.genericSheetCommand(model) }, set: { model.genericCommand = $0 })) { c in
                 GenericCommandForm(model: model, command: c).viaFormTheme().presentationDetents([.medium, .large])
             }
             .fileImporter(isPresented: $importing, allowedContentTypes: [.data], allowsMultipleSelection: false) { r in
@@ -296,6 +298,7 @@ struct TouchShell: View {
             NormalToSketchPill(model: model)
             Spacer(minLength: 0)
             bottomCentre
+            if JointSession.handles(model.genericCommand?.id ?? "") { TouchJointPromptPill(model: model) }
         }
         .padding(.top, TouchRail.top)
         .padding(.bottom, TouchRail.bottom)
@@ -427,7 +430,9 @@ struct TouchShell: View {
         case .design:
             TouchToolColumn(model: model, showPalette: { showPalette = true }, extra: crossStageVerbs, constraintSlot: nil,
                             footer: railFooter)
-        case .assemble, .render:
+        case .assemble:
+            TouchToolColumn(model: model, showPalette: { showPalette = true }, constraintSlot: nil, footer: railFooter, assembleStage: true)
+        case .render:
             CatalogToolGroups(ribbon: StageScreen.ribbon(flow.commands(stage: stage.stage), perGroup: 8), groups: stage == .render ? 1 : 2, run: run)
         default:
             EmptyView()
@@ -439,12 +444,13 @@ struct TouchShell: View {
         if runningTool { return AnyView(TouchToolRailFooter(model: model)) }
         if model.sketchOpen { return AnyView(TouchSketchDeleteTile(model: model)) }
         return nil
+        if JointSession.handles(model.genericCommand?.id ?? "") { return AnyView(TouchJointChrome(model: model)) }
     }
 
     @ViewBuilder private var rightCard: some View {
         Group {
             switch stage {
-            case .assemble: TouchAssembleInspector(model: model, pcb: pcb, flow: flow, open: open)
+            case .assemble: TouchAssembleInspector(assemble: assemble, model: model, pcb: pcb, flow: flow, open: open)
             case .render: TouchRenderInspector(model: model, flow: flow, open: open)
             case .make: TouchMakeInspector(flow: flow, open: open, export: { exporting = $0 }, showBom: { showBom = true })
             default: TouchDesignInspector(model: model, flow: flow, stage: stage, open: open)
@@ -639,8 +645,7 @@ struct TouchShell: View {
     }
 
     private func loadHand() {
-        TouchSampleHand.build(into: model)
-        flow.newDocument(product: "Humanoid Hand", graph: "hand")
+        Task { await SampleProjects.open(.hand, in: ProjectFiles.Context(design: model, pcb: pcb, bom: bom, flow: flow, generate: generate, assemble: assemble)) }
     }
 
     /// Opens or imports a picked file. Opening a project or a design replaces the open one, so
@@ -769,6 +774,10 @@ struct TouchShell: View {
         if args.contains("--hand") {
             loadHand()
             if GenerateProject.launchSample == nil, generate.project?.name != "hand" { generate.openSample("hand") }
+        }
+        if let sample = AssembleLaunch.sample(args), sample != .hand || !args.contains("--hand") {
+            let ctx = ProjectFiles.Context(design: model, pcb: pcb, bom: bom, flow: flow, generate: generate, assemble: assemble)
+            Task { if await SampleProjects.open(sample, in: ctx), AssembleLaunch.value(args, "asm-sample") != nil { stage = .assemble } }
         }
         if args.contains("--drone") {
             // The same 3 inch racer as the Mac's --drone: the sample board on its frame.
