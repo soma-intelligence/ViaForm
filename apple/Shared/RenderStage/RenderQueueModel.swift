@@ -37,7 +37,8 @@ struct RenderQueueEntry: Identifiable {
 @MainActor
 @Observable
 final class RenderQueueModel {
-    private(set) var entries: [RenderQueueEntry] = []
+    /// Set only here and by the result actions in `RenderResults.swift`.
+    var entries: [RenderQueueEntry] = []
     private(set) var host: RenderHostState
     let store: RenderStore
     /// The engine's retained completed results, oldest first, as `render.result.discard` and
@@ -48,6 +49,11 @@ final class RenderQueueModel {
     var retainLimit: Int
     var presentingSettings = false
     var draft = RenderRequest()
+    /// The result view state (`RenderResults.swift`).
+    var viewMode: RenderViewMode = .model
+    var shown: UUID?
+    var comparison: (left: UUID, right: UUID)?
+    var divider: Double = 0.5
     /// The last engine or file error, for the caller's `InlineError`.
     var lastError: String?
 
@@ -272,6 +278,7 @@ final class RenderQueueModel {
             entries[i] = e
             retained.append(job)
             if retained.count > Self.engineRetained { retained.removeFirst(retained.count - Self.engineRetained) }
+            trimRetained()
         case .cancelled:
             entries[i].state = .cancelled
         case .failed:

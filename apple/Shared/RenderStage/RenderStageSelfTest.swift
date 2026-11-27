@@ -5,7 +5,7 @@ import SwiftUI
 /// the queue as engine jobs, result actions, library materials and the shared views.
 enum RenderStageSelfTest {
     @MainActor static func checks() -> [(Bool, String)] {
-        requestChecks() + storeChecks() + queueChecks()
+        requestChecks() + storeChecks() + queueChecks() + resultChecks()
     }
 
     // MARK: Task 2
@@ -51,7 +51,10 @@ enum RenderStageSelfTest {
         let first = store.newFileURL(stem: "Shot", sceneGeneration: 7, ext: "png")
         try? Data([1]).write(to: first)
         let second = store.newFileURL(stem: "Shot", sceneGeneration: 7, ext: "png")
-        out.append((first.lastPathComponent.hasPrefix("Shot-r7-") && first.pathExtension == "png" && second.deletingPathExtension().lastPathComponent.hasSuffix("-2"),
+        // The clock can tick between the two calls; within one second the second name takes "-2".
+        let sameSecond = second.lastPathComponent.hasPrefix(first.deletingPathExtension().lastPathComponent)
+        out.append((first.lastPathComponent.hasPrefix("Shot-r7-") && first.pathExtension == "png" && second != first
+                    && !fm.fileExists(atPath: second.path) && (!sameSecond || second.deletingPathExtension().lastPathComponent.hasSuffix("-2")),
                     "A3 render file names carry the revision and never overwrite (\(first.lastPathComponent), \(second.lastPathComponent))"))
         try? Data([2]).write(to: second)
         func record(_ name: String, _ file: URL) -> RenderRecord {
@@ -124,6 +127,65 @@ enum RenderStageSelfTest {
         _ = q.drain(timeout: 30)
         let bigState = big.flatMap(q.entry)?.state
         out.append((bigState == .cancelled, "A3 cancelling a running render stops it (\(String(describing: bigState)))"))
+        return out
+    }
+
+    // MARK: Task 5
+
+    @MainActor static func resultChecks() -> [(Bool, String)] {
+        var out: [(Bool, String)] = []
+        let d = DesignModel()
+        d.run("solid.box", ["length": 40, "width": 20, "height": 10], quiet: true)
+        let q = RenderQueueModel.of(d, flow: FlowModel(service: RustFlow(), autosave: nil))
+        let ids = (0..<3).compactMap { try? q.enqueue(RenderRequest(name: "R\($0)", width: 64, height: 48)).get() }
+        guard ids.count == 3, q.drain(timeout: 60) else { return [(false, "A3 three renders for the result checks")] }
+        let (e0, e1, e2) = (ids[0], ids[1], ids[2])
+        try? q.show(e1)
+        out.append((q.viewMode == .image && q.shown == e1, "A3 Open shows a result over the canvas"))
+        try? q.setView(.actual)
+        let actual = q.viewMode == .actual
+        try? q.closeResult()
+        out.append((actual && q.viewMode == .model, "A3 Actual size, then Close goes back to the model"))
+        try? q.compare(e0, e2)
+        try? q.moveDivider(to: 2.0)
+        let high = q.divider
+        try? q.moveDivider(to: -1)
+        out.append((q.comparison != nil && high == 0.95 && q.divider == 0.05, "A3 compare two results with a divider clamped to 0.05...0.95"))
+        out.append(((try? q.compare(e0, e0)) == nil, "A3 a result is not compared with itself"))
+        try? q.pin(e0, true)
+        out.append((q.store.record(e0)?.pinned == true, "A3 pin is kept in the renders index"))
+        let e1File = q.entry(e1)?.record.map { q.store.url(of: $0.png) }
+        try? q.discard(e1)
+        let compared = (try? q.compare(e0, e2)) != nil
+        out.append((q.retained.count == 2 && q.entries.count == 2 && e1File.map { !FileManager.default.fileExists(atPath: $0.path) } == true && compared,
+                    "A3 discard drops the result and its file, and compare still finds the others"))
+        try? q.endCompare()
+        let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("viaform-a3-export-\(UUID().uuidString)", isDirectory: true)
+        try? FileManager.default.createDirectory(at: tmp, withIntermediateDirectories: true)
+        let outPNG = tmp.appendingPathComponent("out.png")
+        let wrote = (try? q.export(e0, to: outPNG, format: .png, overwrite: false)) != nil
+        let head = (try? Data(contentsOf: outPNG))?.prefix(4)
+        let again = (try? q.export(e0, to: outPNG, format: .png, overwrite: false)) == nil
+        let replaced = (try? q.export(e0, to: outPNG, format: .png, overwrite: true)) != nil
+        out.append((wrote && head == Data([0x89, 0x50, 0x4E, 0x47]) && again && replaced, "A3 export PNG refuses to replace a file unless asked"))
+        var exrMessage = ""
+        do { try q.export(e0, to: tmp.appendingPathComponent("out.exr"), format: .exr, overwrite: false) } catch { exrMessage = error.localizedDescription }
+        out.append((exrMessage.contains("linear master"), "A3 a CPU preview has no EXR to export (\(exrMessage))"))
+        if q.settleHost(timeout: 60) {
+            let g = try? q.enqueue(RenderRequest(name: "GPU", width: 128, height: 72, samples: 16, linearEXR: true)).get()
+            _ = q.drain(timeout: 120)
+            let exr = g.flatMap(q.entry)?.record?.exr.map { q.store.url(of: $0) }
+            let magic = exr.flatMap { try? Data(contentsOf: $0) }?.prefix(4)
+            out.append((magic == Data([0x76, 0x2f, 0x31, 0x01]), "A3 a GPU render keeps its EXR master beside the PNG"))
+        } else {
+            print("NOTE A3 GPU host not available here (\(q.host.gpu)): the EXR master check is skipped")
+        }
+        q.retainLimit = 2
+        for i in 0..<2 { _ = q.enqueue(RenderRequest(name: "T\(i)", width: 64, height: 48)) }
+        _ = q.drain(timeout: 60)
+        let e0Job = q.entry(e0)?.job
+        out.append((q.retained.count == 2 && e0Job.map(q.retained.contains) == true, "A3 the retain limit drops the oldest unpinned engine results and keeps the pinned one"))
+        try? FileManager.default.removeItem(at: tmp)
         return out
     }
 
