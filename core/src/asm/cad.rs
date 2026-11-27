@@ -84,80 +84,310 @@ fn range_of(values: &Value) -> Option<(f64, f64)> {
 }
 
 fn find_component<'a>(asm: &'a Assembly, side: &Value) -> Option<&'a Component> {
-    let names = [side["occurrence_name"].as_str(), side["component_name"].as_str()];
+    let occ = side["occurrence_name"].as_str();
+    if let Some(c) = occ.and_then(|o| asm.components.iter().find(|c| c.id == o)) {
+        return Some(c);
+    }
+    let names = [occ, side["component_name"].as_str()];
     asm.components.iter().find(|c| names.iter().flatten().any(|n| *n == c.id || *n == c.name))
 }
 
-/// Mates the assembly to the design's joints, from a `joint.inspect` reply: a joint whose
-/// `cad_joint` names a design joint is updated (type, origin, axis, range), keeping its drive;
-/// a design joint the assembly does not have yet is added, with components for its two sides
-/// when they are missing. Answers the warnings (types the assembly has no match for).
-pub fn mate(asm: &mut Assembly, inspect: &Value) -> Result<Vec<String>, String> {
-    let mut warnings = Vec::new();
-    for dj in inspect["joints"].as_array().into_iter().flatten() {
-        let name = dj["name"].as_str().unwrap_or("").to_owned();
-        if dj["suppressed"].as_bool() == Some(true) {
-            continue;
+/// What one `mate` did: the warnings to show, the assembly joints added, updated and removed,
+/// and the design's current value of each mated joint (asm joint id to deg or mm).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct MateReport {
+    pub warnings: Vec<String>,
+    pub added: Vec<String>,
+    pub updated: Vec<String>,
+    pub removed: Vec<String>,
+    pub values: BTreeMap<String, f64>,
+}
+
+/// One design joint the assembly can take, before it is placed in the tree.
+struct DesignJoint {
+    name: String,
+    kind: JointType,
+    a: String,
+    b: String,
+    origin: [f64; 3],
+    axis: [f64; 3],
+    range: Option<(f64, f64)>,
+    value: Option<f64>,
+}
+
+fn joint_kind(name: &str, t: &str, warnings: &mut Vec<String>) -> Option<JointType> {
+    Some(match t {
+        "revolute" => JointType::Revolute,
+        "slider" => JointType::Prismatic,
+        "rigid" => JointType::Fixed,
+        "ball" => JointType::Ball,
+        "cylindrical" => {
+            warnings.push(format!("{name}: cylindrical taken as revolute (its slide is left out)"));
+            JointType::Revolute
         }
-        let kind = match dj["type"].as_str().unwrap_or("") {
-            "revolute" => JointType::Revolute,
-            "slider" => JointType::Prismatic,
-            "rigid" => JointType::Fixed,
-            "ball" => JointType::Ball,
-            "cylindrical" => {
-                warnings.push(format!("{name}: cylindrical taken as revolute (its slide is left out)"));
-                JointType::Revolute
-            }
-            t => {
-                warnings.push(format!("{name}: {t} joints have no assembly match; left out"));
-                continue;
-            }
-        };
-        let mut side = |key: &str| -> String {
-            let s = &dj[key];
-            if let Some(c) = find_component(asm, s) {
-                return c.id.clone();
-            }
-            let id = s["occurrence_name"].as_str().or(s["component_name"].as_str()).unwrap_or(key).to_owned();
-            asm.components.push(Component { id: id.clone(), name: s["component_name"].as_str().unwrap_or("").to_owned(), ..Component::default() });
-            id
-        };
-        let parent = side("a");
-        let child = side("b");
-        let frame = dj["b"]["frame"].as_object().map(|_| &dj["b"]["frame"]).unwrap_or(&dj["a"]["frame"]);
-        let origin = v3(&frame["origin"]).unwrap_or([0.0; 3]);
-        let axis = v3(&frame["z"]).unwrap_or([0.0, 0.0, 1.0]);
-        let limits = range_of(&dj["values"]).map(|(lo, hi)| {
-            if kind.angular() {
-                Limits { lower_deg: Some(lo), upper_deg: Some(hi), ..Limits::default() }
-            } else {
-                Limits { lower_mm: Some(lo), upper_mm: Some(hi), ..Limits::default() }
-            }
-        });
-        let existing = asm.joints.iter().position(|j| j.cad_joint.as_deref() == Some(name.as_str()) || (j.parent == parent && j.child == child));
-        match existing {
-            Some(i) => {
-                let j = &mut asm.joints[i];
-                j.kind = kind;
-                j.origin = origin;
-                j.axis = axis;
-                j.cad_joint = Some(name);
-                if let Some(l) = limits {
-                    let keep = j.limits.take().unwrap_or_default();
-                    j.limits = Some(Limits { velocity_dps: keep.velocity_dps, velocity_mmps: keep.velocity_mmps, effort_nm: keep.effort_nm, effort_n: keep.effort_n, ..l });
+        t => {
+            warnings.push(format!("{name}: {t} joints have no assembly match; left out"));
+            return None;
+        }
+    })
+}
+
+/// The occurrence a joint side sits on, as an assembly component id; a component is added
+/// for it when the assembly has none yet.
+fn side_component(asm: &mut Assembly, s: &Value, key: &str) -> String {
+    if let Some(c) = find_component(asm, s) {
+        return c.id.clone();
+    }
+    let id = s["occurrence_name"].as_str().or(s["component_name"].as_str()).unwrap_or(key).to_owned();
+    asm.components.push(Component { id: id.clone(), name: s["component_name"].as_str().unwrap_or("").to_owned(), ..Component::default() });
+    id
+}
+
+/// Takes the design's components (a `component.list` reply): one assembly component per
+/// occurrence, the bodies of its component when it has none, and the first grounded
+/// occurrence as the ground when the assembly has none.
+fn take_components(asm: &mut Assembly, components: &Value) {
+    for c in components["components"].as_array().into_iter().flatten() {
+        let name = c["name"].as_str().unwrap_or("");
+        let bodies: Vec<String> = c["bodies"].as_array().into_iter().flatten().filter_map(|b| b.as_str().map(str::to_owned)).collect();
+        for o in c["occurrences"].as_array().into_iter().flatten() {
+            let Some(occ) = o["name"].as_str() else { continue };
+            match asm.components.iter_mut().find(|x| x.id == occ) {
+                Some(x) => {
+                    if x.bodies.is_empty() {
+                        x.bodies = bodies.clone();
+                    }
                 }
+                None => asm.components.push(Component { id: occ.to_owned(), name: name.to_owned(), bodies: bodies.clone(), ..Component::default() }),
             }
-            None => {
-                let mut id: String = name.chars().map(|c| if c.is_alphanumeric() { c.to_ascii_lowercase() } else { '_' }).collect();
-                if id.is_empty() || asm.joint(&id).is_some() {
-                    id = format!("joint_{}", asm.joints.len() + 1);
-                }
-                asm.joints.push(Joint { id, kind, parent, child, origin, axis, limits, cad_joint: Some(name), ..Joint::default() });
+            if asm.ground.is_none() && o["grounded"].as_bool() == Some(true) {
+                asm.ground = Some(occ.to_owned());
             }
         }
     }
+}
+
+fn joint_id_for(asm: &Assembly, taken: &BTreeSet<String>, name: &str) -> String {
+    let id: String = name.chars().map(|c| if c.is_alphanumeric() { c.to_ascii_lowercase() } else { '_' }).collect();
+    if !id.is_empty() && asm.joint(&id).is_none() && !taken.contains(&id) {
+        return id;
+    }
+    let mut n = asm.joints.len() + 1;
+    loop {
+        let id = format!("joint_{n}");
+        if asm.joint(&id).is_none() && !taken.contains(&id) {
+            return id;
+        }
+        n += 1;
+    }
+}
+
+/// Mates the assembly to the design's joints, from a `joint.inspect` reply and, when given, a
+/// `component.list` reply. The design is the source of truth for components, joint types,
+/// origins, axes and ranges; the assembly keeps what only it has (motors, tendons, damping,
+/// friction, velocity and effort limits, poses, studies).
+///
+/// Joints are placed from the ground (or the first component without one), each oriented away
+/// from it; a joint whose two sides are already placed closes a loop and is left out with a
+/// warning. Joints made in the assembly itself (no `cad_joint`) come first and stay. A mated
+/// joint whose design joint is gone is removed with its studies and its pose entries.
+pub fn mate(asm: &mut Assembly, inspect: &Value, components: Option<&Value>) -> Result<MateReport, String> {
+    let mut r = MateReport::default();
+    if let Some(c) = components {
+        take_components(asm, c);
+    }
+    let mut design: Vec<DesignJoint> = Vec::new();
+    for dj in inspect["joints"].as_array().into_iter().flatten() {
+        if dj["suppressed"].as_bool() == Some(true) {
+            continue;
+        }
+        let name = dj["name"].as_str().unwrap_or("").to_owned();
+        let Some(kind) = joint_kind(&name, dj["type"].as_str().unwrap_or(""), &mut r.warnings) else { continue };
+        let a = side_component(asm, &dj["a"], "a");
+        let b = side_component(asm, &dj["b"], "b");
+        let frame = dj["b"]["frame"].as_object().map(|_| &dj["b"]["frame"]).unwrap_or(&dj["a"]["frame"]);
+        let value = dj["values"].as_array().and_then(|v| v.first()).and_then(|v| v["value"].as_f64());
+        design.push(DesignJoint {
+            name,
+            kind,
+            a,
+            b,
+            origin: v3(&frame["origin"]).unwrap_or([0.0; 3]),
+            axis: v3(&frame["z"]).unwrap_or([0.0, 0.0, 1.0]),
+            range: range_of(&dj["values"]),
+            value,
+        });
+    }
+
+    let old = std::mem::take(&mut asm.joints);
+    let (mut own, mut mated): (Vec<Joint>, Vec<Joint>) = old.into_iter().partition(|j| j.cad_joint.is_none());
+
+    // The tree: the ground (or the first component) and what asm-made joints already place.
+    let mut reached: BTreeSet<String> = BTreeSet::new();
+    let root = asm.ground.clone().or_else(|| asm.components.first().map(|c| c.id.clone()));
+    if let Some(g) = &root {
+        reached.insert(g.clone());
+    }
+    reached.extend(own.iter().map(|j| j.child.clone()));
+    let mut placed: Vec<(usize, bool)> = Vec::new(); // (design index, swapped)
+    let mut pending: Vec<usize> = (0..design.len()).collect();
+    while !pending.is_empty() {
+        let mut progress = false;
+        let mut left = Vec::new();
+        for i in pending {
+            let d = &design[i];
+            match (reached.contains(&d.a), reached.contains(&d.b)) {
+                (true, true) => {
+                    r.warnings.push(format!("{}: closes a loop; left out of the physical model (drive it in the design)", d.name));
+                    progress = true;
+                }
+                (true, false) => {
+                    reached.insert(d.b.clone());
+                    placed.push((i, false));
+                    progress = true;
+                }
+                (false, true) => {
+                    reached.insert(d.a.clone());
+                    placed.push((i, true));
+                    progress = true;
+                }
+                (false, false) => left.push(i),
+            }
+        }
+        if !progress
+            && let Some(&first) = left.first()
+        {
+            // A chain joined to nothing placed: it floats from its first joint's side a.
+            reached.insert(design[first].a.clone());
+        }
+        pending = left;
+    }
+
+    let mut joints: Vec<Joint> = Vec::new();
+    let mut taken: BTreeSet<String> = BTreeSet::new();
+    for (i, swapped) in placed {
+        let d = &design[i];
+        let (parent, child) = if swapped { (d.b.clone(), d.a.clone()) } else { (d.a.clone(), d.b.clone()) };
+        let same_pair = |j: &Joint| (j.parent == parent && j.child == child) || (j.parent == child && j.child == parent);
+        let found = mated
+            .iter()
+            .position(|j| j.cad_joint.as_deref() == Some(d.name.as_str()))
+            .map(|k| mated.remove(k))
+            .or_else(|| own.iter().position(same_pair).map(|k| own.remove(k)));
+        let mut j = match found {
+            Some(j) => {
+                r.updated.push(j.id.clone());
+                j
+            }
+            None => {
+                let id = joint_id_for(asm, &taken, &d.name);
+                r.added.push(id.clone());
+                Joint { id, ..Joint::default() }
+            }
+        };
+        taken.insert(j.id.clone());
+        j.kind = d.kind;
+        j.parent = parent;
+        j.child = child;
+        j.origin = d.origin;
+        j.axis = d.axis;
+        j.cad_joint = Some(d.name.clone());
+        let keep = j.limits.take().unwrap_or_default();
+        let mut l = Limits { velocity_dps: keep.velocity_dps, velocity_mmps: keep.velocity_mmps, effort_nm: keep.effort_nm, effort_n: keep.effort_n, ..Limits::default() };
+        if let Some((lo, hi)) = d.range {
+            if d.kind.angular() {
+                (l.lower_deg, l.upper_deg) = (Some(lo), Some(hi));
+            } else {
+                (l.lower_mm, l.upper_mm) = (Some(lo), Some(hi));
+            }
+        }
+        j.limits = (l != Limits::default()).then_some(l);
+        if let Some(v) = d.value
+            && d.kind.dof() == 1
+        {
+            r.values.insert(j.id.clone(), v);
+        }
+        joints.push(j);
+    }
+    // What the design no longer has goes, with its studies and pose entries.
+    let gone: Vec<String> = mated.iter().map(|j| j.id.clone()).collect();
+    for id in &gone {
+        asm.motion_studies.retain(|s| &s.joint != id);
+        for p in &mut asm.poses {
+            p.q_deg.retain(|k, _| k.split(':').next() != Some(id.as_str()));
+        }
+    }
+    r.removed = gone;
+    let mut all = own;
+    all.extend(joints);
+    asm.joints = all;
+    if asm.ground.is_none() {
+        r.warnings.push("Nothing is grounded in the design: the assembly floats".into());
+    }
     asm.validate()?;
-    Ok(warnings)
+    Ok(r)
+}
+
+/// The design's current value of each mated joint (asm joint id to deg or mm), from a
+/// `joint.inspect` reply.
+pub fn current_values(asm: &Assembly, inspect: &Value) -> BTreeMap<String, f64> {
+    let mut out = BTreeMap::new();
+    for dj in inspect["joints"].as_array().into_iter().flatten() {
+        let (Some(name), Some(v)) = (dj["name"].as_str(), dj["values"].as_array().and_then(|v| v.first()).and_then(|v| v["value"].as_f64())) else { continue };
+        if let Some(j) = asm.joints.iter().find(|j| j.cad_joint.as_deref() == Some(name) && j.kind.dof() == 1) {
+            out.insert(j.id.clone(), v);
+        }
+    }
+    out
+}
+
+/// The name Fusion gives a new joint of `kind`: a prefix by type and one more than the largest
+/// trailing number of any existing name ("Rev1", "Slider2").
+pub fn next_joint_name(kind: &str, existing: &[String]) -> String {
+    let prefix = match kind {
+        "rigid" => "Rigid",
+        "revolute" => "Rev",
+        "slider" => "Slider",
+        "cylindrical" => "Cyl",
+        "pin_slot" => "PinSlot",
+        "planar" => "Planar",
+        "ball" => "Ball",
+        _ => "Joint",
+    };
+    let top = existing
+        .iter()
+        .filter_map(|n| {
+            let digits: String = n.chars().rev().take_while(char::is_ascii_digit).collect::<Vec<_>>().into_iter().rev().collect();
+            digits.parse::<u64>().ok()
+        })
+        .max()
+        .unwrap_or(0);
+    format!("{prefix}{}", top + 1)
+}
+
+/// A key of what `mate` reads from the design except the joint values and world frames, so
+/// driving a joint keeps the key and any other change (a joint added, edited, suppressed, a
+/// component's bodies or ground) changes it.
+pub fn inspect_key(inspect: &Value, components: Option<&Value>) -> u64 {
+    let mut parts: Vec<Value> = Vec::new();
+    for j in inspect["joints"].as_array().into_iter().flatten() {
+        let limits: Vec<&Value> = j["values"].as_array().into_iter().flatten().map(|v| &v["limits"]).collect();
+        parts.push(json!([j["name"], j["type"], j["suppressed"], j["flip"], j["offset"], j["angle"],
+            j["a"]["occurrence_name"], j["b"]["occurrence_name"], j["a"]["snap"], j["b"]["snap"], limits]));
+    }
+    if let Some(c) = components {
+        for c in c["components"].as_array().into_iter().flatten() {
+            let occs: Vec<Value> = c["occurrences"].as_array().into_iter().flatten().map(|o| json!([o["name"], o["grounded"]])).collect();
+            parts.push(json!([c["name"], c["bodies"], occs]));
+        }
+    }
+    let text = serde_json::to_string(&parts).unwrap_or_default();
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+    for b in text.bytes() {
+        h ^= u64::from(b);
+        h = h.wrapping_mul(0x0100_0000_01b3);
+    }
+    h
 }
 
 /// Drives the design's joints to `q` (the joints mated to one), so the viewport follows.

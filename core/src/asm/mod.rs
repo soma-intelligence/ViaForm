@@ -21,7 +21,11 @@
 //!   `import_urdf {text}` (replace the document); `validate_mjcf {text}`, `validate_urdf {text}`
 //! - `save_pose {id, q_deg?}` (the current values when no q is given), `save_grasp {grasp}`,
 //!   `save_path {path}` (spec command ids `asm.save_pose`, `asm.save_grasp`, `asm.save_path`)
-//! - `mate_cad {inspect}` (a `joint.inspect` reply; read from the design by `call_with_cad`)
+//! - `mate_cad {inspect, components?, if_changed?}` (a `joint.inspect` reply and a
+//!   `component.list` reply; read from the design by `call_with_cad`) -> `{joints, warnings,
+//!   added, updated, removed}`, or `{unchanged: true}` with `if_changed` when only joint values
+//!   moved (the values are still taken)
+//! - `next_joint_name {type}` -> `{name}` ("Rev1", "Slider2"; from the design's joint names)
 //! - `save {path}` writes `assembly.json` into the `.viaform`, `open {path}` reads it;
 //!   `commit` -> `{produce}`, the `vf_flow_command` that records the revision
 //! - `undo`, `redo`
@@ -56,6 +60,8 @@ pub struct Asm {
     pub bom: Option<Value>,
     undo: Vec<Assembly>,
     redo: Vec<Assembly>,
+    /// The `cad::inspect_key` of the design last mated, for `mate_cad {if_changed}`.
+    mated_key: Option<u64>,
 }
 
 fn merge(target: &mut Value, patch: &Map<String, Value>) {
@@ -109,6 +115,15 @@ impl Asm {
         let mut q = if p.get("pose").is_some() { kin::Q::new() } else { self.q.clone() };
         q.extend(over);
         Ok(q)
+    }
+
+    /// Takes the design's current joint values (asm id to deg or mm), clamped to each range.
+    fn take_values(&mut self, values: &std::collections::BTreeMap<String, f64>) {
+        for (id, v) in values {
+            if let Some(j) = self.doc.joint(id) {
+                self.q.insert(id.clone(), j.clamp(*v));
+            }
+        }
     }
 
     fn state(&self) -> Value {
@@ -390,12 +405,20 @@ impl Asm {
             }
             "mate_cad" => {
                 let inspect = p.get("inspect").ok_or("inspect is required (a joint.inspect reply)")?.clone();
-                let mut warnings = Vec::new();
+                let components = p.get("components").filter(|c| !c.is_null()).cloned();
+                let key = cad::inspect_key(&inspect, components.as_ref());
+                if p.get("if_changed").and_then(Value::as_bool) == Some(true) && self.mated_key == Some(key) {
+                    self.take_values(&cad::current_values(&self.doc, &inspect));
+                    return ok(json!({"unchanged": true}));
+                }
+                let mut report = cad::MateReport::default();
                 self.edit(|d| {
-                    warnings = cad::mate(d, &inspect)?;
+                    report = cad::mate(d, &inspect, components.as_ref())?;
                     Ok(())
                 })?;
-                ok(json!({"joints": self.doc.joints.len(), "warnings": warnings}))
+                self.mated_key = Some(key);
+                self.take_values(&report.values);
+                ok(json!({"joints": self.doc.joints.len(), "warnings": report.warnings, "added": report.added, "updated": report.updated, "removed": report.removed}))
             }
             "save" => {
                 let path = text(p, "path")?;
