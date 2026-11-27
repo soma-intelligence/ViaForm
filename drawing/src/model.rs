@@ -392,11 +392,19 @@ pub struct Drawing {
     pub next_id: u64,
 }
 
+/// A drawing id unique across the drawings of a project: `d` and hex of the clock and a counter.
+pub fn fresh_drawing_id() -> String {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static N: AtomicU64 = AtomicU64::new(0);
+    let t = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_micros() as u64);
+    format!("d{t:x}{:02x}", N.fetch_add(1, Ordering::Relaxed) & 0xff)
+}
+
 impl Default for Drawing {
     fn default() -> Self {
         let mut d = Drawing {
             format: FORMAT.into(),
-            id: "drawing1".into(),
+            id: fresh_drawing_id(),
             name: "Drawing".into(),
             standard: Standard::Iso,
             projection: Projection::First,

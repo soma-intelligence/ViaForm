@@ -19,6 +19,7 @@ pub mod pdf;
 pub mod scene;
 pub mod sheet;
 pub mod source;
+pub mod store;
 pub mod symbols;
 pub mod views;
 

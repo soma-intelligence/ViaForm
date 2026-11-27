@@ -386,3 +386,93 @@ fn first_view_fits_the_sheet() {
     let b = view_bbox(&d.scene(&sheet).unwrap(), &v);
     assert!(b[2] - b[0] <= 0.6 * (area[2] - area[0]) + 1e-9 && b[3] - b[1] <= 0.6 * (area[3] - area[1]) + 1e-9, "{b:?} in {area:?}");
 }
+
+// Task 7: drawings saved inside the project.
+
+use std::io::{Read as _, Write as _};
+
+fn project(tag: &str) -> std::path::PathBuf {
+    let path = std::env::temp_dir().join(format!("vf-drawing-store-{tag}-{}.viaform", std::process::id()));
+    let mut w = zip::ZipWriter::new(std::fs::File::create(&path).unwrap());
+    let o = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+    w.start_file("viaform.json", o).unwrap();
+    w.write_all(br#"{"format":"viaform/1","design":{}}"#).unwrap();
+    w.start_file("assembly.json", o).unwrap();
+    w.write_all(br#"{"components":[1,2,3]}"#).unwrap();
+    w.finish().unwrap();
+    path
+}
+
+fn entry(path: &std::path::Path, name: &str) -> Option<Vec<u8>> {
+    let mut z = zip::ZipArchive::new(std::fs::File::open(path).unwrap()).unwrap();
+    let mut e = z.by_name(name).ok()?;
+    let mut v = Vec::new();
+    e.read_to_end(&mut v).unwrap();
+    Some(v)
+}
+
+#[test]
+fn drawing_survives_save_and_keeps_other_entries() {
+    let path = project("keep");
+    let before = (entry(&path, "viaform.json").unwrap(), entry(&path, "assembly.json").unwrap());
+    let mut d = new_drawing();
+    d.call(None, "sheet.add", &json!({"size": "A4", "orientation": "portrait"})).unwrap();
+    let r = d.call(None, "save", &json!({"path": path.to_str().unwrap()})).unwrap();
+    assert_eq!(r["saved"], json!(d.doc.id));
+    assert_eq!(entry(&path, "viaform.json").unwrap(), before.0);
+    assert_eq!(entry(&path, "assembly.json").unwrap(), before.1);
+    let back = viaform_drawing::store::read_all(&path).unwrap();
+    assert_eq!(back, vec![d.doc.clone()]);
+    // Saving again replaces the drawing, never doubles it.
+    d.call(None, "save", &json!({"path": path.to_str().unwrap()})).unwrap();
+    assert_eq!(viaform_drawing::store::read_all(&path).unwrap().len(), 1);
+    let mut e = Draw::new();
+    let r = e.call(None, "open", &json!({"path": path.to_str().unwrap()})).unwrap();
+    assert_eq!(r["drawing"]["sheets"].as_array().unwrap().len(), 2);
+    assert_eq!(e.doc, d.doc);
+    let _ = std::fs::remove_file(&path);
+}
+
+#[test]
+fn not_a_project_is_refused() {
+    let path = std::env::temp_dir().join(format!("vf-drawing-store-bad-{}.zip", std::process::id()));
+    let mut w = zip::ZipWriter::new(std::fs::File::create(&path).unwrap());
+    w.start_file("other.txt", zip::write::SimpleFileOptions::default()).unwrap();
+    w.write_all(b"x").unwrap();
+    w.finish().unwrap();
+    let mut d = new_drawing();
+    let e = d.call(None, "save", &json!({"path": path.to_str().unwrap()})).unwrap_err();
+    assert!(e.message.contains("viaform.json"), "{}", e.message);
+    assert!(entry(&path, "other.txt").is_some());
+    let text = std::env::temp_dir().join(format!("vf-drawing-store-txt-{}.viaform", std::process::id()));
+    std::fs::write(&text, b"not a zip").unwrap();
+    let e = viaform_drawing::store::read_all(&text).unwrap_err();
+    assert!(e.message.contains("not a ViaForm project"), "{}", e.message);
+    let _ = std::fs::remove_file(&path);
+    let _ = std::fs::remove_file(&text);
+}
+
+#[test]
+fn two_drawings_live_side_by_side() {
+    let path = project("two");
+    let p = path.to_str().unwrap();
+    let mut a = new_drawing();
+    a.call(None, "drawing.new", &json!({"name": "Plate"})).unwrap();
+    let mut b = Draw::new();
+    b.call(None, "drawing.new", &json!({"name": "Shaft"})).unwrap();
+    assert_ne!(a.doc.id, b.doc.id);
+    a.call(None, "save", &json!({"path": p})).unwrap();
+    b.call(None, "save", &json!({"path": p})).unwrap();
+    let list = a.call(None, "list", &json!({"path": p})).unwrap();
+    let mut names: Vec<&str> = list.as_array().unwrap().iter().map(|x| x["name"].as_str().unwrap()).collect();
+    names.sort();
+    assert_eq!(names, ["Plate", "Shaft"]);
+    let mut c = Draw::new();
+    assert!(c.call(None, "open", &json!({"path": p})).unwrap_err().message.contains("give `id`"));
+    c.call(None, "open", &json!({"path": p, "id": b.doc.id})).unwrap();
+    assert_eq!(c.doc.name, "Shaft");
+    viaform_drawing::store::remove_from(&path, &a.doc.id).unwrap();
+    assert_eq!(viaform_drawing::store::read_all(&path).unwrap().len(), 1);
+    assert_eq!(viaform_drawing::store::remove_from(&path, &a.doc.id).unwrap_err().code, "not_found");
+    let _ = std::fs::remove_file(&path);
+}

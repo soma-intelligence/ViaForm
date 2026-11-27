@@ -256,6 +256,32 @@ impl Draw {
             "view.move" => self.view_move(p),
             "view.edit" => self.view_edit(cad, p),
             "view.delete" => self.view_delete(p),
+            "save" => {
+                let path = str_req(p, "path")?;
+                crate::store::write_into(std::path::Path::new(path), &self.doc)?;
+                Ok(json!({"saved": self.doc.id, "path": path}))
+            }
+            "list" => {
+                let all = crate::store::read_all(std::path::Path::new(str_req(p, "path")?))?;
+                Ok(Value::Array(all.iter().map(|d| json!({"id": d.id, "name": d.name, "sheets": d.sheets.len()})).collect()))
+            }
+            "open" => {
+                let path = str_req(p, "path")?;
+                let all = crate::store::read_all(std::path::Path::new(path))?;
+                let d = match str_opt(p, "id")? {
+                    Some(id) => all.into_iter().find(|d| d.id == id).ok_or_else(|| DrawError::not_found(format!("no drawing \"{id}\" in {path}")))?,
+                    None => {
+                        let mut all = all;
+                        if all.len() != 1 {
+                            return Err(DrawError::params(format!("{path} holds {} drawings: give `id`", all.len())));
+                        }
+                        all.remove(0)
+                    }
+                };
+                self.doc = d;
+                self.cache.clear();
+                Ok(json!({"drawing": self.doc.to_json()}))
+            }
             _ if crate::commands::COMMANDS.iter().any(|(id, _, _)| *id == op) => {
                 Err(DrawError::params(format!("`{op}` is not available yet")))
             }
@@ -613,7 +639,7 @@ impl Draw {
             Standard::Ansi => Projection::Third,
         });
         d.units = enum_opt::<Units>(p, "units", "mm, in")?.unwrap_or_default();
-        d.id = d.new_id("drawing");
+        d.id = model::fresh_drawing_id();
         d.push_sheet(size, orientation);
         let title = d.name.clone();
         d.sheets[0].title.insert("title".into(), title);
