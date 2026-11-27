@@ -163,6 +163,7 @@ struct DeskFileCommands: Commands {
 /// running job, Command-K searches every command.
 struct DeskWorkspaceCommands: Commands {
     @FocusedValue(\.vfDesk) private var desk
+    @Environment(\.openWindow) private var openWindow
 
     var body: some Commands {
         CommandMenu("Workspace") {
@@ -215,6 +216,10 @@ struct DeskWorkspaceCommands: Commands {
             Button("Libraries") { desk?.showLibraries() }
                 .keyboardShortcut("l", modifiers: [.command, .shift])
                 .disabled(desk == nil)
+            Divider()
+            Button("Pro Lab") { openWindow(id: "pro-lab") }
+                .keyboardShortcut("p", modifiers: [.command, .option])
+            Divider()
             Button("Flow Graph") { desk?.showFlowGraph() }
                 .disabled(desk == nil)
             Divider()

@@ -131,6 +131,7 @@ struct TouchTopCapsule: View {
     let share: AnyView
     /// The workspace dropdown is open (tap, or Command-0 on a hardware keyboard).
     @Binding var workspacesOpen: Bool
+    @State private var showProLab = false
 
     var body: some View {
         Group {
@@ -203,12 +204,14 @@ struct TouchTopCapsule: View {
             }
             Divider()
             Button("Commands", systemImage: "magnifyingglass", action: showPalette)
+            Button("Pro Lab", systemImage: "wrench.and.screwdriver") { showProLab = true }
         } label: {
             Image(systemName: "ellipsis.circle").font(VFFont.glyph(19, weight: .medium))
                 .foregroundStyle(side == nil ? theme.ink : theme.accentText)
                 .frame(width: VFSize.touchTarget, height: VFSize.touchTarget).contentShape(Rectangle())
         }
         .accessibilityLabel(Text("More"))
+        .fullScreenCover(isPresented: $showProLab) { ProLabView(showsClose: true).viaFormTheme() }
     }
 
     private var sideMenu: some View {

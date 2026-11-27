@@ -32,6 +32,12 @@ struct ViaFormApp: App {
             InspectorCommands()
         }
         Settings { DeskSettingsView().viaFormTheme() }
+        // Pro Lab: the pro tools over the pro engine (vf_pro_run), one window.
+        Window("Pro Lab", id: "pro-lab") {
+            ProLabView()
+                .frame(minWidth: 820, minHeight: 560)
+                .viaFormTheme()
+        }
         #else
         WindowGroup {
             // TouchRootView applies the theme (System by default, D-20) and its accent tint.

@@ -7,6 +7,10 @@ options:
     macOS: "26.0"
   createIntermediateGroups: true
   developmentLanguage: en
+packages:
+  # F5: scan capture and processing, extracted from SomaScan (Pro Lab, Scan to CAD).
+  ViaScan:
+    path: Packages/ViaScan
 settings:
   base:
     SWIFT_VERSION: "6.0"
@@ -50,9 +54,18 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: AppIcon-Graphite
         INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace: YES
+        # Pro Lab: tap test (microphone), scan (camera), sensor kit (Bluetooth).
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: "ViaForm listens to a tap test to measure a part's natural frequencies."
+        INFOPLIST_KEY_NSCameraUsageDescription: "ViaForm uses the camera to scan real parts into the design."
+        INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription: "ViaForm connects to the ViaForm sensor kit to record forces, strains and temperatures."
         "LIBRARY_SEARCH_PATHS[sdk=iphoneos*]": $(SRCROOT)/../target/aarch64-apple-ios/release
         "LIBRARY_SEARCH_PATHS[sdk=iphonesimulator*]": $(SRCROOT)/../target/aarch64-apple-ios-sim/release
         "EXCLUDED_ARCHS[sdk=iphonesimulator*]": x86_64
+    dependencies:
+      - package: ViaScan
+        product: ScanCore
+      - package: ViaScan
+        product: ScanCapture
   ViaForm-macOS:
     type: application
     platform: macOS
@@ -76,7 +89,16 @@ targets:
         CODE_SIGN_IDENTITY: "-"
         ENABLE_HARDENED_RUNTIME: NO
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.graphics-design
+        # Pro Lab: tap test (microphone), scan (camera), sensor kit (Bluetooth).
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: "ViaForm listens to a tap test to measure a part's natural frequencies."
+        INFOPLIST_KEY_NSCameraUsageDescription: "ViaForm uses the camera to scan real parts into the design."
+        INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription: "ViaForm connects to the ViaForm sensor kit to record forces, strains and temperatures."
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    dependencies:
+      - package: ViaScan
+        product: ScanCore
+      - package: ViaScan
+        product: ScanCapture
   ViaFormThemeTests:
     type: bundle.unit-test
     platform: macOS
