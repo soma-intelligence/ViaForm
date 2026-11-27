@@ -46,6 +46,9 @@ enum DeskKeymap {
         }
     }
 
+    /// Fusion keys the registry does not carry, read before it.
+    static let appKeys: [String: String] = ["Shift+J": "joint.as_built"]
+
     /// The letter keys the window handles itself before the registry.
     static let own: [String: String] = ["S": "Search commands", "K": "Sketch on a face or plane", "6": "Isometric view"]
 
@@ -53,6 +56,7 @@ enum DeskKeymap {
     /// R (rectangle, render) and I (measure, pick up appearance): the stage decides.
     @MainActor
     static func command(for key: String, in workspace: Workspace, model: DesignModel) -> CommandInfo? {
+        if let id = appKeys[key], let c = model.commands.first(where: { $0.id == id }) { return c }
         let hits = model.commands.filter { ($0.key ?? "").caseInsensitiveCompare(key) == .orderedSame }
         return hits.min { rank($0, workspace, model) < rank($1, workspace, model) }
     }

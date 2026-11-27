@@ -202,8 +202,17 @@ enum FusionRibbon {
         return order.compactMap { name in
             if name == "SELECT" { return RibbonPanelModel(name: "SELECT", commands: []) }
             guard let list = by[name], !list.isEmpty else { return nil }
-            return RibbonPanelModel(name: name, commands: dedupe(list))
+            return RibbonPanelModel(name: name, commands: name == "ASSEMBLE" ? assembleSorted(dedupe(list)) : dedupe(list))
         }
+    }
+
+    /// Fusion's ASSEMBLE dropdown order; any other assemble command follows in registry order.
+    static let assembleOrder: [String] = ["component.create", "joint.create", "joint.as_built", "joint.origin", "joint.rigid_group", "joint.drive",
+                                          "joint.motion_link", "contact.enable_sets", "contact.enable_all", "motion.study"]
+
+    private static func assembleSorted(_ list: [CommandInfo]) -> [CommandInfo] {
+        let rank = { (c: CommandInfo) in assembleOrder.firstIndex(of: c.id) ?? assembleOrder.count }
+        return list.enumerated().sorted { (rank($0.element), $0.offset) < (rank($1.element), $1.offset) }.map(\.element)
     }
 
     private static func dedupe(_ list: [CommandInfo]) -> [CommandInfo] {

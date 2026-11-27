@@ -168,7 +168,7 @@ enum CompactLayoutSelfTest {
         // width, the narrowest step is MORE alone, and each command keeps its words.
         var asmKept = true, asmWords = true, asmNarrowest = true
         for tab in AssembleModel.Tab.allCases {
-            let g = AssembleRibbon.groups(tab)
+            let g = AssembleRibbon.groups(tab, product: .design)
             let steps = RibbonFold.steps(g.count)
             for step in steps {
                 asmKept = asmKept && RibbonFold.keepsEvery(g, RibbonFold.fold(g, visible: step.visible))
@@ -180,10 +180,10 @@ enum CompactLayoutSelfTest {
         }
         out.append((asmKept && asmNarrowest && asmWords,
                     "P2-7 the Assemble ribbon folds into More like the stage ribbon and keeps every command of every tab"))
-        let reasons = AssembleRibbon.unavailableReason("dragTip", product: .hand) != nil
-            && AssembleRibbon.unavailableReason("grasp", product: .arm) != nil
-            && AssembleRibbon.unavailableReason("dragTip", product: .arm) == nil
-            && AssembleRibbon.unavailableReason("grasp", product: .hand) == nil
+        let reasons = AssembleRibbon.unavailableReason("dragTip", product: .hand, kinTool: true) != nil
+            && AssembleRibbon.unavailableReason("grasp", product: .design, kinTool: true) != nil
+            && AssembleRibbon.unavailableReason("dragTip", product: .design, kinTool: true) == nil
+            && AssembleRibbon.unavailableReason("grasp", product: .hand, kinTool: true) == nil
         out.append((reasons, "P2-7 a folded Assemble command keeps its disabled reason (Drag Tip for arms, Grasp for hands)"))
         var s = SidebarAutoCollapse()
         let launchNarrow = s.width(760, shown: true)

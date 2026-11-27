@@ -3,7 +3,7 @@ import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// The Assemble stage's ribbon (VIAFORM-SPEC 7.3): ASSEMBLY (the document: template, commit,
+/// The Assemble stage's ribbon (VIAFORM-SPEC 7.3): ASSEMBLY (the document: commit,
 /// MJCF and URDF), JOINTS (select, turn a joint, poses), MOTION (drag tip, grasp, motion study,
 /// save pose) and CHECK (interference, mass). The commit to the flow sits on the trailing edge.
 /// In a narrow window the tools fold like the stage ribbon (P2-7): names, then icons, then the
@@ -13,8 +13,9 @@ struct AssembleRibbon: View {
     @Environment(\.vfToasts) private var toasts
     @Bindable var model: AssembleModel
     let flow: FlowModel
+    /// The open design: the ASSEMBLY tab's joint commands run in it.
+    var design: DesignModel? = nil
     var showBottom: () -> Void = {}
-    @State private var confirm: ConfirmRequest?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -45,7 +46,7 @@ struct AssembleRibbon: View {
                 // Labelled tools, then icons only, then the last groups folded into MORE one by
                 // one (P2-7, the same fold as the stage ribbon): never wider than the window,
                 // every command reachable with its label, state and reason.
-                let groups = Self.groups(model.tab)
+                let groups = Self.groups(model.tab, product: model.product)
                 ViewThatFits(in: .horizontal) {
                     ForEach(RibbonFold.steps(groups.count), id: \.self) { step in
                         let r = RibbonFold.fold(groups, visible: step.visible)
@@ -71,7 +72,6 @@ struct AssembleRibbon: View {
             .frame(height: 60)
         }
         .vfSurface(.ribbon)
-        .confirmSheet($confirm)
     }
 
     private func select(_ t: AssembleModel.Tab) {
@@ -99,15 +99,32 @@ struct AssembleRibbon: View {
     }
 
     /// The tab's commands in groups, highest priority first: the last group folds first.
-    nonisolated static func groups(_ tab: AssembleModel.Tab) -> [RibbonFold.Group<Command>] {
+    nonisolated static func groups(_ tab: AssembleModel.Tab, product: AssembleModel.Product) -> [RibbonFold.Group<Command>] {
         let savePose = Command(id: "savePose", title: String(localized: "Save Pose"), symbol: "bookmark.fill",
                                help: String(localized: "Save the current joint values as a pose"))
         switch tab {
         case .assembly:
-            return [
+            // On the open project, Fusion's assemble commands first: they run in the design.
+            let assemble: [RibbonFold.Group<Command>] = product == .design ? [
+                .init(name: String(localized: "Assemble"), commands: [
+                    Command(id: "component.create", title: String(localized: "New Component"), symbol: "shippingbox",
+                            help: String(localized: "Make a new component in the design")),
+                    Command(id: "joint.create", title: String(localized: "Joint"), symbol: "link",
+                            help: String(localized: "Join two parts at a point on each (J)")),
+                    Command(id: "joint.as_built", title: String(localized: "As-built Joint"), symbol: "link.badge.plus",
+                            help: String(localized: "Join two parts where they are now (Shift-J)")),
+                    Command(id: "joint.rigid_group", title: String(localized: "Rigid Group"), symbol: "lock.square.stack",
+                            help: String(localized: "Lock several components together")),
+                    Command(id: "joint.motion_link", title: String(localized: "Motion Link"), symbol: "gearshape.2",
+                            help: String(localized: "Make one joint follow another")),
+                ]),
+            ] : []
+            return assemble + [
                 .init(name: String(localized: "Document"), commands: [
-                    Command(id: "newArm", title: String(localized: "New Arm"), symbol: "plus.square.on.square",
-                            help: String(localized: "Replace with the six-joint arm template")),
+                    Command(id: "sample.arm", title: String(localized: "Arm Sample"), symbol: "figure.arms.open",
+                            help: String(localized: "Open the desk arm sample project")),
+                    Command(id: "sample.hand", title: String(localized: "Hand Sample"), symbol: "hand.raised",
+                            help: String(localized: "Open the HandKit hand sample project")),
                     Command(id: "commit", title: String(localized: "Commit"), symbol: "checkmark.seal",
                             help: String(localized: "Record this assembly as a new revision in the flow")),
                 ]),
@@ -165,9 +182,10 @@ struct AssembleRibbon: View {
     }
 
     /// Why a command cannot run for this product, or nil when it can.
-    nonisolated static func unavailableReason(_ id: String, product: AssembleModel.Product) -> String? {
+    nonisolated static func unavailableReason(_ id: String, product: AssembleModel.Product, kinTool: Bool) -> String? {
         switch id {
-        case "dragTip" where product != .arm: String(localized: "For arms: a hand moves with the grasp editor")
+        case "dragTip" where product == .hand: String(localized: "For arms: a hand moves with the grasp editor")
+        case "dragTip" where !kinTool: String(localized: "Needs a tool frame: no end effector in this assembly")
         case "grasp" where product != .hand: String(localized: "For hands: the arm's gripper has one joint")
         default: nil
         }
@@ -185,11 +203,14 @@ struct AssembleRibbon: View {
 
     private func run(_ id: String) {
         switch id {
-        case "newArm":
-            confirm = ConfirmRequest(title: String(localized: "Replace the assembly with the arm template?"),
-                                     message: String(localized: "The six-joint arm template replaces this assembly, with its joints, saved poses and grasps."),
-                                     verb: String(localized: "Replace with Arm"), destructive: true) { model.openArm(flow: flow) }
         case "commit": model.commit()
+        case "sample.arm", "sample.hand":
+            if let d = design, let c = ProjectFiles.context(for: d) {
+                let name: SampleProjects.Name = id == "sample.arm" ? .arm : .hand
+                Task { _ = await SampleProjects.open(name, in: c) }
+            }
+        case "component.create", "joint.create", "joint.as_built", "joint.rigid_group", "joint.motion_link":
+            if let d = design { d.genericCommand = d.commands.first { $0.id == id } }
         case "mjcf": export("export_mjcf")
         case "urdf": export("export_urdf")
         case "select": model.tool = .select
@@ -218,7 +239,7 @@ struct AssembleRibbon: View {
     }
 
     @ViewBuilder private func tool(_ c: Command, labels: Bool) -> some View {
-        let reason = Self.unavailableReason(c.id, product: model.product)
+        let reason = Self.unavailableReason(c.id, product: model.product, kinTool: model.kinToolAvailable)
         let on = isOn(c.id)
         Group {
             if c.posesMenu {
@@ -243,7 +264,7 @@ struct AssembleRibbon: View {
             ForEach(groups) { g in
                 Section(g.name) {
                     ForEach(g.commands) { c in
-                        let reason = Self.unavailableReason(c.id, product: model.product)
+                        let reason = Self.unavailableReason(c.id, product: model.product, kinTool: model.kinToolAvailable)
                         if c.posesMenu {
                             Menu { posesItems } label: { Label(c.title, systemImage: c.symbol) }
                                 .disabled(reason != nil)
@@ -322,7 +343,7 @@ struct AssembleRibbon: View {
 
     private func export(_ op: String) {
         do {
-            let r = try model.engine.call(op)
+            let r = try model.export(op)
             guard let text = r["text"] as? String else {
                 toasts?.error(String(localized: "The export came back empty."))
                 return
