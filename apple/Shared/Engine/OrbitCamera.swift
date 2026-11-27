@@ -160,9 +160,20 @@ struct OrbitCamera: Codable, Equatable {
 
     mutating func fit(min lo: SIMD3<Double>, max hi: SIMD3<Double>, aspect: Double) {
         target = (lo + hi) / 2
-        let r = max(simd_length(hi - lo) / 2, 1)
-        distance = fov > 0 ? r / sin(fov / 2) * 1.1 : r / 0.4 * 1.15
-        if aspect > 0, aspect < 1 { distance /= aspect }
+        // Fit the box as the view sees it, not its bounding sphere: a long part (an arm, a
+        // shaft) filled a third of the view. The box is symmetric about its centre, so the
+        // half extents along the view axes are enough.
+        let (right, up, back) = basis
+        var (w, h, d) = (0.0, 0.0, 0.0)
+        for i in 0..<8 {
+            let c = SIMD3(i & 1 == 0 ? lo.x : hi.x, i & 2 == 0 ? lo.y : hi.y, i & 4 == 0 ? lo.z : hi.z) - target
+            w = max(w, abs(simd_dot(c, right)))
+            h = max(h, abs(simd_dot(c, up)))
+            d = max(d, abs(simd_dot(c, back)))
+        }
+        let a = aspect > 0 ? aspect : 1
+        let half = max(h, w / a, 1) * 1.12
+        distance = fov > 0 ? half / tan(fov / 2) + d : half / 0.4
     }
 }
 

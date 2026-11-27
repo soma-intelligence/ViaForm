@@ -185,6 +185,12 @@ final class DesignModel {
         if let home = engine.homeCamera() { camera = home }
         // `--sample hand` and `--sample drone` open a generative project, not the sample design.
         if ProcessInfo.processInfo.arguments.contains("--sample") && GenerateProject.launchSample == nil { loadSample() }
+        // `--open=<path>`: opens or inserts a file at launch, as Open does (tests with real files).
+        if let a = ProcessInfo.processInfo.arguments.first(where: { $0.hasPrefix("--open=") }) {
+            let url = URL(fileURLWithPath: String(a.dropFirst("--open=".count)))
+            let me = UncheckedWeak(self)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { me.value?.open(url) }
+        }
         if ProcessInfo.processInfo.arguments.contains(where: { $0.hasPrefix("--design-demo=") }) {
             let me = UncheckedWeak(self)
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { me.value?.applyDesignDemoFlag() }
@@ -384,7 +390,9 @@ final class DesignModel {
             }
         }
         for (i, m) in scene.meshes.enumerated() where selectedBodies.contains(m.body) { h.bodies.insert(i) }
-        switch hover {
+        // The hover pick too: a tap on the iPad leaves it on the tapped edge, and a preview that
+        // renumbers the edges lit another one in the hover colour.
+        switch hover?.resolved(in: scene) {
         case let .face(m, f, _, _)?: h.hoverFace = (m, Int(f))
         case let .edge(m, e, _)?: h.hoverEdge = (m, e)
         case nil: break
@@ -842,6 +850,13 @@ final class DesignModel {
             }
         default:
             run("doc.open", ["path": path])
+        }
+        // The engine refuses a big mesh with a bare "file too large": say how big and what fits.
+        if let m = message, m.hasSuffix("file too large"),
+           let size = (try? FileManager.default.attributesOfItem(atPath: path))?[.size] as? Int64 {
+            let f = ByteCountFormatter()
+            f.countStyle = .file
+            flash(String(localized: "\(url.lastPathComponent) is too large to open (\(f.string(fromByteCount: size)); the limit is 512 MB). Reduce the mesh, or split it into several files."), error: true)
         }
         zoomToFit()
     }

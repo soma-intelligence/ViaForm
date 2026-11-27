@@ -24,6 +24,13 @@ enum RenderToolsSelfTest {
                         "Highlight follows a stale edge pick to the edge under its point (edge \(right), got \(String(describing: found)))"))
             m.run("solid.chamfer", ["edges": [[15, 0, 20]], "distance": 2], quiet: true)
             out.append((stale.resolved(in: m.scene) == nil, "Highlight drops an edge the chamfer took away"))
+
+            // The hover a tap leaves behind goes through the same check: after the chamfer the
+            // stale index must not light another edge.
+            var lit: Highlight?
+            m.onHighlightChange = { lit = $0 }
+            m.hover = stale
+            out.append((lit != nil && lit?.hoverEdge == nil, "Hover drops an edge the chamfer took away instead of lighting another one"))
         }
 
         // View cube: a bevelled cube (6 faces, 12 edge strips, 8 corners). Square on to the top

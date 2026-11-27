@@ -44,6 +44,8 @@ struct TouchShell: View {
     @State private var showBrowser = ProcessInfo.processInfo.arguments.contains("--browser")
     /// Folded: the flight view keeps its own readout in the corner, so the panel opens on demand.
     @State private var telemetryOpen = false
+    @State private var sessionInset: CGFloat = 0
+    @State private var sessionTop: CGFloat = 0
     @State private var showPalette = ProcessInfo.processInfo.arguments.contains("--palette")
     @State private var showCommands = false
     @State private var showShortcuts = false
@@ -452,11 +454,22 @@ struct TouchShell: View {
     }
 
     /// iPhone and narrow windows: one column, tools in a bottom strip.
+    private var toolSessionShown: Bool { model.tool != .select && model.tool != .sketch }
+    /// A feature's options are up (not a sketch tool): the canvas ends above them.
+    private var sessionOpen: Bool { toolSessionShown && !model.sketchOpen }
+
     private var compactDesign: some View {
         ZStack {
             // The sketch's defined state sits beside the cube, under the bar: on the canvas's
             // top edge it ran under the Dynamic Island.
-            Viewport(model: model, theme: theme.viewportTheme.touchGrid(gridVisible), sketchStatus: false).ignoresSafeArea()
+            // While a tool's options take the lower half, the canvas ends above them so the part
+            // stays in sight instead of under the panel.
+            Viewport(model: model, theme: theme.viewportTheme.touchGrid(gridVisible), sketchStatus: false)
+                .padding(.top, sessionOpen ? sessionTop : 0)
+                .padding(.bottom, sessionOpen ? sessionInset : 0)
+                .background { let b = theme.viewportTheme.backgroundBottom; Color(red: Double(b.x), green: Double(b.y), blue: Double(b.z)) }
+                .ignoresSafeArea()
+                .animation(.easeOut(duration: 0.2), value: sessionOpen)
             VStack(spacing: VFSpace.m) {
                 HStack(alignment: .top) {
                     if model.sketchOpen { SketchStateBadge(model: model) }
@@ -467,13 +480,19 @@ struct TouchShell: View {
                 PCBLinkBanner(design: model, pcb: pcb)
                 MessageBanner(model: model)
                 if model.tool == .sketch { PlaneChooser(model: model) }
-                if model.tool != .select, model.tool != .sketch { ToolSession(model: model, layout: .bar) }
-                else if !model.suggestions.isEmpty { SuggestionBar(model: model) }
-                TouchToolColumn(model: model, showPalette: { showPalette = true }, axis: .horizontal, extra: crossStageVerbs,
-                                constraintSlot: model.sketchOpen ? AnyView(TouchConstraintStripMenu(model: model)) : nil)
+                VStack(spacing: VFSpace.m) {
+                    if toolSessionShown { ToolSession(model: model, layout: .bar) }
+                    else if !model.suggestions.isEmpty { SuggestionBar(model: model) }
+                    TouchToolColumn(model: model, showPalette: { showPalette = true }, axis: .horizontal, extra: crossStageVerbs,
+                                    constraintSlot: model.sketchOpen ? AnyView(TouchConstraintStripMenu(model: model)) : nil)
+                }
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { sessionInset = $0 + VFSpace.m }
             }
             .padding(.horizontal, VFSpace.l)
             .padding(.vertical, VFSpace.m)
+            // Where the chrome under the top bar starts, from the screen's top edge: with a
+            // tool's options up, the canvas runs from there to the options.
+            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { sessionTop = $0 }
         }
     }
 
@@ -783,6 +802,21 @@ struct TouchShell: View {
                 try? await Task.sleep(for: .milliseconds(900))
                 let size = model.viewSize
                 if size.width > 0 { model.click(at: CGPoint(x: size.width / 2, y: size.height / 2), mode: .replace) }
+            }
+        }
+        // `--touch-tap-at=x,y,z`: a tap, as the viewport makes it (hover, then click), on the
+        // screen point of a model point once the view has laid out (screenshots of edge tools).
+        if let s = args.first(where: { $0.hasPrefix("--touch-tap-at=") }) {
+            let v = s.dropFirst("--touch-tap-at=".count).split(separator: ",").compactMap { Double($0) }
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(900))
+                guard v.count == 3, model.viewSize.width > 0 else { return }
+                let p = model.camera.project(SIMD3(v[0], v[1], v[2]), size: model.viewSize)
+                model.hover(at: p)
+                model.click(at: p, additive: true)
+                if let t = args.first(where: { $0.hasPrefix("--tool=") }).flatMap({ Tool(rawValue: String($0.dropFirst("--tool=".count))) }) {
+                    model.tool = t
+                }
             }
         }
         if let s = args.first(where: { $0.hasPrefix("--tool=") }), let t = Tool(rawValue: String(s.dropFirst("--tool=".count))) {

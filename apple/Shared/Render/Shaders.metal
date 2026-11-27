@@ -56,7 +56,11 @@ fragment float4 mesh_fragment(MeshOut in [[stage_in]], bool front [[front_facing
                               constant Frame &frame [[buffer(0)]],
                               constant MeshUniform &u [[buffer(1)]]) {
     if (clipped(frame, in.worldPos, 0.0)) discard_fragment();
-    float3 n = normalize(in.normal);
+    // A sliver triangle of an imported mesh (marching cubes, a scan) can carry a zero normal:
+    // normalize gives NaN and the pixel draws black. Fall back to the facet's own normal.
+    float nl = length(in.normal);
+    float3 n = (nl > 1e-8 && isfinite(nl)) ? in.normal / nl : normalize(cross(dfdx(in.viewPos), dfdy(in.viewPos)));
+    if (!all(isfinite(n))) n = float3(0, 0, 1);
     if (!front) n = -n;
     float3 v = normalize(-in.viewPos);
     if (dot(n, v) < 0) n = -n;

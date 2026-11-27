@@ -42,6 +42,8 @@ char *sc_sketch_plane(const ScSession *s);
 void sc_string_free(char *p);
 
 ScScene *sc_scene_build(ScSession *s, const char *camera_json);
+/* Camera move: lines, grid and radius; meshes listed without vertex buffers. */
+ScScene *sc_scene_build_guides(ScSession *s, const char *camera_json);
 void sc_scene_free(ScScene *sc);
 float sc_scene_radius(const ScScene *sc);
 void sc_scene_background(const ScScene *sc, float *out8);

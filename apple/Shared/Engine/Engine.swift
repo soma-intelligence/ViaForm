@@ -263,7 +263,8 @@ final class CADEngine: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         let built: OpaquePointer?
-        if Thread.isMainThread { built = Perf.measure("scene.ffi", { sc_scene_build(raw, camText) }) } else { built = sc_scene_build(raw, camText) }
+        let build = meshes ? sc_scene_build : sc_scene_build_guides
+        if Thread.isMainThread { built = Perf.measure(meshes ? "scene.ffi" : "scene.ffi.guides", { build(raw, camText) }) } else { built = build(raw, camText) }
         guard let sc = built else { return SceneData() }
         defer { sc_scene_free(sc) }
         var out = SceneData()

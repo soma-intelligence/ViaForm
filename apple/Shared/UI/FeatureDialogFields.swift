@@ -56,6 +56,12 @@ struct SelectionButtonRow: View {
 struct FeatureDialogFields: View {
     @ObservedUnits private var units
     @Environment(\.viaFormTheme) private var theme
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    private var compactWidth: Bool { sizeClass == .compact }
+    #else
+    private let compactWidth = false
+    #endif
     @Bindable var model: DesignModel
     @Bindable var session: FeatureSession
     var touch = false
@@ -285,7 +291,9 @@ struct FeatureDialogFields: View {
     }
 
     @ViewBuilder private func picker<T: Hashable>(_ label: String, _ items: [T], _ selection: Binding<T>, title: @escaping (T) -> String) -> some View {
-        if touch && items.count <= 3 {
+        // Segments only while every choice reads in full: "Distance and Angle" cut to
+        // "Distance an..." on the iPhone. Longer sets go to a menu.
+        if touch && items.count <= 3 && items.reduce(0, { $0 + title($1).count }) <= (compactWidth ? 22 : 40) {
             VStack(alignment: .leading, spacing: VFSpace.xxs) {
                 Text(label).font(VFFont.small).foregroundStyle(theme.inkSecondary)
                 VFSegmented(label, selection: selection, items: items, title: title)

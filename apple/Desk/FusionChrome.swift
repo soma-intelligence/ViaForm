@@ -64,7 +64,7 @@ struct FusionTokens {
     static let bottomBar: CGFloat = 18
     static let dialogWidth: CGFloat = 260
     static let paletteWidth: CGFloat = 210
-    static let cube: CGFloat = 66
+    static let cube: CGFloat = 84
 
     // Fonts
     static var tab: Font { VFFont.glyph(10) }

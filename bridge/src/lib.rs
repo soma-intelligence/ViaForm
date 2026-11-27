@@ -212,6 +212,26 @@ pub unsafe extern "C" fn sc_sketch_plane(s: *const ScSession) -> *mut c_char {
     }))
 }
 
+/// Like `sc_scene_build`, for a camera move: lines, grid and radius, with the meshes listed
+/// but empty (no vertex buffers).
+///
+/// # Safety
+/// `s` is a live session; `camera` is null or a NUL-terminated string.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn sc_scene_build_guides(s: *mut ScSession, camera: *const c_char) -> *mut ScScene {
+    // SAFETY: the caller passes a live session.
+    let Some(s) = (unsafe { s.as_mut() }) else { return std::ptr::null_mut() };
+    // SAFETY: NUL-terminated string or null, per the contract above.
+    let camera = unsafe { text(camera) };
+    guard(std::ptr::null_mut(), || {
+        let cam: Option<Camera> = camera.and_then(|c| serde_json::from_str(c).ok());
+        let flat = viaform_core::scene::build_guides(&s.session, cam);
+        let body_names = flat.meshes.iter().filter_map(|m| CString::new(m.body.as_str()).ok()).collect();
+        let flat = ScScene { flat, body_names };
+        Box::into_raw(Box::new(flat))
+    })
+}
+
 /// Builds the scene seen from `camera` (JSON `Camera`; null for the home view).
 ///
 /// # Safety
