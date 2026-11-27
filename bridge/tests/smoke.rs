@@ -232,3 +232,30 @@ fn generate_mesh_maps_takes_empty_input() {
     assert_eq!(v["ok"]["triangles"], 1, "{v}");
     assert!(cc.iter().all(|x| x.is_nan()), "no tool map for printing");
 }
+
+unsafe extern "C" {
+    fn vf_drawing_new() -> *mut c_void;
+    fn vf_drawing_free(h: *mut c_void);
+    fn vf_drawing_call(h: *mut c_void, sc: *mut c_void, op: *const c_char, params: *const c_char) -> *mut c_char;
+    fn vf_drawing_commands() -> *mut c_char;
+}
+
+#[test]
+fn drawing_handle_answers_json() {
+    // SAFETY: handles from the bridge, used once and freed below.
+    unsafe {
+        let h = vf_drawing_new();
+        assert!(!h.is_null());
+        let r = take(vf_drawing_call(h, std::ptr::null_mut(), c("drawing.new").as_ptr(), c("{\"name\": \"Part\"}").as_ptr()));
+        assert_eq!(r["ok"]["drawing"]["sheets"].as_array().map(Vec::len), Some(1), "{r}");
+        let sheet = r["ok"]["drawing"]["sheets"][0]["id"].as_str().unwrap().to_string();
+        let p = c(&format!("{{\"sheet\": \"{sheet}\", \"orientation\": \"front\", \"at\": [100, 100]}}"));
+        let r = take(vf_drawing_call(h, std::ptr::null_mut(), c("view.base").as_ptr(), p.as_ptr()));
+        assert!(r["error"].as_str().is_some_and(|e| e.contains("design")), "{r}");
+        assert!(take(vf_drawing_commands()).as_array().is_some_and(|a| a.len() > 30));
+        vf_drawing_free(h);
+        vf_drawing_free(std::ptr::null_mut());
+        let r = take(vf_drawing_call(std::ptr::null_mut(), std::ptr::null_mut(), c("drawing.get").as_ptr(), std::ptr::null()));
+        assert!(r["error"].is_string());
+    }
+}
