@@ -32,7 +32,7 @@
   Bloqué : Quentin doit lancer le benchmark d'acceptation sur le M3 Pro (docs/render-acceptance.md), et cliquer Allow une fois pour l'accès au Bureau avant les auto-tests.
 - VF-4 P2 Main robotique HandKit, taux d'attrapage `since:2026-11-26`
   Bloqué : Quentin doit dire si la génération de la main (tous les actionneurs, révision R5) se reprend ici, et quand. La session « YouTube MP4 » travaille encore sur docs/handkit (32 fichiers non commités).
-  Reste : attrapage à 46 % pour une cible 90/85 (rebond de balle 15 ms contre fermeture 88 ms), écart pouce-index 1,13 mm, 8 points DFM, avant-bras 116x104 mm pour 95x75 visé. Reprise R5 non démarrée : 11 moteurs FPV XING2 2207, réducteurs cycloïdaux 6:1, encodeurs 14 bits, drivers 34 A.
+  Reste : attrapage à 46 % pour une cible 90/85 (rebond de balle 15 ms contre fermeture 88 ms), écart pouce-index 1,13 mm, 8 points DFM, avant-bras 116x104 mm pour 95x75 visé. Session 2026-11-27 : CAD, simulation, cartes, firmware et actuator.json repris ici ; rendu, rapport et FEA restent à l'autre session. Findings R5 transmis à l'agent mécanique, correction non confirmée : interpénétration 19 mm, 19 articulations sous leur limite, 13 pièces DFM, FEA sous SF 2 à 170 N, pronation absente (spec -80 à +80°), STEP 241 Mo. Attend le fichier FROZEN. Moteurs : 11 moteurs FPV XING2 2207, réducteurs cycloïdaux 6:1, encodeurs 14 bits, drivers 34 A.
 
 ## Todo
 - VF-11 P2 Poignées de glisser sur faces et profils d'extrusion
