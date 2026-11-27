@@ -35,6 +35,7 @@ targets:
         type: folder
         optional: true
         buildPhase: resources
+      - { path: Resources/Samples, type: folder, buildPhase: resources }
       - path: Resources/AppIcons.xcassets
     settings:
       base:
@@ -64,6 +65,7 @@ targets:
         type: folder
         optional: true
         buildPhase: resources
+      - { path: Resources/Samples, type: folder, buildPhase: resources }
       - path: Resources/AppIcons.xcassets
     settings:
       base:
