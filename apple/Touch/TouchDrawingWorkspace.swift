@@ -41,6 +41,7 @@ struct TouchDrawingHost: View {
         }
         .task {
             DrawingSelfTest.runIfAsked()
+            AssembleSelfTest.runIfAsked()
             // Screenshots: `--drawing-demo` opens a drawing of the loaded design.
             await m.demoWhenLoaded()
         }

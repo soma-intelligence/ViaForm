@@ -3,6 +3,18 @@ import simd
 
 /// Track A2 on both platforms: Assemble on the user's own design.
 enum AssembleSelfTest {
+    /// `--assemble-selftest`: runs only these checks once the window is up (the iPad's full
+    /// `--selftest` runs before its window), prints them and quits (0 when all pass).
+    @MainActor static func runIfAsked() {
+        guard ProcessInfo.processInfo.arguments.contains("--assemble-selftest") else { return }
+        let results = checks()
+        for (ok, what) in results { print(ok ? "PASS" : "FAIL", what) }
+        let failed = results.filter { !$0.0 }.count
+        print(failed == 0 ? "ALL PASS" : "\(failed) FAILED")
+        fflush(stdout)
+        exit(failed == 0 ? 0 : 1)
+    }
+
     @MainActor static func checks() -> [(Bool, String)] {
         var out: [(Bool, String)] = []
         let design = DesignModel()
