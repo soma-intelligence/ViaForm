@@ -45,3 +45,24 @@ pub fn moved_component() -> Session {
     run(&mut s, "occurrence.move", json!({"occurrence": occurrence, "translate": [100, 0, 0], "capture": true}));
     s
 }
+
+/// The box with a 3 mm fillet on its top front edge (along x at y = 0, z = 10).
+pub fn filleted_box() -> Session {
+    let mut s = box_part();
+    run(&mut s, "solid.fillet", json!({"edges": [[15, 0, 10]], "radius": 3}));
+    s
+}
+
+/// A loft from a circle (r 12, z 0) to a 16 x 10 rectangle (z 30): ruled spline faces that the
+/// exact hidden lines treat as freeform.
+pub fn loft() -> Session {
+    let mut s = Session::default();
+    run(&mut s, "sketch.create", json!({"plane": "XY", "offset": 0, "name": "Bottom"}));
+    run(&mut s, "sketch.circle.center", json!({"center": [0, 0], "radius": 12}));
+    run(&mut s, "sketch.finish", json!({}));
+    run(&mut s, "sketch.create", json!({"plane": "XY", "offset": 30, "name": "Top"}));
+    run(&mut s, "sketch.rectangle.center", json!({"center": [0, 0], "corner": [8, 5]}));
+    run(&mut s, "sketch.finish", json!({}));
+    run(&mut s, "solid.loft", json!({"sections": [{"sketch": "Bottom"}, {"sketch": "Top"}], "operation": "new"}));
+    s
+}
