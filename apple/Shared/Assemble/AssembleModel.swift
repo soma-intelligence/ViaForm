@@ -508,7 +508,9 @@ final class AssembleModel: @unchecked Sendable {
             }
             try reloadDocument()
             computeMass()
-            commit()
+            // The step may have touched mated joints: the engine forgot its last mate, so on a
+            // design this mates again (a joint the design still has comes back) and commits.
+            if product == .design { syncFromDesign() } else { commit() }
         } catch {
             self.error = error.localizedDescription
         }
