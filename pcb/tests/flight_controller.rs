@@ -223,3 +223,55 @@ fn link_geometry_for_send_to_3d() {
         assert!(b["min"]["x"].as_f64().unwrap() >= 0.0 && b["max"]["y"].as_f64().unwrap() <= 50.0, "{b}");
     }
 }
+
+#[test]
+fn route_plan_reports_progress_and_can_be_cancelled() {
+    let s = Session::sample();
+    let opt = viaform_pcb::engine::route_options(&s.project, &json!({})).unwrap();
+    let mut seen = vec![];
+    let plan = viaform_pcb::router::plan(&s.project, &opt, &mut |d, t| {
+        seen.push((d, t));
+        true
+    })
+    .unwrap();
+    assert_eq!(plan.report.routed, 23);
+    assert_eq!(seen.last().unwrap().1, 23);
+    assert!(seen.windows(2).all(|w| w[0].0 <= w[1].0));
+    let mut n = 0;
+    let err = viaform_pcb::router::plan(&s.project, &opt, &mut |_, _| {
+        n += 1;
+        n < 3
+    })
+    .unwrap_err();
+    assert_eq!(err.code, "cancelled");
+}
+
+#[test]
+fn route_auto_equals_plan_then_apply() {
+    let mut a = Session::sample();
+    a.call("route.auto", &json!({})).unwrap();
+    let mut b = Session::sample();
+    let opt = viaform_pcb::engine::route_options(&b.project, &json!({})).unwrap();
+    let plan = viaform_pcb::router::plan(&b.project, &opt, &mut |_, _| true).unwrap();
+    let rev = b.revision;
+    b.call("route.apply", &json!({"plan": plan, "base_revision": rev})).unwrap();
+    assert_eq!(a.project.board.tracks, b.project.board.tracks);
+    assert_eq!(a.project.board.vias, b.project.board.vias);
+    b.call("undo", &json!({})).unwrap();
+    assert!(b.project.board.tracks.is_empty(), "one undo step removes the whole route");
+}
+
+#[test]
+fn route_apply_rejects_a_stale_plan() {
+    let mut s = Session::sample();
+    let opt = viaform_pcb::engine::route_options(&s.project, &json!({})).unwrap();
+    let plan = viaform_pcb::router::plan(&s.project, &opt, &mut |_, _| true).unwrap();
+    let rev = s.revision;
+    let f = s.project.board.footprints[0].id;
+    s.call("footprint.move", &json!({"id": f, "position": {"x": 5, "y": 5}})).unwrap();
+    let before = s.project.clone();
+    let err = s.call("route.apply", &json!({"plan": plan, "base_revision": rev})).unwrap_err();
+    assert_eq!(err.code, "stale_plan");
+    assert_eq!(err.message, "The board changed while routing; route again");
+    assert_eq!(s.project, before);
+}

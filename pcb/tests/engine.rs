@@ -94,7 +94,7 @@ fn commands_listing_covers_the_swift_surface() {
         "component.add", "component.move", "component.rotate", "component.place_library", "component.place_custom", "footprint.move",
         "footprint.rotate", "footprint.assign", "footprint.assign_custom", "object.delete", "board.sync", "track.route", "track.add",
         "wire.connect", "net.create", "net.connect", "board.resize", "board.cutout.add", "file.open", "file.save", "file.export_kicad",
-        "project.rename", "library.symbol.upsert", "library.footprint.upsert", "undo", "redo",
+        "project.rename", "library.symbol.upsert", "library.footprint.upsert", "undo", "redo", "route.apply",
     ] {
         assert!(ids.contains(&want), "missing {want}");
     }
@@ -340,4 +340,16 @@ fn stateless_facade() {
     assert!(r["reply"]["result"]["id"].is_u64());
     let again = viaform_pcb::call("component.add", &json!({"project": r["project"], "params": {"kind": "capacitor", "position": {"x": 5, "y": 2}}})).unwrap();
     assert_eq!(again["project"]["components"].as_array().unwrap().len(), 2);
+}
+
+#[test]
+fn inspect_carries_rules_net_classes_and_zone_settings() {
+    let mut s = Session::sample();
+    s.call("netclass.set", &json!({"name": "Power", "clearance": 0.3, "track_width": 0.6})).unwrap();
+    let gnd = s.project.net_by_name("GND").unwrap().id;
+    s.call("zone.add", &json!({"net": gnd, "layer": "B.Cu", "points": [{"x":0,"y":0},{"x":10,"y":0},{"x":10,"y":10}], "thermal_gap": 0.4})).unwrap();
+    let i = s.inspect();
+    assert_eq!(i["project"]["rules"]["clearance"], json!(0.2));
+    assert_eq!(i["project"]["net_classes"][0]["name"], "Power");
+    assert_eq!(i["project"]["board"]["zones"][0]["thermal_gap"], json!(0.4));
 }

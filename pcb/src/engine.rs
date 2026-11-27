@@ -768,26 +768,25 @@ impl Session {
                 Ok(created(id))
             }
             "route.auto" => {
-                let layers: Vec<String> = match p.get("layers").and_then(Value::as_array) {
-                    Some(a) => a.iter().filter_map(|x| x.as_str().map(String::from)).collect(),
-                    None => COPPER.iter().map(|s| s.to_string()).collect(),
-                };
-                for l in &layers {
-                    if !COPPER.contains(&l.as_str()) {
-                        return Err(EngineError::invalid(format!("Layer {l} is not a copper layer")));
-                    }
-                }
-                let opt = router::Options {
-                    layers,
-                    width: opt_len(p, "width").unwrap_or(self.project.rules.track_width),
-                    allow_vias: p.get("vias").and_then(Value::as_bool).unwrap_or(true),
-                    ripup: p.get("ripup").and_then(Value::as_bool).unwrap_or(true),
-                };
+                let opt = route_options(&self.project, p)?;
                 let r = router::autoroute(&mut self.project, &opt)?;
                 if !self.project.board.zones.is_empty() {
                     zones::fill_all(&mut self.project);
                 }
-                Ok(json!({"result": {"connections": r.connections, "routed": r.routed, "failed": r.failed, "ripups": r.ripups, "vias": r.vias}}))
+                Ok(json!({"result": report_json(&r)}))
+            }
+            "route.apply" => {
+                let plan: router::Plan = serde_json::from_value(get(p, "plan")?.clone())
+                    .map_err(|e| EngineError::invalid(format!("`plan` is not a routing plan: {e}")))?;
+                let base = get(p, "base_revision")?.as_u64().ok_or_else(|| EngineError::invalid("`base_revision` must be a revision number"))?;
+                if base != self.revision {
+                    return Err(EngineError::new("stale_plan", "The board changed while routing; route again"));
+                }
+                router::apply_plan(&mut self.project, &plan);
+                if !self.project.board.zones.is_empty() {
+                    zones::fill_all(&mut self.project);
+                }
+                Ok(json!({"result": report_json(&plan.report)}))
             }
             "route.clear" => {
                 let b = &mut self.project.board;
@@ -913,7 +912,8 @@ impl Session {
             .iter()
             .map(|z| {
                 let fill: Vec<Vec<Vec<Value>>> = z.filled.iter().map(|s| s.iter().map(|r| r.iter().map(|p| ptv(*p)).collect()).collect()).collect();
-                json!({"id": z.id, "net": z.net, "layer": z.layer, "outline": z.outline.iter().map(|p| ptv(*p)).collect::<Vec<_>>(), "filled": fill})
+                json!({"id": z.id, "net": z.net, "layer": z.layer, "outline": z.outline.iter().map(|p| ptv(*p)).collect::<Vec<_>>(), "filled": fill,
+                       "clearance": to_mm(z.clearance), "thermal_gap": to_mm(z.thermal_gap), "spoke_width": to_mm(z.spoke_width), "min_width": to_mm(z.min_width)})
             })
             .collect();
         let (u, r) = self.history();
@@ -926,6 +926,8 @@ impl Session {
                 "wires": wires,
                 "labels": labels,
                 "nets": nets,
+                "rules": rules_json(&pr.rules),
+                "net_classes": pr.net_classes.iter().map(|k| json!({"name": k.name, "clearance": to_mm(k.clearance), "track_width": to_mm(k.track_width)})).collect::<Vec<_>>(),
                 "board": {
                     "width": to_mm(b.width), "height": to_mm(b.height), "thickness": to_mm(b.thickness),
                     "clearance": to_mm(pr.rules.clearance),
@@ -992,6 +994,30 @@ pub fn link_geometry(p: &Project) -> Value {
     json!({"outline": poly(&p.board.outline), "thickness": to_mm(p.board.thickness), "holes": holes, "copper": copper, "bodies": bodies})
 }
 
+/// Autorouter options from `route.auto` parameters: `layers` (copper layer names, default
+/// both), `width` (mm, default the rules' track width), `vias` and `ripup` (default true).
+pub fn route_options(p: &Project, params: &Value) -> Result<router::Options> {
+    let layers: Vec<String> = match params.get("layers").and_then(Value::as_array) {
+        Some(a) => a.iter().filter_map(|x| x.as_str().map(String::from)).collect(),
+        None => COPPER.iter().map(|s| s.to_string()).collect(),
+    };
+    for l in &layers {
+        if !COPPER.contains(&l.as_str()) {
+            return Err(EngineError::invalid(format!("Layer {l} is not a copper layer")));
+        }
+    }
+    Ok(router::Options {
+        layers,
+        width: opt_len(params, "width").unwrap_or(p.rules.track_width),
+        allow_vias: params.get("vias").and_then(Value::as_bool).unwrap_or(true),
+        ripup: params.get("ripup").and_then(Value::as_bool).unwrap_or(true),
+    })
+}
+
+fn report_json(r: &router::Report) -> Value {
+    json!({"connections": r.connections, "routed": r.routed, "failed": r.failed, "ripups": r.ripups, "vias": r.vias})
+}
+
 fn rules_json(r: &Rules) -> Value {
     json!({"clearance": mmv(r.clearance), "min_track_width": mmv(r.min_track_width), "track_width": mmv(r.track_width),
            "via_diameter": mmv(r.via_diameter), "via_drill": mmv(r.via_drill), "min_annular_ring": mmv(r.min_annular_ring),
@@ -1050,6 +1076,7 @@ pub fn commands() -> Value {
         c("zone.fill", "TRACK", "Refill zones", json!({})),
         c("keepout.add", "TRACK", "Add a keep-out", json!({"points": [pos], "layers": ["string"], "tracks": "bool?", "vias": "bool?"})),
         c("route.auto", "TRACK", "Autoroute", json!({"layers": ["F.Cu", "B.Cu"], "width": "mm?", "vias": "bool?", "ripup": "bool?"})),
+        c("route.apply", "TRACK", "Apply a routing plan", json!({"plan": "object", "base_revision": "number"})),
         c("route.clear", "TRACK", "Remove autorouted copper", json!({})),
         c("check.erc", "CHECK", "Electrical rules", json!({})),
         c("check.drc", "CHECK", "Design rules", json!({})),

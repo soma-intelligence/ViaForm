@@ -15,6 +15,7 @@ use crate::copper::{collect, Item};
 use crate::error::{EngineError, Result};
 use crate::geom::*;
 use crate::model::*;
+use serde::{Deserialize, Serialize};
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
 
@@ -33,7 +34,7 @@ pub struct RoutedPath {
     pub vias: Vec<Pt>,
 }
 
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
 pub struct Report {
     pub connections: usize,
     pub routed: usize,
@@ -42,6 +43,7 @@ pub struct Report {
     pub vias: usize,
 }
 
+#[derive(Clone)]
 pub struct Options {
     pub layers: Vec<String>,
     pub width: Nm,
@@ -452,20 +454,50 @@ fn pad_layers(p: &Project, object: Id, at: Pt, layers: &[String]) -> Vec<usize> 
     out
 }
 
-/// Routes every unrouted connection and adds the tracks and vias to the board.
-pub fn autoroute(p: &mut Project, opt: &Options) -> Result<Report> {
+/// One autorouted track segment, not yet on the board.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct PlannedTrack {
+    pub net: Id,
+    pub start: Pt,
+    pub end: Pt,
+    pub layer: String,
+}
+
+/// One autorouted via, not yet on the board.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct PlannedVia {
+    pub net: Id,
+    pub at: Pt,
+}
+
+/// The autorouter's result before it touches the project: tracks and vias in path order, the
+/// track width they use and the report. `apply_plan` puts it on the board.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct Plan {
+    pub width: Nm,
+    pub tracks: Vec<PlannedTrack>,
+    pub vias: Vec<PlannedVia>,
+    pub report: Report,
+}
+
+/// Routes every unrouted connection without changing the project. `tick(done, total)` runs
+/// after each connection attempt (`done` never decreases, `total` is the airwire count);
+/// returning `false` stops with the error code `cancelled`.
+pub fn plan(p: &Project, opt: &Options, tick: &mut dyn FnMut(usize, usize) -> bool) -> Result<Plan> {
     if opt.layers.is_empty() {
         return Err(EngineError::invalid("no routing layer"));
     }
     let airwires = ratsnest(p);
     let items = collect(p);
-    let mut report = Report { connections: airwires.len(), ..Default::default() };
+    let total = airwires.len();
+    let mut report = Report { connections: total, ..Default::default() };
     let mut order: Vec<usize> = (0..airwires.len()).collect();
     order.sort_by(|&x, &y| {
         let (a, b) = (&airwires[x], &airwires[y]);
         let (la, lb) = (a.from.dist(a.to), b.from.dist(b.to));
         la.partial_cmp(&lb).unwrap().then(x.cmp(&y))
     });
+    let cancelled = || EngineError::new("cancelled", "Routing was cancelled");
     let (paths, failed, ripups) = {
         let mut ctx = Ctx::new(p, opt, &items);
         let mut paths: Vec<Option<RoutedPath>> = vec![None; airwires.len()];
@@ -474,9 +506,20 @@ pub fn autoroute(p: &mut Project, opt: &Options) -> Result<Report> {
         let mut failed = vec![];
         let mut ripups = 0;
         let mut budget = airwires.len() * 6 + 10;
+        // Progress: the largest count of settled connections (routed or given up) seen so far,
+        // so a rip-up never makes the bar go back.
+        let mut done = 0usize;
+        let mut progress = |paths: &[Option<RoutedPath>], failed: &[usize], done: &mut usize| -> bool {
+            let settled = paths.iter().enumerate().filter(|(i, q)| q.is_some() || failed.contains(i)).count();
+            *done = (*done).max(settled).min(total);
+            tick(*done, total)
+        };
         while let Some(i) = queue.pop_front() {
             if budget == 0 {
                 failed.push(i);
+                if !progress(&paths, &failed, &mut done) {
+                    return Err(cancelled());
+                }
                 continue;
             }
             budget -= 1;
@@ -487,45 +530,45 @@ pub fn autoroute(p: &mut Project, opt: &Options) -> Result<Report> {
                 let path = ctx.to_path(a.net, a.from, a.to, &cells);
                 ctx.stamp_path(&path);
                 paths[i] = Some(path);
-                continue;
-            }
-            if !opt.ripup || rips[i] >= 3 {
+            } else if !opt.ripup || rips[i] >= 3 {
                 failed.push(i);
-                continue;
+            } else {
+                rips[i] += 1;
+                match ctx.search(a.net, a.from, &la, a.to, &lb, true) {
+                    None => failed.push(i),
+                    Some(cells) => {
+                        let path = ctx.to_path(a.net, a.from, a.to, &cells);
+                        let victims: Vec<usize> =
+                            (0..paths.len()).filter(|j| paths[*j].as_ref().map(|q| ctx.conflicts(&path, q)).unwrap_or(false)).collect();
+                        for v in &victims {
+                            paths[*v] = None;
+                            queue.push_back(*v);
+                            ripups += 1;
+                        }
+                        paths[i] = Some(path);
+                        ctx.rebuild_routed(&paths);
+                    }
+                }
             }
-            rips[i] += 1;
-            let Some(cells) = ctx.search(a.net, a.from, &la, a.to, &lb, true) else {
-                failed.push(i);
-                continue;
-            };
-            let path = ctx.to_path(a.net, a.from, a.to, &cells);
-            let victims: Vec<usize> = (0..paths.len()).filter(|j| paths[*j].as_ref().map(|q| ctx.conflicts(&path, q)).unwrap_or(false)).collect();
-            for v in &victims {
-                paths[*v] = None;
-                queue.push_back(*v);
-                ripups += 1;
+            if !progress(&paths, &failed, &mut done) {
+                return Err(cancelled());
             }
-            paths[i] = Some(path);
-            ctx.rebuild_routed(&paths);
         }
         failed.sort();
         failed.dedup();
         (paths, failed, ripups)
     };
     report.ripups = ripups;
-    for (i, path) in paths.iter().enumerate() {
-        let Some(path) = path else { continue };
+    let mut out = Plan { width: opt.width, tracks: vec![], vias: vec![], report: Report::default() };
+    for path in paths.iter().flatten() {
         report.routed += 1;
         for (a, b, l) in &path.tracks {
-            let id = p.alloc();
-            p.board.tracks.push(Track { id, net: path.net, start: *a, end: *b, width: opt.width, layer: opt.layers[*l].clone(), auto: true });
+            out.tracks.push(PlannedTrack { net: path.net, start: *a, end: *b, layer: opt.layers[*l].clone() });
         }
         for v in &path.vias {
-            let id = p.alloc();
-            p.board.vias.push(Via { id, net: path.net, at: *v, diameter: p.rules.via_diameter, drill: p.rules.via_drill, auto: true });
+            out.vias.push(PlannedVia { net: path.net, at: *v });
             report.vias += 1;
         }
-        let _ = i;
     }
     for i in failed {
         if paths[i].is_some() {
@@ -534,7 +577,27 @@ pub fn autoroute(p: &mut Project, opt: &Options) -> Result<Report> {
         let a = &airwires[i];
         report.failed.push(format!("{} ({:.2},{:.2})-({:.2},{:.2})", p.net_name(a.net), to_mm(a.from.x), to_mm(a.from.y), to_mm(a.to.x), to_mm(a.to.y)));
     }
-    Ok(report)
+    out.report = report;
+    Ok(out)
+}
+
+/// Puts a plan on the board: tracks first, then vias, as `auto` copper (ids in that order).
+pub fn apply_plan(p: &mut Project, plan: &Plan) {
+    for t in &plan.tracks {
+        let id = p.alloc();
+        p.board.tracks.push(Track { id, net: t.net, start: t.start, end: t.end, width: plan.width, layer: t.layer.clone(), auto: true });
+    }
+    for v in &plan.vias {
+        let id = p.alloc();
+        p.board.vias.push(Via { id, net: v.net, at: v.at, diameter: p.rules.via_diameter, drill: p.rules.via_drill, auto: true });
+    }
+}
+
+/// Routes every unrouted connection and adds the tracks and vias to the board.
+pub fn autoroute(p: &mut Project, opt: &Options) -> Result<Report> {
+    let plan = plan(p, opt, &mut |_, _| true)?;
+    apply_plan(p, &plan);
+    Ok(plan.report)
 }
 
 /// Routes one connection between two pads on one layer (walkaround, no vias).
