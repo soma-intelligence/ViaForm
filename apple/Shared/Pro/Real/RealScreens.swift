@@ -24,10 +24,18 @@ struct RealToolScreen: View {
 @MainActor
 enum RealEngine {
     static func run(_ id: String, _ params: [String: Any] = [:]) async -> Result<Any, ProEngine.Failure> {
-        guard JSONSerialization.isValidJSONObject(params),
-              let data = try? JSONSerialization.data(withJSONObject: params),
-              let text = String(data: data, encoding: .utf8)
+        guard let text = encode(params)
         else { return .failure(ProEngine.Failure(code: "bad_params", message: "params are not JSON")) }
+        return await run(id, text: text)
+    }
+
+    static func encode(_ params: [String: Any]) -> String? {
+        guard JSONSerialization.isValidJSONObject(params),
+              let data = try? JSONSerialization.data(withJSONObject: params) else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
+    static func run(_ id: String, text: String) async -> Result<Any, ProEngine.Failure> {
         switch await ProEngine.callText(id, text) {
         case .failure(let f):
             return .failure(f)
@@ -63,7 +71,12 @@ final class RealFlow {
     @discardableResult
     func run(_ key: String, _ command: String, _ params: [String: Any]) async -> [String: Any]? {
         running = key
-        let r = await RealEngine.run(command, params)
+        guard let text = RealEngine.encode(params) else {
+            results[key] = .failure(ProEngine.Failure(code: "bad_params", message: "params are not JSON"))
+            running = nil
+            return nil
+        }
+        let r = await RealEngine.run(command, text: text)
         results[key] = r
         running = nil
         if case .success(let v) = r { return v as? [String: Any] ?? [:] }
