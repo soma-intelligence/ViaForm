@@ -137,6 +137,7 @@ enum ProjectFiles {
                 return false
             }
             await DrawingFile.writeAll(into: url, design: c.design)
+            if let e = c.assemble?.saveInto(url) { c.bom.say(e, error: true); return false }
             return true
         }
         activity?.end()
@@ -161,6 +162,7 @@ enum ProjectFiles {
             let doc = await FlowFile.read(from: url, autosave: autosave)
             await DrawingFile.readAll(from: url, design: c.design)
             c.flow.adoptOpenedProject(url, doc: doc)
+            await MainActor.run { c.assemble?.openFrom(url) }
             markSaved(c)
             return true
         }
