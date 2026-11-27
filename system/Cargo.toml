@@ -1,0 +1,28 @@
+[package]
+name = "viaform-system"
+description = "ViaForm system level: multi-board projects with connectors and cables, rigid-flex zones and folding, assembly variants"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+# Standalone until the workspace step wires it in (see docs/specs/2026-11-27-viaform-pro-roadmap.md).
+[workspace]
+
+[lib]
+name = "viaform_system"
+path = "src/lib.rs"
+
+[[bin]]
+name = "viaform-system"
+path = "src/main.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+# Exact float parsing: numbers read back are the numbers written.
+serde_json = { version = "1", features = ["float_roundtrip"] }
+# Stackups (per flex zone) and the JSON Schema validator.
+viaform-ecadpro = { path = "../ecadpro" }
+
+[profile.test]
+opt-level = 1
