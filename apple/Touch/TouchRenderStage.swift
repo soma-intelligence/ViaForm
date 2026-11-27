@@ -12,9 +12,10 @@ enum TouchRenderActions {
         }
     }
 
-    /// Change: applies the picked material to the selected bodies.
-    static func change(_ m: RenderMaterial, library: RenderLibraryModel, design: DesignModel) -> Bool {
-        library.apply(m, to: Array(design.selectedBodies))
+    /// Change: applies the picked material to the selected bodies, or to every shown body with
+    /// "Apply to all bodies" (hidden bodies keep their look).
+    static func change(_ m: RenderMaterial, library: RenderLibraryModel, design: DesignModel, allBodies: Bool = false) -> Bool {
+        library.apply(m, to: RenderLibraryModel.targets(design, allBodies: allBodies))
     }
 }
 
@@ -42,6 +43,7 @@ struct TouchVisualizationPanel: View {
     let open: (Workspace) -> Void
     @State private var library: RenderLibraryModel?
     @State private var picked: RenderMaterial?
+    @State private var allBodies = false
     @State private var error: String?
     @Environment(\.viaFormTheme) private var theme
 
@@ -57,12 +59,14 @@ struct TouchVisualizationPanel: View {
                 if let library {
                     RenderMaterialGrid(library: library) { picked = $0 }
                         .frame(minHeight: 240)
+                    Toggle("Apply to all bodies", isOn: $allBodies).toggleStyle(.vfSwitch).frame(minHeight: VFSize.touchTarget)
                     Button("Change") {
-                        if let picked, !TouchRenderActions.change(picked, library: library, design: model) { error = library.error }
+                        if let picked, !TouchRenderActions.change(picked, library: library, design: model, allBodies: allBodies) { error = library.error }
                     }
                     .buttonStyle(.vfPrimary).frame(minHeight: VFSize.touchTarget)
                     .disabled(picked == nil)
-                    Text(model.selectedBodies.isEmpty ? String(localized: "Tap bodies to select them.")
+                    Text(allBodies ? String(localized: "Every shown body takes the material.")
+                         : model.selectedBodies.isEmpty ? String(localized: "Tap bodies to select them.")
                          : String(localized: "\(model.selectedBodies.count) selected"))
                         .font(VFFont.small).foregroundStyle(theme.inkSecondary)
                 }
@@ -78,9 +82,6 @@ struct TouchVisualizationPanel: View {
             TouchFlowRows(flow: flow, stage: .render, open: open)
         }
         .onAppear { if library == nil { library = RenderLibraryModel(design: model) } }
-        .onChange(of: flow.documentKey) { _, key in
-            if flow.isProjectFile { q.projectPathChanged(key) }
-        }
     }
 }
 
@@ -148,6 +149,10 @@ enum TouchRenderStageSelfTest {
         let undo = d.snapshot.undo
         let changed = lib.items.first.map { TouchRenderActions.change($0, library: lib, design: d) } ?? false
         out.append((changed && d.snapshot.undo == undo + 1, "A3 iPad: Change applies a library material to the selected body in one undo step"))
+        d.selectedBodies = []
+        let undo2 = d.snapshot.undo
+        let all = lib.items.first.map { TouchRenderActions.change($0, library: lib, design: d, allBodies: true) } ?? false
+        out.append((all && d.snapshot.undo == undo2 + 1, "A3 iPad: Apply to all bodies changes every shown body with nothing selected"))
         let generic = d.genericCommand
         if let c = d.commands.first(where: { $0.id == "render.start" }) { TouchKeymap.run(c, d) }
         out.append((d.genericCommand == generic && d.genericCommand == nil, "A3 iPad: render.start opens Visualization's Render tab, not the generic form"))

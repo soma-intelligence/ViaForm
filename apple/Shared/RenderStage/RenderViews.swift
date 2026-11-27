@@ -215,25 +215,14 @@ struct RenderQueueStrip: View {
             Button("Compare With Shown") {
                 act { if let s = queue.shown { try queue.compare(s, e.id) } }
             }
-            .disabled(queue.shown == nil || queue.shown == e.id || !queue.canEngineAct(e.id))
+            .disabled(RenderMenuItems.compareRefusal(queue, e) != nil)
+            .help(RenderMenuItems.compareRefusal(queue, e) ?? "")
             Button(e.record?.pinned == true ? "Unpin" : "Pin") { act { try queue.pin(e.id, !(e.record?.pinned ?? false)) } }
-            Button("Export PNG...") { RenderExportPanel.run(queue, e.id, .png) { error = $0 } }
-                .disabled(!queue.canEngineAct(e.id))
-            Button("Export EXR...") { RenderExportPanel.run(queue, e.id, .exr) { error = $0 } }
-                .disabled(!queue.canEngineAct(e.id) || e.record?.exr == nil)
-            if !queue.canEngineAct(e.id) {
-                #if os(macOS)
-                Text("From an earlier session: use Show in Finder")
-                #else
-                Text("From an earlier session: use Share")
-                #endif
-            }
+            ForEach(RenderMenuItems.files(queue, e), id: \.title) { item in fileItem(item, e) }
             #if os(macOS)
             Button("Show in Finder") {
                 if let r = e.record { NSWorkspace.shared.activateFileViewerSelecting([queue.store.url(of: r.png)]) }
             }
-            #else
-            if let r = e.record { ShareLink("Share", item: queue.store.url(of: r.png)) }
             #endif
             Divider()
             Button("Discard", role: .destructive) { act { try queue.discard(e.id) } }
@@ -242,27 +231,97 @@ struct RenderQueueStrip: View {
         }
     }
 
+    /// Export on the Mac, Share on the iPad; a disabled item says why.
+    @ViewBuilder private func fileItem(_ item: RenderMenuFileItem, _ e: RenderQueueEntry) -> some View {
+        switch item.action {
+        case .share(let url)?:
+            ShareLink(item: url) { Label(item.title, systemImage: "square.and.arrow.up") }
+        case .export(let format)?:
+            #if os(macOS)
+            Button(item.title) { RenderExportPanel.run(queue, e.id, format) { error = $0 } }
+            #else
+            let _ = format
+            EmptyView()
+            #endif
+        case nil:
+            Button {} label: {
+                Text(item.title)
+                #if os(iOS)
+                if let why = item.help { Text(why) }
+                #endif
+            }
+            .disabled(true)
+            .help(item.help ?? "")
+        }
+    }
+
     private func act(_ f: () throws -> Void) {
         do { try f(); error = nil } catch { self.error = error.localizedDescription }
     }
 }
 
+/// One file item of a gallery row's menu: what it does (nil when it is disabled) and, when
+/// disabled, why.
+struct RenderMenuFileItem: Equatable {
+    enum Action: Equatable {
+        /// The Mac exports through the engine to a place the user picks.
+        case export(RenderExportFormat)
+        /// The iPad shares the saved file (Files, AirDrop, Mail).
+        case share(URL)
+    }
+
+    let title: String
+    let action: Action?
+    let help: String?
+}
+
+/// The file items of a finished render's menu. The Mac exports PNG and EXR through the engine
+/// (results of this session); the iPad, which has no save panel, shares the saved PNG and EXR.
+@MainActor
+enum RenderMenuItems {
+    static var noEXR: String { String(localized: "No EXR master: turn on Keep EXR master before rendering (GPU renderer).") }
+    static var earlierSession: String { String(localized: "From an earlier session: use Show in Finder.") }
+
+    /// Why Compare With Shown is disabled for this row; nil when it can compare.
+    static func compareRefusal(_ q: RenderQueueModel, _ e: RenderQueueEntry) -> String? {
+        guard let shown = q.shown else { return String(localized: "Open a render first, then compare another with it.") }
+        if shown == e.id { return String(localized: "This render is the one shown.") }
+        if !q.canEngineAct(e.id) || !q.canEngineAct(shown) { return String(localized: "Only renders made since ViaForm opened can be compared.") }
+        return nil
+    }
+
+    static func files(_ q: RenderQueueModel, _ e: RenderQueueEntry) -> [RenderMenuFileItem] {
+        guard let r = e.record else { return [] }
+        #if os(macOS)
+        let live = e.job.map(q.retained.contains) ?? false
+        let exrWhy = r.exr == nil ? noEXR : (live ? nil : earlierSession)
+        return [
+            RenderMenuFileItem(title: String(localized: "Export PNG..."), action: live ? .export(.png) : nil, help: live ? nil : earlierSession),
+            RenderMenuFileItem(title: String(localized: "Export EXR..."), action: exrWhy == nil ? .export(.exr) : nil, help: exrWhy),
+        ]
+        #else
+        return [
+            RenderMenuFileItem(title: String(localized: "Share PNG"), action: .share(q.store.url(of: r.png)), help: nil),
+            RenderMenuFileItem(title: String(localized: "Share EXR"), action: r.exr.map { .share(q.store.url(of: $0)) },
+                               help: r.exr == nil ? noEXR : nil),
+        ]
+        #endif
+    }
+}
+
+#if os(macOS)
 /// Export through the engine to a place the user picks; asks before replacing a file.
 @MainActor
 enum RenderExportPanel {
     static func run(_ queue: RenderQueueModel, _ id: UUID, _ format: RenderExportFormat, failed: @escaping (String?) -> Void) {
-        #if os(macOS)
         let panel = NSSavePanel()
         panel.nameFieldStringValue = "\(queue.entry(id)?.request.name ?? "Render").\(format.rawValue)"
         // The panel asks before replacing an existing file, so a confirmed path overwrites.
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do { try queue.export(id, to: url, format: format, overwrite: true); failed(nil) } catch { failed(error.localizedDescription) }
-        #else
-        // The iPad shares the saved file instead (ShareLink in the row menu).
-        failed(nil)
-        #endif
     }
 }
+#endif
 
 /// Image size, quality, EXR master and sky, and the Render button.
 struct RenderSettingsForm: View {

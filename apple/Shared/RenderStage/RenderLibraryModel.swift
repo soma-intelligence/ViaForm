@@ -104,6 +104,12 @@ final class RenderLibraryModel {
         return c <= 0.0031308 ? c * 12.92 : 1.055 * pow(c, 1 / 2.4) - 0.055
     }
 
+    /// The bodies a material goes on: the selection, or with "Apply to all bodies" every body
+    /// that is shown (hidden ones keep their look).
+    static func targets(_ design: DesignModel, allBodies: Bool) -> [String] {
+        allBodies ? design.snapshot.bodies.filter { $0.visible ?? true }.map(\.name) : Array(design.selectedBodies)
+    }
+
     /// Applies the material to `bodies` as one undo step; false (with the reason in `error`)
     /// when nothing is selected or the engine refuses.
     @discardableResult

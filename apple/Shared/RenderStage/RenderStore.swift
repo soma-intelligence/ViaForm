@@ -1,5 +1,54 @@
 import Foundation
 
+// MARK: Project path hook
+//
+// The renders follow the project through `RenderQueueModel.projectPathChanged(from:to:kind:)`
+// (`RenderQueueModel.swift`). Project file code calls it, for the window's design, after a save,
+// Save As, open or new has changed the document's path:
+//
+//     RenderQueueModel.projectPathChanged(design: design, from: oldPath, to: newPath, kind: .saveAs)
+//
+// or posts the same thing as a notification, object the window's `DesignModel`:
+//
+//     NotificationCenter.default.post(name: .vfProjectPathChanged, object: design,
+//                                     userInfo: RenderProjectChange.userInfo(from: oldPath, to: newPath, kind: .saveAs))
+//
+// What each kind does with the renders folder (`Name.viaform-data/renders`):
+// - save:   the first save of an unsaved project moves the temporary renders into the project's
+//           folder; a save to the same path does nothing.
+// - saveAs: from an unsaved project, the same move; from project A to B, A's renders are copied
+//           into B's folder (A keeps its own) and the store follows B.
+// - open:   a fresh store on the opened project's folder; the old project's files stay put.
+// - new:    a fresh temporary store.
+//
+// The queue also watches its `FlowModel` (document key and epoch) and infers the same calls, so
+// renders follow a save made from any stage even without the hook; a call repeated by both
+// routes is a no-op. Only `.viaform` paths get a renders folder: any other path keeps a
+// temporary one.
+
+/// What changed the document's path (`RenderQueueModel.projectPathChanged(from:to:kind:)`).
+enum RenderProjectChange: String, Sendable, CaseIterable {
+    case save, saveAs, open, new
+
+    static let fromKey = "from"
+    static let toKey = "to"
+    static let kindKey = "kind"
+
+    /// The `.vfProjectPathChanged` user info: "from" and "to" (absent for nil) and "kind".
+    static func userInfo(from: String?, to: String?, kind: RenderProjectChange) -> [String: Any] {
+        var info: [String: Any] = [kindKey: kind.rawValue]
+        if let from { info[fromKey] = from }
+        if let to { info[toKey] = to }
+        return info
+    }
+}
+
+extension Notification.Name {
+    /// A save, Save As, open or new changed the project's path; object: the `DesignModel`,
+    /// user info: `RenderProjectChange.userInfo(from:to:kind:)`.
+    static let vfProjectPathChanged = Notification.Name("viaform.projectPathChanged")
+}
+
 /// One saved rendering in the project's renders folder. File names are relative to it.
 struct RenderRecord: Codable, Identifiable, Equatable {
     let id: UUID
@@ -29,7 +78,8 @@ enum RenderStoreError: Error, LocalizedError {
 
 /// The renders kept beside the project: `Name.viaform-data/renders/`, with `index.json`
 /// listing each image's size, samples, time and design revision. An unsaved project keeps
-/// them in a temporary folder until it gets a path (`adopt(projectPath:)`).
+/// them in a temporary folder until it gets a path (`adopt(projectPath:)`); Save As to another
+/// project copies them (`copy(toProjectPath:)`).
 @MainActor
 final class RenderStore {
     private(set) var folder: URL
@@ -62,11 +112,27 @@ final class RenderStore {
         if let projectPath {
             return URL(fileURLWithPath: projectPath + "-data", isDirectory: true).appendingPathComponent("renders", isDirectory: true)
         }
-        return FileManager.default.temporaryDirectory.appendingPathComponent("ViaForm Renders", isDirectory: true)
-            .appendingPathComponent(UUID().uuidString, isDirectory: true).appendingPathComponent("renders", isDirectory: true)
+        return temporaryRoot.appendingPathComponent(UUID().uuidString, isDirectory: true).appendingPathComponent("renders", isDirectory: true)
     }
 
-    var isTemporary: Bool { folder.path.hasPrefix(FileManager.default.temporaryDirectory.path) }
+    /// The renders folder of a `.viaform` project; nil for an unsaved document or another file
+    /// (a design or an import), whose renders stay in a temporary folder.
+    static func projectFolder(_ path: String?) -> URL? {
+        guard let path, URL(fileURLWithPath: path).pathExtension.lowercased() == "viaform" else { return nil }
+        return folder(projectPath: path)
+    }
+
+    /// The store is on a project's folder made from `path`.
+    func isOn(projectPath path: String?) -> Bool {
+        guard let target = Self.projectFolder(path) else { return false }
+        return target.standardizedFileURL == folder.standardizedFileURL
+    }
+
+    /// Where unsaved projects keep their renders.
+    static var temporaryRoot: URL { FileManager.default.temporaryDirectory.appendingPathComponent("ViaForm Renders", isDirectory: true) }
+
+    /// The store is an unsaved project's (a project saved under the temporary directory is not).
+    var isTemporary: Bool { folder.standardizedFileURL.path.hasPrefix(Self.temporaryRoot.standardizedFileURL.path + "/") }
 
     func url(of file: String) -> URL { folder.appendingPathComponent(file) }
 
@@ -165,34 +231,49 @@ final class RenderStore {
     }
 
     /// The project got a path: move every file and the index into its renders folder, merging
-    /// with an index already there and renaming files whose names clash.
+    /// with an index already there and renaming files whose names clash. Only for the temporary
+    /// store of an unsaved project (a saved project's renders are copied, never moved).
     func adopt(projectPath: String) throws {
-        let target = Self.folder(projectPath: projectPath)
+        try transfer(to: Self.folder(projectPath: projectPath), move: true)
+    }
+
+    /// Save As from one project to another: copy every file and the index into the new
+    /// project's renders folder and follow it; the old project keeps its own renders.
+    func copy(toProjectPath projectPath: String) throws {
+        try transfer(to: Self.folder(projectPath: projectPath), move: false)
+    }
+
+    private func transfer(to target: URL, move: Bool) throws {
         guard target.standardizedFileURL != folder.standardizedFileURL else { return }
+        if let v = foreignVersion { throw RenderStoreError.newerIndex(v) }
         let fm = FileManager.default
         try fm.createDirectory(at: target, withIntermediateDirectories: true)
         let existing = Self.read(target.appendingPathComponent(Self.indexName))
         if let v = existing.foreign { throw RenderStoreError.newerIndex(v) }
         var merged = existing.records
-        for var r in records {
-            var png = r.png
-            var exr = r.exr
-            png = try Self.move(url(of: r.png), into: target)
-            if let e = r.exr { exr = try Self.move(url(of: e), into: target) }
+        for var r in records where !merged.contains(where: { $0.id == r.id }) {
+            let png = try Self.place(url(of: r.png), into: target, move: move)
+            let exr = try r.exr.map { try Self.place(url(of: $0), into: target, move: move) }
             r = RenderRecord(id: r.id, name: r.name, png: png, exr: exr, width: r.width, height: r.height, samples: r.samples, method: r.method,
                              seconds: r.seconds, sceneGeneration: r.sceneGeneration, designRevision: r.designRevision, created: r.created, pinned: r.pinned)
-            if !merged.contains(where: { $0.id == r.id }) { merged.append(r) }
+            merged.append(r)
         }
         let old = folder
+        let wasTemporary = isTemporary
         folder = target
         records = merged
         foreignVersion = nil
         try save()
-        try? fm.removeItem(at: old.appendingPathComponent(Self.indexName))
+        if move {
+            try? fm.removeItem(at: old.appendingPathComponent(Self.indexName))
+            // The temporary folder of an unsaved project goes once it is empty.
+            if wasTemporary, (try? fm.contentsOfDirectory(atPath: old.path))?.isEmpty == true { try? fm.removeItem(at: old.deletingLastPathComponent()) }
+        }
     }
 
-    /// Moves `file` into `folder`, renaming it with `-2`, `-3`... on a clash; answers its new name.
-    private static func move(_ file: URL, into folder: URL) throws -> String {
+    /// Moves or copies `file` into `folder`, renaming it with `-2`, `-3`... on a clash; answers
+    /// its new name.
+    private static func place(_ file: URL, into folder: URL, move: Bool) throws -> String {
         let fm = FileManager.default
         let ext = file.pathExtension
         let stem = file.deletingPathExtension().lastPathComponent
@@ -202,7 +283,10 @@ final class RenderStore {
             name = "\(stem)-\(n).\(ext)"
             n += 1
         }
-        if fm.fileExists(atPath: file.path) { try fm.moveItem(at: file, to: folder.appendingPathComponent(name)) }
+        if fm.fileExists(atPath: file.path) {
+            let dest = folder.appendingPathComponent(name)
+            if move { try fm.moveItem(at: file, to: dest) } else { try fm.copyItem(at: file, to: dest) }
+        }
         return name
     }
 }

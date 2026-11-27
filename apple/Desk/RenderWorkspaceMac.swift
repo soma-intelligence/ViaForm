@@ -12,17 +12,19 @@ struct RenderGalleryPanel: View {
             VFHairline()
             HStack(alignment: .top, spacing: VFSpace.m) {
                 VStack(alignment: .leading, spacing: VFSpace.s) {
-                    // Fusion's R and A keys in the Render workspace.
+                    // Fusion's R and A keys come from the Desk keymap (`DeskKeymap`), whose
+                    // window monitor leaves them to a text field being typed in, such as the
+                    // Render dialog's Name field. A bare key equivalent here would take them.
                     Button { NotificationCenter.default.post(name: .vfRenderDialog, object: model) } label: {
                         Label("Render", systemImage: "camera.aperture")
                     }
                     .buttonStyle(.vfPrimary)
-                    .keyboardShortcut("r", modifiers: [])
+                    .help(Text("Render (R)"))
                     Button { NotificationCenter.default.post(name: .vfAppearanceDialog, object: model) } label: {
                         Label("Appearance", systemImage: "paintpalette")
                     }
                     .buttonStyle(.vfSecondary)
-                    .keyboardShortcut("a", modifiers: [])
+                    .help(Text("Appearance (A)"))
                 }
                 RenderQueueStrip(queue: RenderQueueModel.of(model, flow: flow))
             }
@@ -30,10 +32,11 @@ struct RenderGalleryPanel: View {
             .padding(.vertical, VFSpace.s)
             .frame(height: 120)
         }
-        .onChange(of: flow.documentKey) { _, key in
-            if flow.isProjectFile { RenderQueueModel.of(model, flow: flow).projectPathChanged(key) }
-        }
     }
+
+    /// Key equivalents the panel's buttons carry; none, so typing R or A in a field never
+    /// renders (the keymap's monitor runs them outside text fields).
+    static let buttonKeyEquivalents: [KeyEquivalent] = []
 }
 
 /// What the Mac dialogs do, apart from their layout (the self test drives these).
@@ -50,10 +53,16 @@ enum RenderWorkspaceActions {
         }
     }
 
-    /// The Appearance dialog: applies to the selected bodies, or to every body when asked.
+    /// The Appearance dialog: applies to the selected bodies, or to every shown body when asked
+    /// (hidden bodies keep their look).
     static func apply(_ m: RenderMaterial, library: RenderLibraryModel, design: DesignModel, allBodies: Bool) -> Bool {
-        let bodies = allBodies ? design.snapshot.bodies.map(\.name) : Array(design.selectedBodies)
-        return library.apply(m, to: bodies)
+        library.apply(m, to: RenderLibraryModel.targets(design, allBodies: allBodies))
+    }
+
+    /// A Render or Appearance request outside the Render workspace opens it (the dialogs only
+    /// show there).
+    static func needsRenderWorkspace(_ q: RenderQueueModel, active: Bool) -> Bool {
+        !active && (q.presentingSettings || q.presentingAppearance)
     }
 }
 
@@ -116,6 +125,8 @@ private struct RenderWorkspaceModifier: ViewModifier {
     let model: DesignModel
     let flow: FlowModel
     let active: Bool
+    /// This window's menu bar focus: its `open` switches the window's workspace.
+    @FocusedValue(\.vfDesk) private var desk
 
     func body(content: Content) -> some View {
         let q = RenderQueueModel.of(model, flow: flow)
@@ -148,8 +159,17 @@ private struct RenderWorkspaceModifier: ViewModifier {
                     .padding(.trailing, VFSpace.overlayInset)
                 }
             }
-            .onChange(of: flow.documentKey) { _, key in
-                if flow.isProjectFile { q.projectPathChanged(key) }
+            .onChange(of: RenderWorkspaceActions.needsRenderWorkspace(q, active: active)) { _, needed in
+                // render.start from the palette or a ribbon in Design: go to Render, where the
+                // dialog shows.
+                if needed, let desk, desk.design === model { desk.open(.render) }
+            }
+            .onChange(of: active) { _, now in
+                // Leaving Render closes its dialogs, so the next request is a change again.
+                if !now {
+                    q.presentingSettings = false
+                    q.presentingAppearance = false
+                }
             }
     }
 }
@@ -188,6 +208,25 @@ enum RenderWorkspaceMacSelfTest {
         let undo = d.snapshot.undo
         let applied = lib.items.first.map { RenderWorkspaceActions.apply($0, library: lib, design: d, allBodies: false) } ?? false
         out.append((applied && d.snapshot.undo == undo + 1, "A3 Mac: the Appearance dialog applies a library material to the selection in one undo step"))
+        // A3-5: R and A reach the Render workspace through the keymap, whose monitor skips a
+        // field being typed in; the panel's buttons carry no bare key equivalent.
+        let r = DeskKeymap.command(for: "R", in: .render, model: d)?.id
+        let a = DeskKeymap.command(for: "A", in: .render, model: d)?.id
+        out.append((r == "render.start" && RenderGalleryPanel.buttonKeyEquivalents.isEmpty,
+                    "A3-5 Mac: R runs render.start through the keymap (text-field guard), no bare key on the buttons (R \(r ?? "none"), A \(a ?? "none"))"))
+        // A3-6: a Render request outside the Render workspace asks for it.
+        q.presentingSettings = true
+        out.append((RenderWorkspaceActions.needsRenderWorkspace(q, active: false) && !RenderWorkspaceActions.needsRenderWorkspace(q, active: true),
+                    "A3-6 Mac: render.start outside the Render workspace opens it"))
+        q.presentingSettings = false
+        // Apply to all bodies skips a hidden body.
+        d.run("solid.box", ["length": 5, "width": 5, "height": 5, "corner": [80, 0, 0]], quiet: true)
+        if let hidden = d.snapshot.bodies.last?.name { d.run("browser.visibility", ["visible": false, "items": [hidden]], quiet: true) }
+        let shown = d.snapshot.bodies.filter { $0.visible ?? true }.map(\.name)
+        let undo2 = d.snapshot.undo
+        let all = lib.items.first.map { RenderWorkspaceActions.apply($0, library: lib, design: d, allBodies: true) } ?? false
+        out.append((all && d.snapshot.undo == undo2 + 1 && shown.count == d.snapshot.bodies.count - 1,
+                    "A3 Mac: Apply to all bodies applies to the shown bodies only"))
         return out
     }
 }

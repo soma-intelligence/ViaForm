@@ -6,6 +6,216 @@ import SwiftUI
 enum RenderStageSelfTest {
     @MainActor static func checks() -> [(Bool, String)] {
         requestChecks() + storeChecks() + queueChecks() + resultChecks() + libraryChecks() + viewChecks()
+            + projectPathChecks() + flowWatchChecks() + offMainChecks() + menuChecks() + dialogChecks() + staleChecks()
+    }
+
+    /// Every A3 suite of this platform: the shared ones, then the Mac or iPad layout's.
+    @MainActor static func allA3() -> [(Bool, String)] {
+        var out = checks()
+        #if os(macOS)
+        out += RenderWorkspaceMacSelfTest.checks()
+        #else
+        out += TouchRenderStageSelfTest.checks()
+        #endif
+        return out
+    }
+
+    /// `ViaForm --selftest --a3-only`: the A3 suites alone, one line per check, then quits
+    /// (exit 1 on a failure). SelfTest.run calls it first when the flag is given.
+    static func runA3Only() -> Never {
+        let results = MainActor.assumeIsolated { allA3() }
+        for (ok, what) in results { print(ok ? "PASS" : "FAIL", what) }
+        let failed = results.filter { !$0.0 }.count
+        print(failed == 0 ? "ALL PASS (\(results.count) A3 checks)" : "\(failed) FAILED of \(results.count) A3 checks")
+        exit(failed == 0 ? 0 : 1)
+    }
+
+    /// Spins the main run loop until `done` or `timeout` (work handed back from workers).
+    @MainActor static func spin(_ timeout: TimeInterval, until done: () -> Bool) -> Bool {
+        let end = Date().addingTimeInterval(timeout)
+        while !done() && Date() < end { RunLoop.current.run(until: Date().addingTimeInterval(0.02)) }
+        return done()
+    }
+
+    @MainActor private static func boxDesign() -> DesignModel {
+        let d = DesignModel()
+        d.run("solid.box", ["length": 40, "width": 20, "height": 10], quiet: true)
+        return d
+    }
+
+    @MainActor private static func renderOne(_ q: RenderQueueModel, _ name: String) -> RenderRecord? {
+        guard let id = try? q.enqueue(RenderRequest(name: name, width: 64, height: 48)).get(), q.drain(timeout: 30) else { return nil }
+        return q.entry(id)?.record
+    }
+
+    private static func files(_ folder: URL) -> [String] {
+        ((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []).filter { $0.hasSuffix(".png") }
+    }
+
+    // MARK: Review fixes (A3-1 to A3-7)
+
+    /// A3-1: save moves only a temporary store, Save As copies, open and new make a fresh store.
+    @MainActor static func projectPathChecks() -> [(Bool, String)] {
+        var out: [(Bool, String)] = []
+        let fm = FileManager.default
+        let tmp = fm.temporaryDirectory.appendingPathComponent("viaform-a3-path-\(UUID().uuidString)", isDirectory: true)
+        try? fm.createDirectory(at: tmp, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: tmp) }
+        let a = tmp.appendingPathComponent("A.viaform").path, b = tmp.appendingPathComponent("B.viaform").path
+        let c = tmp.appendingPathComponent("C.viaform").path, dPath = tmp.appendingPathComponent("D.viaform").path
+        let folderA = RenderStore.folder(projectPath: a), folderB = RenderStore.folder(projectPath: b)
+        let d = boxDesign()
+        let q = RenderQueueModel.of(d, flow: FlowModel(service: RustFlow(), autosave: nil))
+        let r = renderOne(q, "Path")
+        let temp = q.store.folder
+        q.projectPathChanged(from: nil, to: a, kind: .save)
+        out.append((r != nil && q.store.isOn(projectPath: a) && files(folderA).count == 1 && !fm.fileExists(atPath: temp.path),
+                    "A3-1 the first save moves the temporary renders into A.viaform-data"))
+        q.projectPathChanged(from: a, to: b, kind: .saveAs)
+        out.append((q.store.isOn(projectPath: b) && files(folderA).count == 1 && RenderStore(folder: folderA).records.count == 1
+                    && files(folderB).count == 1 && RenderStore(folder: folderB).records.count == 1,
+                    "A3-1 Save As from A to B copies the renders: A keeps its files and index"))
+        q.projectPathChanged(from: b, to: c, kind: .open)
+        out.append((q.store.isOn(projectPath: c) && q.entries.isEmpty && files(folderB).count == 1 && RenderStore(folder: folderB).records.count == 1,
+                    "A3-1 opening C in the same window shows C's renders and leaves B's in place"))
+        q.projectPathChanged(from: c, to: b, kind: .open)
+        out.append((q.store.isOn(projectPath: b) && q.entries.count == 1 && q.entries.first?.designSnapshot == nil,
+                    "A3-1 opening B again shows its render from the earlier session"))
+        q.projectPathChanged(from: b, to: nil, kind: .new)
+        out.append((q.store.isTemporary && q.entries.isEmpty && files(folderB).count == 1,
+                    "A3-1 New makes a fresh temporary store, B keeps its renders"))
+        _ = renderOne(q, "Note")
+        NotificationCenter.default.post(name: .vfProjectPathChanged, object: d, userInfo: RenderProjectChange.userInfo(from: nil, to: dPath, kind: .save))
+        out.append((q.store.isOn(projectPath: dPath) && files(RenderStore.folder(projectPath: dPath)).count == 1,
+                    "A3-1 the .vfProjectPathChanged notification moves the renders too"))
+        RenderQueueModel.projectPathChanged(design: d, from: dPath, to: dPath, kind: .save)
+        out.append((q.store.isOn(projectPath: dPath) && q.entries.count == 1 && files(RenderStore.folder(projectPath: dPath)).count == 1,
+                    "A3-1 saving to the same path again changes nothing"))
+        return out
+    }
+
+    /// A3-2: a save made from another stage (no render view on screen) still moves the renders,
+    /// because the queue follows its pipeline's document, not a view's onChange.
+    @MainActor static func flowWatchChecks() -> [(Bool, String)] {
+        var out: [(Bool, String)] = []
+        let fm = FileManager.default
+        let tmp = fm.temporaryDirectory.appendingPathComponent("viaform-a3-flow-\(UUID().uuidString)", isDirectory: true)
+        try? fm.createDirectory(at: tmp, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: tmp) }
+        let e = tmp.appendingPathComponent("E.viaform")
+        let d = boxDesign()
+        let flow = FlowModel(service: RustFlow(), autosave: nil)
+        let q = RenderQueueModel.of(d, flow: flow)
+        _ = renderOne(q, "Flow")
+        flow.adoptSavedProject(e)
+        let moved = spin(3) { q.store.isOn(projectPath: e.path) }
+        out.append((moved && files(RenderStore.folder(projectPath: e.path)).count == 1,
+                    "A3-2 a project save from any stage moves the renders (pipeline watch, no render view)"))
+        flow.newDocument()
+        let fresh = spin(3) { q.store.isTemporary && q.entries.isEmpty }
+        out.append((fresh && files(RenderStore.folder(projectPath: e.path)).count == 1, "A3-2 New from any stage gives the queue a fresh store"))
+        return out
+    }
+
+    /// A3-3: the PNG and EXR are written on a worker, and saved thumbnails decode on one.
+    @MainActor static func offMainChecks() -> [(Bool, String)] {
+        var out: [(Bool, String)] = []
+        let fm = FileManager.default
+        let tmp = fm.temporaryDirectory.appendingPathComponent("viaform-a3-async-\(UUID().uuidString)", isDirectory: true)
+        try? fm.createDirectory(at: tmp, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: tmp) }
+        let d = boxDesign()
+        let q = RenderQueueModel.of(d, flow: FlowModel(service: RustFlow(), autosave: nil))
+        guard let id = try? q.enqueue(RenderRequest(name: "Async", width: 64, height: 48)).get() else {
+            return [(false, "A3-3 a render for the export checks")]
+        }
+        // Only ticks, never the run loop: a finished render must hand its export to a worker
+        // and come back from tick() before the file is recorded.
+        let end = Date().addingTimeInterval(30)
+        while Date() < end, !q.isExporting(id), q.entry(id)?.isActive == true {
+            q.tick()
+            Thread.sleep(forTimeInterval: 0.02)
+        }
+        let pending = q.isExporting(id) && q.entry(id)?.record == nil && q.entry(id).map(rowStateText) == "Saving"
+        let drained = q.drain(timeout: 30)
+        let saved = q.entry(id)?.record.map { fm.fileExists(atPath: q.store.url(of: $0.png).path) } == true
+        out.append((pending && drained && saved && q.entry(id)?.thumbnail != nil,
+                    "A3-3 tick() hands the PNG and EXR export to a worker; the record lands once it is written"))
+        let project = tmp.appendingPathComponent("T.viaform").path
+        q.projectPathChanged(from: nil, to: project, kind: .save)
+        let other = boxDesign()
+        let reopened = RenderQueueModel(design: other, flow: nil, projectPath: project)
+        let blank = reopened.entries.count == 1 && reopened.entries.first?.thumbnail == nil
+        let decoded = spin(5) { reopened.entries.first?.thumbnail != nil }
+        out.append((blank && decoded, "A3-3 saved thumbnails decode on a worker, not in the window's body"))
+        return out
+    }
+
+    /// A3-4: the Mac exports PNG and EXR; the iPad shares the saved PNG and EXR; a disabled item says why.
+    @MainActor static func menuChecks() -> [(Bool, String)] {
+        var out: [(Bool, String)] = []
+        let d = boxDesign()
+        let q = RenderQueueModel.of(d, flow: FlowModel(service: RustFlow(), autosave: nil))
+        guard let id = try? q.enqueue(RenderRequest(name: "Menu", width: 64, height: 48)).get(), q.drain(timeout: 30), let e = q.entry(id) else {
+            return [(false, "A3-4 a render for the menu checks")]
+        }
+        let items = RenderMenuItems.files(q, e)
+        let explained = items.allSatisfy { $0.action != nil || !($0.help ?? "").isEmpty }
+        #if os(macOS)
+        out.append((items.map(\.title) == ["Export PNG...", "Export EXR..."] && items[0].action == .export(.png)
+                    && items[1].action == nil && items[1].help == RenderMenuItems.noEXR && explained,
+                    "A3-4 Mac: Export PNG works, Export EXR of a CPU preview is disabled and says why"))
+        var old = e
+        old.job = nil
+        let earlier = RenderMenuItems.files(q, old)
+        out.append((earlier.allSatisfy { $0.action == nil && !($0.help ?? "").isEmpty }, "A3-4 Mac: exports of an earlier session's render are disabled with a reason"))
+        #else
+        let png = q.store.url(of: e.record?.png ?? "")
+        out.append((items.map(\.title) == ["Share PNG", "Share EXR"] && !items.contains { $0.title.contains("Export") }
+                    && items[0].action == .share(png) && FileManager.default.fileExists(atPath: png.path),
+                    "A3-4 iPad: the row menu shares the saved PNG (no Export items that do nothing)"))
+        var withEXR = e
+        withEXR.record?.exr = "x.exr"
+        let exrItems = RenderMenuItems.files(q, withEXR)
+        out.append((items[1].action == nil && items[1].help == RenderMenuItems.noEXR && explained
+                    && exrItems[1].action == .share(q.store.url(of: "x.exr")),
+                    "A3-4 iPad: Share EXR shares the master when there is one, else is disabled and says why"))
+        #endif
+        out.append((RenderMenuItems.compareRefusal(q, e) != nil, "A3-4 Compare With Shown says why it is disabled"))
+        return out
+    }
+
+    /// A3-6: a Render request is never lost when the queue does not exist yet.
+    @MainActor static func dialogChecks() -> [(Bool, String)] {
+        var out: [(Bool, String)] = []
+        RenderQueueModel.prepare()
+        let d = boxDesign()
+        let flow = FlowModel(service: RustFlow(), autosave: nil)
+        NotificationCenter.default.post(name: .vfRenderDialog, object: d)
+        let none = RenderQueueModel.existing(d) == nil
+        let q = RenderQueueModel.of(d, flow: flow)
+        out.append((none && q.presentingSettings && q.touchTab == .render, "A3-6 a Render request posted before the queue exists opens it once made"))
+        let d2 = boxDesign()
+        RenderQueueModel.requestRenderDialog(d2, flow: flow)
+        let q2 = RenderQueueModel.existing(d2)
+        out.append((q2?.presentingSettings == true && q2?.touchTab == .render, "A3-6 requestRenderDialog makes the queue and opens Render"))
+        return out
+    }
+
+    /// A3-7: "Older design" compares design revisions across sessions, snapshots within one.
+    static func staleChecks() -> [(Bool, String)] {
+        let r = { (gen: Int, rev: String?) in
+            RenderRecord(id: UUID(), name: "S", png: "s.png", exr: nil, width: 64, height: 48, samples: 0, method: "cpu_raster", seconds: 1,
+                         sceneGeneration: gen, designRevision: rev, created: Date(), pinned: false)
+        }
+        let sameNumberNewDesign = RenderQueueModel.isStale(record: r(5, "Design v2"), renderedAt: nil, snapshot: 5, revision: "Design v3")
+        let otherNumberSameDesign = RenderQueueModel.isStale(record: r(2, "Design v3"), renderedAt: nil, snapshot: 5, revision: "Design v3")
+        let unknown = RenderQueueModel.isStale(record: r(2, nil), renderedAt: nil, snapshot: 5, revision: "Design v3")
+        let thisSession = RenderQueueModel.isStale(record: r(0, "Design v3"), renderedAt: 4, snapshot: 5, revision: "Design v3")
+        return [
+            (sameNumberNewDesign && !otherNumberSameDesign, "A3-7 an earlier session's render is stale by design revision, not by the restarted counter"),
+            (!unknown && thisSession, "A3-7 no revision reads as current; this session's render is stale once the design changed"),
+        ]
     }
 
     // MARK: Task 2
@@ -207,6 +417,12 @@ enum RenderStageSelfTest {
         d.undo()
         out.append((d.snapshot.undo == undo, "A3 undo takes the material back"))
         out.append((lib.items.first.map { !lib.apply($0, to: []) } ?? false, "A3 applying with nothing selected asks for a selection"))
+        d.run("solid.box", ["length": 5, "width": 5, "height": 5, "corner": [80, 0, 0]], quiet: true)
+        let names = d.snapshot.bodies.map(\.name)
+        if let hidden = names.last { d.run("browser.visibility", ["visible": false, "items": [hidden]], quiet: true) }
+        let targets = RenderLibraryModel.targets(d, allBodies: true)
+        out.append((names.count == 2 && targets == Array(names.prefix(1)),
+                    "A3 Apply to all bodies skips hidden bodies (\(targets) of \(names))"))
         lib.query = "zzzz-no-match"
         lib.reload()
         out.append((lib.items.isEmpty, "A3 a search with no match lists nothing"))
