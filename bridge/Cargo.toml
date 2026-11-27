@@ -14,6 +14,7 @@ viaform-core.workspace = true
 viaform-library.workspace = true
 viaform-sim.workspace = true
 viaform-bom.workspace = true
+viaform-drawing.workspace = true
 viaform-kin.workspace = true
 viaform-phys.workspace = true
 # MuJoCo backend: without the feature, a stub that answers engine.unavailable (no C library).
