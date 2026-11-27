@@ -1,0 +1,52 @@
+# Board
+<!-- board v1 prefix:VF next:29 -->
+
+## Roadmap
+
+## Doing
+- VF-1 P1 Moteur PCB maison à la place de PCBCraft `since:2026-11-27`
+  Reste : plan A1 (80 cases ouvertes), bridge/src/pcb.rs et pcb_link.rs non commités, routage avec Stop, silkscreen, inventaire des anciens projets.
+- VF-2 P1 Mac identique à Fusion, iPad identique à Shapr3D `since:2026-11-24`
+  Reste : 194 fichiers modifiés non commités sur fusion-layout, écarts restants dans docs/research/cad-ui/gaps.md, auto-tests Mac à relancer.
+- VF-3 P2 Module de contraintes mécaniques Stress `since:2026-11-27`
+  Reste : core/src/stress.rs, bridge/src/stress.rs et vues Swift non suivis, rien commité ni testé sur appareil.
+- VF-4 P2 Main robotique HandKit, taux d'attrapage `since:2026-11-26`
+  Reste : attrapage à 46 % pour une cible 90/85 (rebond de balle 15 ms contre fermeture 88 ms), écart pouce-index 1,13 mm, 8 points DFM, avant-bras 116x104 mm pour 95x75 visé.
+- VF-5 P2 Assemblage des pièces utilisateur, plan A2 `since:2026-11-27`
+  Reste : 55 cases ouvertes dans le plan A2, joints et étude de mouvement faits sur Mac et iPad, valider la dérivation de l'arbre sur des projets réels.
+- VF-6 P2 Rendu affiché et exporté, plan A3 `since:2026-11-27`
+  Reste : 57 cases ouvertes, 4K à 512 échantillons mesuré au-dessus des 3 minutes sous charge sur M5 Max.
+
+## Blocked
+- VF-7 P1 Mises à jour automatiques macOS signées
+  Bloqué : Quentin doit créer les secrets de signature et de notarisation Apple dans les secrets GitHub de soma-intelligence/ViaForm, sans quoi macOS refuse les mises à jour.
+- VF-8 P1 Pousser fusion-layout et ouvrir la PR vers main
+  Bloqué : Quentin doit dire quand pousser (84 commits d'avance, 3 de retard sur origin/main) et trancher la fusion avec la branche Electron de main.
+- VF-9 P2 Relicence en MIT OR Apache-2.0
+  Bloqué : Quentin doit obtenir l'avis du conseil juridique, et valider le retrait de PCBCraft et le remplacement du port top3d.
+- VF-10 P2 Mesure du rendu 4K sur M3 Pro
+  Bloqué : Quentin doit lancer le benchmark d'acceptation sur le M3 Pro (docs/render-acceptance.md), et cliquer Allow une fois pour l'accès au Bureau avant les auto-tests.
+
+## Todo
+- VF-11 P2 Poignées de glisser sur faces et profils d'extrusion
+- VF-12 P2 Choisir les profils à extruder au clic
+- VF-13 P2 Cotes et contraintes d'esquisse sur le canevas
+- VF-14 P2 Construction de scène en tâche de fond
+- VF-15 P3 Icône d'application Mac, iPad et Electron
+- VF-16 P2 Fermer les écarts rouges de HandKit (DFM, ROM)
+
+## Later
+- VF-17 P3 Sélection GPU par rendu des identifiants
+- VF-18 P3 Documents natifs, iCloud et multi-fenêtres sur Mac
+- VF-19 P3 Apple Pencil Pro : pincement, rotation, survol
+- VF-20 P3 XCFramework et paquet Swift du bridge pour Soma et Matex
+
+## Done
+- VF-21 P1 ViaScan : ScanCore et ScanCapture en paquet autonome `done:2026-11-27` `817f96b`
+- VF-22 P2 viaform-smooth : lissage Taubin et SDF des résultats génératifs `done:2026-11-27` `b5df474`
+- VF-23 P2 viaform-testlab : identification par test de frappe `done:2026-11-27` `a4bc35d`
+- VF-24 P2 viaform-scancad : paquets .vfscan et commandes scan `done:2026-11-27` `865e4a4`
+- VF-25 P1 Plans : interface dessin Mac et iPad, jalons M3 à M5 `done:2026-11-27` `d9359a2`
+- VF-26 P1 Socle cloud F4 : comptes, équipes, synchro d'historique `done:2026-11-27` `a2359d3`
+- VF-27 P2 Enregistrement de mesure viaform.measure/1 `done:2026-11-27` `fdff51a`
+- VF-28 P2 viaform-learn : enregistrements et juges de génération `done:2026-11-27` `be5a3b4`
