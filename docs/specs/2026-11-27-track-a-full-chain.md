@@ -182,7 +182,7 @@ bridge/  pcb_* -> viaform_pcb::call     vf_asm_call -> core::asm (mate_cad)
          vf_drawing_call -> drawing/    sc_* -> SolidCraft (joint.*, render.*)
    |
 core/    link (link.geometry), bom, flow::Worker (jobs longs), project (.viaform)
-pcb/     moteur PCB + Gerber, Excellon, IPC-2581, KiCad
+pcb/     moteur PCB + Gerber, Excellon, KiCad
 drawing/ vues, lignes cachées, cotes, PDF, DXF
 ```
 
@@ -208,13 +208,12 @@ principal.
 ## 6. Tests
 
 - Rust : `cargo test --workspace --exclude viaform-node` vert à chaque commit ; nouveaux tests
-  dans `pcb/` (sérigraphie, IPC-2581), `drawing/` (projection, lignes cachées sur cas connus,
+  dans `pcb/` (sérigraphie), `drawing/` (projection, lignes cachées sur cas connus,
   cotes qui suivent une modification amont, PDF et DXF relus), `core` (link sur
   `link.geometry`, migration `.pcbcraft`, `mate_cad` sur un design utilisateur).
 - Swift : `SolidCraft --selftest` étendu (joint créé et piloté, rendu récupéré, vue de mise en
   plan placée, dossier Make écrit) sur Mac et simulateur iPad.
-- Externes : gerbv et tracespace ouvrent les Gerber ; KiCad 10 ouvre le `.kicad_pcb` ;
-  visualiseur IPC-2581 ouvre l'archive. Ces outils sont installés pour le test, rien n'est
+- Externes : gerbv et tracespace ouvrent les Gerber ; KiCad 10 ouvre le `.kicad_pcb` ; Ces outils sont installés pour le test, rien n'est
   envoyé en ligne.
 - Bout en bout : le sample HandKit et le contrôleur de vol du drone refaits dans l'app
   (assemblage avec joints, carte routée, mise en plan d'une pièce, dossier Make complet) sur
@@ -225,7 +224,7 @@ principal.
 1. HandKit : assemblage piloté par ses joints, interférences vérifiées, mise en plan cotée
    de la paume, dossier Make complet et reproductible.
 2. Une carte simple (contrôleur de vol du drone) : routée, DRC propre, Gerber ouverts sans
-   erreur dans gerbv, fichier IPC-2581 lisible, montée dans le boîtier.
+   erreur dans gerbv, montée dans le boîtier.
 3. Les deux sur Mac et sur iPad, vérifiés à la main par Quentin.
 4. PCBCraft ne reste que dans le code de migration.
 
@@ -236,7 +235,7 @@ principal.
   puis nomenclature. Chaque étape est utilisable seule.
 - **ODB++.** La spécification est gratuite mais diffusée par Siemens sous ses conditions : les
   relire avant d'écrire le code, et confirmer qu'une implémentation open source est permise.
-  Si non, repli sur IPC-2581 (norme ouverte), à trancher par Quentin à ce moment-là.
+  Tranché le 2026-11-27 : ODB++ abandonné, IPC-2581 reporté (A-D4).
 - **Migration PCBCraft.** Les projets existants de Quentin avec carte doivent être migrés
   avant de retirer PCBCraft du binaire ; liste à faire au début d'A1.
 - **Points de contact.** Seuls fichiers partagés avec les pistes B et C : `bridge/src/lib.rs`,
