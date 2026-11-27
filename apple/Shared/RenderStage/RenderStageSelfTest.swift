@@ -5,7 +5,7 @@ import SwiftUI
 /// the queue as engine jobs, result actions, library materials and the shared views.
 enum RenderStageSelfTest {
     @MainActor static func checks() -> [(Bool, String)] {
-        requestChecks()
+        requestChecks() + storeChecks()
     }
 
     // MARK: Task 2
@@ -39,9 +39,60 @@ enum RenderStageSelfTest {
         out.append((RenderHostState.install(DesignModel().engine).cpuReady, "A3 the bridge installs the CPU image worker in a design session"))
         return out
     }
+
+    // MARK: Task 3
+
+    @MainActor static func storeChecks() -> [(Bool, String)] {
+        var out: [(Bool, String)] = []
+        let fm = FileManager.default
+        out.append((RenderStore.folder(projectPath: "/tmp/x/Foo.viaform").path == "/tmp/x/Foo.viaform-data/renders",
+                    "A3 a project's renders live in Name.viaform-data/renders"))
+        let store = RenderStore(projectPath: nil)
+        let first = store.newFileURL(stem: "Shot", sceneGeneration: 7, ext: "png")
+        try? Data([1]).write(to: first)
+        let second = store.newFileURL(stem: "Shot", sceneGeneration: 7, ext: "png")
+        out.append((first.lastPathComponent.hasPrefix("Shot-r7-") && first.pathExtension == "png" && second.deletingPathExtension().lastPathComponent.hasSuffix("-2"),
+                    "A3 render file names carry the revision and never overwrite (\(first.lastPathComponent), \(second.lastPathComponent))"))
+        try? Data([2]).write(to: second)
+        func record(_ name: String, _ file: URL) -> RenderRecord {
+            RenderRecord(id: UUID(), name: name, png: file.lastPathComponent, exr: nil, width: 64, height: 48, samples: 0, method: "cpu_raster",
+                         seconds: 0.5, sceneGeneration: 7, designRevision: "Design v1", created: Date(), pinned: false)
+        }
+        let a = record("A", first), b = record("B", second)
+        let appended = (try? store.append(a)) != nil && (try? store.append(b)) != nil
+        let reread = RenderStore(folder: store.folder)
+        out.append((appended && reread.records.map(\.name) == ["A", "B"] && reread.records.allSatisfy { !$0.pinned },
+                    "A3 the renders index reads back both records in order"))
+        try? store.setPinned(a.id, true)
+        out.append((RenderStore(folder: store.folder).records.first?.pinned == true, "A3 a pin is saved in the index"))
+        try? store.discard(b.id)
+        out.append((!fm.fileExists(atPath: second.path) && store.records.count == 1, "A3 discard removes the file and the record"))
+        let tmp = fm.temporaryDirectory.appendingPathComponent("viaform-a3-\(UUID().uuidString)", isDirectory: true)
+        try? fm.createDirectory(at: tmp, withIntermediateDirectories: true)
+        let project = tmp.appendingPathComponent("P.viaform").path
+        let oldFolder = store.folder
+        let adopted = (try? store.adopt(projectPath: project)) != nil
+        let target = RenderStore.folder(projectPath: project)
+        let leftovers = (try? fm.contentsOfDirectory(atPath: oldFolder.path)) ?? []
+        out.append((adopted && store.folder.standardizedFileURL == target.standardizedFileURL && fm.fileExists(atPath: target.appendingPathComponent(first.lastPathComponent).path)
+                    && RenderStore(folder: target).records.count == 1 && leftovers.isEmpty,
+                    "A3 saving the project moves renders made before into its data folder"))
+        let newer = tmp.appendingPathComponent("newer", isDirectory: true)
+        try? fm.createDirectory(at: newer, withIntermediateDirectories: true)
+        let index = Data(#"{"version": 99, "renders": [{"future": true}]}"#.utf8)
+        try? index.write(to: newer.appendingPathComponent("index.json"))
+        let future = RenderStore(folder: newer)
+        let refused = (try? future.append(a)) == nil
+        out.append((future.records.isEmpty && refused && (try? Data(contentsOf: newer.appendingPathComponent("index.json"))) == index,
+                    "A3 an index from a newer app reads as empty and is never overwritten"))
+        try? fm.removeItem(at: tmp)
+        try? fm.removeItem(at: oldFolder.deletingLastPathComponent())
+        return out
+    }
+
 }
 
-private extension Result {
+extension Result {
     var failureValue: Failure? {
         if case .failure(let e) = self { return e }
         return nil
