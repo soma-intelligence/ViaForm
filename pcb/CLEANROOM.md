@@ -36,3 +36,10 @@ C or C++):
 
 Not consulted: `engines/pcbcraft/` (any file), the bridge implementation (`bridge/src`), KiCad
 source, any GPL or LGPL code, any `board.pcbcraft` file.
+
+## Task 2: silkscreen (2026-11-27)
+
+Glyphs drawn new on a 4 x 6 grid from general knowledge of stroke lettering; no font file and
+no third-party glyph table read (in particular not `handkit/pcb/src/silk.rs`, which is under
+another licence). The Gerber legend layers follow the same general knowledge of the public
+Gerber X2 specification as Task 1 (`FileFunction,Legend,Top|Bot`). No new crate.

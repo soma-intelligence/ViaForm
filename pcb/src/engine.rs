@@ -980,12 +980,7 @@ pub fn link_geometry(p: &Project) -> Value {
         .footprints
         .iter()
         .map(|f| {
-            let pts: Vec<Pt> = f.pads.iter().flat_map(|q| {
-                let c = f.pad_position(q);
-                let h = q.size.x.max(q.size.y) / 2;
-                [Pt::new(c.x - h, c.y - h), Pt::new(c.x + h, c.y + h)]
-            }).collect();
-            let b = if pts.is_empty() { Aabb { min: f.position, max: f.position } } else { Aabb::of(&pts) }.grow(mm(0.5));
+            let b = f.body_box();
             let reference = p.component(f.component).map(|c| c.reference.clone()).unwrap_or_default();
             json!({"footprint": f.id, "component": f.component, "reference": reference, "side": if f.side == Side::Front { "front" } else { "back" },
                    "min": ptv(b.min), "max": ptv(b.max), "height": 3.0})

@@ -19,6 +19,7 @@ Gate for swapping PCBCraft out of the bridge. Tests: `cargo test --release -p vi
 | Excellon drill files | Done structurally (hit count matches pads plus vias); same viewer check open | same |
 | KiCad export that KiCad 9 opens | **Open**: written as KiCad 8 (`version 20240108`) from the public docs, parsed back by our own reader with identical pads, tracks, vias, outline and zero DRC errors; KiCad is not installed here, so opening it in KiCad 9 is still to do. Zones are exported as outlines without fill (KiCad refills them) | `kicad_export_round_trips` |
 | BOM and pick and place CSV | Done | `bom_and_pick_and_place` |
+| Silkscreen (part outlines and references, built-in stroke font, back side mirrored) | Done structurally (2026-11-27): `F_SilkS` and `B_SilkS` pass the structural Gerber reader; the public viewer check is still open, as for the other Gerbers | `silkscreen_gerbers_carry_every_reference`, `font::tests` |
 | Native file `board.vfpcb`, versioned, newer versions refused | Done | `save_and_open_vfpcb` |
 | Undo and redo, atomic errors | Done | `undo_redo_and_atomic_errors` |
 | Determinism (same input, same output) | Done for routing, file and Gerbers | `autoroute_is_deterministic` |
@@ -40,7 +41,6 @@ Gate for swapping PCBCraft out of the bridge. Tests: `cargo test --release -p vi
   differential pairs, no length tuning. Track width per net class is used by `track.add` and
   `track.route`; `route.auto` uses one width for all nets.
 - Zone fill: minimum width is enforced by area only (no erode and dilate), no hatch fill.
-- Silkscreen layers are not exported (no text rendering).
 - Buses, hierarchical sheets (one root sheet), and the `core::flow::Worker` job interface for
   long routes are not done.
 - The bridge still links PCBCraft: the swap (`pcb_*` in `bridge/src` calling `Session::execute`,

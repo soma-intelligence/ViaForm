@@ -11,6 +11,7 @@ pub mod copper;
 pub mod engine;
 pub mod error;
 pub mod fab;
+pub mod font;
 pub mod geom;
 pub mod kicad;
 pub mod library;

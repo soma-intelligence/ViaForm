@@ -5,6 +5,7 @@
 //! Format 4.6 in millimetres, so a coordinate is the nanometre count itself.
 
 use crate::copper::pad_prim;
+use crate::font::{text_strokes, SILK_PEN, SILK_TEXT_HEIGHT};
 use crate::geom::*;
 use crate::model::*;
 use crate::sexpr::n as mmstr;
@@ -80,6 +81,16 @@ impl Gerber {
         self.select(d);
         let _ = writeln!(self.body, "{}D02*", xy(a));
         let _ = writeln!(self.body, "{}D01*", xy(b));
+    }
+    fn polyline(&mut self, d: u32, pts: &[Pt]) {
+        if pts.len() < 2 {
+            return;
+        }
+        self.select(d);
+        let _ = writeln!(self.body, "{}D02*", xy(pts[0]));
+        for p in &pts[1..] {
+            let _ = writeln!(self.body, "{}D01*", xy(*p));
+        }
     }
     fn region(&mut self, ring: &[Pt]) {
         if ring.len() < 3 {
@@ -213,6 +224,11 @@ pub fn gerbers(p: &Project) -> BTreeMap<String, String> {
         pads_layer(p, &mut g, layer, 0, true);
         out.insert(format!("{base}-{file}.gbr"), g.finish(&p.name, function, "Positive"));
     }
+    for (side, file, function) in [(Side::Front, "F_SilkS", "Legend,Top"), (Side::Back, "B_SilkS", "Legend,Bot")] {
+        let mut g = Gerber::new();
+        silk_layer(p, &mut g, side);
+        out.insert(format!("{base}-{file}.gbr"), g.finish(&p.name, function, "Positive"));
+    }
     let mut g = Gerber::new();
     let d = g.aperture("C,0.05".into(), "Profile");
     for (a, b) in ring_edges(&p.board.outline) {
@@ -228,6 +244,23 @@ pub fn gerbers(p: &Project) -> BTreeMap<String, String> {
     }
     out.insert(format!("{base}-Edge_Cuts.gbr"), g.finish(&p.name, "Profile,NP", "Positive"));
     out
+}
+
+/// Silkscreen for one side: each part's body box outline and its reference centred 0.8 mm
+/// above the box (below on the back, where the text is mirrored to read from behind).
+fn silk_layer(p: &Project, g: &mut Gerber, side: Side) {
+    let d = g.aperture(format!("C,{}", mmstr(SILK_PEN)), "Other,Legend");
+    for f in p.board.footprints.iter().filter(|f| f.side == side) {
+        let b = f.body_box();
+        g.polyline(d, &[b.min, Pt::new(b.max.x, b.min.y), b.max, Pt::new(b.min.x, b.max.y), b.min]);
+        let Some(c) = p.component(f.component) else { continue };
+        let cx = (b.min.x + b.max.x) / 2;
+        let gap = 800_000;
+        let (cy, mirror) = if side == Side::Front { (b.min.y - gap, false) } else { (b.max.y + gap, true) };
+        for stroke in text_strokes(&c.reference, Pt::new(cx, cy), SILK_TEXT_HEIGHT, 0, mirror) {
+            g.polyline(d, &stroke);
+        }
+    }
 }
 
 fn drill_file(holes: &[(Nm, Pt)], plated: bool) -> String {

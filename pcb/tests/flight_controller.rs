@@ -275,3 +275,15 @@ fn route_apply_rejects_a_stale_plan() {
     assert_eq!(err.message, "The board changed while routing; route again");
     assert_eq!(s.project, before);
 }
+
+#[test]
+fn silkscreen_gerbers_carry_every_reference() {
+    let (s, _) = routed_sample();
+    let g = viaform_pcb::fab::gerbers(&s.project);
+    let top = g.iter().find(|(k, _)| k.ends_with("F_SilkS.gbr")).expect("front silk").1;
+    assert!(top.contains("%TF.FileFunction,Legend,Top*%"));
+    assert!(check_gerber("F_SilkS", top) > 0);
+    assert!(g.keys().any(|k| k.ends_with("B_SilkS.gbr")));
+    let fronts = s.project.board.footprints.iter().filter(|f| f.side == viaform_pcb::model::Side::Front).count();
+    assert!(top.matches("D01*").count() >= fronts * 4, "a box per front part at least");
+}

@@ -1,7 +1,7 @@
 //! The data model: library, schematic, board, rules. Lengths in nanometres, angles in
 //! millidegrees, ids are stable `u64` values from one counter per project (never reused).
 
-use crate::geom::{MilliDeg, Nm, Pt};
+use crate::geom::{Aabb, MilliDeg, Nm, Pt};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -250,6 +250,22 @@ impl Footprint {
     }
     pub fn pad_rotation(&self, pad: &Pad) -> MilliDeg {
         crate::geom::norm_mdeg(self.rotation + if self.side == Side::Back { -pad.rotation } else { pad.rotation })
+    }
+    /// The part's body footprint on the board: the extent of its pads grown by 0.5 mm (the
+    /// footprint position alone when it has no pads). Used for silkscreen outlines and the 3D
+    /// link boxes.
+    pub fn body_box(&self) -> Aabb {
+        let pts: Vec<Pt> = self
+            .pads
+            .iter()
+            .flat_map(|q| {
+                let c = self.pad_position(q);
+                let h = q.size.x.max(q.size.y) / 2;
+                [Pt::new(c.x - h, c.y - h), Pt::new(c.x + h, c.y + h)]
+            })
+            .collect();
+        let b = if pts.is_empty() { Aabb { min: self.position, max: self.position } } else { Aabb::of(&pts) };
+        b.grow(crate::geom::mm(0.5))
     }
     /// Copper layers a pad sits on.
     pub fn pad_layers(&self, pad: &Pad) -> Vec<&'static str> {
