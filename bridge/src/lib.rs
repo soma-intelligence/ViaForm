@@ -8,6 +8,7 @@
 
 mod asm;
 mod bom;
+mod drawing;
 mod flow;
 mod generate;
 mod kin;
