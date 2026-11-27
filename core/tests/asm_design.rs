@@ -248,3 +248,25 @@ fn a_mounted_board_is_just_a_component() {
     assert_eq!(j.kind.name(), "fixed");
     assert!(a.doc.components.iter().any(|c| c.bodies == vec!["Board".to_string()]));
 }
+
+// Review findings (2026-11-27).
+
+/// Finding 1: a mate is derived from the design, so it leaves no assembly undo step; and an undo
+/// that drops mated joints makes the next `mate_cad {if_changed}` mate again instead of
+/// answering `unchanged`.
+#[test]
+fn mate_leaves_no_undo_step_and_undo_does_not_freeze_a_stale_mate() {
+    let mut h = Asm::default();
+    h.call("add_component", &json!({"component": {"id": "Tray"}})).unwrap();
+    let inspect = json!({"joints": [rev("Rev1", "Base:1", "Arm:1", [0.0, 0.0, 10.0], 0.0, json!(null))]});
+    let p = json!({"inspect": inspect, "components": base_arm_hand(), "if_changed": true});
+    h.call("mate_cad", &p).unwrap();
+    assert_eq!(h.doc.joints.len(), 1);
+    // The one undo step is the user's add_component; undoing it goes back past the mate.
+    h.call("undo", &json!({})).unwrap();
+    assert!(h.call("undo", &json!({})).is_err(), "the mate is not an undo step");
+    assert!(h.doc.joints.is_empty());
+    let r = h.call("mate_cad", &p).unwrap();
+    assert!(r.get("unchanged").is_none(), "{r}");
+    assert_eq!(h.doc.joints.len(), 1, "the joint the design still has is back");
+}

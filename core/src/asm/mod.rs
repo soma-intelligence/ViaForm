@@ -9,6 +9,7 @@
 //! their proxy boxes.
 //!
 //! Ops:
+//! (`mate_cad` is the exception: what it takes from the design is not an undo step.)
 //! - `get` -> `{assembly}`, `set {assembly}`, `validate`, `template {name: "arm"}` (with `bom`)
 //! - `add_component {component}`, `edit_component {id, ...fields}`, `remove_component {id}`
 //!   (its joints go with it), `set_ground {component | null}`
@@ -103,9 +104,16 @@ impl Asm {
         if next != self.doc {
             self.undo.push(std::mem::replace(&mut self.doc, next));
             self.redo.clear();
-            self.q.retain(|k, _| self.doc.joint(k.split(':').next().unwrap_or(k)).is_some());
+            self.after_change();
         }
         Ok(())
+    }
+
+    /// What follows any change of the document: values of joints gone are dropped, and the next
+    /// `mate_cad {if_changed}` mates again (the change may have touched mated joints).
+    fn after_change(&mut self) {
+        self.q.retain(|k, _| self.doc.joint(k.split(':').next().unwrap_or(k)).is_some());
+        self.mated_key = None;
     }
 
     fn geometry(&self, p: &Value) -> Result<Geometry, String> {
@@ -454,11 +462,15 @@ impl Asm {
                     self.take_values(&cad::current_values(&self.doc, &inspect));
                     return ok(json!({"unchanged": true}));
                 }
-                let mut report = cad::MateReport::default();
-                self.edit(|d| {
-                    report = cad::mate(d, &inspect, components.as_ref())?;
-                    Ok(())
-                })?;
+                // Derived from the design, so not an undo step: undoing it would take a joint out
+                // of the assembly that the design still has.
+                let mut next = self.doc.clone();
+                let report = cad::mate(&mut next, &inspect, components.as_ref())?;
+                next.validate()?;
+                if next != self.doc {
+                    self.doc = next;
+                    self.after_change();
+                }
                 self.mated_key = Some(key);
                 self.take_values(&report.values);
                 ok(json!({"joints": self.doc.joints.len(), "warnings": report.warnings, "added": report.added, "updated": report.updated, "removed": report.removed}))
@@ -484,11 +496,13 @@ impl Asm {
             "undo" => {
                 let prev = self.undo.pop().ok_or("nothing to undo")?;
                 self.redo.push(std::mem::replace(&mut self.doc, prev));
+                self.after_change();
                 ok(json!({"state": self.state()}))
             }
             "redo" => {
                 let next = self.redo.pop().ok_or("nothing to redo")?;
                 self.undo.push(std::mem::replace(&mut self.doc, next));
+                self.after_change();
                 ok(json!({"state": self.state()}))
             }
             _ => Err(format!("unknown assembly op {op}")),
