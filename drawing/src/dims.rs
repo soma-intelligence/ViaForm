@@ -466,10 +466,15 @@ pub fn layout(d: &Dim, m: &Measured) -> Vec<Item> {
             if d.kind == DimKind::Diameter {
                 out.push(arrow(from, [-u[0], -u[1]], layer, &owner));
             }
-            let (parts, _) = value_parts(d, m.value);
-            let anchor = if u[0] >= 0.0 { Anchor::BottomLeft } else { Anchor::BottomRight };
-            out.push(path(layer, vec![Seg::Line(d.at, [d.at[0] + u[0].signum() * (parts_width(&parts, TEXT_H) + 1.0), d.at[1]])], &owner));
-            out.extend(label(&parts, [d.at[0] + u[0].signum() * 0.5, d.at[1] + 0.8], TEXT_H, 0.0, anchor, layer, &owner));
+            let (parts, stack) = value_parts(d, m.value);
+            let w_main = parts_width(&parts, TEXT_H);
+            let w_stack = stack.iter().map(|p| parts_width(std::slice::from_ref(p), TEXT_H * 0.7)).fold(0.0, f64::max);
+            let w = w_main + if stack.is_empty() { 0.0 } else { w_stack + 0.5 };
+            out.push(path(layer, vec![Seg::Line(d.at, [d.at[0] + u[0].signum() * (w + 1.0), d.at[1]])], &owner));
+            // The text runs left to right from its start, on the side the leader goes.
+            let x0 = if u[0] >= 0.0 { d.at[0] + 0.5 } else { d.at[0] - 0.5 - w };
+            out.extend(label(&parts, [x0, d.at[1] + 0.8], TEXT_H, 0.0, Anchor::BottomLeft, layer, &owner));
+            out.extend(stacked(&stack, [x0 + w_main, d.at[1] + 0.8], 0.0, layer, &owner));
         }
         (Geo::Points(pts), DimKind::Ordinate) => crate::dims_multi::ordinate(d, m, pts, &owner, &mut out),
         (Geo::Points(pts), DimKind::Chain) => crate::dims_multi::chain(d, m, pts, &owner, &mut out),

@@ -659,3 +659,17 @@ fn pick_tells_the_edge_shape() {
     let dir = left["dir"].as_array().unwrap();
     assert!(dir[0].as_f64().unwrap().abs() < 1e-9 && (dir[1].as_f64().unwrap().abs() - 1.0).abs() < 1e-9, "vertical: {left}");
 }
+
+#[test]
+fn diameter_with_fit_draws_its_deviations() {
+    let mut cad = fixtures::plate_with_holes();
+    let (mut d, sheet, v) = plate_top(&mut cad);
+    let hole = pick_ref(&mut d, &mut cad, &sheet, [178.3, 150.0]);
+    let (id, _) = add_dim(&mut d, &mut cad, json!({"kind": "diameter", "view": v, "refs": [hole], "at": [150, 165], "tol": {"kind": "fit", "class": "H7", "show": "both"}}));
+    let sc = d.scene(&sheet).unwrap();
+    let t = texts(&sc, &id);
+    assert!(t.contains(&"6.6 H7".to_string()) && t.contains(&"+0.015".to_string()) && t.contains(&"0".to_string()), "{t:?}");
+    // On the left of the hole: the whole text ends at the leader's shoulder, left of the click.
+    let right = dim_items(&sc, &id).into_iter().filter(|i| matches!(i, Item::Text { .. })).map(|i| i.bbox()[2]).fold(f64::MIN, f64::max);
+    assert!(right <= 150.0, "{right}");
+}
