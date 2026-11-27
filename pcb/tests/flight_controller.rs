@@ -225,6 +225,28 @@ fn link_geometry_for_send_to_3d() {
 }
 
 #[test]
+fn copper_merged_unions_each_layer() {
+    let (s, _) = routed_sample();
+    let m = viaform_pcb::merged::copper_merged(&s.project);
+    let front = m["F.Cu"].as_array().unwrap();
+    assert!(!front.is_empty());
+    let area = |ring: &Value| {
+        let r = ring.as_array().unwrap();
+        let mut a = 0.0;
+        for i in 0..r.len() {
+            let (p, q) = (&r[i], &r[(i + 1) % r.len()]);
+            a += p["x"].as_f64().unwrap() * q["y"].as_f64().unwrap() - q["x"].as_f64().unwrap() * p["y"].as_f64().unwrap();
+        }
+        (a / 2.0).abs()
+    };
+    let merged: f64 = front.iter().map(|shape| area(&shape[0])).sum();
+    let g = viaform_pcb::engine::link_geometry(&s.project);
+    let items: f64 = g["copper"]["F.Cu"].as_array().unwrap().iter().map(|it| area(&it["rings"][0])).sum();
+    assert!(front.len() < g["copper"]["F.Cu"].as_array().unwrap().len(), "fewer shapes than items");
+    assert!(merged <= items + 1e-6, "{merged} > {items}");
+}
+
+#[test]
 fn route_plan_reports_progress_and_can_be_cancelled() {
     let s = Session::sample();
     let opt = viaform_pcb::engine::route_options(&s.project, &json!({})).unwrap();

@@ -1,6 +1,6 @@
 [package]
 name = "viaform-ffi"
-description = "C ABI over the ViaForm core (SolidCraft CAD and PCBCraft PCB) for the native Swift front ends"
+description = "C ABI over the ViaForm core (SolidCraft CAD and viaform-pcb PCB) for the native Swift front ends"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -21,7 +21,7 @@ viaform-phys.workspace = true
 viaform-mujoco.workspace = true
 solidcraft-engine.workspace = true
 solidcraft-gpu.workspace = true
-pcbcraft-engine.workspace = true
+viaform-pcb.workspace = true
 serde_json.workspace = true
 
 [features]

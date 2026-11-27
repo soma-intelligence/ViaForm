@@ -1,4 +1,4 @@
-// C ABI of the SolidCraft (CAD) and PCBCraft (PCB) engines for the native Swift front end (bridge/src/lib.rs).
+// C ABI of the SolidCraft (CAD) and viaform-pcb (PCB) engines for the native Swift front end (bridge/src/lib.rs).
 // Every char* this library returns is freed with sc_string_free.
 #ifndef VIAFORM_H
 #define VIAFORM_H
@@ -53,7 +53,7 @@ const char *sc_scene_body_name(const ScScene *sc, uint32_t i);
 uint32_t sc_scene_line_count(const ScScene *sc, bool grid);
 bool sc_scene_line(const ScScene *sc, bool grid, uint32_t i, ScLineView *out);
 
-// PCB (PCBCraft engine)
+// PCB (viaform-pcb engine)
 typedef struct PcbSession PcbSession;
 PcbSession *pcb_session_new(bool sample);
 void pcb_session_free(PcbSession *s);

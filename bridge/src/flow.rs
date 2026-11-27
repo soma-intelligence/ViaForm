@@ -15,7 +15,7 @@ use super::{guard, out, text};
 
 /// One project's pipeline.
 pub struct VfFlow {
-    flow: Flow,
+    pub(crate) flow: Flow,
 }
 
 #[unsafe(no_mangle)]

@@ -1,7 +1,7 @@
 //! Every command of the eight stages in one list, and the search the command palette runs on it.
 //!
 //! The design and render commands come from SolidCraft's registry (`command_specs`), the board
-//! commands from PCBCraft's (`commands`), and the stage verbs (run a study, use an outcome as
+//! commands from viaform-pcb's (`commands`), and the stage verbs (run a study, use an outcome as
 //! the frame, fly, train, render, export) are the pipeline's own: a front end routes each by its
 //! `source` (`design`, `pcb` or `app`).
 
@@ -132,16 +132,17 @@ fn build() -> Vec<Command> {
             detail: c.params.into(),
         });
     }
-    for c in pcbcraft_engine::commands() {
+    for c in viaform_pcb::commands().as_array().into_iter().flatten() {
+        let id = c.get("id").and_then(Value::as_str).unwrap_or_default();
         out.push(Command {
-            id: format!("pcb.{}", c.id),
-            label: pcb_label(c.id),
+            id: format!("pcb.{id}"),
+            label: pcb_label(id),
             stage: "electronics".into(),
-            group: c.id.split('.').next().unwrap_or("").to_uppercase(),
-            icon: pcb_icon(c.id).into(),
+            group: c.get("group").and_then(Value::as_str).unwrap_or_default().to_owned(),
+            icon: pcb_icon(id).into(),
             key: None,
             source: "pcb".into(),
-            detail: c.description.into(),
+            detail: c.get("label").and_then(Value::as_str).unwrap_or_default().to_owned(),
         });
     }
     for (id, label, stage, group, icon, key) in APP {

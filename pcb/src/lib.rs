@@ -15,6 +15,7 @@ pub mod font;
 pub mod geom;
 pub mod kicad;
 pub mod library;
+pub mod merged;
 pub mod model;
 pub mod netlist;
 pub mod router;

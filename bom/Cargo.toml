@@ -11,10 +11,12 @@ publish = false
 viaform-library.workspace = true
 # The .viaform project the BOM saves into.
 viaform-core.workspace = true
+# The PCB project the board lines are read from.
+viaform-pcb.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 zip = { version = "9", default-features = false, features = ["deflate"] }
 
 [dev-dependencies]
 solidcraft-engine.workspace = true
-pcbcraft-engine.workspace = true
+viaform-pcb.workspace = true

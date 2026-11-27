@@ -333,15 +333,29 @@ fn design_rows_link_to_component_lines_or_become_made_parts() {
 
 #[test]
 fn pcb_components_group_by_value_and_footprint() {
-    let pcb = pcbcraft_engine::Session::sample().unwrap();
+    let pcb = viaform_pcb::Session::sample();
     let mut bom = Bom::default();
-    let r = import::sync_pcb(&mut bom, &pcb.inspect(), TODAY).unwrap();
+    let r = import::sync_pcb_project(&mut bom, &pcb.project, TODAY).unwrap();
     assert!(r["components"].as_u64().unwrap() >= 3, "{r}");
     let board = bom.line("pcb:board").unwrap();
     assert_eq!((board.category.as_str(), board.qty), ("pcb", 1));
     assert!(bom.line("pcb:R1").is_some(), "{:?}", bom.lines.iter().map(|l| &l.id).collect::<Vec<_>>());
     let rl = rollup(&bom, TODAY);
     assert!(rl.lines.iter().find(|l| l.id == "pcb:R1").unwrap().flags.contains(&"no_mpn".to_string()));
+}
+
+#[test]
+fn sync_pcb_reads_the_viaform_pcb_project() {
+    let s = viaform_pcb::Session::sample();
+    let mut bom = Bom::default();
+    let r = call(&mut bom, "sync_pcb", &json!({"project": s.project}), TODAY).unwrap();
+    let lines: Vec<_> = bom.lines.iter().filter(|l| l.origin == "pcb").collect();
+    assert_eq!(lines[0].id, "pcb:board");
+    assert!(lines[0].description.contains("Flight controller bare board"), "{}", lines[0].description);
+    let total: u32 = lines[1..].iter().map(|l| l.qty).sum();
+    assert_eq!(total as usize, s.project.components.len());
+    assert!(lines.iter().any(|l| l.key_specs.get("footprint").is_some()));
+    assert_eq!(r["result"]["components"], json!(s.project.components.len()), "{r}");
 }
 
 // MARK: Persistence
@@ -368,7 +382,7 @@ fn the_bom_travels_in_the_viaform_project_and_old_projects_still_open() {
     assert!(names.iter().any(|n| n == "Cube"), "{names:?}");
     // And the BOM comes back whole.
     let mut again = viaform_core::Workspace::default();
-    let read = project::open(&mut again, &path).unwrap().unwrap();
+    let read = project::open(&mut again, &path).unwrap().0.unwrap();
     assert_eq!(read, bom);
     // Writing again replaces the entry (one bom.json).
     bom.builds = 5;

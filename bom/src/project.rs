@@ -60,8 +60,9 @@ pub fn save(ws: &mut Workspace, path: &Path, bom: &Bom) -> Result<Value, String>
     Ok(r)
 }
 
-/// Opens the project at `path` into `ws` and answers its BOM (None when it has none).
-pub fn open(ws: &mut Workspace, path: &Path) -> Result<Option<Bom>, String> {
-    viaform_core::project::open(ws, path)?;
-    read_from(path)
+/// Opens the project at `path` into `ws` and answers its BOM (None when it has none) and the
+/// core reply's `board` object (`{"migrated": bool, "warnings"}` or `{"error"}`).
+pub fn open(ws: &mut Workspace, path: &Path) -> Result<(Option<Bom>, Value), String> {
+    let r = viaform_core::project::open(ws, path)?;
+    Ok((read_from(path)?, r.get("board").cloned().unwrap_or(Value::Null)))
 }

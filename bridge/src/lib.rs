@@ -1,4 +1,4 @@
-//! C ABI over the ViaForm core (SolidCraft and PCBCraft), for the native Swift front ends.
+//! C ABI over the ViaForm core (SolidCraft and viaform-pcb), for the native Swift front ends.
 //!
 //! Everything the front end does goes through `sc_execute` (the engine's command registry), so
 //! the Swift app stays as thin as the egui one: it builds parameters, runs commands and draws the
@@ -13,6 +13,9 @@ mod flow;
 mod generate;
 mod kin;
 mod library;
+mod pcb;
+mod pcb_link;
+mod pcb_route;
 mod phys;
 mod render;
 mod sim;
@@ -24,6 +27,8 @@ use serde_json::{Value, json};
 use solidcraft_engine::Session;
 use solidcraft_engine::render::Camera;
 use viaform_core::scene::{FlatLine, FlatScene};
+
+pub use pcb::{PcbSession, pcb_checks, pcb_commands, pcb_execute, pcb_inspect, pcb_session_free, pcb_session_new};
 use solidcraft_engine::view;
 
 /// An open design.
@@ -365,134 +370,13 @@ pub unsafe extern "C" fn sc_string_free(p: *mut c_char) {
     }
 }
 
-// MARK: PCB (PCBCraft engine, GPL-3.0-or-later)
-
-/// An open PCB project: schematic, board and libraries.
-pub struct PcbSession {
-    session: pcbcraft_engine::Session,
-}
-
-/// A new PCB project, empty or the engine's sample (an LED indicator).
-#[unsafe(no_mangle)]
-pub extern "C" fn pcb_session_new(sample: bool) -> *mut PcbSession {
-    guard(std::ptr::null_mut(), || {
-        let session = if sample { pcbcraft_engine::Session::sample().unwrap_or_default() } else { pcbcraft_engine::Session::default() };
-        Box::into_raw(Box::new(PcbSession { session }))
-    })
-}
-
-/// # Safety
-/// `s` is null or came from `pcb_session_new` and was not freed yet.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn pcb_session_free(s: *mut PcbSession) {
-    if !s.is_null() {
-        // SAFETY: `s` came from `Box::into_raw` in `pcb_session_new`.
-        drop(unsafe { Box::from_raw(s) });
-    }
-}
-
-/// Runs one PCB command. Answers `{"ok": reply}` or `{"error": message}`.
-/// Besides the engine's commands: `undo`, `redo`, and the file commands `file.open`,
-/// `file.save` (PCBCraft JSON project) and `file.export_kicad` (a `.kicad_pcb` board), each
-/// with `{"path": ...}`.
-///
-/// # Safety
-/// `s` is a live PCB session; `id` and `params` are NUL-terminated strings (`params` may be null).
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn pcb_execute(s: *mut PcbSession, id: *const c_char, params: *const c_char) -> *mut c_char {
-    // SAFETY: the caller passes a live session.
-    let Some(s) = (unsafe { s.as_mut() }) else { return out(&json!({"error": "no session"})) };
-    // SAFETY: NUL-terminated strings, per the contract above.
-    let (id, params) = unsafe { (text(id), text(params)) };
-    let reply = guard(json!({"error": "the PCB engine stopped on this command"}), || {
-        let Some(id) = id else { return json!({"error": "no command id"}) };
-        let p: Value = match params.map(serde_json::from_str).transpose() {
-            Ok(p) => p.unwrap_or_else(|| json!({})),
-            Err(e) => return json!({"error": format!("params: {e}")}),
-        };
-        match viaform_core::pcb_execute(&mut s.session, id, p) {
-            Ok(v) => json!({"ok": v}),
-            Err(e) => json!({"error": e}),
-        }
-    });
-    out(&reply)
-}
-
-/// The whole project (schematic, board, libraries) with history counts.
-///
-/// # Safety
-/// `s` is a live PCB session.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn pcb_inspect(s: *const PcbSession) -> *mut c_char {
-    // SAFETY: the caller passes a live session.
-    let Some(s) = (unsafe { s.as_ref() }) else { return out(&Value::Null) };
-    out(&guard(Value::Null, || s.session.inspect()))
-}
-
-/// ERC, DRC and airwires.
-///
-/// # Safety
-/// `s` is a live PCB session.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn pcb_checks(s: *const PcbSession) -> *mut c_char {
-    // SAFETY: the caller passes a live session.
-    let Some(s) = (unsafe { s.as_ref() }) else { return out(&Value::Null) };
-    out(&guard(Value::Null, || s.session.checks()))
-}
-
-/// The PCB command registry: id, description and input schema of each command.
-#[unsafe(no_mangle)]
-pub extern "C" fn pcb_commands() -> *mut c_char {
-    out(&guard(json!([]), || serde_json::to_value(pcbcraft_engine::commands()).unwrap_or(Value::Null)))
-}
-
-// MARK: Board to 3D link (viaform-core), the same code the Electron app runs
+// MARK: Replies of the board link and generative design entry points
 
 fn link_reply(r: Result<Value, String>) -> *mut c_char {
     out(&match r {
         Ok(v) => json!({"ok": v}),
         Err(e) => json!({"error": e}),
     })
-}
-
-/// Builds or rebuilds the board of `pcb` as a component of the design `sc`.
-///
-/// # Safety
-/// `sc` and `pcb` are live sessions.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn vf_link_push(sc: *mut ScSession, pcb: *const PcbSession) -> *mut c_char {
-    // SAFETY: the caller passes live sessions.
-    let (Some(sc), Some(pcb)) = (unsafe { sc.as_mut() }, unsafe { pcb.as_ref() }) else { return out(&json!({"error": "no session"})) };
-    link_reply(guard(Err("the engine stopped while building the board".into()), || viaform_core::link::push(&mut sc.session, &pcb.session)))
-}
-
-/// Seats the board on the face of `body` at `point` (xyz) with `normal` (xyz), with a rigid group.
-///
-/// # Safety
-/// `sc` and `pcb` are live sessions; `body` is a NUL-terminated string; `point` and `normal`
-/// point at three doubles each.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn vf_link_mount(sc: *mut ScSession, pcb: *const PcbSession, body: *const c_char, point: *const f64, normal: *const f64) -> *mut c_char {
-    // SAFETY: the caller passes live sessions, a string and two arrays of three doubles.
-    let (Some(sc), Some(pcb), Some(body)) = (unsafe { sc.as_mut() }, unsafe { pcb.as_ref() }, unsafe { text(body) }) else {
-        return out(&json!({"error": "no session"}));
-    };
-    if point.is_null() || normal.is_null() {
-        return out(&json!({"error": "no point"}));
-    }
-    let (p, n) = unsafe { (*(point as *const [f64; 3]), *(normal as *const [f64; 3])) };
-    link_reply(guard(Err("the engine stopped while mounting the board".into()), || viaform_core::link::mount(&mut sc.session, &pcb.session, body, p, n)))
-}
-
-/// The PCB revision the design's board was built from (or -1 when the design has none).
-///
-/// # Safety
-/// `sc` and `pcb` are live sessions.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn vf_link_revision(sc: *mut ScSession, pcb: *const PcbSession) -> i64 {
-    // SAFETY: the caller passes live sessions.
-    let (Some(sc), Some(pcb)) = (unsafe { sc.as_mut() }, unsafe { pcb.as_ref() }) else { return -1 };
-    guard(None, || viaform_core::link::linked_revision(&mut sc.session, &pcb.session)).map_or(-1, |r| r as i64)
 }
 
 // MARK: Generative design (viaform-core), the same code the Electron app runs

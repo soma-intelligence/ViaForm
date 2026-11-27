@@ -552,39 +552,39 @@ fn kind_category(kind: &str) -> &'static str {
     }
 }
 
-/// Reads the PCB's components (`pcb_inspect`) into lines, one per kind, value and footprint,
-/// with every designator in the line's reference, plus one line for the bare board. Components
-/// carry no manufacturer part number in PCBCraft: those lines are flagged until one is typed.
-pub fn sync_pcb(bom: &mut Bom, inspect: &Value, today: &str) -> Result<Value, String> {
-    let project = inspect.get("project").ok_or("the PCB project is empty")?;
-    let comps = project.get("components").and_then(Value::as_array).cloned().unwrap_or_default();
+/// Reads the viaform-pcb project's components into lines, one per kind, value and footprint,
+/// with every designator in the line's reference, plus one line for the bare board sized from
+/// its outline. Components carry no manufacturer part number on the board: those lines are
+/// flagged until one is typed.
+pub fn sync_pcb_project(bom: &mut Bom, project: &viaform_pcb::Project, today: &str) -> Result<Value, String> {
     let mut groups: BTreeMap<(String, String, String), Vec<String>> = BTreeMap::new();
-    for c in &comps {
-        let s = |k: &str| c.get(k).and_then(Value::as_str).unwrap_or("").trim().to_string();
-        let fp = c.pointer("/library_footprint/definition/name").and_then(Value::as_str).or_else(|| c.pointer("/library_footprint/library").and_then(Value::as_str)).unwrap_or("").to_string();
-        groups.entry((s("kind"), s("value"), fp)).or_default().push(s("reference"));
+    for c in &project.components {
+        let fp = c.footprint.clone().unwrap_or_default();
+        groups.entry((c.kind.trim().to_string(), c.value.trim().to_string(), fp)).or_default().push(c.reference.trim().to_string());
     }
     let mut fresh = vec![];
-    let name = project.get("name").and_then(Value::as_str).unwrap_or("Board").to_string();
-    if !comps.is_empty() || project.get("board").is_some() {
-        let w = project.pointer("/board/width").and_then(Value::as_f64);
-        let h = project.pointer("/board/height").and_then(Value::as_f64);
-        let size = match (w, h) {
-            (Some(w), Some(h)) => format!(", {w} x {h} mm"),
-            _ => String::new(),
-        };
-        fresh.push(Line {
-            id: "pcb:board".into(),
-            origin: "pcb".into(),
-            reference: "PCB".into(),
-            qty: 1,
-            category: "pcb".into(),
-            description: format!("{name} bare board{size}"),
-            subassembly: "PCB".into(),
-            notes: "Fabricated from the PCBCraft board; quote it with a board house".into(),
-            ..Line::default()
-        });
-    }
+    let name = if project.name.trim().is_empty() { "Board".to_string() } else { project.name.trim().to_string() };
+    let outline = &project.board.outline;
+    let size = if outline.is_empty() {
+        String::new()
+    } else {
+        let mm = |v: i64| viaform_pcb::geom::to_mm(v);
+        let (x0, x1) = (outline.iter().map(|p| p.x).min().unwrap_or(0), outline.iter().map(|p| p.x).max().unwrap_or(0));
+        let (y0, y1) = (outline.iter().map(|p| p.y).min().unwrap_or(0), outline.iter().map(|p| p.y).max().unwrap_or(0));
+        let r = |v: f64| (v * 100.0).round() / 100.0;
+        format!(", {} x {} mm", r(mm(x1 - x0)), r(mm(y1 - y0)))
+    };
+    fresh.push(Line {
+        id: "pcb:board".into(),
+        origin: "pcb".into(),
+        reference: "PCB".into(),
+        qty: 1,
+        category: "pcb".into(),
+        description: format!("{name} bare board{size}"),
+        subassembly: "PCB".into(),
+        notes: "Fabricated from the ViaForm board; quote it with a board house".into(),
+        ..Line::default()
+    });
     for ((kind, value, fp), mut refs) in groups {
         refs.sort_by(|a, b| natural(a).cmp(&natural(b)));
         let desc = [kind.as_str(), value.as_str()].iter().filter(|s| !s.is_empty()).cloned().collect::<Vec<_>>().join(" ");
@@ -607,7 +607,7 @@ pub fn sync_pcb(bom: &mut Bom, inspect: &Value, today: &str) -> Result<Value, St
     let n = fresh.len();
     bom.replace_origin("pcb", fresh);
     record(bom, Import { origin: "pcb".into(), kind: "pcb".into(), lines: n, ..Default::default() }, today);
-    Ok(json!({"lines": n, "components": comps.len()}))
+    Ok(json!({"lines": n, "components": project.components.len()}))
 }
 
 /// `R10` after `R9`.

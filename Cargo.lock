@@ -2844,12 +2844,12 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 name = "viaform-bom"
 version = "0.2.0"
 dependencies = [
- "pcbcraft-engine",
  "serde",
  "serde_json",
  "solidcraft-engine",
  "viaform-core",
  "viaform-library",
+ "viaform-pcb",
  "zip",
 ]
 
@@ -2863,6 +2863,7 @@ dependencies = [
  "serde_json",
  "solidcraft-engine",
  "viaform-generative",
+ "viaform-pcb",
  "zip",
 ]
 
@@ -2870,7 +2871,6 @@ dependencies = [
 name = "viaform-ffi"
 version = "0.2.0"
 dependencies = [
- "pcbcraft-engine",
  "serde_json",
  "solidcraft-engine",
  "solidcraft-gpu",
@@ -2879,6 +2879,7 @@ dependencies = [
  "viaform-kin",
  "viaform-library",
  "viaform-mujoco",
+ "viaform-pcb",
  "viaform-phys",
  "viaform-sim",
 ]

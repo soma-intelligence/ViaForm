@@ -167,7 +167,10 @@ pub fn call(bom: &mut Bom, method: &str, p: &Value, today: &str) -> Result<Value
         }
         "import_dir" => import_dir(bom, Path::new(&arg::<String>(p, "dir")?), today)?,
         "sync_design" => import::sync_design(bom, p.get("reply").ok_or("reply is required")?, today)?,
-        "sync_pcb" => import::sync_pcb(bom, p.get("inspect").ok_or("inspect is required")?, today)?,
+        "sync_pcb" => {
+            let project: viaform_pcb::Project = serde_json::from_value(p.get("project").cloned().ok_or("project is required")?).map_err(|e| format!("project: {e}"))?;
+            import::sync_pcb_project(bom, &project, today)?
+        }
         "edit" => edit(bom, &arg::<String>(p, "id")?, p.get("changes").ok_or("changes is required")?)?,
         "add" => add(bom, p.get("line").unwrap_or(&json!({})))?,
         "remove" => {
