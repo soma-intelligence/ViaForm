@@ -1,0 +1,19 @@
+[package]
+name = "viaform-probe"
+description = "ViaForm sensor kit: BLE probe protocol, CBOR probe descriptors, frame reassembly, calibration, clock sync and a simulated hub"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+# Standalone until the workspace step wires it in (see docs/specs/2026-11-27-viaform-pro-roadmap.md, section 2).
+[workspace]
+
+[dependencies]
+viaform-measure = { path = "../measure" }
+minicbor = { version = "0.26", features = ["std", "derive"] }
+serde = "1"
+hmac = "0.12"
+sha2 = "0.10"
+# Exact f64 parsing: a record written by `to_json` reads back to the same bytes.
+serde_json = { version = "1", features = ["float_roundtrip"] }
