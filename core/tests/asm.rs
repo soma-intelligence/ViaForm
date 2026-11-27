@@ -592,3 +592,27 @@ fn the_arm_sample_matches_the_template() {
     let back = Assembly::from_json(&serde_json::from_str(&std::fs::read_to_string(dir.join("assembly.json")).unwrap()).unwrap()).unwrap();
     assert_eq!(back, template::arm());
 }
+
+/// Review finding 3: opening a project without assembly.json leaves no trace of the one before.
+#[test]
+fn opening_a_project_without_an_assembly_starts_empty() {
+    let dir = Tmp::new("open-empty");
+    let path = dir.0.join("plain.viaform");
+    let mut ws = Workspace::new(true);
+    viaform_core::project::save(&mut ws, &path).unwrap();
+    let mut h = Asm::default();
+    h.call("template", &json!({"name": "arm"})).unwrap();
+    h.call("mate_cad", &json!({"inspect": {"joints": []}, "if_changed": true})).unwrap();
+    let r = h.call("open", &json!({"path": path})).unwrap();
+    assert_eq!(r["found"], json!(false));
+    assert_eq!(h.doc, Assembly::default());
+    assert!(h.q.is_empty() && h.bom.is_none());
+    assert!(h.call("undo", &json!({})).is_err(), "no undo into the other project");
+    let r = h.call("mate_cad", &json!({"inspect": {"joints": []}, "if_changed": true})).unwrap();
+    assert!(r.get("unchanged").is_none(), "{r}");
+    // And `close` empties it the same way.
+    h.call("template", &json!({"name": "arm"})).unwrap();
+    h.call("close", &json!({})).unwrap();
+    assert_eq!(h.doc, Assembly::default());
+    assert!(h.call("undo", &json!({})).is_err());
+}

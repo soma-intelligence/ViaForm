@@ -32,7 +32,8 @@
 //!   analyses (`mass_props`, `interference`, `motion_study`, the exports) mate again the same way
 //!   first and add `mate_warnings`
 //! - `next_joint_name {type}` -> `{name}` ("Rev1", "Slider2"; from the design's joint names)
-//! - `save {path}` writes `assembly.json` into the `.viaform`, `open {path}` reads it;
+//! - `save {path}` writes `assembly.json` into the `.viaform`, `open {path}` reads it (a project
+//!   without one opens empty), `close` empties the assembly with its history;
 //!   `commit` -> `{produce}`, the `vf_flow_command` that records the revision
 //! - `undo`, `redo`
 
@@ -484,13 +485,14 @@ impl Asm {
                 let path = text(p, "path")?;
                 let found = store::read_from(Path::new(path))?;
                 let was = found.is_some();
-                if let Some(a) = found {
-                    self.doc = a;
-                    self.undo.clear();
-                    self.redo.clear();
-                    self.q.clear();
-                }
+                // A project without assembly.json starts empty: nothing of the one open before
+                // (its document, history, values, BOM or mate) carries over.
+                *self = Self { doc: found.unwrap_or_default(), ..Self::default() };
                 ok(json!({"found": was}))
+            }
+            "close" => {
+                *self = Self::default();
+                ok(json!({"state": self.state()}))
             }
             "commit" => ok(json!({"produce": store::produce_command(&self.doc)})),
             "undo" => {
