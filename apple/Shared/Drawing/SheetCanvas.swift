@@ -28,6 +28,8 @@ struct SheetCanvas: View {
     @State private var pan: CGSize = .zero
     @State private var dragPan: CGSize = .zero
     @State private var moving: CGPoint?
+    /// The stroke being drawn with a stroke tool (paper mm).
+    @State private var stroke: [CGPoint] = []
 
     var body: some View {
         GeometryReader { geo in
@@ -44,6 +46,11 @@ struct SheetCanvas: View {
                 DragGesture(minimumDistance: 4)
                     .onChanged { g in
                         let start = map.paper(g.startLocation)
+                        if model.tool.takesStroke {
+                            if stroke.isEmpty { stroke = [start] }
+                            stroke.append(map.paper(g.location))
+                            return
+                        }
                         if model.tool == .select, let v = model.selection.first, model.scene?.view(at: start) == v {
                             moving = g.location
                         } else {
@@ -51,6 +58,11 @@ struct SheetCanvas: View {
                         }
                     }
                     .onEnded { g in
+                        if !stroke.isEmpty {
+                            model.stroke(stroke)
+                            stroke = []
+                            return
+                        }
                         if moving != nil, let v = model.selection.first, let box = model.scene?.views.first(where: { $0.id == v }) {
                             let d = CGPoint(x: g.translation.width / map.scale, y: -g.translation.height / map.scale)
                             let c = CGPoint(x: box.rect.midX + d.x, y: box.rect.midY + d.y)
@@ -68,7 +80,9 @@ struct SheetCanvas: View {
                     .onChanged { pinch = $0.magnification }
                     .onEnded { zoom = min(40, max(0.2, zoom * $0.magnification)); pinch = 1 }
             )
-            .onTapGesture(count: 2) { zoom = 1; pan = .zero }
+            .onTapGesture(count: 2) {
+                if model.tool.takesStroke { model.finishTool() } else { zoom = 1; pan = .zero }
+            }
             .accessibilityLabel(Text("Drawing sheet"))
         }
         .background(Color(white: 0.86))
@@ -91,6 +105,17 @@ struct SheetCanvas: View {
             let r = box.rect
             let a = map.view(CGPoint(x: r.minX, y: r.maxY))
             ctx.stroke(Path(CGRect(x: a.x, y: a.y, width: r.width * map.scale, height: r.height * map.scale)), with: .color(accent), style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+        }
+        // The tool in progress: points clicked so far, the stroke being drawn, the detail circle.
+        let pending = model.machine.points.map { CGPoint(x: $0[0], y: $0[1]) }
+        for line in [pending, stroke] where line.count >= 2 {
+            var p = Path()
+            p.addLines(line.map(map.view))
+            ctx.stroke(p, with: .color(accent), style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
+        }
+        if model.tool == .detailView, let c = pending.first, let r = model.machine.radius {
+            let v = map.view(c), rr = r * map.scale
+            ctx.stroke(Path(ellipseIn: CGRect(x: v.x - rr, y: v.y - rr, width: 2 * rr, height: 2 * rr)), with: .color(accent), lineWidth: 1.5)
         }
         for item in scene.items {
             let selected = model.selection.contains(item.owner.replacingOccurrences(of: "view:", with: ""))

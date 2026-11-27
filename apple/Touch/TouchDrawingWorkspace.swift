@@ -14,7 +14,7 @@ enum TouchDrawingColumn {
     }
 
     static func entries() -> [Entry] {
-        func tool(_ t: DrawingTool) -> Entry { Entry(kind: .tool(t), title: t.title, symbol: t.symbol, enabled: t.availableInM1) }
+        func tool(_ t: DrawingTool) -> Entry { Entry(kind: .tool(t), title: t.title, symbol: t.symbol, enabled: t.available) }
         return [
             Entry(kind: .search, title: String(localized: "Search"), symbol: "magnifyingglass"),
             Entry(kind: .header, title: String(localized: "Views"), symbol: ""),
@@ -42,9 +42,7 @@ struct TouchDrawingHost: View {
         .task {
             DrawingSelfTest.runIfAsked()
             // Screenshots: `--drawing-demo` opens a drawing of the loaded design.
-            guard ProcessInfo.processInfo.arguments.contains("--drawing-demo") else { return }
-            for _ in 0..<100 where design.scene.meshes.isEmpty { try? await Task.sleep(for: .milliseconds(100)) }
-            m.demo()
+            await m.demoWhenLoaded()
         }
     }
 
@@ -65,6 +63,7 @@ struct TouchDrawingWorkspace: View {
     @Bindable var model: DrawingModel
     @State private var exportURL: URL?
     @State private var lastTool: DrawingTool = .baseView
+    @State private var review = false
 
     var body: some View {
         HStack(spacing: 0) {
@@ -74,6 +73,12 @@ struct TouchDrawingWorkspace: View {
                 if model.tool == .baseView {
                     TouchBaseViewCard(model: model).frame(width: 300).padding(VFSpace.overlayInset)
                 }
+                if model.tool == .sectionView || model.tool == .detailView {
+                    TouchSectionDetailCard(model: model).frame(width: 300).padding(VFSpace.overlayInset)
+                }
+                if TouchAnnotateCard.shows(model) {
+                    TouchAnnotateCard(model: model).frame(width: 300).padding(VFSpace.overlayInset)
+                }
             }
             .safeAreaInset(edge: .bottom, spacing: 0) { strip }
         }
@@ -81,6 +86,7 @@ struct TouchDrawingWorkspace: View {
         .modifier(DrawingPencilToggle(model: model, last: $lastTool))
         .onAppear { model.syncRevision() }
         .onChange(of: model.design?.snapshot.revision) { _, _ in model.syncRevision() }
+        .sheet(isPresented: $review) { TouchReviewSheet(model: model) }
     }
 
     private var column: some View {
@@ -133,8 +139,24 @@ struct TouchDrawingWorkspace: View {
             Button { model.run("sheet.add", [:]) } label: { Image(systemName: "plus") }
                 .buttonStyle(.bordered)
                 .accessibilityLabel(Text("Add Sheet"))
+            Menu {
+                Button { model.renumberBalloons() } label: { Label("Renumber Balloons", systemImage: "arrow.clockwise.circle") }
+                Button { review = true } label: { Label("Review", systemImage: "exclamationmark.triangle") }
+            } label: { Image(systemName: "ellipsis.circle") }
+                .accessibilityLabel(Text("More"))
+            if !model.orphans.isEmpty {
+                Button { review = true } label: { Label(String(localized: "Review \(model.orphans.count)"), systemImage: "exclamationmark.triangle.fill") }
+                    .buttonStyle(.borderedProminent)
+                    .tint(theme.danger)
+            }
             Spacer()
-            if let msg = model.message {
+            if model.isUpdating {
+                ProgressView()
+                Text(model.updateLabel).font(VFFont.small).foregroundStyle(theme.inkSecondary).lineLimit(1)
+                Button { model.stopUpdate() } label: { Label("Stop", systemImage: "stop.fill") }
+                    .buttonStyle(.bordered)
+                    .accessibilityLabel(Text("Stop updating the views"))
+            } else if let msg = model.message {
                 Text(msg).font(VFFont.small).foregroundStyle(model.messageIsError ? theme.danger : theme.inkSecondary).lineLimit(1)
             }
             if let exportURL { ShareLink(item: exportURL) { Label("PDF", systemImage: "square.and.arrow.up") } }
@@ -145,7 +167,150 @@ struct TouchDrawingWorkspace: View {
     }
 }
 
+/// The annotate card: the Dimension tool's inferred kind with chips to change it, the tolerance
+/// section (also for a selected dimension), the Text note and the other tools' hints.
+struct TouchAnnotateCard: View {
+    @Bindable var model: DrawingModel
+    @State private var tol = "none"
+    @State private var plus = 0.1
+    @State private var fit = "H7"
+
+    static func shows(_ m: DrawingModel) -> Bool {
+        switch m.tool {
+        case .dimension, .text, .centerMark, .centerline, .holeCallout, .bomTable, .balloon: true
+        default: m.selectedItem?.hasPrefix("dim:") ?? false || m.reattaching != nil
+        }
+    }
+
+    var body: some View {
+        TouchInspectorCard(title: model.tool == .select ? String(localized: "Dimension") : model.tool.title, symbol: model.tool.symbol,
+                           subtitle: model.reattaching != nil ? String(localized: "Tap the new edges, then Done") : model.machine.hint) {
+            VStack(alignment: .leading, spacing: VFSpace.m) {
+                if model.reattaching != nil {
+                    Button(String(localized: "Done")) { model.finishTool() }.buttonStyle(.borderedProminent)
+                }
+                if model.tool == .text {
+                    TextField(String(localized: "Note"), text: $model.machine.text).textFieldStyle(.roundedBorder)
+                }
+                if case .dimension(let k) = model.tool {
+                    if k == .ordinate || k == .chain {
+                        Button(String(localized: "Done picking")) { model.finishTool() }.buttonStyle(.bordered)
+                    } else {
+                        let inferred = ToolMachine.inferKind(model.machine.picks)
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: VFSpace.xs) {
+                                ForEach([DimKind.linear, .aligned, .angular, .radius, .diameter], id: \.self) { kind in
+                                    Button(kind.rawValue.capitalized) { model.machine.dimOverride = model.machine.dimOverride == kind ? nil : kind }
+                                        .buttonStyle(.bordered)
+                                        .tint((model.machine.dimOverride ?? inferred) == kind ? .accentColor : .secondary)
+                                        .controlSize(.small)
+                                }
+                            }
+                        }
+                    }
+                }
+                if isDimension {
+                    Picker(String(localized: "Tolerance"), selection: $tol) {
+                        Text(String(localized: "None")).tag("none")
+                        Text(String(localized: "Symmetric")).tag("symmetric")
+                        Text(String(localized: "Fit")).tag("fit")
+                    }
+                    .pickerStyle(.segmented)
+                    if tol == "symmetric" {
+                        Stepper(String(localized: "Plus or minus \(plus.formatted(.number.precision(.fractionLength(2))))"), value: $plus, in: 0.01...5, step: 0.01)
+                    }
+                    if tol == "fit" {
+                        Picker(String(localized: "Class"), selection: $fit) { ForEach(DrawingFits.classes, id: \.self) { Text($0).tag($0) } }
+                    }
+                }
+            }
+        }
+        .onChange(of: tol) { _, _ in push() }
+        .onChange(of: plus) { _, _ in push() }
+        .onChange(of: fit) { _, _ in push() }
+    }
+
+    private var isDimension: Bool {
+        if case .dimension = model.tool { return true }
+        return model.tool == .select && (model.selectedItem?.hasPrefix("dim:") ?? false)
+    }
+
+    private func push() {
+        model.setTolerance(DrawingFits.tolerance(kind: tol, plus: plus, upper: 0, lower: 0, fit: fit, show: "both"))
+    }
+}
+
+/// Review: the dimensions, annotations and balloons whose edges are gone, with Reattach and
+/// Delete.
+struct TouchReviewSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @Bindable var model: DrawingModel
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if model.orphans.isEmpty {
+                    Text("Nothing to review: every dimension finds its edges.")
+                }
+                ForEach(model.orphans) { o in
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("\(o.id)\(o.lastValue.map { "  " + $0 } ?? "")").foregroundStyle(.red)
+                        Text(o.why).font(.footnote).foregroundStyle(.secondary)
+                    }
+                    .swipeActions {
+                        Button(role: .destructive) { model.delete(o) } label: { Label("Delete", systemImage: "trash") }
+                        if o.canReattach {
+                            Button { model.reattach(o); dismiss() } label: { Label("Reattach", systemImage: "link") }
+                        }
+                    }
+                }
+            }
+            .navigationTitle(Text("Review"))
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+        }
+    }
+}
+
 /// The Base View card: orientation chips, scale chips, hidden and tangent switches.
+/// The Section View and Detail View card: label chips, scale chips (detail), flip and hatch
+/// pitch (section). Draw the section line or circle the detail with the Pencil.
+struct TouchSectionDetailCard: View {
+    @Bindable var model: DrawingModel
+    @State private var scale = "2:1"
+    @State private var flip = false
+    @State private var pitch = 2.5
+
+    var body: some View {
+        let section = model.tool == .sectionView
+        TouchInspectorCard(title: section ? String(localized: "Section View") : String(localized: "Detail View"),
+                           symbol: model.tool.symbol, subtitle: model.machine.hint) {
+            VStack(alignment: .leading, spacing: VFSpace.m) {
+                if section {
+                    Toggle(String(localized: "Flip direction"), isOn: $flip)
+                    Stepper(String(localized: "Hatch pitch \(pitch.formatted(.number.precision(.fractionLength(1)))) mm"), value: $pitch, in: 0.5...10, step: 0.5)
+                } else {
+                    HStack(spacing: VFSpace.xs) {
+                        ForEach(["2:1", "4:1", "5:1", "10:1"], id: \.self) { v in
+                            Button(v) { scale = v }
+                                .buttonStyle(.bordered)
+                                .tint(scale == v ? .accentColor : .secondary)
+                                .controlSize(.small)
+                        }
+                    }
+                }
+            }
+        }
+        .onAppear(perform: push)
+        .onChange(of: scale) { _, _ in push() }
+        .onChange(of: flip) { _, _ in push() }
+        .onChange(of: pitch) { _, _ in push() }
+    }
+
+    private func push() {
+        model.machine.viewParams = ["scale": scale, "flip": flip, "pitch_mm": pitch]
+    }
+}
+
 struct TouchBaseViewCard: View {
     @Bindable var model: DrawingModel
     @State private var orientation = "front"

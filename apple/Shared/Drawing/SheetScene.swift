@@ -19,6 +19,38 @@ struct SheetScene: Decodable, Equatable {
 
     var size: CGSize { CGSize(width: sizeMM.first ?? 420, height: sizeMM.count > 1 ? sizeMM[1] : 297) }
 
+    /// The owner of the dimension, annotation, balloon or table nearest `p` (paper mm) among
+    /// those whose owner starts with one of `prefixes`, within `slop` mm.
+    func owner(at p: CGPoint, prefixes: [String], slop: Double = 2) -> String? {
+        func segDist(_ a: CGPoint, _ b: CGPoint) -> Double {
+            let dx = b.x - a.x, dy = b.y - a.y
+            let l2 = dx * dx + dy * dy
+            let t = l2 < 1e-12 ? 0 : max(0, min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l2))
+            return hypot(p.x - a.x - dx * t, p.y - a.y - dy * t)
+        }
+        var best: (Double, String)?
+        for item in items where prefixes.contains(where: { item.owner.hasPrefix($0) }) {
+            let d: Double
+            switch item {
+            case .path(_, let segs, _, _):
+                d = segs.map { s -> Double in
+                    switch s {
+                    case .line(let a, let b): segDist(a, b)
+                    case .arc(let c, let r, _, _): abs(hypot(p.x - c.x, p.y - c.y) - r)
+                    case .cubic(let a, _, _, let e): segDist(a, e)
+                    }
+                }.min() ?? .infinity
+            case .fill(_, let rings, _):
+                d = rings.flatMap { $0 }.map { hypot(p.x - $0.x, p.y - $0.y) }.min() ?? .infinity
+            case .text(_, let at, let h, _, _, let t, _):
+                let box = CGRect(x: at.x - h, y: at.y - h, width: Double(t.count) * h * 0.6 + 2 * h, height: 3 * h)
+                d = box.contains(p) ? 0 : .infinity
+            }
+            if d <= slop, d < (best?.0 ?? .infinity) { best = (d, item.owner) }
+        }
+        return best?.1
+    }
+
     /// The view whose box holds `p` (paper mm), the smallest first.
     func view(at p: CGPoint, slop: Double = 2) -> String? {
         views.filter { $0.rect.insetBy(dx: -slop, dy: -slop).contains(p) }

@@ -2,9 +2,19 @@ import CoreGraphics
 import Foundation
 import Observation
 
-/// A dimension or annotation whose references are gone (drawn red until reattached).
+/// A dimension, annotation or balloon whose references are gone (drawn red until reattached or
+/// deleted), or found only through a name worked out from geometry: the Review list.
 struct Orphan: Equatable, Identifiable, Sendable {
+    /// The owner: `dim:d3`, `annot:a2`, `balloon:b1`.
     var id: String
+    var kind = "dim"
+    var why = ""
+    var lastValue: String?
+
+    /// The item's own id (`d3`).
+    var item: String { id.split(separator: ":", maxSplits: 1).last.map(String.init) ?? id }
+    /// Only dimensions take new references; the others are deleted and placed again.
+    var canReattach: Bool { kind == "dim" }
 }
 
 /// A sheet of the open drawing as the browser and the sheet strip list it.
@@ -55,6 +65,14 @@ final class DrawingModel {
     var message: String?
     var messageIsError = false
     var orphans: [Orphan] = []
+    /// The dimension, annotation or balloon selected on the sheet (`dim:d2`), for its card.
+    var selectedItem: String?
+    /// The orphan dimension being reattached: edges clicked go to `reattachPicks`.
+    var reattaching: Orphan?
+    private(set) var reattachPicks: [EdgeRef] = []
+    /// The parts list rows of the project BOM. The window sets it from its BOM; without one, a
+    /// row per shown body (part = body name, qty 1).
+    @ObservationIgnored var bomRows: (() -> [[String: Any]])?
     /// Bodies the drawing was made for (Create Drawing on a body); empty for every shown body.
     var bodies: [String] = []
     /// Projection and standard, for the browser's Document Settings.
@@ -63,6 +81,11 @@ final class DrawingModel {
     var units = "mm"
     /// True once a drawing exists in the engine (made or opened).
     private(set) var hasDocument = false
+    /// A background update of the views is running ("Updating views 3 of 7" in `updateLabel`).
+    private(set) var isUpdating = false
+    private(set) var updateLabel = ""
+    @ObservationIgnored private var job: DrawingUpdateJob?
+    @ObservationIgnored private var pollTask: Task<Void, Never>?
 
     init(design: DesignModel) {
         self.design = design
@@ -104,13 +127,70 @@ final class DrawingModel {
         }
     }
 
-    /// Recomputes the views when the design moved since the last look.
+    /// Recomputes the views in the background when the design moved since the last look. A
+    /// running update is stopped first; the sheet keeps showing the last good views meanwhile.
     func syncRevision() {
         guard hasDocument, let design else { return }
         let now = design.snapshot.revision
         guard revision != now else { return }
         revision = now
-        run("update", ["revision": now])
+        job?.cancel()
+        pollTask?.cancel()
+        do {
+            job = try engine.startUpdate(design: design)
+        } catch {
+            job = nil
+            isUpdating = false
+            say(error)
+            return
+        }
+        isUpdating = true
+        updateLabel = String(localized: "Updating views")
+        pollTask = Task { @MainActor [weak self] in
+            while !Task.isCancelled {
+                guard let self, !self.pollUpdate() else { return }
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+        }
+    }
+
+    /// One look at the running update: progress into `updateLabel`, and once it ended, the views
+    /// taken in (or the last good ones kept). True when no update is running any more.
+    @discardableResult
+    func pollUpdate() -> Bool {
+        guard let job else { isUpdating = false; return true }
+        let p = job.poll()
+        if p.total > 0 && p.finished == nil {
+            updateLabel = String(localized: "Updating views \(min(p.done + 1, p.total)) of \(p.total)")
+        }
+        guard let finished = p.finished else { return false }
+        self.job = nil
+        isUpdating = false
+        updateLabel = ""
+        do {
+            try engine.finishUpdate(job)
+            message = nil
+            reload()
+        } catch let e as DrawingError where e.code == "cancelled" || finished == "cancelled" {
+            // Stopped: the views show the last update; the next design change starts again.
+            revision = nil
+            message = String(localized: "Update stopped: the views show the last update")
+            messageIsError = false
+        } catch {
+            say(error)
+        }
+        return true
+    }
+
+    /// Stop: ends the running update; the sheet keeps the last good views.
+    func stopUpdate() {
+        job?.cancel()
+    }
+
+    /// Waits for the running update (self tests and scripts): polls until it ends or `timeout`.
+    func waitForUpdate(timeout: TimeInterval = 60) {
+        let end = Date().addingTimeInterval(timeout)
+        while !pollUpdate() && Date() < end { Thread.sleep(forTimeInterval: 0.01) }
     }
 
     /// Reads the document and the shown sheet back from the engine.
@@ -130,7 +210,11 @@ final class DrawingModel {
             if sheetID == nil || !sheets.contains(where: { $0.id == sheetID }) { sheetID = sheets.first?.id }
             guard let sheetID else { scene = nil; return }
             scene = try engine.decode(SheetScene.self, "sheet.scene", ["sheet": sheetID], design: design)
-            orphans = scene?.orphans.map { Orphan(id: $0) } ?? []
+            let listed = (try? engine.callAny("orphans", design: nil)) as? [[String: Any]] ?? []
+            orphans = listed.map { o in
+                let last: String? = (o["last_value"] as? Double).map { $0.formatted(.number.precision(.fractionLength(0...3))) } ?? o["last_value"] as? String
+                return Orphan(id: o["owner"] as? String ?? "", kind: o["kind"] as? String ?? "dim", why: o["why"] as? String ?? "", lastValue: last)
+            }
             selection = selection.filter { id in scene?.views.contains { $0.id == id } ?? false }
             machine.sheet = sheetID
         } catch {
@@ -147,22 +231,113 @@ final class DrawingModel {
 
     /// A click on the sheet at `p` (paper mm) with the armed tool.
     func click(at p: CGPoint) {
-        let hit = PickHit(view: scene?.view(at: p), owner: nil)
-        if tool == .select {
-            selection = hit.view.map { [$0] } ?? []
+        if reattaching != nil {
+            if let r = pickEdge(at: p)?.ref { reattachPicks.append(r) }
+            if reattachPicks.count >= 2 { finishReattach() } else { say(String(localized: "Click the next edge, or Return to reattach to one")) }
             return
         }
-        switch machine.click(at: p, hit: hit) {
+        var hit = PickHit(view: scene?.view(at: p), owner: nil)
+        if tool.picksEdges, let e = pickEdge(at: p) { hit = e }
+        if tool == .select {
+            selectedItem = scene?.owner(at: p, prefixes: ["dim:", "annot:", "balloon:", "table:"])
+            selection = selectedItem == nil ? (hit.view.map { [$0] } ?? []) : []
+            return
+        }
+        apply(machine.click(at: p, hit: hit))
+    }
+
+    /// The nearest edge under `p` (paper mm), with its shape, as `sheet.pick` answers it.
+    func pickEdge(at p: CGPoint, tolerance: Double = 1.5) -> PickHit? {
+        guard let sheetID else { return nil }
+        guard let r = try? engine.call("sheet.pick", ["sheet": sheetID, "at": [Double(p.x), Double(p.y)], "tolerance_mm": tolerance], design: design),
+              let hit = (r["hits"] as? [[String: Any]])?.first(where: { $0["kind"] as? String == "edge" }),
+              let ref = hit["ref"] as? [String: Any], let body = ref["body"] as? String, let edge = ref["edge"] as? String, let view = ref["view"] as? String else { return nil }
+        return PickHit(view: view, owner: hit["owner"] as? String, ref: EdgeRef(body: body, edge: edge, view: view), shape: hit["shape"] as? String, dir: hit["dir"] as? [Double])
+    }
+
+    /// Return or a double click with the armed tool: ends a section line, a boundary, an ordinate
+    /// or chain pick, or a reattach to one edge.
+    func finishTool() {
+        if reattaching != nil { finishReattach(); return }
+        apply(machine.finish())
+    }
+
+    /// Review: Reattach starts picking new edges for the orphan dimension.
+    func reattach(_ o: Orphan) {
+        guard o.canReattach else { return }
+        reattaching = o
+        reattachPicks = []
+        tool = .select
+        say(String(localized: "Click the edges the dimension measures now"))
+    }
+
+    private func finishReattach() {
+        guard let o = reattaching else { return }
+        let refs = reattachPicks.map(\.json)
+        reattaching = nil
+        reattachPicks = []
+        guard !refs.isEmpty else { say(String(localized: "Reattach cancelled")); return }
+        if run("dim.reattach", ["dim": o.item, "refs": refs]) != nil { say(String(localized: "Dimension reattached")) }
+    }
+
+    /// Review: Delete removes the orphan's dimension, annotation or balloon.
+    func delete(_ o: Orphan) {
+        switch o.kind {
+        case "annot": run("annot.delete", ["annot": o.item])
+        case "balloon": run("balloon.delete", ["balloon": o.item])
+        default: run("dim.delete", ["dim": o.item])
+        }
+        if selectedItem == o.id { selectedItem = nil }
+    }
+
+    /// The tolerance of the selected dimension, or of the next ones when none is selected.
+    func setTolerance(_ tol: [String: Any]?) {
+        machine.tolerance = tol
+        if let id = selectedItem, id.hasPrefix("dim:"), let tol {
+            run("dim.edit", ["dim": String(id.dropFirst(4)), "tol": tol])
+        }
+    }
+
+    /// Renumbers the balloons of the shown sheet's first parts list, clockwise from the top.
+    func renumberBalloons() {
+        guard let t = tableIDs.first else { return }
+        run("balloon.renumber", ["table": t])
+    }
+
+    /// The parts lists on the shown sheet.
+    var tableIDs: [String] {
+        guard let d = try? engine.call("drawing.get", design: nil)["drawing"] as? [String: Any],
+              let s = (d["sheets"] as? [[String: Any]])?.first(where: { $0["id"] as? String == sheetID }) else { return [] }
+        return (s["tables"] as? [[String: Any]] ?? []).compactMap { $0["id"] as? String }
+    }
+
+    /// The rows the Table tool lists: the window's BOM, else one row per shown body.
+    func currentBomRows() -> [[String: Any]] {
+        if let rows = bomRows?(), !rows.isEmpty { return rows }
+        var names: [String] = []
+        for m in design?.scene.meshes ?? [] where !names.contains(m.body) { names.append(m.body) }
+        return names.enumerated().map { i, n in ["item": i + 1, "part": n, "qty": 1, "bodies": [n]] }
+    }
+
+    /// A Pencil stroke (paper mm) with a stroke tool.
+    func stroke(_ pts: [CGPoint]) {
+        guard let first = pts.first else { return }
+        apply(machine.stroke(pts, hit: PickHit(view: scene?.view(at: first), owner: nil)))
+    }
+
+    private func apply(_ step: ToolStep) {
+        switch step {
         case .needMore(let hint):
             message = hint
             messageIsError = false
         case .cancel:
             tool = .select
         case .command(let op, let params):
-            if let r = run(op, params), let v = r["view"] as? String {
-                selection = [v]
-                if op == "view.base" { tool = .select }
-            }
+            guard let r = run(op, params) else { return }
+            if let v = r["view"] as? String { selection = [v] }
+            if let d = r["dim"] as? String { selectedItem = "dim:\(d)" }
+            // Projected views and dimensions keep their tool armed for the next one (Fusion).
+            if op != "view.projected" && op != "dim.add" { tool = .select }
         }
     }
 
@@ -189,8 +364,11 @@ final class DrawingModel {
     private func armTool() {
         machine.tool = tool
         machine.sheet = sheetID
-        machine.parent = tool == .projectedView ? selection.first : nil
+        machine.parent = [.projectedView, .sectionView, .detailView, .partialView].contains(tool) ? selection.first : nil
+        machine.reset()
         if tool == .baseView, !bodies.isEmpty { machine.baseParams["bodies"] = bodies }
+        if tool == .bomTable { machine.bomRows = currentBomRows() }
+        if tool != .select { selectedItem = nil }
         message = machine.hint.isEmpty ? nil : machine.hint
         messageIsError = false
     }
@@ -205,16 +383,45 @@ final class DrawingModel {
         messageIsError = false
     }
 
-    /// A demo sheet for screenshots (`--drawing-demo`): a base front view of every shown body at a
-    /// fitted scale, the views right of and under it, and an isometric view in the corner.
+    /// `--drawing-demo`: waits for the loaded design to settle (a sample project opens after the
+    /// window), then draws the demo sheet.
+    func demoWhenLoaded() async {
+        guard ProcessInfo.processInfo.arguments.contains("--drawing-demo"), let design else { return }
+        let want = ProcessInfo.processInfo.arguments.first { $0.hasPrefix("--drawing-demo-bodies=") }?.split(separator: "=").last.map { String($0.split(separator: ",")[0]) }
+        var last = -1, still = 0
+        for _ in 0..<300 {
+            let meshes = design.scene.meshes
+            let ready = !meshes.isEmpty && (want == nil || meshes.contains { $0.body == want })
+            still = ready && meshes.count == last ? still + 1 : 0
+            last = meshes.count
+            if still >= 10 { break }
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        demo()
+    }
+
+    /// A demo sheet for screenshots (`--drawing-demo`): a base front view of every shown body (or
+    /// of `--drawing-demo-bodies=A,B`) at a fitted scale, the views right of and under it, and an
+    /// isometric view. `--drawing-demo-level=3` adds a section and a detail, `4` two dimensions and
+    /// `5` a parts list on the title block with a balloon per listed body.
     func demo() {
+        let args = ProcessInfo.processInfo.arguments
+        func flag(_ name: String) -> String? { args.first { $0.hasPrefix("--\(name)=") }.map { String($0.dropFirst(name.count + 3)) } }
+        let level = flag("drawing-demo-level").flatMap { Int($0) } ?? 1
+        let only = flag("drawing-demo-bodies").map { $0.split(separator: ",").map(String.init) } ?? []
         open()
         guard let sheet = sheetID, let size = scene?.size else { return }
-        guard let r = run("view.base", ["sheet": sheet, "orientation": "front", "scale": "1:1", "at": [size.width * 0.3, size.height * 0.62]]),
+        var params: [String: Any] = ["sheet": sheet, "orientation": "front", "scale": "1:1", "at": [size.width * 0.3, size.height * (level >= 3 ? 0.55 : 0.62)]]
+        if !only.isEmpty { params["bodies"] = only }
+        guard let r = run("view.base", params),
               let base = r["view"] as? String, var box = scene?.views.first(where: { $0.id == base })?.rect else { return }
-        // Four views share the sheet: the largest preset scale that leaves room for them.
-        let room = min(size.width * 0.32 / max(box.width, 1), size.height * 0.3 / max(box.height, 1))
+        // Four views share the sheet (more room kept when a section and a detail join them): the
+        // largest preset scale that fits.
+        let share = level >= 3 ? (0.22, 0.2) : (0.32, 0.3)
+        let room = min(size.width * share.0 / max(box.width, 1), size.height * share.1 / max(box.height, 1))
+        var scale = (1.0, "1:1")
         if room < 1, let pick = [(2.0, "1:2"), (5.0, "1:5"), (10.0, "1:10"), (20.0, "1:20")].first(where: { 1 / $0.0 <= room }) {
+            scale = pick
             run("view.edit", ["view": base, "scale": pick.1])
             run("sheet.edit", ["sheet": sheet, "scale": pick.1])
             box = scene?.views.first(where: { $0.id == base })?.rect ?? box
@@ -235,7 +442,54 @@ final class DrawingModel {
             run("view.move", ["view": v, "at": [box.midX, below]])
         }
         // Diagonal from the base view (more than 30 degrees off both axes), so it is isometric.
-        _ = placed([right, min(below, box.midY - (right - box.midX))])
+        // then slid clear of the right and the lower views.
+        if let (v, r) = placed([right, min(below, box.midY - (right - box.midX))]) {
+            let views = scene?.views.filter { $0.id != v } ?? []
+            let x = (views.map(\.rect.maxX).max() ?? box.maxX) + 15 + r.width / 2
+            run("view.move", ["view": v, "at": [x, min(below, box.minY - r.height / 2)]])
+        }
+        if level >= 3 {
+            // Section A-A along the base view's middle, above it; detail B on its lower right corner.
+            let y = Double(box.midY)
+            let line: [[Double]] = [[Double(box.minX) - 5, y], [Double(box.maxX) + 5, y]]
+            if let v = run("view.section", ["parent": base, "line": line, "at": [Double(box.midX), Double(box.maxY) + 20 + Double(box.height) / 2]])?["view"] as? String,
+               let r = scene?.views.first(where: { $0.id == v })?.rect {
+                run("view.move", ["view": v, "at": [Double(box.midX), Double(box.maxY) + 15 + Double(r.height) / 2]])
+            }
+            let radius = max(4, min(box.width, box.height) * 0.18)
+            let detail = ["1:1": "2:1", "1:2": "1:1", "1:5": "2:5", "1:10": "1:5", "1:20": "1:10"][scale.1] ?? "2:1"
+            run("view.detail", ["parent": base, "centre": [Double(box.maxX), Double(box.minY)], "radius_mm": Double(radius),
+                                "at": [size.width * 0.84, size.height * 0.7], "scale": detail])
+        }
+        if level >= 4 {
+            // Overall width under the base view, overall height on its left, when the edges are B-rep edges.
+            func dim(_ a: CGPoint, _ b: CGPoint, at: [Double]) {
+                guard let p = pickEdge(at: a), let q = pickEdge(at: b), p.ref != nil, q.ref != nil, p.ref != q.ref,
+                      let kind = ToolMachine.inferKind([p, q]), let v = p.ref?.view else { return }
+                run("dim.add", ["kind": kind.rawValue, "view": v, "refs": [p.ref!.json, q.ref!.json], "at": at])
+            }
+            dim(CGPoint(x: box.minX, y: box.midY), CGPoint(x: box.maxX, y: box.midY), at: [Double(box.midX), Double(box.minY) - 7])
+            dim(CGPoint(x: box.midX, y: box.minY), CGPoint(x: box.midX, y: box.maxY), at: [Double(box.minX) - 9, Double(box.midY)])
+        }
+        if level >= 5 {
+            // One edge per body found on a grid over the base view, a row and a balloon for each.
+            var found: [(String, PickHit)] = []
+            for j in 0...10 {
+                for i in 0...14 where found.count < 8 {
+                    let p = CGPoint(x: box.minX + box.width * Double(i) / 14, y: box.minY + box.height * Double(j) / 10)
+                    if let h = pickEdge(at: p, tolerance: 1), let body = h.ref?.body, !found.contains(where: { $0.0 == body }) { found.append((body, h)) }
+                }
+            }
+            let rows: [[String: Any]] = found.enumerated().map { i, f in ["item": i + 1, "part": f.0, "qty": 1, "bodies": [f.0]] }
+            if !rows.isEmpty, let t = run("table.bom", ["sheet": sheet, "at": [size.width - 10 - 144, 30], "rows": rows])?["table"] as? String {
+                for (i, f) in found.enumerated() {
+                    // A column of balloons left of the view, 12 mm apart, from its top down.
+                    let at = [Double(box.minX) - 24, Double(box.maxY) + 6 - Double(i) * 12]
+                    run("balloon.add", ["view": base, "ref": f.1.ref!.json, "at": at])
+                }
+                run("balloon.renumber", ["table": t])
+            }
+        }
         selection = []
     }
 
