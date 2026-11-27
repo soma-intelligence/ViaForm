@@ -308,6 +308,7 @@ impl Draw {
             }
             "orphans" => Ok(Value::Array(self.orphans())),
             op if op.starts_with("annot.") => crate::annot::call(self, cad, op, p),
+            op if op.starts_with("table.") || op.starts_with("balloon.") => crate::bom::call(self, cad, op, p),
             "view.base" => self.view_base(need_design(cad, op)?, p),
             "view.projected" => self.view_projected(need_design(cad, op)?, p),
             "view.section" => self.view_section(need_design(cad, op)?, p),
@@ -393,6 +394,7 @@ impl Draw {
             sc.items.extend(crate::dims::layout(d, &m));
         }
         crate::annot::draw(self, sheet, &mut sc);
+        crate::bom::draw(self, sheet, &mut sc);
         Ok(sc)
     }
 
@@ -458,6 +460,7 @@ impl Draw {
             }
         }
         out.extend(crate::annot::orphans(self));
+        out.extend(crate::bom::orphans(self));
         out
     }
 

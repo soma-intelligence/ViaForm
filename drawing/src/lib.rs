@@ -9,6 +9,7 @@
 //! borders, title block layout, view scales and solid cuts.
 
 pub mod annot;
+pub mod bom;
 pub mod commands;
 pub mod detail;
 pub mod dims;

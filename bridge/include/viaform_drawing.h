@@ -45,8 +45,8 @@ char *vf_drawing_commands(void);
 //    dim.reattach {dim, refs}
 //  annot.center_mark {view, refs}; annot.centerline {view, refs}; annot.hole_callout {view, ref,
 //    at}; annot.text {sheet, at, text, height?}; annot.delete {annot}
-//  table.bom {sheet, at, rows}; table.edit {table, rows?, columns?}
-//  balloon.add {view, ref, item?, at}; balloon.renumber {table}
+//  table.bom {sheet, at, rows}; table.edit {table, rows?, columns?}; table.delete {table}
+//  balloon.add {view, ref, item?, at}; balloon.renumber {table}; balloon.delete {balloon}
 //  export.pdf {sheets?, path?} -> {path, bytes} | {pdf_base64}
 //  export.dxf {sheet, path?} -> {path, bytes} | {dxf}
 //  save {path}; open {path, id}; list {path} -> [{id, name, sheets}]

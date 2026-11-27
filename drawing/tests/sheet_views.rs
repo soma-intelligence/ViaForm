@@ -59,7 +59,7 @@ fn every_command_is_listed_with_params() {
         "view.base", "view.projected", "view.section", "view.detail", "view.partial", "view.move", "view.edit", "view.delete",
         "dim.add", "dim.edit", "dim.move", "dim.delete", "dim.reattach",
         "annot.center_mark", "annot.centerline", "annot.hole_callout", "annot.text", "annot.delete",
-        "table.bom", "table.edit", "balloon.add", "balloon.renumber",
+        "table.bom", "table.edit", "table.delete", "balloon.add", "balloon.renumber", "balloon.delete",
         "export.pdf", "export.dxf", "save", "open", "list",
     ];
     let c = commands();

@@ -55,6 +55,12 @@ pub fn drawing_area(s: &Sheet) -> Result<[f64; 4]> {
     Ok([b.min.x, b.min.y + BLOCK_H, b.max.x, b.max.y])
 }
 
+/// The title block's box: the bottom-right corner inside the border.
+pub fn title_block_box(s: &Sheet) -> Result<[f64; 4]> {
+    let b = layout(s)?.drawing_border;
+    Ok([b.max.x - BLOCK_W, b.min.y, b.max.x, b.min.y + BLOCK_H])
+}
+
 const BLOCK_W: f64 = 180.0;
 const BLOCK_H: f64 = 32.0;
 const LABEL_CAP: f64 = 1.4;
