@@ -23,6 +23,8 @@ solidcore-record = { git = "https://github.com/tangency-labs/solidcore", rev = "
 viaform-generative.workspace = true
 # The board files and their checks.
 viaform-pcb.workspace = true
+# The cover render of the assembly guide.
+png = "0.18"
 
 [dev-dependencies]
 lopdf = { version = "0.47", default-features = false }

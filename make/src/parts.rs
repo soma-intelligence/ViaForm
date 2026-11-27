@@ -238,6 +238,13 @@ fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
     a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 }
 
+/// The lowest and highest corner of a body, from its display mesh; None when it has none.
+pub fn body_bounds(body: &solidcraft_engine::kernel::Body) -> Option<([f64; 3], [f64; 3])> {
+    let m = export_mesh_at(body, MeshQuality::Standard).ok()?;
+    let pos: Vec<[f64; 3]> = m.positions.iter().map(|v| [v.x, v.y, v.z]).collect();
+    (!pos.is_empty()).then(|| bounds(&pos))
+}
+
 /// The lowest and highest corner of the points.
 pub fn bounds(pos: &[[f64; 3]]) -> ([f64; 3], [f64; 3]) {
     let mut lo = [f64::INFINITY; 3];
