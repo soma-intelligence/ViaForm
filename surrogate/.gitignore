@@ -1,0 +1,2 @@
+# Standalone until the workspace wiring step: the root Cargo.lock will own the versions.
+Cargo.lock

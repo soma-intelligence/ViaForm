@@ -1,0 +1,30 @@
+[package]
+name = "viaform-surrogate"
+description = "ViaForm's learned surrogates for the generative engine: scalar results with uncertainty, a small CPU U-Net predicting density and stress fields, a learned starting density for the optimiser, with an out-of-domain refusal"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+# Standalone until the workspace wiring step (roadmap section 2): an empty table keeps this
+# crate out of the root workspace, whose Cargo.toml other sessions are editing.
+[workspace]
+
+[[bin]]
+name = "surrogate"
+path = "src/bin/surrogate.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+# Exact float parsing: a model written and read back predicts the same numbers.
+serde_json = { version = "1", features = ["float_roundtrip"] }
+# Per-sample gradients and synthetic studies in parallel; sums stay in a fixed order.
+rayon = "1"
+viaform-learn = { path = "../learn" }
+
+# Training a network in the tests: unoptimised builds are far too slow.
+[profile.dev]
+opt-level = 3
+
+[profile.test]
+opt-level = 3
