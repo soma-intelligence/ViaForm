@@ -107,6 +107,7 @@ struct TouchShell: View {
 
     var body: some View {
         stageView
+            .overlay { TouchDrawingHost(design: model) }
             .safeAreaInset(edge: .top, spacing: 0) {
                 // The 3D stages on the iPad draw their own top zones (designStage).
                 if !(onDesign && !compact) { topCapsule }
@@ -508,6 +509,7 @@ struct TouchShell: View {
         return [
             ContextAction(id: "stress", title: String(localized: "Stress Here"), symbol: "scope") { open(.generate) },
             ContextAction(id: "fly", title: String(localized: "Fly It"), symbol: "wind") { open(.simulation) },
+            TouchDrawingHost.createDrawing(model),
         ]
     }
 
