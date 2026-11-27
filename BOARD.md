@@ -11,9 +11,9 @@
 - VF-3 P2 Module de contraintes mécaniques Stress `since:2026-11-27`
   Reste : core/src/stress.rs, bridge/src/stress.rs et vues Swift non suivis, rien commité ni testé sur appareil.
 - VF-5 P2 Assemblage des pièces utilisateur, plan A2 `since:2026-11-27`
-  Reste : 55 cases ouvertes dans le plan A2, joints et étude de mouvement faits sur Mac et iPad, valider la dérivation de l'arbre sur des projets réels. Revue A2 : 25 défauts (ouvrir un projet B garde l'assemblage de A, Cmd-Z dans Assemble défait la synchro au lieu du joint). Correctifs en cours, non vérifiés ni commités.
+  Reste : correctifs Swift committés (42f1502, 7a55e4c, f2808bd, 81c46ee, 0f4f28b), Assemble 31/31 sur Mac et iPad, mises en plan 37/37 Mac et 36/36 iPad. Correctifs Rust dans core/src/asm : commit non confirmé. 55 cases ouvertes dans le plan A2, valider la dérivation de l'arbre sur des projets réels.
 - VF-6 P2 Rendu affiché et exporté, plan A3 `since:2026-11-27`
-  Reste : 57 cases ouvertes, 4K à 512 échantillons mesuré au-dessus des 3 minutes sous charge sur M5 Max. Revue A3 : Save As déplace les rendus de A vers B, à corriger.
+  Reste : corrections de la revue A3 committées en 6461d0a (Save As copie les rendus au lieu de les déplacer). 57 cases ouvertes, 4K à 512 échantillons mesuré au-dessus des 3 minutes sous charge sur M5 Max. Deux échecs de l'autotest Mac viennent de ce correcteur, à vérifier.
 - VF-29 P2 Dossier Make : STEP, 3MF et fichiers de fabrication, plan A5 `since:2026-11-27`
   Reste : 14 tâches du plan commitées en 84f82ae dans le crate make/, implémentation non confirmée.
 
