@@ -304,6 +304,9 @@ final class AssembleModel: @unchecked Sendable {
         }
     }
 
+    /// Empties the assembly when its project goes (File > New, a design file opened, a demo
+    /// closed): the engine's `close` drops the document with its history, values and mate, so
+    /// nothing of the last project carries over, then the window's design is mated again.
     func close() {
         stop()
         cancelStudy()
@@ -319,12 +322,17 @@ final class AssembleModel: @unchecked Sendable {
         q = [:]
         poses = [:]
         mateWarnings = []
+        editedAtDesignSerial = nil
+        error = nil
         documentRevision += 1
-        // A window's assembly is its project's: closing a demo goes back to the design's.
-        if let design, let flow {
-            _ = try? engine.call("set", ["assembly": ["format": "viaform-asm", "version": 1]])
-            attach(design: design, flow: flow)
+        do {
+            try engine.call("close")
+        } catch {
+            self.error = error.localizedDescription
         }
+        refreshUndo()
+        // A window's assembly is its project's: closing a demo goes back to the design's.
+        if let design, let flow { attach(design: design, flow: flow) }
     }
 
     /// Reads the document back and rebuilds the kinematic model from it.
