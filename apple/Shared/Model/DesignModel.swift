@@ -820,6 +820,9 @@ final class DesignModel {
         onMainActor { m in
             let session = FeatureSession.of(m)
             if session.holdsPreview || hasCheckpoint { session.cancel() }
+            // A joint dialog too: its checkpoint and its 30 Hz motion timer go with it.
+            let joint = JointSession.of(m)
+            if joint.holdsPreview { joint.cancel() }
         }
         if previewCheckpoint != nil { cancelPreview() }
     }

@@ -112,6 +112,11 @@ final class JointSession {
 
     @ObservationIgnored private var checkpoint: Int?
     @ObservationIgnored private var timer: Timer?
+    /// A preview checkpoint or the 30 Hz motion timer is live: undo, redo, new and open cancel
+    /// the dialog first (`DesignModel.abandonPreviews`).
+    var holdsPreview: Bool { checkpoint != nil || timer != nil }
+    /// The 30 Hz motion preview is running.
+    var isAnimating: Bool { timer != nil }
     @ObservationIgnored private var started = Date()
     @ObservationIgnored private let names = AssembleEngine()
 
@@ -376,6 +381,22 @@ final class JointSession {
         if let l = editLimits { try m.engine.execute("joint.limits", l) }
     }
 
+    /// OK's run: `run`'s retries, each through `DesignModel.run`. nil when kept, else the reason.
+    private func commitRun(_ cmd: (String, [String: Any]), _ m: DesignModel) -> String? {
+        if m.run(cmd.0, cmd.1, quiet: true) == nil {
+            let first = m.message
+            let autoEdge = sides.contains { $0.snap == .auto && $0.pick?.isEdge == true }
+            guard autoEdge, let again = command(edgeAsEdge: true), m.run(again.0, again.1) != nil else {
+                return first ?? m.message ?? String(localized: "The joint could not be made")
+            }
+        }
+        if let l = editLimits, m.run("joint.limits", l, quiet: true) == nil {
+            return m.message ?? String(localized: "The limits could not be set")
+        }
+        m.flash(nil)
+        return nil
+    }
+
     private func restoreOwn() {
         guard let m = model, let cp = checkpoint else { applied = false; return }
         _ = try? m.engine.execute("edit.restore_checkpoint", ["checkpoint": cp])
@@ -427,10 +448,16 @@ final class JointSession {
         do {
             let r = try m.engine.execute("edit.checkpoint") as? [String: Any]
             checkpoint = r?["checkpoint"] as? Int
-            try run(cmd, m)
         } catch {
             self.error = error.localizedDescription
+            return
+        }
+        // Through the model's `run`, so its run serial moves: Assemble's Undo target and the
+        // pipeline follow the new joint like any design command.
+        if let refusal = commitRun(cmd, m) {
+            self.error = refusal
             restoreOwn()
+            m.flash(nil)
             m.refresh()
             return
         }

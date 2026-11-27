@@ -49,8 +49,11 @@ enum AssembleSelfTest {
         out.append((s.applied && s.error == nil && DesignJointList.load(d2).count == 1, "A2 the joint previews once both parts are picked \(s.error ?? "")"))
         s.type = .slider
         out.append((s.command()?.1["type"] as? String == "slider" && s.name == "Slider1", "A2 the Motion tab type changes the preview and the name (\(s.name))"))
+        let serialBefore = d2.lastRun?.serial ?? 0
         s.commit()
         out.append((DesignJointList.load(d2).map(\.name) == ["Slider1"] && d2.genericCommand == nil, "A2 OK keeps one joint \(DesignJointList.load(d2).map(\.name))"))
+        out.append(((d2.lastRun?.serial ?? 0) > serialBefore && d2.lastRun?.id == "joint.create" && d2.lastRun?.ok == true,
+                    "A2-1 OK runs through the model, so its run serial moves (\(serialBefore) to \(d2.lastRun?.serial ?? 0), \(d2.lastRun?.id ?? "none"))"))
         d2.undo()
         out.append((DesignJointList.load(d2).isEmpty && d2.snapshot.timeline.count == timelineBefore, "A2 one undo takes the joint back, animation left no step"))
         // Same part twice: refused, nothing kept.
@@ -61,6 +64,16 @@ enum AssembleSelfTest {
         out.append((s.error != nil && !s.applied, "A2 a joint on one part twice is refused: \(s.error ?? "no message")"))
         s.cancel()
         out.append((DesignJointList.load(d2).isEmpty && d2.snapshot.timeline.count == timelineBefore, "A2 a joint on one part twice leaves no trace"))
+        // A2-7: before the history moves, a joint preview goes: its checkpoint and its 30 Hz timer.
+        d2.genericCommand = d2.commands.first { $0.id == "joint.create" }
+        s.ensureStarted()
+        if let top = Self.facePick(d2, body: "Base Block", normal: [0, 0, 1]) { s.take(top) }
+        if let bottom = Self.facePick(d2, body: "Arm Block", normal: [0, 0, -1]) { s.take(bottom) }
+        let animating = s.applied && s.isAnimating
+        d2.abandonPreviews()
+        out.append((animating && !s.holdsPreview && !s.isAnimating && d2.genericCommand == nil && DesignJointList.load(d2).isEmpty
+                    && d2.snapshot.timeline.count == timelineBefore,
+                    "A2-7 abandoning previews cancels the joint dialog, its checkpoint and its timer (was animating: \(animating))"))
         // As-built, Rigid Group, Drive, Motion Link, Limits, Contact Sets build their commands.
         out.append((Self.paramsOK(d2), "A2 every assemble dialog builds its engine command"))
         // The sample projects open as projects.
