@@ -766,6 +766,7 @@ pub fn from_mjcf(text: &str) -> Result<Assembly, String> {
                         damping,
                         friction,
                         cad_joint: None,
+                        cad_joint_id: None,
                     });
                 }
             }

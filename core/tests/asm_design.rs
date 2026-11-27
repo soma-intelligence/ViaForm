@@ -315,3 +315,47 @@ fn components_follow_the_design_on_every_mate() {
     h.call("mate_cad", &json!({"inspect": grip, "components": comps})).unwrap();
     assert!(h.doc.component("Tray").is_some());
 }
+
+/// Finding 5: a design joint renamed keeps its assembly joint (motor, studies, poses), matched by
+/// the design's stable joint id; and a frame moved with no other change is a change.
+#[test]
+fn a_renamed_design_joint_keeps_its_motor_studies_and_poses() {
+    let mut h = Asm::default();
+    let named = |n: &str, z: f64| {
+        let mut j = rev(n, "Base:1", "Arm:1", [0.0, 0.0, z], 0.0, json!(null));
+        j["id"] = json!(7);
+        json!({"joints": [j]})
+    };
+    h.call("mate_cad", &json!({"inspect": named("Rev1", 10.0), "components": base_arm_hand(), "if_changed": true})).unwrap();
+    h.call("set_joint", &json!({"id": "rev1", "motor": {"part": "lib:feetech/STS3215"}})).unwrap();
+    h.call("save_pose", &json!({"id": "up", "q_deg": {"rev1": 30.0}})).unwrap();
+    h.call("add_study", &json!({"study": {"id": "s1", "joint": "rev1"}})).unwrap();
+    let r = h.call("mate_cad", &json!({"inspect": named("Elbow", 10.0), "components": base_arm_hand(), "if_changed": true})).unwrap();
+    assert_eq!(r["removed"], json!([]), "{r}");
+    let j = h.doc.joint("rev1").expect("same assembly joint");
+    assert_eq!(j.cad_joint.as_deref(), Some("Elbow"));
+    assert!(j.motor.is_some());
+    assert!(h.doc.pose("up").unwrap().q_deg.contains_key("rev1"));
+    assert_eq!(h.doc.motion_studies.len(), 1);
+    // The joint's origin moved (a sketch edit): not "unchanged", and the origin follows.
+    let r = h.call("mate_cad", &json!({"inspect": named("Elbow", 12.0), "components": base_arm_hand(), "if_changed": true})).unwrap();
+    assert!(r.get("unchanged").is_none(), "{r}");
+    assert_eq!(h.doc.joint("rev1").unwrap().origin[2], 12.0);
+}
+
+/// Finding 5 against a real design: driving alone is not a change, and a joint renamed in the
+/// design keeps its assembly joint.
+#[test]
+fn a_joint_renamed_in_the_design_keeps_its_assembly_joint() {
+    let mut ws = Workspace::new(false);
+    chain(&mut ws);
+    let mut a = Asm::default();
+    a.call_with_cad("mate_cad", &json!({"if_changed": true}), &mut ws.cad).unwrap();
+    ws.cad_execute("joint.drive", &json!({"joint": "Rev1", "value": 30})).unwrap();
+    let r = a.call_with_cad("mate_cad", &json!({"if_changed": true}), &mut ws.cad).unwrap();
+    assert_eq!(r["unchanged"], true, "driving alone is not a change: {r}");
+    ws.cad_execute("joint.edit", &json!({"joint": "Rev2", "name": "Wrist"})).unwrap();
+    let r = a.call_with_cad("mate_cad", &json!({"if_changed": true}), &mut ws.cad).unwrap();
+    assert_eq!(r["removed"], json!([]), "{r}");
+    assert_eq!(a.doc.joint("rev2").unwrap().cad_joint.as_deref(), Some("Wrist"));
+}

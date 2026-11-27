@@ -105,6 +105,8 @@ pub struct MateReport {
 
 /// One design joint the assembly can take, before it is placed in the tree.
 struct DesignJoint {
+    /// The design's stable joint id (`joint.inspect` `id`), when it gives one.
+    id: Option<u64>,
     name: String,
     kind: JointType,
     a: String,
@@ -197,6 +199,15 @@ fn take_components(asm: &mut Assembly, components: &Value) -> Vec<String> {
     dropped
 }
 
+/// Whether assembly joint `j` is mated to design joint (`id`, `name`): by the design's stable id
+/// when both have one (a rename keeps the joint), by name otherwise (assemblies saved before ids).
+fn mated_to(j: &Joint, id: Option<u64>, name: &str) -> bool {
+    match (j.cad_joint_id, id) {
+        (Some(a), Some(b)) => a == b,
+        _ => j.cad_joint.as_deref() == Some(name),
+    }
+}
+
 fn joint_id_for(asm: &Assembly, taken: &BTreeSet<String>, name: &str) -> String {
     let id: String = name.chars().map(|c| if c.is_alphanumeric() { c.to_ascii_lowercase() } else { '_' }).collect();
     if !id.is_empty() && asm.joint(&id).is_none() && !taken.contains(&id) {
@@ -240,6 +251,7 @@ pub fn mate(asm: &mut Assembly, inspect: &Value, components: Option<&Value>) -> 
         let frame = dj["b"]["frame"].as_object().map(|_| &dj["b"]["frame"]).unwrap_or(&dj["a"]["frame"]);
         let value = dj["values"].as_array().and_then(|v| v.first()).and_then(|v| v["value"].as_f64());
         design.push(DesignJoint {
+            id: dj["id"].as_u64(),
             name,
             kind,
             a,
@@ -256,13 +268,14 @@ pub fn mate(asm: &mut Assembly, inspect: &Value, components: Option<&Value>) -> 
     // A joint made in the assembly between the same two parts as a design joint (a template
     // the design was built from) becomes that design joint's, keeping its id and drive.
     for d in &design {
-        if mated.iter().any(|j| j.cad_joint.as_deref() == Some(d.name.as_str())) {
+        if mated.iter().any(|j| mated_to(j, d.id, &d.name)) {
             continue;
         }
         let same = |j: &Joint| (j.parent == d.a && j.child == d.b) || (j.parent == d.b && j.child == d.a);
         if let Some(k) = own.iter().position(same) {
             let mut j = own.remove(k);
             j.cad_joint = Some(d.name.clone());
+            j.cad_joint_id = d.id;
             mated.push(j);
         }
     }
@@ -313,7 +326,7 @@ pub fn mate(asm: &mut Assembly, inspect: &Value, components: Option<&Value>) -> 
     for (i, swapped) in placed {
         let d = &design[i];
         let (parent, child) = if swapped { (d.b.clone(), d.a.clone()) } else { (d.a.clone(), d.b.clone()) };
-        let found = mated.iter().position(|j| j.cad_joint.as_deref() == Some(d.name.as_str())).map(|k| mated.remove(k));
+        let found = mated.iter().position(|j| mated_to(j, d.id, &d.name)).map(|k| mated.remove(k));
         let mut j = match found {
             Some(j) => {
                 r.updated.push(j.id.clone());
@@ -332,6 +345,7 @@ pub fn mate(asm: &mut Assembly, inspect: &Value, components: Option<&Value>) -> 
         j.origin = d.origin;
         j.axis = d.axis;
         j.cad_joint = Some(d.name.clone());
+        j.cad_joint_id = d.id;
         let keep = j.limits.take().unwrap_or_default();
         let mut l = Limits { velocity_dps: keep.velocity_dps, velocity_mmps: keep.velocity_mmps, effort_nm: keep.effort_nm, effort_n: keep.effort_n, ..Limits::default() };
         if let Some((lo, hi)) = d.range {
@@ -375,7 +389,7 @@ pub fn current_values(asm: &Assembly, inspect: &Value) -> BTreeMap<String, f64> 
     let mut out = BTreeMap::new();
     for dj in inspect["joints"].as_array().into_iter().flatten() {
         let (Some(name), Some(v)) = (dj["name"].as_str(), dj["values"].as_array().and_then(|v| v.first()).and_then(|v| v["value"].as_f64())) else { continue };
-        if let Some(j) = asm.joints.iter().find(|j| j.cad_joint.as_deref() == Some(name) && j.kind.dof() == 1) {
+        if let Some(j) = asm.joints.iter().find(|j| mated_to(j, dj["id"].as_u64(), name) && j.kind.dof() == 1) {
             out.insert(j.id.clone(), v);
         }
     }
@@ -406,15 +420,19 @@ pub fn next_joint_name(kind: &str, existing: &[String]) -> String {
     format!("{prefix}{}", top + 1)
 }
 
-/// A key of what `mate` reads from the design except the joint values and world frames, so
-/// driving a joint keeps the key and any other change (a joint added, edited, suppressed, a
-/// component's bodies or ground) changes it.
+/// A key of what `mate` reads from the design except the joint values, so driving a joint keeps
+/// the key and any other change (a joint added, renamed, edited, suppressed, its origin moved by
+/// an edit, a component's bodies or ground) changes it. Joint frames enter in their occurrence's
+/// own coordinates (taken out of the occurrence placements `components` gives), which a drive
+/// does not move and an edit of the geometry they sit on does.
 pub fn inspect_key(inspect: &Value, components: Option<&Value>) -> u64 {
+    let places = placements(components);
     let mut parts: Vec<Value> = Vec::new();
     for j in inspect["joints"].as_array().into_iter().flatten() {
         let limits: Vec<&Value> = j["values"].as_array().into_iter().flatten().map(|v| &v["limits"]).collect();
-        parts.push(json!([j["name"], j["type"], j["suppressed"], j["flip"], j["offset"], j["angle"],
-            j["a"]["occurrence_name"], j["b"]["occurrence_name"], j["a"]["snap"], j["b"]["snap"], limits]));
+        let frames: Vec<Value> = [&j["a"], &j["b"]].iter().map(|s| local_frame(&places, s)).collect();
+        parts.push(json!([j["id"], j["name"], j["type"], j["suppressed"], j["flip"], j["offset"], j["angle"],
+            j["a"]["occurrence_name"], j["b"]["occurrence_name"], j["a"]["snap"], j["b"]["snap"], limits, frames]));
     }
     if let Some(c) = components {
         for c in c["components"].as_array().into_iter().flatten() {
@@ -429,6 +447,69 @@ pub fn inspect_key(inspect: &Value, components: Option<&Value>) -> u64 {
         h = h.wrapping_mul(0x0100_0000_01b3);
     }
     h
+}
+
+/// A rigid placement: columns x, y, z and the translation (as SolidCraft writes a matrix).
+type Mat = [[f64; 4]; 4];
+
+const IDENTITY: Mat = [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0], [0.0, 0.0, 0.0, 1.0]];
+
+/// Each occurrence's placement (occurrence id to (component id, parent component id,
+/// transform)), from a `component.list` reply.
+fn placements(components: Option<&Value>) -> BTreeMap<u64, (u64, u64, Mat)> {
+    let mut out = BTreeMap::new();
+    for c in components.and_then(|c| c["components"].as_array()).into_iter().flatten() {
+        for o in c["occurrences"].as_array().into_iter().flatten() {
+            let Some(id) = o["id"].as_u64() else { continue };
+            let t = serde_json::from_value::<Mat>(o["transform"].clone()).unwrap_or(IDENTITY);
+            out.insert(id, (o["component"].as_u64().unwrap_or(0), o["parent"].as_u64().unwrap_or(0), t));
+        }
+    }
+    out
+}
+
+fn mul(a: &Mat, b: &Mat) -> Mat {
+    let mut m = [[0.0; 4]; 4];
+    for (c, col) in m.iter_mut().enumerate() {
+        for (r, v) in col.iter_mut().enumerate() {
+            *v = (0..4).map(|k| a[k][r] * b[c][k]).sum();
+        }
+    }
+    m
+}
+
+/// The world placement of occurrence `occ`: its transform after its parents' (the first
+/// occurrence of each parent component), as SolidCraft composes it.
+fn occurrence_world(places: &BTreeMap<u64, (u64, u64, Mat)>, occ: u64) -> Mat {
+    let mut m = IDENTITY;
+    let mut cur = places.get(&occ);
+    for _ in 0..1000 {
+        let Some((_, parent, t)) = cur else { break };
+        m = mul(t, &m);
+        if *parent == 0 {
+            break;
+        }
+        cur = places.values().find(|(component, ..)| component == parent);
+    }
+    m
+}
+
+/// A joint side's frame (origin, z) in its occurrence's coordinates, rounded so float noise
+/// from composing placements does not change the key.
+fn local_frame(places: &BTreeMap<u64, (u64, u64, Mat)>, side: &Value) -> Value {
+    let f = &side["frame"];
+    let (Some(o), Some(z)) = (v3(&f["origin"]), v3(&f["z"])) else { return Value::Null };
+    let w = side["occurrence"].as_u64().map_or(IDENTITY, |id| occurrence_world(places, id));
+    // The inverse of a rigid placement: R^T (p - t).
+    let back = |p: [f64; 3], point: bool| -> [f64; 3] {
+        let d = if point { [p[0] - w[3][0], p[1] - w[3][1], p[2] - w[3][2]] } else { p };
+        [0, 1, 2].map(|c| w[c][0] * d[0] + w[c][1] * d[1] + w[c][2] * d[2])
+    };
+    let round = |v: [f64; 3]| v.map(|x| {
+        let r = (x * 1e4).round() / 1e4;
+        if r == 0.0 { 0.0 } else { r }
+    });
+    json!([round(back(o, true)), round(back(z, false))])
 }
 
 /// Runs `f` with the design at its home pose (every joint at 0) and puts it back afterwards:
@@ -465,7 +546,8 @@ pub fn drive(cad: &mut Session, asm: &Assembly, q: &Q) -> Result<Vec<Value>, Str
         let mut out = Vec::new();
         for j in &asm.joints {
             let (Some(name), Some(v)) = (&j.cad_joint, q.get(&j.id)) else { continue };
-            out.push(exec(cad, "joint.drive", &json!({"joint": name, "value": v, "quiet": true}))?);
+            let joint = j.cad_joint_id.map_or_else(|| json!(name), |id| json!(id));
+            out.push(exec(cad, "joint.drive", &json!({"joint": joint, "value": v, "quiet": true}))?);
         }
         Ok(out)
     })();

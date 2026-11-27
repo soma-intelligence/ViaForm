@@ -297,6 +297,9 @@ pub struct Joint {
     /// The SolidCraft joint this one mates to (its name in the design).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cad_joint: Option<String>,
+    /// That joint's stable id in the design (`joint.inspect` `id`), which survives a rename.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cad_joint_id: Option<u64>,
 }
 
 impl Joint {

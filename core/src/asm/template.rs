@@ -53,6 +53,7 @@ fn joint(id: &str, parent: &str, child: &str, origin: [f64; 3], axis: [f64; 3], 
         damping: 0.02,
         friction: 0.05,
         cad_joint: None,
+        cad_joint_id: None,
     }
 }
 
