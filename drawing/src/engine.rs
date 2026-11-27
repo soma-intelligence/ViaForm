@@ -544,7 +544,15 @@ impl Draw {
                 if hits.iter().any(|(_, h)| h["ref"] == json!(r)) {
                     continue;
                 }
-                hits.push((dist, json!({"owner": format!("view:{}", v.id), "kind": "edge", "ref": r, "distance_mm": dist})));
+                let mut hit = json!({"owner": format!("view:{}", v.id), "kind": "edge", "ref": r, "distance_mm": dist});
+                if let (Ok(g), Ok(f)) = (crate::refs::edge_geom(&b.record, edge), self.frame(&v.id)) {
+                    let (shape, dir) = crate::refs::shape_on_paper(&g, &f);
+                    hit["shape"] = json!(shape);
+                    if let Some(d) = dir {
+                        hit["dir"] = json!(d);
+                    }
+                }
+                hits.push((dist, hit));
             }
         }
         for vb in &self.scene(id)?.views {

@@ -106,3 +106,31 @@ pub fn distance_to_seg(p: [f64; 2], s: &Seg) -> f64 {
         }
     }
 }
+
+/// How an edge shows in a view: `line` (with its unit direction on paper), `circle` or `arc`
+/// (seen round), `point` (a line seen end on) or `curve`.
+pub fn shape_on_paper(g: &EdgeGeom, f: &crate::dims::Frame) -> (&'static str, Option<[f64; 2]>) {
+    let unit = |a: [f64; 2], b: [f64; 2]| {
+        let d = [b[0] - a[0], b[1] - a[1]];
+        let l = d[0].hypot(d[1]);
+        (l > 1e-9).then(|| [d[0] / l, d[1] / l])
+    };
+    match g {
+        EdgeGeom::Line { a, b } => match unit(f.paper(*a), f.paper(*b)) {
+            Some(u) => ("line", Some(u)),
+            None => ("point", None),
+        },
+        EdgeGeom::Circle { centre, normal, full, .. } => {
+            let d = [f.hv.d.x, f.hv.d.y, f.hv.d.z];
+            let c = normal[0] * d[0] + normal[1] * d[1] + normal[2] * d[2];
+            if c.abs() > 1.0 - 1e-6 {
+                return (if *full { "circle" } else { "arc" }, None);
+            }
+            // Side on: a line across the circle, along normal x sight.
+            let x = [normal[1] * d[2] - normal[2] * d[1], normal[2] * d[0] - normal[0] * d[2], normal[0] * d[1] - normal[1] * d[0]];
+            let q = [centre[0] + x[0], centre[1] + x[1], centre[2] + x[2]];
+            ("line", unit(f.paper(*centre), f.paper(q)))
+        }
+        EdgeGeom::Other { .. } => ("curve", None),
+    }
+}

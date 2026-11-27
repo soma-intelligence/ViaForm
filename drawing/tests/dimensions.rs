@@ -641,3 +641,21 @@ fn callout_of_a_gone_hole_turns_red_and_is_listed() {
     let o = d.call(Some(&mut cad), "orphans", &json!({})).unwrap();
     assert!(o.as_array().unwrap().iter().any(|x| x["owner"] == format!("annot:{id}")), "{o}");
 }
+
+// Task 23: what a pick tells the apps, so their one Dimension tool can infer its kind.
+
+#[test]
+fn pick_tells_the_edge_shape() {
+    let mut cad = fixtures::plate_with_holes();
+    let (mut d, sheet, _v) = plate_top(&mut cad);
+    let hit = |d: &mut Draw, cad: &mut Session, at: [f64; 2]| {
+        let r = d.call(Some(cad), "sheet.pick", &json!({"sheet": sheet, "at": at, "tolerance_mm": 1.0})).unwrap();
+        r["hits"].as_array().unwrap().iter().find(|h| h["kind"] == "edge").cloned().unwrap()
+    };
+    let hole = hit(&mut d, &mut cad, [178.3, 150.0]);
+    assert_eq!(hole["shape"], "circle", "{hole}");
+    let left = hit(&mut d, &mut cad, [160.0, 140.0]);
+    assert_eq!(left["shape"], "line", "{left}");
+    let dir = left["dir"].as_array().unwrap();
+    assert!(dir[0].as_f64().unwrap().abs() < 1e-9 && (dir[1].as_f64().unwrap().abs() - 1.0).abs() < 1e-9, "vertical: {left}");
+}
