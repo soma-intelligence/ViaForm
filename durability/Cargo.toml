@@ -6,9 +6,6 @@ edition = "2024"
 license = "MIT OR Apache-2.0"
 publish = false
 
-# Standalone until the workspace step wires it in (see docs/specs/2026-11-27-viaform-pro-roadmap.md).
-[workspace]
-
 [lib]
 name = "viaform_durability"
 path = "src/lib.rs"
@@ -23,8 +20,3 @@ serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 
 # Newton loops and multibody runs are heavy in debug builds; keep tests quick.
-[profile.test]
-opt-level = 2
-
-[profile.dev.package."*"]
-opt-level = 2

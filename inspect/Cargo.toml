@@ -6,9 +6,6 @@ edition = "2024"
 license = "MIT OR Apache-2.0"
 publish = false
 
-# Standalone until the workspace step wires it in (see docs/specs/2026-11-27-viaform-pro-roadmap.md, section 2).
-[workspace]
-
 [dependencies]
 viaform-measure = { path = "../measure" }
 serde = { version = "1", features = ["derive"] }
@@ -21,8 +18,3 @@ name = "viaform-inspect"
 path = "src/bin/viaform-inspect.rs"
 
 # Geometry tests run thousands of closest-point queries: optimise them a little.
-[profile.test]
-opt-level = 2
-
-[profile.dev]
-opt-level = 1

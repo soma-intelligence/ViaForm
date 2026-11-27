@@ -6,8 +6,6 @@ license = "MIT OR Apache-2.0"
 description = "ViaForm CAM: 2.5-axis and 3-axis toolpaths, machining simulation and G-code posts"
 publish = false
 
-[workspace]
-
 [lib]
 path = "src/lib.rs"
 
@@ -19,8 +17,3 @@ path = "src/bin/viaform-cam-demo.rs"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 
-[profile.dev]
-opt-level = 1
-
-[profile.test]
-opt-level = 2
