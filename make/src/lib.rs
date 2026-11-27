@@ -5,7 +5,9 @@
 //! Nothing here places an order, opens a supplier cart or uploads anything.
 
 pub mod board;
+pub mod bomout;
 pub mod check;
+pub mod drawings;
 pub mod manifest;
 pub mod names;
 pub mod parts;
@@ -14,6 +16,7 @@ pub mod settings;
 pub mod source;
 pub mod zipout;
 
+pub use bomout::Coverage;
 pub use check::{Area, Check, Severity, Target, sort_checks};
 pub use manifest::{FileEntry, Manifest, SourceRev, hash_tree, read_manifest, sha256_hex, write_manifest};
 pub use names::{Names, safe_name};
