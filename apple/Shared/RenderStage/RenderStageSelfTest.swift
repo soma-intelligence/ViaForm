@@ -5,7 +5,7 @@ import SwiftUI
 /// the queue as engine jobs, result actions, library materials and the shared views.
 enum RenderStageSelfTest {
     @MainActor static func checks() -> [(Bool, String)] {
-        requestChecks() + storeChecks()
+        requestChecks() + storeChecks() + queueChecks()
     }
 
     // MARK: Task 2
@@ -87,6 +87,43 @@ enum RenderStageSelfTest {
                     "A3 an index from a newer app reads as empty and is never overwritten"))
         try? fm.removeItem(at: tmp)
         try? fm.removeItem(at: oldFolder.deletingLastPathComponent())
+        return out
+    }
+
+    // MARK: Task 4
+
+    @MainActor static func queueChecks() -> [(Bool, String)] {
+        var out: [(Bool, String)] = []
+        let d = DesignModel()
+        d.run("solid.box", ["length": 40, "width": 20, "height": 10], quiet: true)
+        let flow = FlowModel(service: RustFlow(), autosave: nil)
+        let q = RenderQueueModel.of(d, flow: flow)
+        out.append((q.host.cpuReady && RenderQueueModel.of(d, flow: flow) === q, "A3 one render queue per design, with the CPU host installed"))
+        let a = try? q.enqueue(RenderRequest(name: "A", width: 64, height: 48)).get()
+        let b = try? q.enqueue(RenderRequest(name: "B", width: 64, height: 48)).get()
+        if let b { q.cancel(b) }
+        let drained = q.drain(timeout: 30)
+        let ea = a.flatMap(q.entry), eb = b.flatMap(q.entry)
+        let png = ea?.record.map { q.store.url(of: $0.png) }
+        out.append((drained && ea?.state == .completed && png.map { FileManager.default.fileExists(atPath: $0.path) } == true,
+                    "A3 a queued render completes and its PNG is saved in the renders folder"))
+        let files = (try? FileManager.default.contentsOfDirectory(atPath: q.store.folder.path)) ?? []
+        out.append((eb?.state == .cancelled && eb?.record == nil && !files.contains { $0.hasPrefix("B-") },
+                    "A3 a waiting render cancelled before it starts writes nothing"))
+        out.append((q.retained.count == 1, "A3 the queue mirrors the engine's retained results (\(q.retained.count))"))
+        out.append((flow.job(on: "render.shots") == nil && flow.revisionName(of: "render") != nil,
+                    "A3 the render run is a pipeline job that ends and builds Renders"))
+        let c = try? q.enqueue(RenderRequest(name: "C", width: 64, height: 48)).get()
+        q.tick() // C starts on the current design; the edit below makes it an older design
+        d.run("solid.box", ["length": 10, "width": 10, "height": 10, "corner": [60, 0, 0]], quiet: true)
+        _ = q.drain(timeout: 30)
+        out.append((c.flatMap(q.entry).map(q.isStale) == true, "A3 a render of an older design is marked stale"))
+        let big = try? q.enqueue(RenderRequest(name: "Big", width: 1024, height: 1024)).get()
+        q.tick()
+        if let big { q.cancel(big) }
+        _ = q.drain(timeout: 30)
+        let bigState = big.flatMap(q.entry)?.state
+        out.append((bigState == .cancelled, "A3 cancelling a running render stops it (\(String(describing: bigState)))"))
         return out
     }
 
