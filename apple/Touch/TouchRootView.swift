@@ -589,7 +589,7 @@ struct TouchShell: View {
         case .generate: return generate.running ? nil : (String(localized: "Run Study"), { verb("generate.run") })
         case .simulation: return flow.isHandProduct ? nil : (String(localized: "Fly"), { verb("simulate.fly") })
         case .train: return sim.training.running ? nil : (String(localized: "Start Training"), { verb("train.start") })
-        case .render: return (String(localized: "Render Shot"), { NotificationCenter.default.post(name: .vfRenderDialog, object: model) })
+        case .render: return (String(localized: "Render Shot"), { RenderQueueModel.requestRenderDialog(model, flow: flow) })
         case .make: return (String(localized: "Export STEP"), { exporting = .step })
         default: return nil
         }
@@ -733,7 +733,7 @@ struct TouchShell: View {
         case "train.fly_policy":
             if let b = sim.training.brainJSON { sim.flyTrained(b) }
             open(.simulation)
-        case "render.shots": open(.render); NotificationCenter.default.post(name: .vfRenderDialog, object: model)
+        case "render.shots": open(.render); RenderQueueModel.requestRenderDialog(model, flow: flow)
         case "make.export": exporting = .step
         case "make.bom": showBom = true
         case "make.kicad", "electronics.drc": open(.electronics)

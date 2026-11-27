@@ -5,6 +5,7 @@ import simd
 /// and prints what the engine reports, then quits. Run: `ViaForm --selftest`.
 enum SelfTest {
     static func run() -> Never {
+        if ProcessInfo.processInfo.arguments.contains("--a3-only") { RenderStageSelfTest.runA3Only() }
         let m = DesignModel()
         m.viewSize = CGSize(width: 1200, height: 800)
         var failures = 0
