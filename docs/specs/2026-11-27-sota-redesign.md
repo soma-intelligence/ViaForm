@@ -183,7 +183,8 @@ arêtes" produit un plan, un aperçu, s'applique après accord et s'annule en un
   `project.yml`) ne reçoivent que des ajouts d'une ligne d'enregistrement, un rédacteur à la
   fois, commit immédiat.
 - **Lien carte et 3D** : la piste A rend la carte fabricable, la piste B change le lien. Le
-  format `.viaform` ne change qu'en piste B, avec montée de version du format.
+  format `.viaform` change en piste A (carte `board.vfpcb`, mises en plan) et en piste B ;
+  chaque changement monte la version du format, un rédacteur à la fois.
 - **Tests** : `cargo test --workspace --exclude viaform-node`, `SolidCraft --selftest` et les
   tests Swift restent verts à chaque commit, quelle que soit la piste.
 
@@ -201,5 +202,5 @@ arêtes" produit un plan, un aperçu, s'applique après accord et s'annule en un
 
 - Q1 : modèle et fournisseur de l'agent (Azure gpt-6.1-sol comme Hermes, ou Claude) : à
   trancher dans la spec C.
-- Q2 : ODB++ ou IPC-2581 en premier (piste A).
+- Q2 : tranchée le 2026-11-27, ODB++ (spec piste A, A-D4).
 - Q3 : la FEA tourne-t-elle dans `phys/` ou dans un nouveau crate `fea/` (piste B).
