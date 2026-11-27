@@ -1,0 +1,30 @@
+[package]
+name = "viaform-durability"
+description = "ViaForm durability: fatigue (S-N, mean stress, Marin, rainflow, Miner, multiaxial), J2 plasticity reference FEM with contact, multibody motion studies"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+# Standalone until the workspace step wires it in (see docs/specs/2026-11-27-viaform-pro-roadmap.md).
+[workspace]
+
+[lib]
+name = "viaform_durability"
+path = "src/lib.rs"
+
+[[bin]]
+name = "durability"
+path = "src/main.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+# Exact float parsing: a result read back is the same number.
+serde_json = { version = "1", features = ["float_roundtrip"] }
+
+# Newton loops and multibody runs are heavy in debug builds; keep tests quick.
+[profile.test]
+opt-level = 2
+
+[profile.dev.package."*"]
+opt-level = 2
