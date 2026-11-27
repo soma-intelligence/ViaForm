@@ -9,11 +9,13 @@
 //! borders, title block layout, view scales and solid cuts.
 
 pub mod commands;
+pub mod dxf;
 pub mod engine;
 pub mod error;
 pub mod font;
 pub mod hidden;
 pub mod model;
+pub mod pdf;
 pub mod scene;
 pub mod sheet;
 pub mod source;

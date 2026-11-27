@@ -106,6 +106,35 @@ pub(crate) mod params {
 
 use params::*;
 
+/// Writes `bytes` to `path` through a `.part` file renamed into place.
+pub(crate) fn write_atomic(path: &str, bytes: &[u8]) -> Result<Value> {
+    let p = std::path::Path::new(path);
+    let part = std::path::PathBuf::from(format!("{path}.part"));
+    std::fs::write(&part, bytes).map_err(|e| DrawError::io(format!("{}: {e}", p.display())))?;
+    if let Err(e) = std::fs::rename(&part, p) {
+        let _ = std::fs::remove_file(&part);
+        return Err(DrawError::io(format!("{}: {e}", p.display())));
+    }
+    Ok(json!({"path": path, "bytes": bytes.len()}))
+}
+
+/// Standard base64 with padding.
+pub(crate) fn base64(b: &[u8]) -> String {
+    const A: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut s = String::with_capacity(b.len().div_ceil(3) * 4);
+    for c in b.chunks(3) {
+        let n = (c[0] as u32) << 16 | (*c.get(1).unwrap_or(&0) as u32) << 8 | *c.get(2).unwrap_or(&0) as u32;
+        for i in 0..4 {
+            if i <= c.len() {
+                s.push(A[(n >> (18 - 6 * i) & 63) as usize] as char);
+            } else {
+                s.push('=');
+            }
+        }
+    }
+    s
+}
+
 fn need_design<'a>(cad: Option<&'a mut Session>, op: &str) -> Result<&'a mut Session> {
     cad.ok_or_else(|| DrawError::params(format!("`{op}` needs the open design")))
 }
@@ -195,6 +224,32 @@ impl Draw {
                 let cad = need_design(cad, op)?;
                 let n = self.refresh(cad, None, true)?;
                 Ok(json!({"updated": n, "revision": cad.revision}))
+            }
+            "export.pdf" => {
+                if let Some(cad) = cad {
+                    self.refresh(cad, None, false)?;
+                }
+                let ids: Vec<String> = de_opt(p, "sheets")?.unwrap_or_else(|| self.doc.sheets.iter().map(|s| s.id.clone()).collect());
+                let mut scenes = Vec::new();
+                for id in &ids {
+                    scenes.push((self.doc.sheet(id)?.name.clone(), self.scene(id)?));
+                }
+                let bytes = crate::pdf::write_pdf(&scenes)?;
+                match str_opt(p, "path")? {
+                    Some(path) => write_atomic(path, &bytes),
+                    None => Ok(json!({"pdf_base64": base64(&bytes)})),
+                }
+            }
+            "export.dxf" => {
+                let id = str_req(p, "sheet")?.to_string();
+                if let Some(cad) = cad {
+                    self.refresh(cad, Some(&id), false)?;
+                }
+                let text = crate::dxf::write_dxf(&self.scene(&id)?)?;
+                match str_opt(p, "path")? {
+                    Some(path) => write_atomic(path, text.as_bytes()),
+                    None => Ok(json!({"dxf": text})),
+                }
             }
             "view.base" => self.view_base(need_design(cad, op)?, p),
             "view.projected" => self.view_projected(need_design(cad, op)?, p),
