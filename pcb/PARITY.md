@@ -65,3 +65,26 @@ holds `board.pcbcraft`:
 - `samples/drone.viaform` (in this repository)
 
 PCBCraft leaves the binary when Quentin confirms each of these opened and saved as `board.vfpcb`.
+
+Checked 2026-11-27: `samples/drone.viaform` opens through the migration with 9 of its 12 parts
+(J1 to J6, C1, R1, D1, on the viaform-pcb footprints of their kinds); U1, U2 and U3 are PCBCraft
+library parts with no counterpart yet, so they and their nets and the 108 track segments come
+back as warnings. The bundled `arm.viaform` and `hand.viaform` are already format 2 with
+`board.vfpcb` (the "pcbcraft" text in the binary is not a legacy board).
+
+## Multilayer boards (2026-11-27)
+
+Two, four and six copper layers: stackup, inner layer copper, planes with antipads and
+thermal reliefs, through vias, plane-aware autorouter, per-layer DRC, a Gerber per copper
+layer, Excellon, fab readme and Gerber job file, KiCad stackup export and import. Decisions
+and limits are in `LAYERS.md`. Tests: `tests/multilayer.rs`.
+
+| Item | Status | Test |
+|---|---|---|
+| Stackup 2/4/6 layers (names, roles, copper weights, dielectrics), saved in `.vfpcb` version 2; two-layer files unchanged (version 1, no new keys) | Done | `stackup_commands_validate`, `two_layer_projects_are_unchanged` |
+| Tracks, zones and planes on inner layers, net per plane, antipads, thermal reliefs | Done | `four_layer_board_end_to_end` |
+| Through vias on any layer count; blind, buried and micro vias refused (`unsupported`) | Done (refusal) | `blind_and_buried_vias_are_refused` |
+| Router on inner signal layers; plane nets joined by fanout vias, no tracks between plane pins | Done | `router_uses_inner_signal_layers`, `four_layer_board_end_to_end` |
+| DRC: per-layer clearance, antipad, plane missing, empty, split, overlap, unconnected, isolated copper, connectivity across layers | Done | `drc_per_layer_antipads_and_planes`, `plane_splits_overlaps_and_missing_planes` |
+| Gerbers per copper layer (KiCad names, X2 functions), Excellon layer span, fab readme, `.gbrjob` | Done structurally; public viewer check still open as above | `four_layer_board_end_to_end` |
+| KiCad export of layers, stackup and vias, read back by our importer | Done; KiCad 9 check still open as above | `four_layer_board_end_to_end` |

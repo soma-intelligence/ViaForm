@@ -73,7 +73,10 @@ fn replay(p: &Value) -> Migrated {
     for c in list(p, "components") {
         let (old_id, kind, reference) = (c.get("id").and_then(Value::as_u64).unwrap_or(0), s(&c, "kind"), s(&c, "reference"));
         refs.insert(old_id, reference.to_string());
-        let library = c.get("library_symbol").is_some_and(|v| !v.is_null()) || c.get("library_footprint").is_some_and(|v| !v.is_null());
+        // A library symbol has no counterpart yet. A built-in part keeps its kind; PCBCraft
+        // resolves a footprint for every part (`library_footprint`), and the replay gives it the
+        // viaform-pcb footprint of its kind instead.
+        let library = kind == "library" || c.get("library_symbol").is_some_and(|v| !v.is_null());
         if library || !viaform_pcb::library::BUILTIN_KINDS.contains(&kind) {
             warnings.push(format!("Part {reference} ({kind}) was not migrated: place it again"));
             continue;
