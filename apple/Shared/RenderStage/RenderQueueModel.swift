@@ -48,6 +48,7 @@ final class RenderQueueModel {
     /// results with EXR masters are large).
     var retainLimit: Int
     var presentingSettings = false
+    var presentingAppearance = false
     var draft = RenderRequest()
     /// The result view state (`RenderResults.swift`).
     var viewMode: RenderViewMode = .model
@@ -64,6 +65,7 @@ final class RenderQueueModel {
     @ObservationIgnored private var runCount = 0
     @ObservationIgnored private var runSaved = 0
     @ObservationIgnored private var runFailure: String?
+    @ObservationIgnored private var observers: [NSObjectProtocol] = []
 
     static let engineRetained = 8
 
@@ -85,6 +87,14 @@ final class RenderQueueModel {
                              record: r, thumbnail: Self.thumbnail(store.url(of: r.png)))
         }
         if host.gpu == .preparing { startLoop() }
+        // The Render and Appearance commands of both layouts post these with the design.
+        let center = NotificationCenter.default
+        observers.append(center.addObserver(forName: .vfRenderDialog, object: design, queue: nil) { [weak self] _ in
+            MainActor.assumeIsolated { self?.presentingSettings = true }
+        })
+        observers.append(center.addObserver(forName: .vfAppearanceDialog, object: design, queue: nil) { [weak self] _ in
+            MainActor.assumeIsolated { self?.presentingAppearance = true }
+        })
     }
 
     // MARK: Per design
