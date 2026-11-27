@@ -13,6 +13,7 @@ mod generate;
 mod kin;
 mod library;
 mod phys;
+mod render;
 mod sim;
 
 use std::ffi::{CStr, CString, c_char};

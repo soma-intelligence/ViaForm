@@ -8,6 +8,7 @@ module ViaFormFFI {
     header "viaform_asm.h"
     header "viaform_kin.h"
     header "viaform_phys.h"
+    header "viaform_render.h"
     link "viaform_ffi"
     export *
 }
