@@ -538,17 +538,26 @@ struct ProjectWindow: View {
         return f
     }
 
-    /// What Command-Z undoes in this window: the BOM when it was edited last while open, else the
-    /// open stage's own document. Stages with nothing to undo answer `.none` (disabled).
+    /// What Command-Z undoes in this window: the BOM when it was edited last while open, the
+    /// drawing while one covers the window, else the open stage's own document (the assembly's
+    /// or the design's in Assemble, `DesignUndoRoute`). Stages with nothing to undo answer
+    /// `.none` (disabled).
     private var undoTarget: UndoTarget {
         if showBom && undoOwner == .bom {
             return UndoTarget(canUndo: bom.canUndo, canRedo: bom.canRedo, undoName: bom.undoName, redoName: bom.redoName,
                               undo: { bom.undo() }, redo: { bom.redo() })
         }
-        switch workspace {
-        case .assemble where assemble.isActive && assemble.undoTarget(designSerial: model.lastRun?.serial ?? 0) == .assembly:
+        switch DesignUndoRoute.pick(design: model, assemble: assemble, onAssembleStage: workspace == .assemble) {
+        case .drawing:
+            let d = DrawingModel.of(model)
+            return UndoTarget(canUndo: d.canUndo, canRedo: d.canRedo, undoName: nil, redoName: nil, undo: { d.undo() }, redo: { d.redo() })
+        case .assembly:
             return UndoTarget(canUndo: assemble.canUndo, canRedo: assemble.canRedo, undoName: assemble.undoName,
                               redoName: assemble.redoName, undo: { assemble.undo() }, redo: { assemble.redo() })
+        case .design:
+            break
+        }
+        switch workspace {
         case .generate:
             return UndoTarget(canUndo: generate.canUndo, canRedo: generate.canRedo, undoName: generate.undoName,
                               redoName: generate.redoName, undo: { generate.undo() }, redo: { generate.redo() })

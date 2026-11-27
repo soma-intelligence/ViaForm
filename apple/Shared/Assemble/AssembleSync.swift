@@ -18,3 +18,20 @@ struct AssembleSync: ViewModifier {
             }
     }
 }
+
+/// Which history Command-Z (and the Undo buttons) reaches on the design stages, the same rule on
+/// the Mac and the iPad: the open drawing's while a drawing covers the window, the assembly's in
+/// Assemble when its last edit came after the design's last command, else the design's.
+enum DesignUndoRoute: Equatable {
+    case drawing, assembly, design
+
+    @MainActor
+    static func pick(design: DesignModel, assemble: AssembleModel?, onAssembleStage: Bool) -> DesignUndoRoute {
+        if DrawingModel.of(design).isOpen { return .drawing }
+        if onAssembleStage, let assemble, assemble.isActive,
+           assemble.undoTarget(designSerial: design.lastRun?.serial ?? 0) == .assembly {
+            return .assembly
+        }
+        return .design
+    }
+}

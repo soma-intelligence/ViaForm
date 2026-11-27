@@ -114,6 +114,7 @@ enum AssembleSelfTest {
         out.append((handJoints == 17 && sasm.joints.isEmpty && sd.snapshot.bodies.count == 2,
                     "A2-3 a design file opened over a project leaves no assembly of it (\(handJoints) then \(sasm.joints.count) joints)"))
         try? FileManager.default.removeItem(at: sc)
+        out += undoChecks()
         #if os(iOS)
         // A2-6: while a joint dialog runs, the rail footer under the tool column is its tile.
         d2.genericCommand = d2.commands.first { $0.id == "joint.create" }
@@ -129,6 +130,31 @@ enum AssembleSelfTest {
         out.append((asked == String(localized: "Open Sample") && sasm.joints.isEmpty,
                     "A2-5 Open Sample goes through the discard check first (asked: \(asked ?? "no"))"))
         #endif
+        return out
+    }
+
+    /// A2-9 and A4-1: Command-Z on the design stages follows one rule on both platforms: the
+    /// drawing while it is open, the assembly in Assemble when it was edited last, else the design.
+    @MainActor static func undoChecks() -> [(Bool, String)] {
+        var out: [(Bool, String)] = []
+        let design = DesignModel()
+        design.newDesign()
+        for (id, p) in Self.chainSteps { design.run(id, p, quiet: true) }
+        let asm = AssembleModel()
+        asm.attach(design: design, flow: FlowModel(service: RustFlow(), autosave: nil))
+        asm.editJoint("rev1", ["damping": 0.5])
+        let afterAsmEdit = DesignUndoRoute.pick(design: design, assemble: asm, onAssembleStage: true)
+        let elsewhere = DesignUndoRoute.pick(design: design, assemble: asm, onAssembleStage: false)
+        design.run("solid.box", ["length": 4, "width": 4, "height": 4, "corner": [40, 40, 0], "body_name": "Late"], quiet: true)
+        let afterDesignEdit = DesignUndoRoute.pick(design: design, assemble: asm, onAssembleStage: true)
+        out.append((afterAsmEdit == .assembly && elsewhere == .design && afterDesignEdit == .design,
+                    "A2-9 Undo in Assemble reaches the assembly after its edit, the design after a design command (\(afterAsmEdit), \(afterDesignEdit))"))
+        let d = DrawingModel.of(design)
+        d.open()
+        let route = DesignUndoRoute.pick(design: design, assemble: asm, onAssembleStage: true)
+        d.close()
+        out.append((route == .drawing, "A4-1 Undo with a drawing open reaches the drawing (\(route))"))
+        asm.waitForChecks()
         return out
     }
 

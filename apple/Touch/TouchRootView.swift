@@ -598,10 +598,22 @@ struct TouchShell: View {
     // MARK: - Undo
 
     /// What Command-Z, the capsule buttons and the two-finger tap undo in the open stage (P0-1):
-    /// the design behind the 3D stages, the board in Electronics, the study in Generate. Other
-    /// stages have no stack, so the buttons grey out instead of undoing an unseen design edit.
+    /// the drawing while one covers the window, the design behind the 3D stages (the assembly's
+    /// own history in Assemble when it was edited last, the Mac's rule: `DesignUndoRoute`), the
+    /// board in Electronics, the study in Generate. Other stages have no stack, so the buttons
+    /// grey out instead of undoing an unseen design edit.
     private var undoTarget: TouchUndoTarget {
-        switch stage {
+        switch DesignUndoRoute.pick(design: model, assemble: assemble, onAssembleStage: stage == .assemble) {
+        case .drawing:
+            let d = DrawingModel.of(model)
+            return TouchUndoTarget(canUndo: d.canUndo, canRedo: d.canRedo, undoName: nil, undo: { d.undo() }, redo: { d.redo() })
+        case .assembly:
+            return TouchUndoTarget(canUndo: assemble.canUndo, canRedo: assemble.canRedo, undoName: assemble.undoName,
+                                   undo: { assemble.undo() }, redo: { assemble.redo() })
+        case .design:
+            break
+        }
+        return switch stage {
         case .design, .assemble, .render, .make:
             TouchUndoTarget(canUndo: model.snapshot.undo > 0, canRedo: model.snapshot.redo > 0,
                             undoName: model.engine.undoNames(undo: model.snapshot.undo, redo: model.snapshot.redo).undo,
