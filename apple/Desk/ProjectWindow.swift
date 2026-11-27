@@ -274,6 +274,7 @@ struct ProjectWindow: View {
                 }
             }
             .background(theme.chrome)
+            .overlay { DeskDrawingHost(design: model) }
             .background(GeometryReader { g in
                 Color.clear
                     .onAppear { detailWidth = g.size.width }
