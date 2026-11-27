@@ -8,6 +8,7 @@ pub mod check;
 pub mod manifest;
 pub mod names;
 pub mod parts;
+pub mod print;
 pub mod settings;
 pub mod source;
 pub mod zipout;

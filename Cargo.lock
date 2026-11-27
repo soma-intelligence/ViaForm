@@ -2939,6 +2939,7 @@ dependencies = [
  "viaform-bom",
  "viaform-core",
  "viaform-drawing",
+ "viaform-generative",
  "zip",
 ]
 

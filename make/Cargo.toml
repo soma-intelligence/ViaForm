@@ -19,3 +19,5 @@ solidcraft-engine.workspace = true
 # The point type of the 3MF writer's meshes; the rev engines/solidcraft/Cargo.toml pins, so the
 # graph holds one copy.
 solidcore-record = { git = "https://github.com/tangency-labs/solidcore", rev = "f5e8e9a29e0c9b7cf6c4040a5bc8878382b3c62f" }
+# The printability checks Generate's maps paint.
+viaform-generative.workspace = true

@@ -29,6 +29,10 @@ pub struct Part {
     pub material: String,
     pub nozzle_mm: f64,
     pub orientation: Orientation,
+    /// 90 when the laid part fits the bed only turned a quarter turn about Z
+    /// ([`crate::print::turn_on_bed`]); the print hints note it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub turn_on_bed: Option<u32>,
 }
 
 #[derive(Serialize, Clone, Copy, Debug, PartialEq)]
@@ -142,7 +146,7 @@ pub fn list(src: &Source) -> (Vec<Part>, Vec<Check>) {
             print_face(src, &bodies).map(|(_, o)| o).unwrap_or(Orientation::AsModelled)
         };
         let file = names.claim(&key);
-        parts.push(Part { key, file, bodies, qty, process, material, nozzle_mm, orientation });
+        parts.push(Part { key, file, bodies, qty, process, material, nozzle_mm, orientation, turn_on_bed: None });
     }
     (parts, checks)
 }
@@ -324,7 +328,7 @@ pub fn write_hints(parts: &[Part], s: &Settings, out: &Path) -> Result<(), Strin
     let rows: Vec<serde_json::Value> = printed
         .iter()
         .map(|p| {
-            json!({
+            let mut row = json!({
                 "file": p.file,
                 "key": p.key,
                 "qty": p.qty,
@@ -332,7 +336,11 @@ pub fn write_hints(parts: &[Part], s: &Settings, out: &Path) -> Result<(), Strin
                 "nozzle_mm": p.nozzle_mm,
                 "orientation": p.orientation,
                 "process": p.process,
-            })
+            });
+            if let Some(t) = p.turn_on_bed {
+                row["turn_on_bed"] = json!(t);
+            }
+            row
         })
         .collect();
     let doc = json!({"printer": s.printer, "bed_mm": s.bed_mm, "layer_mm": s.layer_mm, "parts": rows});
