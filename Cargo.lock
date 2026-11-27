@@ -2934,6 +2934,10 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.10.9",
+ "solidcraft-engine",
+ "viaform-bom",
+ "viaform-core",
+ "viaform-drawing",
  "zip",
 ]
 
