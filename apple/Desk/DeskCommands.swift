@@ -110,6 +110,8 @@ struct DeskFileCommands: Commands {
                 .keyboardShortcut("o")
                 .disabled(desk?.design == nil || EngineGate.shared.shut)
             RecentFilesMenu(model: desk?.design)
+            Button("New Drawing from Design") { if let d = desk?.design { DrawingModel.of(d).open() } }
+                .disabled(desk?.design == nil || EngineGate.shared.shut)
         }
         CommandGroup(replacing: .saveItem) {
             Button("Save") { if let d = desk?.design { FileActions.save(d) } }
