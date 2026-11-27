@@ -242,7 +242,7 @@ struct TouchAnnotateCard: View {
 }
 
 /// Review: the dimensions, annotations and balloons whose edges are gone, with Reattach and
-/// Delete.
+/// Delete, and the views whose body is gone (a tap selects one, Delete removes it).
 struct TouchReviewSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Bindable var model: DrawingModel
@@ -251,15 +251,25 @@ struct TouchReviewSheet: View {
         NavigationStack {
             List {
                 if model.orphans.isEmpty {
-                    Text("Nothing to review: every dimension finds its edges.")
+                    Text("Nothing to review: every dimension finds its edges and every view its body.")
                 }
                 ForEach(model.orphans) { o in
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("\(o.id)\(o.lastValue.map { "  " + $0 } ?? "")").foregroundStyle(.red)
-                        Text(o.why).font(.footnote).foregroundStyle(.secondary)
+                    Label {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("\(o.title)\(o.lastValue.map { "  " + $0 } ?? "")").foregroundStyle(.red)
+                            Text(o.why).font(.footnote).foregroundStyle(.secondary)
+                            if o.isView {
+                                Text("Its last lines stay until the body is back or the view is deleted.")
+                                    .font(.footnote).foregroundStyle(.tertiary)
+                            }
+                        }
+                    } icon: {
+                        Image(systemName: o.symbol).foregroundStyle(.red)
                     }
+                    .contentShape(Rectangle())
+                    .onTapGesture { if o.isView { model.reveal(o); dismiss() } }
                     .swipeActions {
-                        Button(role: .destructive) { model.delete(o) } label: { Label("Delete", systemImage: "trash") }
+                        Button(role: .destructive) { model.delete(o) } label: { Label(o.deleteTitle, systemImage: "trash") }
                         if o.canReattach {
                             Button { model.reattach(o); dismiss() } label: { Label("Reattach", systemImage: "link") }
                         }

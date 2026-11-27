@@ -238,11 +238,17 @@ struct DeskDrawingBrowser: View {
                     header(String(localized: "REVIEW (\(model.orphans.count))"))
                     ForEach(model.orphans) { o in
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("\(o.id)\(o.lastValue.map { "  " + $0 } ?? "")").font(FusionTokens.row).foregroundStyle(.red)
+                            Label("\(o.title)\(o.lastValue.map { "  " + $0 } ?? "")", systemImage: o.symbol)
+                                .font(FusionTokens.row).foregroundStyle(.red)
                             Text(o.why).font(FusionTokens.caption).foregroundStyle(f.inkSoft).lineLimit(2)
+                            if o.isView {
+                                Text(String(localized: "Its last lines stay until the body is back or the view is deleted"))
+                                    .font(FusionTokens.caption).foregroundStyle(f.inkFaint).lineLimit(2)
+                            }
                             HStack(spacing: VFSpace.s) {
                                 if o.canReattach { Button(String(localized: "Reattach")) { model.reattach(o) } }
-                                Button(String(localized: "Delete"), role: .destructive) { model.delete(o) }
+                                if o.isView { Button(String(localized: "Select")) { model.reveal(o) } }
+                                Button(o.deleteTitle, role: .destructive) { model.delete(o) }
                             }
                             .controlSize(.small)
                         }

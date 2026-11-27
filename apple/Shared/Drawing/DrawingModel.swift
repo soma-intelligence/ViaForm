@@ -3,9 +3,10 @@ import Foundation
 import Observation
 
 /// A dimension, annotation or balloon whose references are gone (drawn red until reattached or
-/// deleted), or found only through a name worked out from geometry: the Review list.
+/// deleted), found only through a name worked out from geometry, or a view whose body is gone
+/// from the design (it keeps its last lines): the Review list.
 struct Orphan: Equatable, Identifiable, Sendable {
-    /// The owner: `dim:d3`, `annot:a2`, `balloon:b1`.
+    /// The owner: `dim:d3`, `annot:a2`, `balloon:b1`, `view:v1`.
     var id: String
     var kind = "dim"
     var why = ""
@@ -13,8 +14,30 @@ struct Orphan: Equatable, Identifiable, Sendable {
 
     /// The item's own id (`d3`).
     var item: String { id.split(separator: ":", maxSplits: 1).last.map(String.init) ?? id }
-    /// Only dimensions take new references; the others are deleted and placed again.
+    /// Only dimensions take new references; the others are deleted and placed again. A view
+    /// comes back by itself when its body does (undo in the design), so it has no Reattach.
     var canReattach: Bool { kind == "dim" }
+    var isView: Bool { kind == "view" }
+    /// The row's name in Review: "View v1", "Dimension d3".
+    var title: String {
+        switch kind {
+        case "view": String(localized: "View \(item)")
+        case "annot": String(localized: "Annotation \(item)")
+        case "balloon": String(localized: "Balloon \(item)")
+        default: String(localized: "Dimension \(item)")
+        }
+    }
+    /// The row's SF Symbol.
+    var symbol: String {
+        switch kind {
+        case "view": "rectangle.dashed"
+        case "annot": "text.bubble"
+        case "balloon": "circle.dashed"
+        default: "ruler"
+        }
+    }
+    /// What Delete says: a view goes with its dimensions and annotations.
+    var deleteTitle: String { isView ? String(localized: "Delete View") : String(localized: "Delete") }
 }
 
 /// A sheet of the open drawing as the browser and the sheet strip list it.
@@ -368,9 +391,19 @@ final class DrawingModel {
         if run("dim.reattach", ["dim": o.item, "refs": refs]) != nil { say(String(localized: "Dimension reattached")) }
     }
 
-    /// Review: Delete removes the orphan's dimension, annotation or balloon.
+    /// Review: Select shows an orphan view's sheet with the view selected.
+    func reveal(_ o: Orphan) {
+        guard o.isView, let s = sheets.first(where: { $0.views.contains(o.item) }) else { return }
+        if s.id != sheetID { show(sheet: s.id) }
+        selection = [o.item]
+    }
+
+    /// Review: Delete removes the orphan's dimension, annotation, balloon or view.
     func delete(_ o: Orphan) {
         switch o.kind {
+        case "view":
+            run("view.delete", ["view": o.item])
+            selection.remove(o.item)
         case "annot": run("annot.delete", ["annot": o.item])
         case "balloon": run("balloon.delete", ["balloon": o.item])
         default: run("dim.delete", ["dim": o.item])

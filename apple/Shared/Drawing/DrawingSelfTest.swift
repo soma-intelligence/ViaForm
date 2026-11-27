@@ -183,6 +183,33 @@ enum DrawingSelfTest {
             m.delete(o)
             out.append((m.orphans.isEmpty, "Drawing: Delete in Review removes the orphan"))
         }
+
+        // A view whose body is deleted from the design: one view orphan in Review, the other
+        // view keeps drawing, no Reattach, Delete removes the view.
+        let d2 = DesignModel()
+        d2.run("solid.box", ["length": 30, "width": 20, "height": 10, "body_name": "Block"])
+        d2.run("solid.box", ["length": 10, "width": 10, "height": 10, "corner": [50, 0, 0], "body_name": "Other", "operation": "new_body"])
+        let m2 = DrawingModel(design: d2)
+        m2.open()
+        let gone = m2.run("view.base", ["sheet": m2.sheetID ?? "", "orientation": "front", "scale": "1:1", "at": [100, 150], "bodies": ["Block"]])?["view"] as? String ?? ""
+        let kept = m2.run("view.base", ["sheet": m2.sheetID ?? "", "orientation": "front", "scale": "1:1", "at": [300, 150], "bodies": ["Other"]])?["view"] as? String ?? ""
+        d2.run("solid.remove", ["bodies": ["Block"]])
+        m2.syncRevision()
+        m2.waitForUpdate()
+        let vo = m2.orphans.filter(\.isView)
+        out.append((vo.count == 1 && vo.first?.item == gone && vo.first?.why.contains("Block") == true && vo.first?.canReattach == false,
+                    "Drawing: a view whose body is deleted is listed in Review as a view, without Reattach (\(m2.orphans.map(\.id))) \(m2.message ?? "")"))
+        out.append((vo.first?.title == String(localized: "View \(gone)") && vo.first?.lastValue == nil,
+                    "Drawing: the view orphan reads as a view with no last value (\(vo.first?.title ?? "none"))"))
+        out.append((m2.scene?.views.contains { $0.id == kept } == true && !m2.messageIsError,
+                    "Drawing: the other view keeps updating \(m2.message ?? "")"))
+        if let o = vo.first {
+            m2.reveal(o)
+            out.append((m2.selection == [gone], "Drawing: Select in Review selects the orphan view (\(m2.selection))"))
+            m2.delete(o)
+            out.append((!m2.orphans.contains { $0.isView } && m2.scene?.views.contains { $0.id == gone } == false && m2.selection.isEmpty,
+                        "Drawing: Delete View in Review removes the view \(m2.message ?? "")"))
+        }
         return out
     }
 
