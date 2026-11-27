@@ -147,21 +147,33 @@ fn side_component(asm: &mut Assembly, s: &Value, key: &str) -> String {
 /// occurrence, the bodies of its component when it has none, and the first grounded
 /// occurrence as the ground when the assembly has none.
 fn take_components(asm: &mut Assembly, components: &Value) {
+    let mut claimed: BTreeSet<String> = BTreeSet::new();
     for c in components["components"].as_array().into_iter().flatten() {
         let name = c["name"].as_str().unwrap_or("");
         let bodies: Vec<String> = c["bodies"].as_array().into_iter().flatten().filter_map(|b| b.as_str().map(str::to_owned)).collect();
         for o in c["occurrences"].as_array().into_iter().flatten() {
             let Some(occ) = o["name"].as_str() else { continue };
-            match asm.components.iter_mut().find(|x| x.id == occ) {
-                Some(x) => {
+            // The occurrence's own component, or one the assembly made for the design component
+            // by its name (a template whose ids are the design's component names).
+            let at = asm.components.iter().position(|x| x.id == occ).or_else(|| {
+                asm.components.iter().position(|x| !claimed.contains(&x.id) && (x.id == name || x.name == name) && !asm.components.iter().any(|y| y.id == occ))
+            });
+            let id = match at {
+                Some(i) => {
+                    let x = &mut asm.components[i];
                     if x.bodies.is_empty() {
                         x.bodies = bodies.clone();
                     }
+                    x.id.clone()
                 }
-                None => asm.components.push(Component { id: occ.to_owned(), name: name.to_owned(), bodies: bodies.clone(), ..Component::default() }),
-            }
+                None => {
+                    asm.components.push(Component { id: occ.to_owned(), name: name.to_owned(), bodies: bodies.clone(), ..Component::default() });
+                    occ.to_owned()
+                }
+            };
+            claimed.insert(id.clone());
             if asm.ground.is_none() && o["grounded"].as_bool() == Some(true) {
-                asm.ground = Some(occ.to_owned());
+                asm.ground = Some(id);
             }
         }
     }
@@ -388,6 +400,30 @@ pub fn inspect_key(inspect: &Value, components: Option<&Value>) -> u64 {
         h = h.wrapping_mul(0x0100_0000_01b3);
     }
     h
+}
+
+/// Runs `f` with the design at its home pose (every joint at 0) and puts it back afterwards:
+/// `edit.checkpoint`, a quiet `joint.drive` to 0 of every joint that moves, `f`, then
+/// `edit.restore_checkpoint` whether `f` failed or not. The design's values, undo history and
+/// timeline are as they were before the call.
+pub fn at_home<T>(cad: &mut Session, f: impl FnOnce(&mut Session) -> Result<T, String>) -> Result<T, String> {
+    let cp = exec(cad, "edit.checkpoint", &json!({}))?["checkpoint"].as_u64().ok_or("edit.checkpoint gave no checkpoint")?;
+    let result = (|| {
+        let list = exec(cad, "joint.list", &json!({}))?;
+        for j in list["joints"].as_array().into_iter().flatten() {
+            let values = j["values"].as_array().map(Vec::len).unwrap_or(0);
+            if j["suppressed"].as_bool() == Some(true) || values == 0 || j["type"] == "rigid" {
+                continue;
+            }
+            // A joint that cannot move (no grounded chain) has nothing to put home.
+            let _ = exec(cad, "joint.drive", &json!({"joint": j["id"], "values": vec![0.0; values], "quiet": true}));
+        }
+        f(cad)
+    })();
+    let restored = exec(cad, "edit.restore_checkpoint", &json!({"checkpoint": cp}));
+    let _ = exec(cad, "edit.restore_checkpoint", &json!({"checkpoint": cp, "forget": true}));
+    restored?;
+    result
 }
 
 /// Drives the design's joints to `q` (the joints mated to one), so the viewport follows.

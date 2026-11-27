@@ -16,7 +16,9 @@
 //! - `drive {joint, value}` or `drive {q}` -> current values and component poses; `fk {q?, pose?}`
 //! - `kin_model {tool?, tip_mm?}` -> the assembly as a `viaform-kin` model for IK and grasps
 //! - `mass_props {q?, pose?, geometry?, bom?}`, `interference {q?, pose?, cell_mm?, include_adjacent?}`
-//! - `motion_study {study} | {joint, from?, to?, steps?, pose?, duration_s?}`, `add_study {study}`
+//! - `motion_study {study} | {joint, from?, to?, steps?, pose?, duration_s?}` (one joint swept)
+//!   or `{from_pose, to_pose, steps?: 40, duration_s?: 4}` (every joint eased between two saved
+//!   poses; each step carries `q`), `add_study {study}`
 //! - `export_mjcf`, `export_urdf` -> `{text, warnings, check}`; `import_mjcf {text}`,
 //!   `import_urdf {text}` (replace the document); `validate_mjcf {text}`, `validate_urdf {text}`
 //! - `save_pose {id, q_deg?}` (the current values when no q is given), `save_grasp {grasp}`,
@@ -24,7 +26,10 @@
 //! - `mate_cad {inspect, components?, if_changed?}` (a `joint.inspect` reply and a
 //!   `component.list` reply; read from the design by `call_with_cad`) -> `{joints, warnings,
 //!   added, updated, removed}`, or `{unchanged: true}` with `if_changed` when only joint values
-//!   moved (the values are still taken)
+//!   moved (the values are still taken). Against the design (`call_with_cad`) it reads the
+//!   design at its home pose inside a checkpoint, so the user's pose is never touched; the
+//!   analyses (`mass_props`, `interference`, `motion_study`, the exports) mate again the same way
+//!   first and add `mate_warnings`
 //! - `next_joint_name {type}` -> `{name}` ("Rev1", "Slider2"; from the design's joint names)
 //! - `save {path}` writes `assembly.json` into the `.viaform`, `open {path}` reads it;
 //!   `commit` -> `{produce}`, the `vf_flow_command` that records the revision
@@ -72,6 +77,10 @@ fn merge(target: &mut Value, patch: &Map<String, Value>) {
             }
         }
     }
+}
+
+fn exec(cad: &mut solidcraft_engine::Session, id: &str, p: &Value) -> Result<Value, String> {
+    cad.execute(id, p).map_err(|e| e.to_string())
 }
 
 fn text<'a>(p: &'a Value, k: &str) -> Result<&'a str, String> {
@@ -142,13 +151,32 @@ impl Asm {
     pub fn call_with_cad(&mut self, op: &str, p: &Value, cad: &mut solidcraft_engine::Session) -> Result<Value, String> {
         match op {
             "mate_cad" => {
-                let inspect = cad.execute("joint.inspect", &json!({})).map_err(|e| e.to_string())?;
-                self.call_geom(op, &json!({"inspect": inspect}), &Geometry::default())
+                let inspect = exec(cad, "joint.inspect", &json!({}))?;
+                if p.get("if_changed").and_then(Value::as_bool) == Some(true) {
+                    let components = exec(cad, "component.list", &json!({}))?;
+                    if self.mated_key == Some(cad::inspect_key(&inspect, Some(&components))) {
+                        self.take_values(&cad::current_values(&self.doc, &inspect));
+                        return Ok(json!({"unchanged": true}));
+                    }
+                }
+                let r = cad::at_home(cad, |c| self.mate_from(c))?;
+                self.take_values(&cad::current_values(&self.doc, &inspect));
+                Ok(r)
+            }
+            "next_joint_name" => {
+                let list = exec(cad, "joint.list", &json!({}))?;
+                let names: Vec<String> = list["joints"].as_array().into_iter().flatten().filter_map(|j| j["name"].as_str().map(str::to_owned)).collect();
+                Ok(json!({"name": cad::next_joint_name(p.get("type").and_then(Value::as_str).unwrap_or(""), &names)}))
             }
             "mass_props" | "interference" | "motion_study" | "export_mjcf" | "export_urdf" if p.get("geometry").is_none() => {
                 let bom = p.get("bom").filter(|b| !b.is_null()).or(self.bom.as_ref()).cloned();
-                let g = cad::geometry(cad, &self.doc, bom.as_ref())?;
-                self.call_geom(op, p, &g)
+                let (g, warnings) = cad::at_home(cad, |c| {
+                    let mated = self.mate_from(c)?;
+                    Ok((cad::geometry(c, &self.doc, bom.as_ref())?, mated["warnings"].clone()))
+                })?;
+                let mut r = self.call_geom(op, p, &g)?;
+                r["mate_warnings"] = warnings;
+                Ok(r)
             }
             "drive" => {
                 let out = self.call(op, p)?;
@@ -157,6 +185,13 @@ impl Asm {
             }
             _ => self.call(op, p),
         }
+    }
+
+    /// Mates to the design as it is now (call it at home): its joints and its components.
+    fn mate_from(&mut self, cad: &mut solidcraft_engine::Session) -> Result<Value, String> {
+        let inspect = exec(cad, "joint.inspect", &json!({}))?;
+        let components = exec(cad, "component.list", &json!({}))?;
+        self.call_geom("mate_cad", &json!({"inspect": inspect, "components": components}), &Geometry::default())
     }
 
     fn call_geom(&mut self, op: &str, p: &Value, g: &Geometry) -> Result<Value, String> {
@@ -337,6 +372,13 @@ impl Asm {
                     Ok(())
                 })?;
                 ok(json!({"studies": self.doc.motion_studies.len()}))
+            }
+            "motion_study" if p.get("from_pose").is_some() || p.get("to_pose").is_some() => {
+                let from = kin::resolve(&self.doc, Some(text(p, "from_pose")?), None)?;
+                let to = kin::resolve(&self.doc, Some(text(p, "to_pose")?), None)?;
+                let steps = p.get("steps").and_then(Value::as_u64).unwrap_or(40) as u32;
+                let duration = p.get("duration_s").and_then(Value::as_f64).unwrap_or(4.0);
+                collide::pose_study(&self.doc, g, &from, &to, steps, duration, &collide::Options::from_json(p))
             }
             "motion_study" => {
                 let study = match p.get("study") {

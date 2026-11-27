@@ -142,3 +142,109 @@ fn next_joint_name_follows_fusion() {
     assert_eq!(cad::next_joint_name("pin_slot", &names(&["Rigid1"])), "PinSlot2");
     assert_eq!(cad::next_joint_name("cylindrical", &names(&["Joint7"])), "Cyl8");
 }
+
+use viaform_core::Workspace;
+
+/// Base (grounded) under Arm under Hand, revolute Rev1 at z 10 and Rev2 at z 50, both about x.
+fn chain(ws: &mut Workspace) {
+    let mut run = |id: &str, p: Value| ws.cad_execute(id, &p).unwrap();
+    run("component.create", json!({"name": "Base", "grounded": true}));
+    run("solid.box", json!({"length": 20, "width": 20, "height": 10, "corner": [-10, -10, 0], "body_name": "Base Block"}));
+    run("component.activate", json!({"component": "root"}));
+    run("component.create", json!({"name": "Arm", "grounded": false}));
+    run("solid.box", json!({"length": 10, "width": 10, "height": 40, "corner": [-5, -5, 10], "body_name": "Arm Block"}));
+    run("component.activate", json!({"component": "root"}));
+    run("component.create", json!({"name": "Hand", "grounded": false}));
+    run("solid.box", json!({"length": 10, "width": 10, "height": 20, "corner": [-5, -5, 50], "body_name": "Hand Block"}));
+    run("component.activate", json!({"component": "root"}));
+    let o = |occ: &str, z: f64| json!({"occurrence": occ, "point": [0, 0, z], "z": [1, 0, 0], "x": [0, 1, 0]});
+    run("joint.create", json!({"type": "revolute", "a": o("Base", 10.0), "b": o("Arm", 10.0), "flip": true, "name": "Rev1"}));
+    run("joint.create", json!({"type": "revolute", "a": o("Arm", 50.0), "b": o("Hand", 50.0), "flip": true, "name": "Rev2"}));
+}
+
+fn design_value(ws: &mut Workspace, name: &str) -> f64 {
+    let list = ws.cad_execute("joint.list", &json!({})).unwrap();
+    let j = list["joints"].as_array().unwrap().iter().find(|j| j["name"] == name).unwrap().clone();
+    j["values"][0]["value"].as_f64().unwrap()
+}
+
+#[test]
+fn mate_reads_frames_at_home_whatever_pose_the_design_is_in() {
+    let mut ws = Workspace::new(false);
+    chain(&mut ws);
+    let mut a = Asm::default();
+    a.call_with_cad("mate_cad", &json!({}), &mut ws.cad).unwrap();
+    let home = a.doc.joint("rev2").unwrap().origin;
+    ws.cad_execute("joint.drive", &json!({"joint": "Rev1", "value": 90})).unwrap();
+    let mut b = Asm::default();
+    b.call_with_cad("mate_cad", &json!({}), &mut ws.cad).unwrap();
+    let o = b.doc.joint("rev2").unwrap().origin;
+    for k in 0..3 {
+        assert!((o[k] - home[k]).abs() < 1e-6, "{o:?} vs {home:?}");
+    }
+    assert!((b.q["rev1"] - 90.0).abs() < 1e-6, "the design's value is the current value");
+    assert!((design_value(&mut ws, "Rev1") - 90.0).abs() < 1e-6, "the design stays where the user put it");
+}
+
+#[test]
+fn analyses_run_on_a_user_design() {
+    let mut ws = Workspace::new(false);
+    chain(&mut ws);
+    let mut a = Asm::default();
+    a.call_with_cad("mate_cad", &json!({}), &mut ws.cad).unwrap();
+    let m0 = a.call_with_cad("mass_props", &json!({"q": {"rev1": 0, "rev2": 0}}), &mut ws.cad).unwrap();
+    assert!(m0["total"]["mass_kg"].as_f64().unwrap() > 0.0);
+    let rows = m0["components"].as_array().unwrap();
+    assert_eq!(rows.len(), 3);
+    assert!(rows.iter().all(|r| r["mass_kg"].as_f64().unwrap() > 0.0), "{m0}");
+    ws.cad_execute("joint.drive", &json!({"joint": "Rev1", "value": 40})).unwrap();
+    let m1 = a.call_with_cad("mass_props", &json!({"q": {"rev1": 0, "rev2": 0}}), &mut ws.cad).unwrap();
+    assert_eq!(m0["total"]["center_of_mass_mm"], m1["total"]["center_of_mass_mm"], "geometry is read at home");
+    let hits = a.call_with_cad("interference", &json!({"include_adjacent": false}), &mut ws.cad).unwrap();
+    assert!(hits["pairs"].as_array().unwrap().is_empty(), "{hits}");
+    let sweep = a.call_with_cad("motion_study", &json!({"joint": "rev1", "from": -45, "to": 45, "steps": 9}), &mut ws.cad).unwrap();
+    assert_eq!(sweep["steps"].as_array().unwrap().len(), 10);
+    assert_eq!(a.call_with_cad("export_urdf", &json!({}), &mut ws.cad).unwrap()["check"]["joints"], 2);
+    assert_eq!(a.call_with_cad("export_mjcf", &json!({}), &mut ws.cad).unwrap()["check"]["joints"], 2);
+}
+
+#[test]
+fn pose_study_moves_every_joint_between_two_poses() {
+    let mut ws = Workspace::new(false);
+    chain(&mut ws);
+    let mut a = Asm::default();
+    a.call_with_cad("mate_cad", &json!({}), &mut ws.cad).unwrap();
+    a.call("save_pose", &json!({"id": "a", "q_deg": {"rev1": 0, "rev2": 0}})).unwrap();
+    a.call("save_pose", &json!({"id": "b", "q_deg": {"rev1": 60, "rev2": -30}})).unwrap();
+    let r = a.call_with_cad("motion_study", &json!({"from_pose": "a", "to_pose": "b", "steps": 4, "duration_s": 2.0}), &mut ws.cad).unwrap();
+    let steps = r["steps"].as_array().unwrap();
+    assert_eq!(steps.len(), 5);
+    assert_eq!(steps[2]["q"]["rev1"], 30.0);
+    assert_eq!(steps[4]["q"]["rev2"], -30.0);
+    assert_eq!(steps[4]["time_s"], 2.0);
+}
+
+#[test]
+fn next_joint_name_reads_the_design() {
+    let mut ws = Workspace::new(false);
+    chain(&mut ws);
+    let mut a = Asm::default();
+    let r = a.call_with_cad("next_joint_name", &json!({"type": "slider"}), &mut ws.cad).unwrap();
+    assert_eq!(r["name"], "Slider3", "Rev1 and Rev2 are taken");
+}
+
+#[test]
+fn a_mounted_board_is_just_a_component() {
+    let mut ws = Workspace::new(false);
+    chain(&mut ws);
+    ws.cad_execute("component.create", &json!({"name": "PCB Board", "grounded": false})).unwrap();
+    ws.cad_execute("solid.box", &json!({"length": 18, "width": 18, "height": 1.6, "corner": [-9, -9, -1.6], "body_name": "Board"})).unwrap();
+    ws.cad_execute("component.activate", &json!({"component": "root"})).unwrap();
+    let o = |occ: &str| json!({"occurrence": occ, "point": [0, 0, 0], "z": [0, 0, 1], "x": [1, 0, 0]});
+    ws.cad_execute("joint.create", &json!({"type": "rigid", "a": o("Base"), "b": o("PCB Board"), "flip": true, "name": "Rigid3"})).unwrap();
+    let mut a = Asm::default();
+    a.call_with_cad("mate_cad", &json!({}), &mut ws.cad).unwrap();
+    let j = a.doc.joints.iter().find(|j| j.cad_joint.as_deref() == Some("Rigid3")).unwrap();
+    assert_eq!(j.kind.name(), "fixed");
+    assert!(a.doc.components.iter().any(|c| c.bodies == vec!["Board".to_string()]));
+}

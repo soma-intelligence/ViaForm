@@ -1,5 +1,6 @@
-//! Interference between components at a pose, and the motion study: one joint swept over its
-//! range, the poses and the collisions at each step.
+//! Interference between components at a pose, and the motion studies: one joint swept over its
+//! range, or every joint eased from one saved pose to another, with the poses and the
+//! collisions at each step.
 //!
 //! Broad phase: world bounding boxes of each component's meshes. Exact phase: the volume both
 //! solids fill inside the common box ([`geom::shared_volume`]). Components a joint ties together
@@ -144,4 +145,35 @@ pub fn motion_study(asm: &Assembly, g: &Geometry, study: &MotionStudy, base: &Q,
         "study": study.id, "joint": j.id, "unit": if j.kind.angular() { "deg" } else { "mm" },
         "from": from, "to": to, "steps": steps, "first_contacts": contacts.clone(), "clear": contacts.is_empty(),
     }))
+}
+
+/// Every joint from `from` to `to` (missing values are 0), eased with smoothstep over `steps`
+/// steps and `duration_s` seconds. Each step as in [`motion_study`] plus `q`, every joint's value.
+pub fn pose_study(asm: &Assembly, g: &Geometry, from: &Q, to: &Q, steps: u32, duration_s: f64, opts: &Options) -> Result<Value, String> {
+    let n = steps.clamp(1, 2000);
+    let shapes = Shapes::new(asm, g);
+    let tips = leaves(asm);
+    let mut out = Vec::new();
+    let mut first: BTreeMap<(String, String), Value> = BTreeMap::new();
+    for i in 0..=n {
+        let s = f64::from(i) / f64::from(n);
+        let e = s * s * (3.0 - 2.0 * s);
+        let mut q = Q::new();
+        for j in asm.joints.iter().filter(|j| j.kind.dof() == 1) {
+            let a = from.get(&j.id).copied().unwrap_or(0.0);
+            let b = to.get(&j.id).copied().unwrap_or(0.0);
+            q.insert(j.id.clone(), j.clamp(a + (b - a) * e));
+        }
+        let poses = fk(asm, &q);
+        let hits = interference_at(asm, &shapes, &poses, opts);
+        let t = duration_s * s;
+        for h in &hits {
+            let key = pair(h["a"].as_str().unwrap_or(""), h["b"].as_str().unwrap_or(""));
+            first.entry(key).or_insert_with(|| json!({"a": h["a"], "b": h["b"], "step": i, "time_s": t, "volume_mm3": h["volume_mm3"]}));
+        }
+        let ends: Vec<Value> = tips.iter().map(|c| json!({"component": c, "pos_mm": poses.get(c).copied().unwrap_or_default().pos})).collect();
+        out.push(json!({"step": i, "time_s": t, "q": q, "poses": poses_json(&poses), "end_effectors": ends, "collisions": hits}));
+    }
+    let contacts: Vec<Value> = first.into_values().collect();
+    Ok(json!({"steps": out, "first_contacts": contacts.clone(), "clear": contacts.is_empty()}))
 }

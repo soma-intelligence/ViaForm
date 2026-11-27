@@ -385,12 +385,10 @@ fn op_mate_cad_reads_the_designs_joints() {
     run("solid.box", json!({"length": 20, "width": 20, "height": 10, "body_name": "Base Block"}));
     run("component.create", json!({"name": "Arm", "grounded": false}));
     run("solid.box", json!({"length": 10, "width": 10, "height": 40, "body_name": "Arm Block"}));
-    let made = ws.cad_execute("joint.create", &json!({"type": "revolute", "a": {"occurrence": "Base", "point": [0, 0, 10]}, "b": {"occurrence": "Arm", "point": [0, 0, 10]}, "name": "Elbow"}));
-    if made.is_ok() {
-        let mut c = Asm::default();
-        let r = c.call_with_cad("mate_cad", &json!({}), &mut ws.cad).unwrap();
-        assert!(c.doc.joints.iter().any(|j| j.cad_joint.as_deref() == Some("Elbow")), "{r} {:?}", c.doc.joints);
-    }
+    ws.cad_execute("joint.create", &json!({"type": "revolute", "a": {"occurrence": "Base", "point": [0, 0, 10]}, "b": {"occurrence": "Arm", "point": [0, 0, 10]}, "name": "Elbow"})).unwrap();
+    let mut c = Asm::default();
+    let r = c.call_with_cad("mate_cad", &json!({}), &mut ws.cad).unwrap();
+    assert!(c.doc.joints.iter().any(|j| j.cad_joint.as_deref() == Some("Elbow")), "{r} {:?}", c.doc.joints);
 }
 
 // MARK: P2-3 MJCF and URDF
