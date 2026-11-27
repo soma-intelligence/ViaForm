@@ -181,7 +181,14 @@ struct BomState: Codable, Sendable {
     var rollup: BomRollup
 }
 
-private struct BomReply: Decodable { var state: BomState }
+private struct BomReply: Decodable {
+    /// What `open_project` says about the board: migrated from an old `board.pcbcraft` (with its
+    /// warnings), or the migration's error.
+    struct Board: Decodable { var migrated: Bool?; var warnings: [String]?; var error: String? }
+    struct Result: Decodable { var board: Board? }
+    var state: BomState
+    var result: Result?
+}
 private struct BomExport: Decodable { var text: String; var filename: String }
 
 /// One table row: the line and its figures for the build count, with sortable keys.
@@ -380,6 +387,10 @@ final class BomModel {
     }
 
     /// A confirmation: a toast in the panel.
+    /// The last opened project's board: migrated (with warnings) or not, or why the migration
+    /// failed. Nil until a project opens.
+    private(set) var boardMigration: (migrated: Bool, warnings: [String], error: String?)?
+
     func notify(_ text: String, undo: Bool = false, reveal: URL? = nil) {
         notice = BomNotice(text: text, undo: undo, reveal: reveal)
     }
@@ -391,6 +402,7 @@ final class BomModel {
     private func show(_ data: Data) -> Bool {
         do {
             let r = try BomEngine.decoder.decode(BomReply.self, from: data)
+            if let b = r.result?.board { boardMigration = (b.migrated ?? false, b.warnings ?? [], b.error) }
             doc = r.state.bom
             rollup = r.state.rollup
             let rolls = Dictionary(uniqueKeysWithValues: rollup.lines.map { ($0.id, $0) })
@@ -999,6 +1011,7 @@ final class BomModel {
             say(nil)
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            boardMigration = nil
             guard await applyAsync("open_project", ["path": url.path], design: cad, pcb: board) else { return false }
             clearHistory()
             refreshFailures = [:]
@@ -1006,7 +1019,14 @@ final class BomModel {
             design.refresh()
             design.zoomToFit()
             pcb.refresh()
-            notify(doc.lines.isEmpty ? String(localized: "Opened \(url.lastPathComponent) (no bill of materials in it)") : String(localized: "Opened \(url.lastPathComponent)"))
+            if let m = boardMigration, m.migrated, !m.warnings.isEmpty {
+                // The parts PCBCraft had and viaform-pcb cannot place stay listed on the board.
+                notify(String(localized: "Board migrated with \(m.warnings.count) warnings"))
+                pcb.message = m.warnings.joined(separator: "\n")
+                pcb.messageIsError = false
+            } else {
+                notify(doc.lines.isEmpty ? String(localized: "Opened \(url.lastPathComponent) (no bill of materials in it)") : String(localized: "Opened \(url.lastPathComponent)"))
+            }
             return true
         }
     }

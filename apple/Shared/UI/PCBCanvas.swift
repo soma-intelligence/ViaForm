@@ -22,6 +22,8 @@ struct PCBCanvas: View {
     @State private var drag: (id: Int?, last: CGPoint)?
     @State private var ghost: PCBPoint?
     @State private var fitted = false
+    /// The pointer over the sheet, for the rubber band of a polygon being drawn.
+    @State private var hover: CGPoint?
     @Environment(\.viaFormTheme) private var theme
     @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiate
 
@@ -38,6 +40,9 @@ struct PCBCanvas: View {
             Canvas { ctx, size in draw(&ctx, size) }
                 .background(palette.paper)
                 .contentShape(Rectangle())
+                .onContinuousHover { phase in
+                    if case let .active(p) = phase { hover = p } else { hover = nil }
+                }
                 .gesture(dragGesture(geo.size))
                 .simultaneousGesture(MagnifyGesture()
                     .onChanged { v in
@@ -132,7 +137,7 @@ struct PCBCanvas: View {
         guard let p = model.project, size.width > 10 else { return }
         var pts: [PCBPoint] = []
         if model.sheet == .board {
-            pts = [PCBPoint(x: 0, y: 0), PCBPoint(x: p.board.width, y: p.board.height)]
+            pts = p.board.outline.flatMap { $0.isEmpty ? nil : $0 } ?? [PCBPoint(x: 0, y: 0), PCBPoint(x: p.board.width, y: p.board.height)]
         } else {
             for c in p.components { pts.append(c.position); pts += c.pins.map(c.pinPosition) }
         }
@@ -168,7 +173,7 @@ struct PCBCanvas: View {
                 if let id = drag?.id, moved {
                     model.move(id, to: toSheet(g.location, size))
                 } else if !moved {
-                    model.click(at: toSheet(g.location, size), scale: scale)
+                    model.canvasClick(at: toSheet(g.location, size), scale: scale)
                 }
             }
     }
@@ -179,6 +184,63 @@ struct PCBCanvas: View {
         guard let p = model.project else { return }
         drawGrid(&ctx, size)
         if model.sheet == .schematic { drawSchematic(&ctx, size, p) } else if dense { drawDenseBoard(&ctx, size, p) } else { drawBoard(&ctx, size, p) }
+        if model.sheet == .board { drawDraft(&ctx, size) }
+    }
+
+    /// The board edge: the outline polygon, or the width by height rectangle of older replies.
+    private func boardPath(_ p: PCBProject, _ size: CGSize) -> Path {
+        var path = Path()
+        if let ring = p.board.outline, ring.count >= 3 {
+            path.addLines(ring.map { toView($0, size) })
+            path.closeSubpath()
+        } else {
+            let o = toView(PCBPoint(x: 0, y: 0), size)
+            path.addRect(CGRect(x: o.x, y: o.y, width: p.board.width * scale, height: p.board.height * scale))
+        }
+        return path
+    }
+
+    /// Copper zones (their fill, else their outline) at 35 % of the layer colour, back first.
+    private func drawZones(_ ctx: inout GraphicsContext, _ size: CGSize, _ p: PCBProject, front: Color, back: Color) {
+        for layer in ["B.Cu", "F.Cu"] where !hiddenLayers.contains(layer) {
+            let color = layer == "F.Cu" ? front : back
+            for z in p.board.zones ?? [] where z.layer == layer {
+                var path = Path()
+                let shapes = (z.filled ?? []).isEmpty ? [[z.outline]] : (z.filled ?? [])
+                for shape in shapes {
+                    for ring in shape where ring.count >= 3 {
+                        path.addLines(ring.map { toView($0, size) })
+                        path.closeSubpath()
+                    }
+                }
+                ctx.fill(path, with: .color(color.opacity(0.35)), style: FillStyle(eoFill: true))
+                var edge = Path()
+                edge.addLines(z.outline.map { toView($0, size) })
+                edge.closeSubpath()
+                ctx.stroke(edge, with: .color(model.selection == z.id ? palette.select : color.opacity(0.7)), style: StrokeStyle(lineWidth: 1, dash: [5, 3]))
+            }
+        }
+    }
+
+    private func drawVias(_ ctx: inout GraphicsContext, _ size: CGSize, _ p: PCBProject, ring: Color, drill: Color) {
+        for v in p.board.vias ?? [] {
+            let c = toView(v.at, size), r = max(2, v.diameter / 2 * scale), h = max(1, v.drill / 2 * scale)
+            ctx.fill(Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)), with: .color(ring))
+            ctx.fill(Path(ellipseIn: CGRect(x: c.x - h, y: c.y - h, width: h * 2, height: h * 2)), with: .color(drill))
+        }
+    }
+
+    /// The polygon being drawn with the outline or zone tool, with a rubber band to the pointer.
+    private func drawDraft(_ ctx: inout GraphicsContext, _ size: CGSize) {
+        guard model.tool == .outline || model.tool == .zone, !model.draft.isEmpty else { return }
+        var path = Path()
+        path.addLines(model.draft.map { toView($0, size) })
+        if let h = hover { path.addLine(to: h) }
+        ctx.stroke(path, with: .color(palette.select), style: StrokeStyle(lineWidth: 1.5, dash: [6, 3]))
+        for q in model.draft {
+            let c = toView(q, size)
+            ctx.fill(Path(ellipseIn: CGRect(x: c.x - 3, y: c.y - 3, width: 6, height: 6)), with: .color(palette.select))
+        }
     }
 
     private func drawGrid(_ ctx: inout GraphicsContext, _ size: CGSize) {
@@ -281,17 +343,13 @@ struct PCBCanvas: View {
     /// with their drills, plated mounting holes, the parts' silkscreen outlines and references,
     /// the dotted airwires still to route, the board's name in the corner.
     private func drawDenseBoard(_ ctx: inout GraphicsContext, _ size: CGSize, _ p: PCBProject) {
-        let o = toView(PCBPoint(x: 0, y: 0), size)
-        let rect = CGRect(x: o.x, y: o.y, width: p.board.width * scale, height: p.board.height * scale)
-        let corner = min(1.2 * scale, rect.width / 8)
-        let outline = Path(roundedRect: rect, cornerRadius: corner)
+        let outline = boardPath(p, size)
+        let rect = outline.boundingRect
         let mask = palette
         ctx.fill(outline, with: .linearGradient(Gradient(colors: [mask.maskTop, mask.maskBottom]),
                                                 startPoint: CGPoint(x: rect.minX, y: rect.minY), endPoint: CGPoint(x: rect.maxX, y: rect.maxY)))
         if !hiddenLayers.contains("Edge") {
             ctx.stroke(outline, with: .color(mask.maskEdge), lineWidth: 1.6)
-            ctx.stroke(Path(roundedRect: rect.insetBy(dx: 0.35 * scale, dy: 0.35 * scale), cornerRadius: max(0, corner - 0.35 * scale)),
-                       with: .color(mask.silk.opacity(0.06)), lineWidth: 1)
         }
         for cut in p.board.cutouts {
             let c = toView(cut.center, size), r = cut.radius * scale
@@ -299,6 +357,7 @@ struct PCBCanvas: View {
             ctx.fill(Path(ellipseIn: CGRect(x: c.x - ring, y: c.y - ring, width: ring * 2, height: ring * 2)), with: .color(mask.gold))
             ctx.fill(Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)), with: .color(mask.drill))
         }
+        drawZones(&ctx, size, p, front: mask.front, back: mask.back)
         let nets = model.nets
         for layer in ["B.Cu", "F.Cu"] where !hiddenLayers.contains(layer) {
             for t in p.board.tracks where t.layer == layer {
@@ -343,6 +402,7 @@ struct PCBCanvas: View {
                 }
             }
         }
+        drawVias(&ctx, size, p, ring: mask.gold, drill: mask.drill)
         if !hiddenLayers.contains("Airwires") {
             for a in model.checks?.airwires ?? [] {
                 var path = Path()
@@ -359,8 +419,7 @@ struct PCBCanvas: View {
     }
 
     private func drawBoard(_ ctx: inout GraphicsContext, _ size: CGSize, _ p: PCBProject) {
-        let o = toView(PCBPoint(x: 0, y: 0), size)
-        let outline = Path(roundedRect: CGRect(x: o.x, y: o.y, width: p.board.width * scale, height: p.board.height * scale), cornerRadius: 0)
+        let outline = boardPath(p, size)
         ctx.fill(outline, with: .color(palette.board))
         ctx.stroke(outline, with: .color(palette.edge), lineWidth: 1.5)
         for cut in p.board.cutouts {
@@ -369,6 +428,7 @@ struct PCBCanvas: View {
             ctx.fill(hole, with: .color(palette.paper))
             ctx.stroke(hole, with: .color(palette.edge), lineWidth: 1.2)
         }
+        drawZones(&ctx, size, p, front: palette.front, back: palette.back)
         // Back copper under front copper.
         for layer in ["B.Cu", "F.Cu"] {
             for t in p.board.tracks where t.layer == layer {
@@ -404,6 +464,7 @@ struct PCBCanvas: View {
                 }
             }
         }
+        drawVias(&ctx, size, p, ring: palette.pad, drill: palette.paper)
         for a in model.checks?.airwires ?? [] {
             var path = Path()
             path.move(to: toView(a.from, size))

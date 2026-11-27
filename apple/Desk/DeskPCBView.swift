@@ -21,12 +21,17 @@ struct DeskPCBView: View {
     var runChecks: (() -> Void)?
     /// The window's workspace dropdown, at the far left of the board ribbon (embedded only).
     var ribbonLeading: AnyView?
+    /// The project's pipeline handle, so an autoroute shows in the jobs list and Command-. stops
+    /// it (embedded only; nil standalone).
+    var flow: OpaquePointer?
     let openDesign: () -> Void
     @State private var transform: PCBCanvasTransform?
     @State private var cardFrame: CGRect?
     @State private var showBrowser = true
     @State private var showInspector = true
     @State private var open: Set<String> = ["Parts", "Board"]
+    @State private var dialog: DeskPCBDialog?
+    @State private var valueDraft: String?
 
     var body: some View {
         let _ = units
@@ -55,6 +60,14 @@ struct DeskPCBView: View {
             }
             .coordinateSpace(name: "pcbStage")
         }
+        .sheet(item: $dialog) { d in
+            switch d {
+            case .rules: DeskRulesDialog(model: model)
+            case .netClasses: DeskNetClassesDialog(model: model)
+            case .zone: DeskZoneDialog(model: model)
+            case .autoroute: DeskAutorouteDialog(model: model, flow: flow)
+            }
+        }
         .onAppear { if embedded { showBrowser = false } }
         // Confirmations ("Saved", "Board sent to the 3D design") are toasts, not a lasting pill.
         .onChange(of: model.message) { _, m in
@@ -62,7 +75,8 @@ struct DeskPCBView: View {
             toasts.show(m)
             model.message = nil
         }
-        .onKeyPress(.escape) { model.tool = .select; return .handled }
+        .onKeyPress(.escape) { model.escapeKey(); return .handled }
+        .onKeyPress(.return) { model.returnKey() ? .handled : .ignored }
         .onKeyPress(.delete) { model.deleteSelection(); return .handled }
         .onKeyPress("r") { model.rotateSelection(); return .handled }
         .onKeyPress("w") { model.tool = .wire; return .handled }
@@ -162,6 +176,7 @@ struct DeskPCBView: View {
         floating(String(localized: "Inspector"), closeLabel: String(localized: "Hide the inspector"), close: { showInspector = false }) {
             VStack(alignment: .leading, spacing: VFSpace.m) {
                 if let p = model.selectionPosition { position(p) }
+                if let c = selectedComponent { partFields(c) }
                 Text("Board in 3D").font(VFFont.rowEmphasis).foregroundStyle(theme.ink)
                 Text(model.linkedRevision.map { linked in
                     model.boardOutOfDate ? String(localized: "Built from revision \(linked); the board is now at \(model.revision).")
@@ -177,6 +192,48 @@ struct DeskPCBView: View {
             }
             .padding(.horizontal, VFSpace.m).padding(.vertical, VFSpace.s)
         }
+    }
+
+    /// The selected part, on the schematic (a component) or the board (its footprint).
+    private var selectedComponent: PCBComponent? {
+        guard let id = model.selection else { return nil }
+        if let c = model.component(id) { return c }
+        if let f = model.footprint(id) { return model.component(f.component) }
+        return nil
+    }
+
+    /// The part's value (committed on Return) and the net class of each of its nets.
+    private func partFields(_ c: PCBComponent) -> some View {
+        VStack(alignment: .leading, spacing: VFSpace.s) {
+            Text(c.reference).font(VFFont.rowEmphasis).foregroundStyle(theme.ink)
+            HStack {
+                Text("Value").font(VFFont.row)
+                Spacer()
+                TextField("10k", text: Binding(get: { valueDraft ?? c.value }, set: { valueDraft = $0 }))
+                    .frame(width: 120)
+                    .onSubmit {
+                        if let v = valueDraft, v != c.value { model.setValue(component: c.id, value: v) }
+                        valueDraft = nil
+                    }
+            }
+            let netIds = Array(Set(c.pins.compactMap(\.net))).sorted()
+            let classes = (model.project?.net_classes ?? []).map(\.name)
+            ForEach(netIds, id: \.self) { id in
+                if let net = model.project?.nets.first(where: { $0.id == id }) {
+                    HStack {
+                        Text(net.name).font(VFFont.small).foregroundStyle(theme.inkSecondary)
+                        Spacer()
+                        Picker("", selection: Binding(get: { net.class ?? "" }, set: { model.setNetClass(net: id, className: $0.isEmpty ? nil : $0) })) {
+                            Text("Default").tag("")
+                            ForEach(classes, id: \.self) { Text($0).tag($0) }
+                        }
+                        .labelsHidden().frame(width: 120)
+                    }
+                }
+            }
+            Divider().padding(.vertical, VFSpace.xxs)
+        }
+        .onChange(of: model.selection) { _, _ in valueDraft = nil }
     }
 
     /// The selected part's place: typed X and Y, the drag's equivalent.
@@ -292,14 +349,26 @@ struct DeskPCBView: View {
                     big(PCBSymbol.update, String(localized: "Update PCB from schematic")) { model.updateBoard() }
                 }
             } else {
+                panel("BOARD") {
+                    big("skew", String(localized: "Board outline: click the corners, double-click to close"), on: model.tool == .outline) { model.tool = .outline }
+                    big("circle.dashed", String(localized: "Cutout: click to drill a round hole"), on: model.tool == .cutout) { model.tool = .cutout }
+                    big(PCBSymbol.update, String(localized: "Update PCB from schematic")) { model.updateBoard() }
+                }
                 panel("ROUTE") {
                     big(PCBSymbol.route, String(localized: "Route (X)"), on: model.tool == .route) { model.tool = .route }
-                    big(PCBSymbol.routeAll, String(localized: "Route all airwires")) { model.routeAll() }
+                    big(PCBSymbol.routeAll, String(localized: "Autoroute...")) { dialog = .autoroute }
+                        .vfDisabled(model.routing != nil, reason: String(localized: "A route is already running"))
                     VFSegmented("Copper layer", selection: $model.layer, items: ["F.Cu", "B.Cu"], title: { $0 })
                         .frame(width: 110).padding(.top, VFSpace.s)
                 }
-                panel("BOARD") {
-                    big(PCBSymbol.update, String(localized: "Update PCB from schematic")) { model.updateBoard() }
+                panel("COPPER") {
+                    big("square.dashed.inset.filled", String(localized: "Zone..."), on: model.tool == .zone) { dialog = .zone }
+                    big("arrow.triangle.2.circlepath", String(localized: "Refill zones")) { model.fillZones() }
+                        .vfDisabled((model.project?.board.zones ?? []).isEmpty, reason: String(localized: "Draw a zone first"))
+                }
+                panel("RULES") {
+                    big("ruler", String(localized: "Design Rules...")) { dialog = .rules }
+                    big("point.3.connected.trianglepath.dotted", String(localized: "Net Classes...")) { dialog = .netClasses }
                 }
             }
             panel("MODIFY") {
@@ -332,7 +401,21 @@ struct DeskPCBView: View {
                 big("square.stack.3d.down.forward", String(localized: "Mount on a part of the assembly")) { model.startMount(design, show: openDesign) }
             }
             panel("OUTPUT") {
-                big(PCBSymbol.export, String(localized: "Export KiCad board")) { exportKiCad() }
+                Menu {
+                    Button(String(localized: "Gerber and Drill...")) { exportFabrication([.gerber, .drill]) }
+                    Button(String(localized: "Pick and Place...")) { exportFabrication([.placement]) }
+                    Button(String(localized: "Bill of Materials...")) { exportFabrication([.bom]) }
+                    Button(String(localized: "KiCad Board...")) { exportKiCad() }
+                    Divider()
+                    Button(String(localized: "All Fabrication Files...")) { exportFabrication(Set(PCBModel.PCBOutput.allCases)) }
+                } label: {
+                    Image(systemName: PCBSymbol.export).font(VFFont.glyph(17)).frame(width: 36, height: 32)
+                }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .help(String(localized: "Export fabrication files"))
+                .accessibilityLabel(String(localized: "Export fabrication files"))
             }
             Spacer()
         }
@@ -366,6 +449,24 @@ struct DeskPCBView: View {
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 
+    /// Writes the chosen outputs into a folder the user picks, with Reveal on the toast.
+    private func exportFabrication(_ outputs: Set<PCBModel.PCBOutput>) {
+        let p = NSOpenPanel()
+        p.canChooseDirectories = true
+        p.canChooseFiles = false
+        p.canCreateDirectories = true
+        p.prompt = String(localized: "Export")
+        p.message = String(localized: "Choose the folder for the fabrication files")
+        guard p.runModal() == .OK, let dir = p.url else { return }
+        let written = model.exportFabrication(to: dir, outputs: outputs)
+        if !model.messageIsError, let toasts {
+            model.message = nil
+            toasts.show(String(localized: "Exported \(written.count) files"), actionTitle: String(localized: "Reveal")) {
+                NSWorkspace.shared.activateFileViewerSelecting(written.isEmpty ? [dir] : written)
+            }
+        }
+    }
+
     private func exportKiCad() {
         let p = NSSavePanel()
         p.nameFieldStringValue = (model.project?.name ?? "board") + ".kicad_pcb"
@@ -386,14 +487,14 @@ struct DeskPCBView: View {
 enum PCBFileActions {
     static func open(_ model: PCBModel) {
         let p = NSOpenPanel()
-        p.allowedContentTypes = [UTType(filenameExtension: "pcbcraft"), .json].compactMap { $0 }
+        p.allowedContentTypes = [UTType(filenameExtension: "vfpcb"), UTType(filenameExtension: "kicad_pcb")].compactMap { $0 }
         p.allowsOtherFileTypes = true
         if p.runModal() == .OK, let url = p.url { model.open(url) }
     }
 
     static func save(_ model: PCBModel) {
         let p = NSSavePanel()
-        p.nameFieldStringValue = (model.project?.name ?? "board") + ".pcbcraft"
+        p.nameFieldStringValue = (model.project?.name ?? "board") + ".vfpcb"
         p.allowsOtherFileTypes = true
         if p.runModal() == .OK, let url = p.url { model.save(to: url) }
     }

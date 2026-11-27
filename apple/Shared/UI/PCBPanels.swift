@@ -187,6 +187,33 @@ extension PCBModel {
         case let .place(kind): String(localized: "Click to place a \(kind).")
         case .wire: pending == nil ? String(localized: "Click a first pin.") : String(localized: "Click the second pin.")
         case .route: pending == nil ? String(localized: "Click a first pad.") : String(localized: "Click a pad on the same net.")
+        case .outline: draft.isEmpty ? String(localized: "Click the board's first corner.")
+            : String(localized: "\(draft.count) points. Double-click or Return closes the outline, Esc drops it.")
+        case .zone: draft.isEmpty ? String(localized: "Click the zone's first corner on \(layer).")
+            : String(localized: "\(draft.count) points. Double-click or Return closes the zone, Esc drops it.")
+        case .cutout: String(localized: "Click to drill a cutout of \(VFFormat.lengths([cutoutRadius * 2])) across.")
         }
+    }
+
+    /// The click the canvas sends: a second click on the last point of a polygon being drawn
+    /// (the double click) closes it, every other click goes to `click(at:scale:)`.
+    func canvasClick(at p: PCBPoint, scale: Double) {
+        if tool == .outline || tool == .zone, let last = draft.last, hypot(p.x - last.x, p.y - last.y) <= 4 / max(scale, 0.01) {
+            finishPolygon()
+            return
+        }
+        click(at: p, scale: scale)
+    }
+
+    /// Return closes the polygon being drawn; answers false when none is.
+    func returnKey() -> Bool {
+        guard (tool == .outline || tool == .zone) && !draft.isEmpty else { return false }
+        finishPolygon()
+        return true
+    }
+
+    /// Esc drops the polygon being drawn first, then goes back to Select.
+    func escapeKey() {
+        if !draft.isEmpty { cancelPolygon() } else { tool = .select }
     }
 }

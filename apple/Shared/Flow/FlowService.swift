@@ -17,6 +17,8 @@ protocol FlowService: AnyObject {
 /// The pipeline kept by the Rust core.
 final class RustFlow: FlowService {
     private let handle: OpaquePointer?
+    /// The pipeline handle for C calls that start a job on it (the PCB autoroute).
+    var rawHandle: OpaquePointer? { handle }
 
     init(sample: Bool = false) {
         handle = sample ? vf_flow_new_sample() : vf_flow_new()

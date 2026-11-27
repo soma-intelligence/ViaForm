@@ -300,6 +300,9 @@ final class FlowModel {
     // MARK: State
 
     private let service: FlowService
+    /// The Rust pipeline handle, for C calls that start a job on it (the PCB autoroute); nil for
+    /// the in-memory stand-in.
+    var pipelineHandle: OpaquePointer? { (service as? RustFlow)?.rawHandle }
     /// Where the per-document autosaves live; nil keeps nothing (samples, previews, checks).
     private let autosaveRoot: URL?
     /// The open document the pipeline belongs to (its file path); nil for an unsaved one.

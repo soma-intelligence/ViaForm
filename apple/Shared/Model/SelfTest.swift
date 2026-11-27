@@ -59,7 +59,7 @@ enum SelfTest {
         let scene = m.scene
         check(scene.meshes.count == 2 && scene.meshes.allSatisfy { !$0.edges.isEmpty }, "scene has two meshes with edges")
 
-        // Electronics: the KiCad flow on PCBCraft, by clicks in millimetres.
+        // Electronics: the KiCad flow on viaform-pcb, by clicks in millimetres.
         let pcb = PCBModel()
         func pcbCheck(_ ok: Bool, _ what: String) {
             print(ok ? "PASS" : "FAIL", what, ok ? "" : "(\(pcb.message ?? "no message"))")
@@ -82,8 +82,13 @@ enum SelfTest {
         pcb.updateBoard()
         pcbCheck(pcb.project?.board.footprints.count == 2, "update board makes two footprints")
         pcbCheck((pcb.checks?.airwires.count ?? 0) == 2, "two airwires before routing")
-        pcb.routeAll()
-        pcbCheck(pcb.checks?.airwires.isEmpty == true && (pcb.project?.board.tracks.count ?? 0) >= 2, "route all leaves no airwire")
+        func waitUntil(timeout: Double, _ done: () -> Bool) {
+            let end = Date().addingTimeInterval(timeout)
+            while !done() && Date() < end { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
+        }
+        pcb.autoroute(flow: nil, params: [:])
+        waitUntil(timeout: 60) { pcb.routing == nil }
+        pcbCheck(pcb.checks?.airwires.isEmpty == true && (pcb.project?.board.tracks.count ?? 0) >= 2, "autoroute leaves no airwire")
         let kicad = FileManager.default.temporaryDirectory.appendingPathComponent("viaform-selftest.kicad_pcb")
         try? FileManager.default.removeItem(at: kicad)
         pcb.exportKiCad(to: kicad)
@@ -91,6 +96,83 @@ enum SelfTest {
         pcbCheck(text.hasPrefix("(kicad_pcb"), "KiCad board exported (\(text.count) chars)")
         pcb.undo()
         pcbCheck(pcb.redoCount == 1, "PCB undo works")
+
+        // Pads follow the engine after a turn and a flip (the KiCad convention).
+        let fc = PCBModel(sample: true)
+        if let f = fc.project?.board.footprints.first {
+            fc.run("footprint.rotate", ["id": f.id, "degrees": 90])
+            fc.run("footprint.flip", ["id": f.id])
+        }
+        let ends = (fc.checks?.airwires ?? []).flatMap { [$0.from, $0.to] }
+        let pads = (fc.project?.board.footprints ?? []).flatMap { f in f.pads.map { f.padPosition($0) } }
+        pcbCheck(!ends.isEmpty && ends.allSatisfy { e in pads.contains { $0.distance(to: e) < 1e-6 } }, "pad positions match the engine after rotate and flip")
+
+        // Board shape, rules, classes, values and zones through the model.
+        fc.tool = .outline
+        fc.draft = [PCBPoint(x: 0, y: 0), PCBPoint(x: 40, y: 0), PCBPoint(x: 40, y: 30), PCBPoint(x: 0, y: 30)]
+        fc.finishPolygon()
+        pcbCheck(fc.project?.board.outline?.count == 4 && fc.draft.isEmpty, "outline set from a drawn polygon")
+        let cutouts = fc.project?.board.cutouts.count ?? 0
+        fc.addCutout(at: PCBPoint(x: 5, y: 5))
+        pcbCheck(fc.project?.board.cutouts.count == cutouts + 1, "cutout added")
+        fc.setRules(["clearance": 0.25])
+        pcbCheck(fc.project?.rules?.clearance == 0.25, "rules set")
+        fc.setRules(["route_grid": 0.001])
+        pcbCheck(fc.messageIsError && fc.message != nil && fc.project?.rules?.route_grid != 0.001, "bad rule refused with the engine message")
+        fc.defineNetClass(name: "Power", clearance: 0.3, trackWidth: 0.6)
+        pcbCheck(fc.project?.net_classes?.contains { $0.name == "Power" } == true, "net class defined")
+        if let net = fc.project?.nets.first {
+            fc.setNetClass(net: net.id, className: "Power")
+            pcbCheck(fc.project?.nets.first { $0.id == net.id }?.class == "Power", "net put in a class")
+        }
+        if let c = fc.project?.components.first {
+            fc.setValue(component: c.id, value: "10k")
+            pcbCheck(fc.component(c.id)?.value == "10k", "part value set")
+        }
+        let zones = fc.project?.board.zones?.count ?? 0
+        fc.tool = .zone
+        fc.layer = "B.Cu"
+        fc.zoneNet = fc.project?.nets.first?.id
+        fc.draft = [PCBPoint(x: 1, y: 1), PCBPoint(x: 39, y: 1), PCBPoint(x: 39, y: 29), PCBPoint(x: 1, y: 29)]
+        fc.finishPolygon()
+        pcbCheck(fc.project?.board.zones?.count == zones + 1 && fc.project?.board.zones?.last?.layer == "B.Cu", "zone drawn on B.Cu")
+        let rev = fc.revision
+        fc.draft = [PCBPoint(x: 2, y: 2)]
+        fc.cancelPolygon()
+        pcbCheck(fc.draft.isEmpty && fc.revision == rev, "Esc drops the polygon without a command")
+        // The canvas path: three clicks with the Zone tool, a double click closes it; Esc drops a draft.
+        let zonesBefore = fc.project?.board.zones?.count ?? 0
+        fc.tool = .zone
+        for q in [PCBPoint(x: 3, y: 3), PCBPoint(x: 20, y: 3), PCBPoint(x: 20, y: 20)] { fc.canvasClick(at: q, scale: 10) }
+        pcbCheck(fc.draft.count == 3, "canvas clicks add zone corners")
+        fc.canvasClick(at: PCBPoint(x: 20, y: 20), scale: 10)
+        pcbCheck(fc.project?.board.zones?.count == zonesBefore + 1 && fc.draft.isEmpty, "a double click closes the zone")
+        let revEsc = fc.revision
+        fc.canvasClick(at: PCBPoint(x: 5, y: 25), scale: 10)
+        fc.escapeKey()
+        pcbCheck(fc.draft.isEmpty && fc.revision == revEsc && fc.tool == .zone, "Esc drops the draft, keeps the tool, runs nothing")
+        fc.escapeKey()
+        pcbCheck(fc.tool == .select, "a second Esc goes back to Select")
+
+        // Autoroute job: routes everything, one undo removes it; a cancel changes nothing.
+        let job = PCBModel(sample: true)
+        job.autoroute(flow: nil, params: [:])
+        waitUntil(timeout: 60) { job.routing == nil }
+        pcbCheck(job.checks?.airwires.isEmpty == true, "autoroute job routes the sample (\(job.message ?? ""))")
+        job.undo()
+        pcbCheck((job.checks?.airwires.count ?? 0) > 0, "one undo removes the whole route")
+        let tracksBefore = job.project?.board.tracks.count
+        job.autoroute(flow: nil, params: [:])
+        job.cancelRoute()
+        waitUntil(timeout: 60) { job.routing == nil }
+        pcbCheck(job.project?.board.tracks.count == tracksBefore, "a cancelled autoroute leaves the board unchanged")
+
+        // Fabrication outputs.
+        let fab = FileManager.default.temporaryDirectory.appendingPathComponent("viaform-selftest-fab-\(UUID().uuidString)")
+        let files = job.exportFabrication(to: fab).map(\.lastPathComponent)
+        pcbCheck(files.contains { $0.hasSuffix("F_SilkS.gbr") } && files.contains { $0.hasSuffix(".drl") } && files.contains { $0.hasSuffix("-pos.csv") }
+                 && files.contains { $0.hasSuffix(".kicad_pcb") } && files.contains { $0.hasSuffix("-bom.csv") }, "fabrication files exported (\(files.count))")
+        try? FileManager.default.removeItem(at: fab)
 
 
         // ECAD to MCAD: the sample board goes into a 3D design, onto an enclosure, then follows a change.
@@ -105,11 +187,15 @@ enum SelfTest {
         let joints = (try? d.engine.execute("joint.list") as? [String: Any])?["joints"] as? [[String: Any]] ?? []
         pcbCheck(mountErr == nil && !joints.isEmpty, "board mounted on the enclosure with a rigid group \(mountErr ?? "")")
         let comps = (try? d.engine.execute("component.list") as? [String: Any])?["components"] as? [[String: Any]] ?? []
-        let tf = (comps.first { $0["name"] as? String == "PCB LED indicator" }?["occurrences"] as? [[String: Any]])?.first?["transform"] as? [[Double]]
+        let boardName = "PCB \(board.project?.name ?? "Board")"
+        let tf = (comps.first { $0["name"] as? String == boardName }?["occurrences"] as? [[String: Any]])?.first?["transform"] as? [[Double]]
         let seat = tf.flatMap { $0.count == 4 ? Array($0[3].prefix(3)) : nil } ?? []
-        pcbCheck(seat.count == 3 && abs(seat[0]) < 1e-6 && abs(seat[1]) < 1e-6 && abs(seat[2] - 10) < 1e-6, "board seated on the enclosure top (at \(seat))")
+        // The board's centre (in the 3D frame, PCB y down becomes -y) lands on the picked point.
+        let (cx, cy) = ((board.project?.board.width ?? 0) / 2, -(board.project?.board.height ?? 0) / 2)
+        pcbCheck(seat.count == 3 && abs(seat[0] - (30 - cx)) < 1e-6 && abs(seat[1] - (-20 - cy)) < 1e-6 && abs(seat[2] - 10) < 1e-6,
+                 "board seated on the enclosure top (at \(seat))")
         board.sheet = .board
-        board.move(11, to: PCBPoint(x: 30, y: 30))
+        if let f = board.project?.board.footprints.first?.id { board.move(f, to: PCBPoint(x: 30, y: 30)) }
         pcbCheck(board.boardOutOfDate, "moving a footprint marks the 3D board out of date")
         let updErr = PCBLink.push(board, into: d)
         let joints2 = (try? d.engine.execute("joint.list") as? [String: Any])?["joints"] as? [[String: Any]] ?? []

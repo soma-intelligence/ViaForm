@@ -1,7 +1,7 @@
 import Foundation
 import ViaFormFFI
 
-/// The PCBCraft engine (schematic, board, KiCad export) behind the C bridge.
+/// The viaform-pcb engine (schematic, board, rules, routing, KiCad and Gerber output) behind the C bridge.
 ///
 /// The session is not thread safe, so every call holds `lock`, as `CADEngine` does. Code that
 /// takes `session` for its own C calls (the board link) gets it on the main thread, which then
@@ -82,6 +82,16 @@ final class PCBEngine: @unchecked Sendable {
         "wire.connect": String(localized: "Connect Wire"),
         "track.route": String(localized: "Route Track"),
         "board.sync": String(localized: "Update Board"),
+        "board.outline.set": String(localized: "Set Board Outline"),
+        "board.cutout.add": String(localized: "Add Cutout"),
+        "zone.add": String(localized: "Add Zone"),
+        "zone.fill": String(localized: "Fill Zones"),
+        "route.apply": String(localized: "Autoroute"),
+        "route.auto": String(localized: "Autoroute"),
+        "rules.set": String(localized: "Set Design Rules"),
+        "net.set_class": String(localized: "Set Net Class"),
+        "netclass.set": String(localized: "Define Net Class"),
+        "component.set": String(localized: "Set Value"),
     ]
 
     func inspect() -> PCBInspect? {
@@ -90,6 +100,40 @@ final class PCBEngine: @unchecked Sendable {
 
     func checks() -> PCBChecks? {
         try? JSONDecoder().decode(PCBChecks.self, from: withSession { Self.take(pcb_checks($0)) })
+    }
+
+    // MARK: Autoroute job (bridge/src/pcb_route.rs)
+
+    private static func object(_ data: Data) throws -> [String: Any] {
+        guard let obj = try JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed]) as? [String: Any] else {
+            throw EngineError(message: "no reply from the PCB engine")
+        }
+        if let e = obj["error"] as? String { throw EngineError(message: e) }
+        return obj
+    }
+
+    /// Starts routing a copy of the board off the main thread; with `flow`, the run is also a
+    /// job of the pipeline. Answers the job id, if there is one.
+    @discardableResult
+    func routeStart(flow: OpaquePointer?, _ params: [String: Any] = [:]) throws -> Int? {
+        let body = (try? JSONSerialization.data(withJSONObject: params)).map { String(decoding: $0, as: UTF8.self) } ?? "{}"
+        let obj = try Self.object(withSession { Self.take(pcb_route_start($0, flow, body)) })
+        return (obj["ok"] as? [String: Any])?["job"] as? Int
+    }
+
+    func routePoll() -> PCBRouteStatus? {
+        try? JSONDecoder().decode(PCBRouteStatus.self, from: withSession { Self.take(pcb_route_poll($0)) })
+    }
+
+    func routeCancel() { withSession { pcb_route_cancel($0) } }
+
+    /// Lands a finished route as one undo step; throws the engine's message (a stale plan).
+    @discardableResult
+    func routeFinish() throws -> Any {
+        let obj = try Self.object(withSession { Self.take(pcb_route_finish($0)) })
+        let result = (obj["ok"] as? [String: Any])?["result"]
+        if let r = result, !(r is NSNull) { undoLabels.ran(Self.stepNames["route.apply"] ?? "") }
+        return result ?? NSNull()
     }
 }
 
@@ -142,6 +186,7 @@ struct PCBWire: Codable, Identifiable, Hashable {
 struct PCBNet: Codable, Identifiable, Hashable {
     var id: Int
     var name: String
+    var `class`: String?
 }
 
 struct PCBPad: Codable, Hashable {
@@ -157,8 +202,15 @@ struct PCBFootprint: Codable, Identifiable, Hashable {
     var position: PCBPoint
     var rotation: Double
     var pads: [PCBPad]
+    /// "front" or "back"; older replies carry none (front).
+    var side: String?
 
-    func padPosition(_ pad: PCBPad) -> PCBPoint { position + pad.offset.rotated(rotation) }
+    /// Where a pad sits on the board, as the engine places it (KiCad convention): mirrored in x
+    /// on the back, then turned clockwise on screen (y down) by the footprint's rotation.
+    func padPosition(_ pad: PCBPad) -> PCBPoint {
+        let o = side == "back" ? PCBPoint(x: -pad.offset.x, y: pad.offset.y) : pad.offset
+        return position + o.rotated(-rotation)
+    }
 }
 
 struct PCBTrack: Codable, Identifiable, Hashable {
@@ -176,6 +228,54 @@ struct PCBCutout: Codable, Identifiable, Hashable {
     var radius: Double
 }
 
+struct PCBVia: Codable, Identifiable, Hashable {
+    var id: Int
+    var net: Int
+    var at: PCBPoint
+    var diameter: Double
+    var drill: Double
+}
+
+struct PCBZone: Codable, Identifiable, Hashable {
+    var id: Int
+    var net: Int
+    var layer: String
+    var outline: [PCBPoint]
+    /// Filled copper: shapes, each an outer ring then its holes.
+    var filled: [[[PCBPoint]]]?
+    var clearance: Double?
+    var thermal_gap: Double?
+    var spoke_width: Double?
+    var min_width: Double?
+}
+
+struct PCBRules: Codable, Hashable {
+    var clearance: Double?
+    var min_track_width: Double?
+    var track_width: Double?
+    var via_diameter: Double?
+    var via_drill: Double?
+    var min_annular_ring: Double?
+    var min_drill: Double?
+    var hole_to_hole: Double?
+    var edge_clearance: Double?
+    var route_grid: Double?
+}
+
+struct PCBNetClass: Codable, Hashable {
+    var name: String
+    var clearance: Double
+    var track_width: Double
+}
+
+/// Zone settings the next drawn zone gets, in millimetres.
+struct PCBZoneSettings: Hashable {
+    var clearance: Double
+    var thermalGap: Double
+    var spokeWidth: Double
+    var minWidth: Double
+}
+
 struct PCBBoard: Codable, Hashable {
     var width: Double
     var height: Double
@@ -183,6 +283,18 @@ struct PCBBoard: Codable, Hashable {
     var cutouts: [PCBCutout]
     var footprints: [PCBFootprint]
     var tracks: [PCBTrack]
+    var outline: [PCBPoint]?
+    var thickness: Double?
+    var vias: [PCBVia]?
+    var zones: [PCBZone]?
+}
+
+/// The autoroute job, as `pcb_route_poll` reports it.
+struct PCBRouteStatus: Decodable, Hashable {
+    var state: String
+    var done: Int
+    var total: Int
+    var error: String?
 }
 
 struct PCBProject: Codable, Hashable {
@@ -191,6 +303,8 @@ struct PCBProject: Codable, Hashable {
     var wires: [PCBWire]
     var nets: [PCBNet]
     var board: PCBBoard
+    var rules: PCBRules?
+    var net_classes: [PCBNetClass]?
 }
 
 struct PCBInspect: Decodable {

@@ -887,7 +887,7 @@ struct ProjectWindow: View {
         case .electronics:
             DeskPCBView(model: pcb, design: model, embedded: true, hiddenLayers: hiddenLayers,
                         runChecks: { actions.run("electronics.drc") },
-                        ribbonLeading: AnyView(dropdown(actions))) { workspace = .assemble }
+                        ribbonLeading: AnyView(dropdown(actions)), flow: flow.pipelineHandle) { workspace = .assemble }
         case .simulation where flow.isHandProduct:
             // The hand flies nothing: its Simulation stage is the grasp test.
             HandGraspView(generate: generate, design: model, theme: theme.viewportTheme, compact: embeddedCompact)

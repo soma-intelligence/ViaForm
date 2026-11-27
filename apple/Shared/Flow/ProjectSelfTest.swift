@@ -56,6 +56,31 @@ enum ProjectSelfTest {
         step.undo()
         out.append((newestAfterDelete && !step.isNewest && design.snapshot.bodies.count == bodies && design.messageIsError,
                     "P0-10 a delete toast's Undo refuses once a newer step exists"))
+
+        #if os(macOS)
+        // A1 Task 7: an old project whose board.pcbcraft cannot be read opens its design, says why
+        // with Try Again, and keeps the board's bytes.
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("viaform-migrate-\(UUID().uuidString)")
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let old = DesignModel()
+        old.run("solid.box", ["length": 5, "width": 5, "height": 5, "corner": [0, 0, 0], "body_name": "Kept"])
+        old.run("file.save_as", ["path": dir.appendingPathComponent("design.solidcraft").path])
+        try? Data(#"{"format":"viaform","version":1}"#.utf8).write(to: dir.appendingPathComponent("viaform.json"))
+        try? Data("garbage".utf8).write(to: dir.appendingPathComponent("board.pcbcraft"))
+        let file = dir.appendingPathComponent("old.viaform")
+        let zip = Process()
+        zip.executableURL = URL(fileURLWithPath: "/usr/bin/zip")
+        zip.currentDirectoryURL = dir
+        zip.arguments = ["-q", file.path, "viaform.json", "design.solidcraft", "board.pcbcraft"]
+        try? zip.run()
+        zip.waitUntilExit()
+        let opened = spin { await ProjectFiles.open(file, in: c) }
+        let failure = ProjectFiles.activity(for: design)?.failure ?? ""
+        out.append((opened && failure.contains("could not be migrated") && ProjectFiles.activity(for: design)?.retry != nil
+                    && design.snapshot.bodies.contains { $0.name == "Kept" } && (pcb.project?.components.isEmpty ?? true),
+                    "A1 a board that cannot be migrated opens the design with a banner and Try Again (\(failure))"))
+        try? FileManager.default.removeItem(at: dir)
+        #endif
         return out
     }
 
