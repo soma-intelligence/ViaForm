@@ -1,10 +1,14 @@
 import SwiftUI
 
-/// Project domain screens of Pro Lab. Placeholder until the domain's screens land.
+/// Project domain screens of Pro Lab: the local version history and the engine console.
 struct ProjectToolScreen: View {
     let tool: ProTool
 
     var body: some View {
-        ProCommandList(prefixes: [], tool: tool)
+        switch tool {
+        case .versions: VersionsScreen()
+        case .console: ConsoleScreen()
+        default: ProCommandList(prefixes: [], tool: tool)
+        }
     }
 }
