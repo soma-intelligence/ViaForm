@@ -1,11 +1,37 @@
 //! `Draw`: the document with undo and redo, and the dispatch of every command.
 
+use std::collections::BTreeMap;
+use std::sync::Arc;
+
 use serde_json::{Value, json};
 use solidcraft_engine::Session;
+use solidcraft_engine::geom::drawing_view::Scale;
+use solidcraft_engine::geom::hlr::Prepared;
+use solidcore_record::Vec2;
 
 use crate::commands::commands;
 use crate::error::{DrawError, Result};
-use crate::model::{self, Drawing, Orientation, Projection, SheetSize, Standard, Units};
+use crate::model::{self, Drawing, Orientation, Orientation3, Projection, SheetSize, Standard, Units, View, ViewKind, ViewStyle};
+use crate::scene::{Item, Owner, Scene, ViewBox};
+use crate::source::BodySet;
+use crate::views::{self, Dir4, ViewLines};
+
+/// A view's computed lines, the design revision and the view settings they were made for.
+#[derive(Clone)]
+pub struct Cached {
+    pub rev: u64,
+    pub sig: String,
+    pub lines: ViewLines,
+}
+
+/// The design read and prepared for hidden lines at one revision.
+#[derive(Clone)]
+pub struct Prep {
+    pub rev: u64,
+    pub also: Vec<String>,
+    pub set: Arc<BodySet>,
+    pub prepared: Arc<Vec<Prepared>>,
+}
 
 /// Undo keeps at most this many documents.
 const UNDO_DEPTH: usize = 200;
@@ -15,6 +41,9 @@ pub struct Draw {
     pub doc: Drawing,
     undo: Vec<Drawing>,
     redo: Vec<Drawing>,
+    /// Lines of each view computed so far (by view id); kept when an update fails or is cancelled.
+    pub cache: BTreeMap<String, Cached>,
+    pub prep: Option<Prep>,
 }
 
 impl Default for Draw {
@@ -77,6 +106,22 @@ pub(crate) mod params {
 
 use params::*;
 
+fn need_design<'a>(cad: Option<&'a mut Session>, op: &str) -> Result<&'a mut Session> {
+    cad.ok_or_else(|| DrawError::params(format!("`{op}` needs the open design")))
+}
+
+/// A view style from `style` (any of hidden, tangent, threads), on top of `base`.
+fn style_of(p: &Value, base: ViewStyle) -> Result<ViewStyle> {
+    let Some(st) = get(p, "style") else { return Ok(base) };
+    let mut out = base;
+    for (k, slot) in [("hidden", &mut out.hidden), ("tangent", &mut out.tangent), ("threads", &mut out.threads)] {
+        if let Some(b) = bool_opt(st, k)? {
+            *slot = b;
+        }
+    }
+    Ok(out)
+}
+
 fn enum_opt<T: serde::de::DeserializeOwned>(p: &Value, k: &str, allowed: &str) -> Result<Option<T>> {
     match get(p, k) {
         None => Ok(None),
@@ -86,7 +131,7 @@ fn enum_opt<T: serde::de::DeserializeOwned>(p: &Value, k: &str, allowed: &str) -
 
 impl Draw {
     pub fn new() -> Draw {
-        Draw { doc: Drawing::default(), undo: Vec::new(), redo: Vec::new() }
+        Draw { doc: Drawing::default(), undo: Vec::new(), redo: Vec::new(), cache: BTreeMap::new(), prep: None }
     }
 
     /// Runs one command. An editing command that fails leaves the document as it was.
@@ -118,7 +163,7 @@ impl Draw {
         }
     }
 
-    fn dispatch(&mut self, _cad: Option<&mut Session>, op: &str, p: &Value) -> Result<Value> {
+    fn dispatch(&mut self, cad: Option<&mut Session>, op: &str, p: &Value) -> Result<Value> {
         match op {
             "commands" => Ok(commands()),
             "drawing.new" => self.drawing_new(p),
@@ -139,10 +184,23 @@ impl Draw {
             "sheet.delete" => self.sheet_delete(p),
             "sheet.title" => self.sheet_title(p),
             "sheet.scene" => {
-                let id = str_req(p, "sheet")?;
-                let sc = self.scene(id)?;
+                let id = str_req(p, "sheet")?.to_string();
+                if let Some(cad) = cad {
+                    self.refresh(cad, Some(&id), false)?;
+                }
+                let sc = self.scene(&id)?;
                 serde_json::to_value(sc).map_err(|e| DrawError::format(e.to_string()))
             }
+            "update" => {
+                let cad = need_design(cad, op)?;
+                let n = self.refresh(cad, None, true)?;
+                Ok(json!({"updated": n, "revision": cad.revision}))
+            }
+            "view.base" => self.view_base(need_design(cad, op)?, p),
+            "view.projected" => self.view_projected(need_design(cad, op)?, p),
+            "view.move" => self.view_move(p),
+            "view.edit" => self.view_edit(cad, p),
+            "view.delete" => self.view_delete(p),
             _ if crate::commands::COMMANDS.iter().any(|(id, _, _)| *id == op) => {
                 Err(DrawError::params(format!("`{op}` is not available yet")))
             }
@@ -150,10 +208,336 @@ impl Draw {
         }
     }
 
-    /// The paper scene of sheet `id`.
-    pub fn scene(&self, id: &str) -> Result<crate::scene::Scene> {
+    /// The paper scene of sheet `id`: the sheet, then each view's last computed lines.
+    pub fn scene(&self, id: &str) -> Result<Scene> {
         let sheet = self.doc.sheet(id)?;
-        crate::sheet::sheet_scene(&self.doc, sheet)
+        let mut sc = crate::sheet::sheet_scene(&self.doc, sheet)?;
+        for v in &sheet.views {
+            let at = v.at;
+            let mut bbox = [at[0] - 5.0, at[1] - 5.0, at[0] + 5.0, at[1] + 5.0];
+            if let Some(c) = self.cache.get(&v.id) {
+                if let Some(b) = c.lines.bbox() {
+                    bbox = [b[0] + at[0], b[1] + at[1], b[2] + at[0], b[3] + at[1]];
+                }
+                for l in &c.lines.lines {
+                    let segs = l.segs.iter().map(|g| g.moved(at)).collect();
+                    sc.items.push(Item::Path { layer: l.layer, segs, closed: false, owner: Owner::View(v.id.clone()) });
+                }
+            }
+            sc.views.push(ViewBox { id: v.id.clone(), bbox });
+        }
+        Ok(sc)
+    }
+
+    /// The scale a view is drawn at: its own, its parent's (projected and section views) or the
+    /// sheet's.
+    pub fn view_scale(&self, id: &str) -> Result<Scale> {
+        let (si, vi) = self.doc.find_view(id)?;
+        let sheet = &self.doc.sheets[si];
+        let mut v = &sheet.views[vi];
+        for _ in 0..64 {
+            if let Some(s) = &v.scale {
+                return views::parse_scale(s);
+            }
+            match (&v.parent, v.kind) {
+                (Some(p), ViewKind::Projected | ViewKind::Section) => match sheet.view(p) {
+                    Some(pv) => v = pv,
+                    None => break,
+                },
+                _ => break,
+            }
+        }
+        views::parse_scale(&sheet.scale)
+    }
+
+    /// What a view's lines depend on besides the design.
+    fn sig(&self, v: &View) -> String {
+        let scale = self.view_scale(&v.id).map(|s| s.to_string()).unwrap_or_default();
+        let parent_at = v.parent.as_ref().and_then(|p| self.doc.view(p).ok()).map(|p| p.at);
+        let rel = |q: [f64; 2]| parent_at.map_or(q, |a| [q[0] - a[0], q[1] - a[1]]);
+        let section = v.section.as_ref().map(|s| (s.line.iter().map(|q| rel(*q)).collect::<Vec<_>>(), s.flip, s.pitch_mm, &s.label));
+        let detail = v.detail.as_ref().map(|d| (rel(d.centre), d.radius_mm));
+        let partial = v.partial.as_ref().map(|b| b.iter().map(|q| [q[0] - v.at[0], q[1] - v.at[1]]).collect::<Vec<_>>());
+        let parent_sig = match v.kind {
+            ViewKind::Section | ViewKind::Detail => v.parent.as_ref().and_then(|p| self.doc.view(p).ok()).map(|p| serde_json::to_string(&(p.orientation, &p.bodies)).unwrap_or_default()),
+            _ => None,
+        };
+        serde_json::to_string(&(v.orientation, scale, v.style, &v.bodies, v.kind, section, detail, partial, parent_sig, self.doc.projection)).unwrap_or_default()
+    }
+
+    /// Reads and prepares the design when its revision or the bodies the views name moved.
+    pub fn ensure_prep(&mut self, cad: &Session) -> Result<Prep> {
+        let rev = cad.revision;
+        let mut also: Vec<String> = self.doc.sheets.iter().flat_map(|s| s.views.iter().flat_map(|v| v.bodies.iter().cloned())).collect();
+        also.sort();
+        also.dedup();
+        if let Some(p) = &self.prep
+            && p.rev == rev
+            && p.also == also
+        {
+            return Ok(p.clone());
+        }
+        let set = crate::source::read_views(cad, &also, rev)?;
+        let prepared = crate::hidden::prepare(&set, &|| false)?;
+        let p = Prep { rev, also, set: Arc::new(set), prepared: Arc::new(prepared) };
+        self.prep = Some(p.clone());
+        Ok(p)
+    }
+
+    /// Computes the lines of view `id` now.
+    fn compute(&mut self, cad: &Session, id: &str) -> Result<()> {
+        let prep = self.ensure_prep(cad)?;
+        let v = self.doc.view(id)?.clone();
+        let scale = self.view_scale(id)?;
+        let lines = self.lines_of(&v, &prep, &scale, &|| false)?;
+        let sig = self.sig(&v);
+        self.cache.insert(id.to_string(), Cached { rev: prep.rev, sig, lines });
+        Ok(())
+    }
+
+    /// The lines of view `v` (every kind) from the prepared design.
+    pub fn lines_of(&self, v: &View, prep: &Prep, scale: &Scale, cancel: &dyn Fn() -> bool) -> Result<ViewLines> {
+        views::compute_view(v, &prep.set, &prep.prepared, scale, cancel)
+    }
+
+    /// Computes the views whose settings changed (and, with `rev_too`, whose design revision
+    /// moved), on one sheet or all. Answers how many were computed.
+    pub fn refresh(&mut self, cad: &Session, sheet: Option<&str>, rev_too: bool) -> Result<usize> {
+        let mut stale = Vec::new();
+        for s in &self.doc.sheets {
+            if sheet.is_some_and(|id| id != s.id) {
+                continue;
+            }
+            for v in &s.views {
+                let sig = self.sig(v);
+                match self.cache.get(&v.id) {
+                    Some(c) if c.sig == sig && (!rev_too || c.rev == cad.revision) => {}
+                    _ => stale.push(v.id.clone()),
+                }
+            }
+        }
+        for id in &stale {
+            self.compute(cad, id)?;
+        }
+        Ok(stale.len())
+    }
+
+    fn view_base(&mut self, cad: &mut Session, p: &Value) -> Result<Value> {
+        let sheet_id = str_req(p, "sheet")?.to_string();
+        self.doc.sheet(&sheet_id)?;
+        let orientation: Orientation3 = de(p, "orientation")?;
+        views::view_basis(&orientation)?;
+        let at = point(p, "at")?;
+        let scale = str_opt(p, "scale")?.map(str::to_string);
+        if let Some(s) = &scale {
+            views::parse_scale(s)?;
+        }
+        let bodies: Vec<String> = de_opt(p, "bodies")?.unwrap_or_default();
+        let style = style_of(p, ViewStyle::default())?;
+        let id = self.doc.new_id("v");
+        let first = self.doc.sheet(&sheet_id)?.views.is_empty();
+        let v = View {
+            id: id.clone(),
+            kind: ViewKind::Base,
+            parent: None,
+            bodies,
+            orientation,
+            scale: scale.clone(),
+            at,
+            style,
+            label: None,
+            section: None,
+            detail: None,
+            partial: None,
+        };
+        self.doc.sheet_mut(&sheet_id)?.views.push(v.clone());
+        if first && scale.is_none() {
+            let prep = self.ensure_prep(cad)?;
+            let hv = views::view_basis(&orientation)?;
+            let bodies = views::view_bodies(&v, &prep.set)?;
+            if let Some(b) = views::screen_box(&prep.set, &bodies, &hv) {
+                let area = crate::sheet::drawing_area(self.doc.sheet(&sheet_id)?)?;
+                let room = Vec2::new(0.6 * (area[2] - area[0]), 0.6 * (area[3] - area[1]));
+                if let Some(fit) = Scale::fit(Vec2::new(b[2] - b[0], b[3] - b[1]), room) {
+                    self.doc.sheet_mut(&sheet_id)?.scale = fit.to_string();
+                }
+            }
+        }
+        self.compute(cad, &id)?;
+        Ok(json!({"view": id}))
+    }
+
+    fn view_projected(&mut self, cad: &mut Session, p: &Value) -> Result<Value> {
+        let parent_id = str_req(p, "parent")?.to_string();
+        let (si, _) = self.doc.find_view(&parent_id)?;
+        let parent = self.doc.view(&parent_id)?.clone();
+        let at = point(p, "at")?;
+        let dir = views::placement_dir(parent.at, at)?;
+        let orientation = views::projected_orientation(&parent.orientation, dir, self.doc.projection)?;
+        let (at, hidden) = match dir {
+            Dir4::Left | Dir4::Right => ([at[0], parent.at[1]], parent.style.hidden),
+            Dir4::Above | Dir4::Below => ([parent.at[0], at[1]], parent.style.hidden),
+            Dir4::Diagonal(..) => (at, false),
+        };
+        let id = self.doc.new_id("v");
+        self.doc.sheets[si].views.push(View {
+            id: id.clone(),
+            kind: ViewKind::Projected,
+            parent: Some(parent_id),
+            bodies: parent.bodies.clone(),
+            orientation,
+            scale: None,
+            at,
+            style: ViewStyle { hidden, ..parent.style },
+            label: None,
+            section: None,
+            detail: None,
+            partial: None,
+        });
+        self.compute(cad, &id)?;
+        Ok(json!({"view": id, "orientation": orientation}))
+    }
+
+    /// How a child view stays aligned with its parent: along a row, a column, or not at all.
+    fn alignment(&self, v: &View) -> Option<bool /* horizontal */> {
+        let parent = self.doc.view(v.parent.as_ref()?).ok()?;
+        let aligned = match v.kind {
+            ViewKind::Projected => !matches!(v.orientation, Orientation3::Named(n) if n.is_iso()) && matches!(v.orientation, Orientation3::Named(_)),
+            ViewKind::Section => true,
+            _ => false,
+        };
+        if !aligned {
+            return None;
+        }
+        let (dx, dy) = (v.at[0] - parent.at[0], v.at[1] - parent.at[1]);
+        if dy.abs() < 1e-9 && dx.abs() > 1e-9 {
+            Some(true)
+        } else if dx.abs() < 1e-9 && dy.abs() > 1e-9 {
+            Some(false)
+        } else {
+            None
+        }
+    }
+
+    /// Moves view `id` by `d` with what is placed on it, and its aligned children along their axis.
+    fn shift_view(&mut self, id: &str, d: [f64; 2]) -> Result<()> {
+        if d == [0.0, 0.0] {
+            return Ok(());
+        }
+        let (si, _) = self.doc.find_view(id)?;
+        let children: Vec<(String, Option<bool>)> =
+            self.doc.sheets[si].views.iter().filter(|c| c.parent.as_deref() == Some(id)).map(|c| (c.id.clone(), self.alignment(c))).collect();
+        let sheet = &mut self.doc.sheets[si];
+        let mv = |q: &mut [f64; 2]| {
+            q[0] += d[0];
+            q[1] += d[1];
+        };
+        for v in sheet.views.iter_mut() {
+            if v.id == id {
+                mv(&mut v.at);
+                if let Some(b) = &mut v.partial {
+                    b.iter_mut().for_each(mv);
+                }
+            }
+            if v.parent.as_deref() == Some(id) {
+                if let Some(s) = &mut v.section {
+                    s.line.iter_mut().for_each(mv);
+                }
+                if let Some(dd) = &mut v.detail {
+                    mv(&mut dd.centre);
+                }
+            }
+        }
+        for dim in sheet.dims.iter_mut().filter(|x| x.view == id) {
+            mv(&mut dim.at);
+        }
+        for a in sheet.annots.iter_mut() {
+            if let model::Annot::HoleCallout { view, at, .. } = a
+                && view == id
+            {
+                mv(at);
+            }
+        }
+        for b in sheet.balloons.iter_mut().filter(|x| x.view == id) {
+            mv(&mut b.at);
+        }
+        for (c, align) in children {
+            match align {
+                Some(true) => self.shift_view(&c, [0.0, d[1]])?,
+                Some(false) => self.shift_view(&c, [d[0], 0.0])?,
+                None => {}
+            }
+        }
+        Ok(())
+    }
+
+    fn view_move(&mut self, p: &Value) -> Result<Value> {
+        let id = str_req(p, "view")?.to_string();
+        let mut at = point(p, "at")?;
+        let v = self.doc.view(&id)?.clone();
+        if let (Some(h), Some(parent)) = (self.alignment(&v), v.parent.as_ref().and_then(|x| self.doc.view(x).ok())) {
+            if h {
+                at[1] = parent.at[1];
+            } else {
+                at[0] = parent.at[0];
+            }
+        }
+        self.shift_view(&id, [at[0] - v.at[0], at[1] - v.at[1]])?;
+        Ok(json!({"view": id, "at": self.doc.view(&id)?.at}))
+    }
+
+    fn view_edit(&mut self, cad: Option<&mut Session>, p: &Value) -> Result<Value> {
+        let id = str_req(p, "view")?.to_string();
+        let (si, vi) = self.doc.find_view(&id)?;
+        let mut v = self.doc.sheets[si].views[vi].clone();
+        if let Some(s) = get(p, "scale") {
+            v.scale = match s {
+                Value::Null => None,
+                Value::String(t) => {
+                    views::parse_scale(t)?;
+                    Some(t.clone())
+                }
+                _ => return Err(DrawError::params("`scale` is text such as \"1:2\"")),
+            };
+        }
+        v.style = style_of(p, v.style)?;
+        if let Some(o) = de_opt::<Orientation3>(p, "orientation")? {
+            views::view_basis(&o)?;
+            v.orientation = o;
+        }
+        if let Some(l) = str_opt(p, "label")? {
+            v.label = Some(l.to_string());
+        }
+        self.doc.sheets[si].views[vi] = v;
+        if let Some(cad) = cad {
+            self.refresh(cad, None, false)?;
+        }
+        Ok(json!({"view": id}))
+    }
+
+    fn view_delete(&mut self, p: &Value) -> Result<Value> {
+        let id = str_req(p, "view")?.to_string();
+        let (si, _) = self.doc.find_view(&id)?;
+        let with = bool_opt(p, "with_children")?.unwrap_or(false);
+        let mut gone = vec![id.clone()];
+        let mut i = 0;
+        while i < gone.len() {
+            let kids: Vec<String> = self.doc.sheets[si].views.iter().filter(|v| v.parent.as_deref() == Some(gone[i].as_str())).map(|v| v.id.clone()).collect();
+            gone.extend(kids);
+            i += 1;
+        }
+        if gone.len() > 1 && !with {
+            return Err(DrawError::params(format!("view {id} has child views ({}); delete them too with with_children: true", gone[1..].join(", "))));
+        }
+        let s = &mut self.doc.sheets[si];
+        s.views.retain(|v| !gone.contains(&v.id));
+        s.dims.retain(|d| !gone.contains(&d.view));
+        s.annots.retain(|a| a.view().is_none_or(|v| !gone.iter().any(|g| g == v)));
+        s.balloons.retain(|b| !gone.contains(&b.view));
+        for g in &gone {
+            self.cache.remove(g);
+        }
+        Ok(json!({"deleted": gone}))
     }
 
     fn drawing_new(&mut self, p: &Value) -> Result<Value> {

@@ -259,3 +259,130 @@ fn occurrence_body_is_drawn_where_the_world_puts_it() {
     }
     assert!(body.placement.translation.x.abs() < 1e-12);
 }
+
+// Task 4: base, projected and isometric views.
+
+use viaform_drawing::model::{Named, Orientation3};
+use viaform_drawing::scene::Owner;
+
+fn with_view(s: &mut solidcraft_engine::Session, size: &str, orientation: &str, scale: Option<&str>, projection: &str) -> (Draw, String, String) {
+    let mut d = Draw::new();
+    d.call(None, "drawing.new", &json!({"size": size, "projection": projection})).unwrap();
+    let sheet = d.doc.sheets[0].id.clone();
+    let mut p = json!({"sheet": sheet, "orientation": orientation, "at": [100, 150]});
+    if let Some(sc) = scale {
+        p["scale"] = json!(sc);
+    }
+    let r = d.call(Some(s), "view.base", &p).unwrap();
+    (d, sheet, r["view"].as_str().unwrap().to_string())
+}
+
+fn view_items<'a>(sc: &'a Scene, view: &str, layer: Layer) -> Vec<&'a Vec<Seg>> {
+    sc.items
+        .iter()
+        .filter_map(|i| match i {
+            Item::Path { layer: l, segs, owner: Owner::View(v), .. } if *l == layer && v == view => Some(segs),
+            _ => None,
+        })
+        .collect()
+}
+
+fn view_bbox(sc: &Scene, view: &str) -> [f64; 4] {
+    bbox(view_items(sc, view, Layer::Visible).into_iter().flatten())
+}
+
+#[test]
+fn front_view_of_box_is_a_30_by_10_rectangle() {
+    let mut s = fixtures::box_part();
+    let (d, sheet, v) = with_view(&mut s, "A3", "front", Some("1:1"), "first");
+    let sc = d.scene(&sheet).unwrap();
+    let b = view_bbox(&sc, &v);
+    assert!(((b[2] - b[0]) - 30.0).abs() < 1e-6 && ((b[3] - b[1]) - 10.0).abs() < 1e-6, "{b:?}");
+    assert!(((b[0] + b[2]) / 2.0 - 100.0).abs() < 1e-6 && ((b[1] + b[3]) / 2.0 - 150.0).abs() < 1e-6, "{b:?}");
+    let segs: Vec<&Seg> = view_items(&sc, &v, Layer::Visible).into_iter().flatten().collect();
+    assert_eq!(segs.len(), 4, "{segs:?}");
+    assert!(sc.views.iter().any(|vb| vb.id == v));
+}
+
+#[test]
+fn scale_halves_the_view() {
+    let mut s = fixtures::box_part();
+    let (d, sheet, v) = with_view(&mut s, "A3", "front", Some("1:2"), "first");
+    let b = view_bbox(&d.scene(&sheet).unwrap(), &v);
+    assert!(((b[2] - b[0]) - 15.0).abs() < 1e-6 && ((b[3] - b[1]) - 5.0).abs() < 1e-6, "{b:?}");
+}
+
+#[test]
+fn first_angle_puts_left_view_on_the_right() {
+    for (projection, want) in [("first", Named::Left), ("third", Named::Right)] {
+        let mut s = fixtures::box_part();
+        let (mut d, sheet, v) = with_view(&mut s, "A3", "front", Some("1:1"), projection);
+        let r = d.call(Some(&mut s), "view.projected", &json!({"parent": v, "at": [180, 152]})).unwrap();
+        let c = r["view"].as_str().unwrap();
+        let cv = d.doc.view(c).unwrap();
+        assert_eq!(cv.orientation, Orientation3::Named(want), "{projection}");
+        assert_eq!(cv.at, [180.0, 150.0], "snapped to the parent's row");
+        // The side view is 20 wide (the box's depth) and 10 high.
+        let b = view_bbox(&d.scene(&sheet).unwrap(), c);
+        assert!(((b[2] - b[0]) - 20.0).abs() < 1e-6 && ((b[3] - b[1]) - 10.0).abs() < 1e-6, "{b:?}");
+    }
+}
+
+#[test]
+fn diagonal_projection_is_isometric() {
+    let mut s = fixtures::box_part();
+    let (mut d, sheet, v) = with_view(&mut s, "A3", "front", Some("1:1"), "first");
+    let r = d.call(Some(&mut s), "view.projected", &json!({"parent": v, "at": [160, 210]})).unwrap();
+    let c = r["view"].as_str().unwrap().to_string();
+    let o = d.doc.view(&c).unwrap().orientation;
+    assert!(matches!(o, Orientation3::Named(n) if n.is_iso()), "{o:?}");
+    // The iso projection of a 30 x 20 x 10 box: the screen extents of its corners.
+    let hv = viaform_drawing::views::view_basis(&o).unwrap();
+    let (mut lo, mut hi) = ([f64::MAX; 2], [f64::MIN; 2]);
+    for x in [0.0, 30.0] {
+        for y in [0.0, 20.0] {
+            for z in [0.0, 10.0] {
+                let p = hv.screen(solidcore_record::Vec3::new(x, y, z));
+                lo = [lo[0].min(p[0]), lo[1].min(p[1])];
+                hi = [hi[0].max(p[0]), hi[1].max(p[1])];
+            }
+        }
+    }
+    let b = view_bbox(&d.scene(&sheet).unwrap(), &c);
+    assert!(((b[2] - b[0]) - (hi[0] - lo[0])).abs() < 1e-6 && ((b[3] - b[1]) - (hi[1] - lo[1])).abs() < 1e-6, "{b:?} vs {lo:?} {hi:?}");
+}
+
+#[test]
+fn moving_base_drags_aligned_children() {
+    let mut s = fixtures::box_part();
+    let (mut d, _sheet, v) = with_view(&mut s, "A3", "front", Some("1:1"), "first");
+    let up = d.call(Some(&mut s), "view.projected", &json!({"parent": v, "at": [101, 220]})).unwrap()["view"].as_str().unwrap().to_string();
+    let right = d.call(Some(&mut s), "view.projected", &json!({"parent": v, "at": [180, 150]})).unwrap()["view"].as_str().unwrap().to_string();
+    d.call(Some(&mut s), "view.move", &json!({"view": v, "at": [110, 155]})).unwrap();
+    assert_eq!(d.doc.view(&up).unwrap().at, [110.0, 220.0]);
+    assert_eq!(d.doc.view(&right).unwrap().at, [180.0, 155.0]);
+}
+
+#[test]
+fn deleting_a_parent_with_children_needs_consent() {
+    let mut s = fixtures::box_part();
+    let (mut d, sheet, v) = with_view(&mut s, "A3", "front", Some("1:1"), "first");
+    let c = d.call(Some(&mut s), "view.projected", &json!({"parent": v, "at": [180, 150]})).unwrap()["view"].as_str().unwrap().to_string();
+    let e = d.call(None, "view.delete", &json!({"view": v})).unwrap_err();
+    assert_eq!(e.code, "invalid_params");
+    assert!(e.message.contains(&c), "{}", e.message);
+    d.call(None, "view.delete", &json!({"view": v, "with_children": true})).unwrap();
+    assert_eq!(d.doc.sheet(&sheet).unwrap().views.len(), 0);
+}
+
+#[test]
+fn first_view_fits_the_sheet() {
+    let mut s = fixtures::plate_with_holes();
+    let (d, sheet, v) = with_view(&mut s, "A4", "top", None, "first");
+    let sh = d.doc.sheet(&sheet).unwrap();
+    let presets = ["50:1", "20:1", "10:1", "5:1", "2:1", "1:1", "1:2", "1:5", "1:10"];
+    assert!(presets.contains(&sh.scale.as_str()), "{}", sh.scale);
+    let area = viaform_drawing::sheet::drawing_area(sh).unwrap();
+    let b = view_bbox(&d.scene(&sheet).unwrap(), &v);
+    assert!(b[2] - b[0] <= 0.6 * (area[2] - area[0]) + 1e-9 && b[3] - b[1] <= 0.6 * (area[3] - area[1]) + 1e-9, "{b:?} in {area:?}");
+}

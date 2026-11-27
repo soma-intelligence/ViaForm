@@ -12,6 +12,7 @@ pub mod commands;
 pub mod engine;
 pub mod error;
 pub mod font;
+pub mod hidden;
 pub mod model;
 pub mod scene;
 pub mod sheet;

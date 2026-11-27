@@ -29,6 +29,8 @@ pub struct BodySrc {
     pub placement: Placement,
     /// The kernel body, for sections.
     pub body: solidcraft_engine::kernel::Body,
+    /// Shown in the design (views with no body list draw the shown ones).
+    pub visible: bool,
 }
 
 /// A cosmetic thread of the design (ISO metric reading: major diameter and pitch, mm).
@@ -85,6 +87,15 @@ impl BodySet {
 /// The bodies named in `wanted` (every visible body when empty) at design `revision`. An unknown
 /// name is `not_found`, naming it; a body without exact B-rep is skipped and listed.
 pub fn read(cad: &Session, wanted: &[String], revision: u64) -> Result<BodySet> {
+    read_where(cad, wanted, revision, &|name, visible| if wanted.is_empty() { visible } else { wanted.iter().any(|w| w == name) })
+}
+
+/// Every visible body and the bodies named in `also` (shown or not).
+pub fn read_views(cad: &Session, also: &[String], revision: u64) -> Result<BodySet> {
+    read_where(cad, also, revision, &|name, visible| visible || also.iter().any(|w| w == name))
+}
+
+fn read_where(cad: &Session, wanted: &[String], revision: u64, take: &dyn Fn(&str, bool) -> bool) -> Result<BodySet> {
     let st = cad.world_state().map_err(|e| DrawError::geometry(format!("the design cannot be read: {e}")))?;
     for w in wanted {
         if st.body(w).is_none() {
@@ -93,8 +104,8 @@ pub fn read(cad: &Session, wanted: &[String], revision: u64) -> Result<BodySet> 
     }
     let mut set = BodySet { revision, ..BodySet::default() };
     for b in &st.bodies {
-        let take = if wanted.is_empty() { cad.body_visible(&b.name) } else { wanted.iter().any(|w| *w == b.name) };
-        if !take {
+        let visible = cad.body_visible(&b.name);
+        if !take(&b.name, visible) {
             continue;
         }
         let record = b.body.record();
@@ -114,6 +125,7 @@ pub fn read(cad: &Session, wanted: &[String], revision: u64) -> Result<BodySet> 
             mesh,
             placement: Placement { body: index, rotation: [Vec3::X, Vec3::Y, Vec3::Z], translation: Vec3::ZERO },
             body: b.body.clone(),
+            visible,
         });
     }
     for t in &st.threads {
