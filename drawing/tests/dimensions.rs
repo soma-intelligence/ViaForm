@@ -248,3 +248,128 @@ fn one_orphan_segment_turns_red_alone() {
     }
     assert!(sc.orphans.contains(&id));
 }
+
+// Task 20: associativity, orphans and the Review list.
+
+/// The linear 30 mm dimension between the two front vertical edges of the box front view.
+fn box_width_dim(d: &mut Draw, cad: &mut Session, sheet: &str, v: &str) -> String {
+    let a = pick_ref(d, cad, sheet, [185.0, 150.0]);
+    let b = pick_ref(d, cad, sheet, [215.0, 150.0]);
+    add_dim(d, cad, json!({"kind": "linear", "view": v, "refs": [a, b], "at": [200, 170], "orient": "horizontal"})).0
+}
+
+fn value_of(d: &mut Draw, cad: &mut Session, id: &str) -> Value {
+    d.call(Some(cad), "update", &json!({})).unwrap();
+    let doc = d.call(Some(cad), "drawing.get", &json!({})).unwrap();
+    let dims = doc["drawing"]["sheets"][0]["dims"].as_array().unwrap();
+    let dim = dims.iter().find(|x| x["id"] == id).unwrap_or_else(|| panic!("dim {id} is gone from the document"));
+    dim["last"][0].clone()
+}
+
+fn orphan_owners(d: &mut Draw, cad: &mut Session) -> Vec<(String, String)> {
+    let o = d.call(Some(cad), "orphans", &json!({})).unwrap();
+    o.as_array().unwrap().iter().map(|x| (x["owner"].as_str().unwrap().to_string(), x["why"].as_str().unwrap().to_string())).collect()
+}
+
+#[test]
+fn dimension_follows_a_parameter_change() {
+    let mut cad = Session::default();
+    fixtures::run(&mut cad, "parameters.add", json!({"name": "w", "expression": "30 mm"}));
+    fixtures::run(&mut cad, "solid.box", json!({"length": "w", "width": 20, "height": 10, "corner": [0, 0, 0], "body_name": "Block"}));
+    let (mut d, sheet, v) = box_front(&mut cad);
+    let id = box_width_dim(&mut d, &mut cad, &sheet, &v);
+    assert_eq!(value_of(&mut d, &mut cad, &id).as_f64(), Some(30.0));
+    fixtures::run(&mut cad, "parameters.change", json!({"name": "w", "expression": "40 mm"}));
+    let got = value_of(&mut d, &mut cad, &id).as_f64().unwrap();
+    assert!((got - 40.0).abs() < 1e-9, "{got}");
+    assert!(orphan_owners(&mut d, &mut cad).is_empty());
+    let sc = d.scene(&sheet).unwrap();
+    assert!(texts(&sc, &id).contains(&"40".to_string()), "{:?}", texts(&sc, &id));
+}
+
+#[test]
+fn unrelated_fillet_keeps_dimension() {
+    let mut cad = fixtures::box_part();
+    let (mut d, sheet, v) = box_front(&mut cad);
+    let id = box_width_dim(&mut d, &mut cad, &sheet, &v);
+    // The back left vertical edge, not dimensioned.
+    fixtures::run(&mut cad, "solid.fillet", json!({"edges": [[0, 20, 5]], "radius": 2}));
+    assert_eq!(value_of(&mut d, &mut cad, &id).as_f64(), Some(30.0));
+    assert!(orphan_owners(&mut d, &mut cad).is_empty());
+}
+
+/// The box dimensioned, then its front left vertical edge (a dimensioned one) filleted.
+fn orphaned() -> (Session, Draw, String, String) {
+    let mut cad = fixtures::box_part();
+    let (mut d, sheet, v) = box_front(&mut cad);
+    let id = box_width_dim(&mut d, &mut cad, &sheet, &v);
+    fixtures::run(&mut cad, "solid.fillet", json!({"edges": [[0, 0, 5]], "radius": 3}));
+    d.call(Some(&mut cad), "update", &json!({})).unwrap();
+    (cad, d, sheet, id)
+}
+
+#[test]
+fn fillet_on_dimensioned_edge_orphans_it() {
+    let (mut cad, mut d, sheet, id) = orphaned();
+    let sc = d.scene(&sheet).unwrap();
+    assert!(sc.orphans.contains(&id));
+    let items = dim_items(&sc, &id);
+    assert!(!items.is_empty(), "the orphan is still drawn");
+    assert!(items.iter().all(|i| i.layer() == Layer::Orphan), "every piece red");
+    assert!(texts(&sc, &id).contains(&"30".to_string()), "the last value stays: {:?}", texts(&sc, &id));
+    let o = orphan_owners(&mut d, &mut cad);
+    assert_eq!(o.len(), 1, "{o:?}");
+    assert_eq!(o[0].0, format!("dim:{id}"));
+    assert_eq!(value_of(&mut d, &mut cad, &id).as_f64(), Some(30.0), "still in the document");
+}
+
+#[test]
+fn undo_in_the_design_heals_the_orphan() {
+    let (mut cad, mut d, sheet, id) = orphaned();
+    fixtures::run(&mut cad, "edit.undo", json!({}));
+    d.call(Some(&mut cad), "update", &json!({})).unwrap();
+    assert!(orphan_owners(&mut d, &mut cad).is_empty());
+    let sc = d.scene(&sheet).unwrap();
+    assert!(!sc.orphans.contains(&id));
+    assert!(dim_items(&sc, &id).iter().all(|i| i.layer() != Layer::Orphan));
+}
+
+#[test]
+fn reattach_clears_the_orphan() {
+    let (mut cad, mut d, sheet, id) = orphaned();
+    let set = viaform_drawing::source::read(&cad, &[], cad.revision).unwrap();
+    let body = &set.bodies[0];
+    // The back left vertical edge (x = 0, y = 20) and the front right one (x = 30, y = 0).
+    let find = |x: f64, y: f64| {
+        (0..body.record.edges.len())
+            .find(|&i| matches!(edge_geom(&body.record, i).unwrap(), EdgeGeom::Line { a, b } if (a[0] - x).abs() < 1e-9 && (b[0] - x).abs() < 1e-9 && (a[1] - y).abs() < 1e-9 && (b[1] - y).abs() < 1e-9))
+            .map(|i| body.edge_names[i].clone())
+            .unwrap_or_else(|| panic!("no vertical edge at ({x}, {y})"))
+    };
+    let refs = json!([{"body": body.name, "edge": find(0.0, 20.0)}, {"body": body.name, "edge": find(30.0, 0.0)}]);
+    let r = d.call(Some(&mut cad), "dim.reattach", &json!({"dim": id, "refs": refs})).unwrap();
+    assert!((r["value"].as_f64().unwrap() - 30.0).abs() < 1e-9, "{r}");
+    assert!(orphan_owners(&mut d, &mut cad).is_empty());
+    let sc = d.scene(&sheet).unwrap();
+    assert!(!sc.orphans.contains(&id));
+}
+
+#[test]
+fn unverified_name_is_flagged() {
+    // Align reports no history: the body's names are worked out from geometry (SolidCraft's own
+    // naming test uses the same operation).
+    let mut cad = fixtures::box_part();
+    fixtures::run(&mut cad, "solid.align", json!({"bodies": ["Block"], "from": [0, 0, 0], "to": [0, 0, 2], "name": "Lift"}));
+    let set = viaform_drawing::source::read(&cad, &[], cad.revision).unwrap();
+    assert!(!set.bodies[0].exact_names);
+    let (mut d, sheet, v) = box_front(&mut cad);
+    // Lifted 2 mm: the vertical edges sit 2 mm higher on the paper.
+    let a = pick_ref(&mut d, &mut cad, &sheet, [185.0, 152.0]);
+    let b = pick_ref(&mut d, &mut cad, &sheet, [215.0, 152.0]);
+    let (id, value) = add_dim(&mut d, &mut cad, json!({"kind": "linear", "view": v, "refs": [a, b], "at": [200, 172], "orient": "horizontal"}));
+    assert!((value - 30.0).abs() < 1e-9);
+    let o = orphan_owners(&mut d, &mut cad);
+    assert_eq!(o, vec![(format!("dim:{id}"), "unverified name".to_string())]);
+    let sc = d.scene(&sheet).unwrap();
+    assert!(!dim_items(&sc, &id).is_empty() && dim_items(&sc, &id).iter().all(|i| i.layer() != Layer::Orphan), "drawn normally");
+}
