@@ -148,16 +148,19 @@ enum SelfTest {
         for (ok, what) in MainActor.assumeIsolated({ RenderStageSelfTest.checks() }) { check(ok, what) } // A3 render queue
         for (ok, what) in MainActor.assumeIsolated({ TouchPanelsSelfTest.checks() }) { check(ok, what) } // T-1, T-13, T-14
         #if os(macOS)
+        for (ok, what) in MainActor.assumeIsolated({ AssembleSelfTest.checks() }) { check(ok, what) } // A2 Assemble on the open design
         for (ok, what) in MainActor.assumeIsolated({ MacChromeSelfTest.checks() }) { check(ok, what) } // M-7, M-12, M-15, M-18, M-19
         for (ok, what) in MainActor.assumeIsolated({ MacBrowserSelfTest.checks() }) { check(ok, what) } // M-13, M-14
         for (ok, what) in MainActor.assumeIsolated({ MacSketchUISelfTest.checks() }) { check(ok, what) } // M-1, M-3, M-9, M-10, M-11
         for (ok, what) in MainActor.assumeIsolated({ MacDocsSelfTest.checks() }) { check(ok, what) } // M-20, sketch ribbon tools
         #endif
+        for (ok, what) in MainActor.assumeIsolated({ MacAssembleSelfTest.checks() }) { check(ok, what) } // A2 Mac assemble chrome
         #if os(iOS)
         for (ok, what) in MainActor.assumeIsolated({ TouchChromeSelfTest.checks() }) { check(ok, what) } // T-4, T-5, T-12, T-15
         for (ok, what) in MainActor.assumeIsolated({ TouchSketchUISelfTest.checks() }) { check(ok, what) } // T-2, T-12, T-14, T-17
         for (ok, what) in MainActor.assumeIsolated({ TouchSketchToolsSelfTest.checks() }) { check(ok, what) } // B-11 on touch
         #endif
+        for (ok, what) in MainActor.assumeIsolated({ TouchAssembleSelfTest.checks() }) { check(ok, what) } // A2 iPad assemble
         #if os(macOS)
         let alertOK = MainActor.assumeIsolated { () -> Bool in
             let a = FileActions.failureAlert(url: URL(fileURLWithPath: "/tmp/x.viaform"), reason: "Disk full")
