@@ -23,7 +23,9 @@ Le cycle : générer, lisser, juger, stocker, apprendre.
   meilleures générations.
 - `tune` : réglages à essayer ensuite pour un cahier des charges. Petite optimisation
   bayésienne (processus gaussien, amélioration espérée), déterministe pour une graine.
-- `export` : lot `viaform.learn.export/1` pour le modèle commun (service cloud F4).
+- `export` : lot pour le modèle commun, dans l'enveloppe exacte que lit le service cloud F4
+  (`POST /v1/learn/records`, voir `cloud/API.md`). `batches` découpe en lots acceptés
+  (1 à 1000 enregistrements).
 
 ## Règle de composition (P-D8)
 
@@ -34,12 +36,27 @@ l'esthétique ne repêche jamais une pièce, et ne fait jamais échouer une piè
 
 ## Données partagées (P-D9)
 
-Chaque enregistrement porte un `Consent` : `Pooled { notice }` (version de la notice de
-collecte montrée à l'utilisateur) ou `LocalOnly`. L'export ne prend que les enregistrements
-mis en commun avec une notice non vide, et n'en garde que : cahier des charges, réglages,
-lissage, résumé de résultat, empreinte et taille de la géométrie, notes des juges sans leurs
-explications, verdict, identifiant de mesure, version de la notice. Jamais le libellé, le
-chemin du maillage ni les textes libres.
+Chaque enregistrement local porte un `Consent` : `Pooled { notice }` (version de la notice de
+collecte montrée à l'utilisateur) ou `LocalOnly`. C'est la forme du magasin local.
+
+La forme canonique sur le réseau est l'enveloppe du cloud, une seule pour les deux côtés :
+
+```json
+{"schema": "viaform.learn/1", "learn_version": "0.1.0", "created_at_ms": 0,
+ "records": [{"schema": "viaform.learn/1", "id": "<32 hex>",
+              "consent": {"granted": true, "version": "<notice, mot pour mot>"}, "...": "..."}]}
+```
+
+`consent.version` reprend le texte de `notice` tel quel. L'export ne prend que les
+enregistrements mis en commun avec une notice non vide d'au plus 64 octets et un identifiant
+accepté par le cloud (`[A-Za-z0-9._:-]{1,128}`), chacun une seule fois, et n'en garde que :
+cahier des charges, réglages, lissage, résumé de résultat, empreinte et taille de la géométrie,
+notes des juges sans leurs explications, verdict, identifiant de mesure, version de la notice.
+Jamais le libellé, le chemin du maillage ni les textes libres.
+
+Un test écrit l'export de référence dans `cloud/testdata/learn-export.json`, que le validateur
+Go du cloud doit accepter (`cloud/internal/learn`). Après un changement de format :
+`VIAFORM_WRITE_TESTDATA=1 cargo test`, puis `go test ./...` dans `cloud/`.
 
 ## Tests
 

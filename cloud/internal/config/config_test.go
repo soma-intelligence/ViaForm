@@ -13,7 +13,7 @@ func TestDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.Addr != ":8080" || c.AccessTTL != 15*time.Minute || c.BlobBackend != "fs" || c.Env != "dev" {
+	if c.Addr != ":8080" || c.AccessTTL != 15*time.Minute || c.BlobBackend != "fs" || c.Env != "dev" || c.MaxMeasureBytes != 16<<20 {
 		t.Fatalf("unexpected defaults %+v", c)
 	}
 }

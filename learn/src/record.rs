@@ -68,8 +68,10 @@ impl Consent {
         Self::Pooled { notice: notice.into() }
     }
 
+    /// Pooled under a notice the cloud can record: not blank, at most
+    /// [`crate::export::MAX_NOTICE_LEN`] bytes (it travels as `consent.version`).
     pub fn shareable(&self) -> bool {
-        matches!(self, Consent::Pooled { notice } if !notice.trim().is_empty())
+        matches!(self, Consent::Pooled { notice } if !notice.trim().is_empty() && notice.len() <= crate::export::MAX_NOTICE_LEN)
     }
 }
 
@@ -250,6 +252,7 @@ pub(crate) mod tests {
     fn consent_needs_a_notice() {
         assert!(Consent::pooled("v1").shareable());
         assert!(!Consent::pooled("  ").shareable());
+        assert!(!Consent::pooled(&"v".repeat(65)).shareable(), "the cloud caps the notice version at 64 bytes");
         assert!(!Consent::LocalOnly.shareable());
     }
 }

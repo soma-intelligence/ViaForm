@@ -2,8 +2,6 @@ package api
 
 import (
 	"bytes"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -82,9 +80,17 @@ func (c *client) do(method, path string, body any, wantStatus int) map[string]an
 	return out
 }
 
-func sha(b []byte) string {
-	s := sha256.Sum256(b)
-	return "sha256:" + hex.EncodeToString(s[:])
+func sha(b []byte) string { return pack.IDOf(b) }
+
+// mkPack encodes objects into a history pack without refs.
+func mkPack(objs ...[]byte) []byte {
+	var buf bytes.Buffer
+	w, _ := pack.NewWriter(&buf, nil, len(objs))
+	for _, o := range objs {
+		_ = w.Write(o)
+	}
+	_ = w.Close()
+	return buf.Bytes()
 }
 
 func TestEndToEnd(t *testing.T) {
@@ -123,17 +129,13 @@ func TestEndToEnd(t *testing.T) {
 	if len(miss["missing"].([]any)) != 2 {
 		t.Fatalf("missing: %v", miss)
 	}
-	var buf bytes.Buffer
-	w := pack.NewWriter(&buf)
-	_ = w.Write(pack.Object{ID: ids[0], Data: blobA})
-	_ = w.Write(pack.Object{ID: ids[1], Data: commit})
-	_ = w.Close()
-	bob.do("POST", "/v1/projects/"+pid+"/objects", buf.Bytes(), 403)
-	push := ada.do("POST", "/v1/projects/"+pid+"/objects", buf.Bytes(), 200)
+	body := mkPack(blobA, commit)
+	bob.do("POST", "/v1/projects/"+pid+"/objects", body, 403)
+	push := ada.do("POST", "/v1/projects/"+pid+"/objects", body, 200)
 	if push["stored"].(float64) != 2 {
 		t.Fatalf("push: %v", push)
 	}
-	push = ada.do("POST", "/v1/projects/"+pid+"/objects", buf.Bytes(), 200)
+	push = ada.do("POST", "/v1/projects/"+pid+"/objects", body, 200)
 	if push["stored"].(float64) != 0 || push["deduplicated"].(float64) != 2 {
 		t.Fatalf("repush: %v", push)
 	}
@@ -170,6 +172,22 @@ func TestEndToEnd(t *testing.T) {
 		t.Fatalf("learn error message: %v", bad)
 	}
 
+	measure := `{"schema":"viaform.measure/1","records":[{"schema":"viaform.measure/1","id":"m-1","kind":"scan",` +
+		`"consent":{"shared_model":true,"notice_version":"2026-11-27","accepted_utc":"2026-11-20T09:12:00Z"}}]}`
+	res = bob.do("POST", "/v1/measure/records", json.RawMessage(measure), 200)
+	if res["stored"].(float64) != 1 {
+		t.Fatalf("measure: %v", res)
+	}
+	res = bob.do("POST", "/v1/measure/records", json.RawMessage(measure), 200)
+	if res["duplicates"].(float64) != 1 {
+		t.Fatalf("measure resend: %v", res)
+	}
+	bad = bob.do("POST", "/v1/measure/records", json.RawMessage(strings.Replace(measure, `"kind":"scan",`, `"kind":"scan","operator":"op-7",`, 1)), 400)
+	if !strings.Contains(bad["message"].(string), "operator") {
+		t.Fatalf("measure error message: %v", bad)
+	}
+	anon.do("POST", "/v1/measure/records", json.RawMessage(measure), 401)
+
 	// Refresh rotates; logout ends the session.
 	rt := reg["refresh_token"].(string)
 	next := anon.do("POST", "/v1/auth/refresh", map[string]string{"refresh_token": rt}, 200)
@@ -191,19 +209,12 @@ func TestPackTooLarge(t *testing.T) {
 	team := c.do("POST", "/v1/teams", map[string]string{"name": "T"}, 201)
 	proj := c.do("POST", "/v1/teams/"+team["id"].(string)+"/projects", map[string]string{"name": "P"}, 201)
 
-	var buf bytes.Buffer
-	w := pack.NewWriter(&buf)
+	var objs [][]byte
 	for i := range 6 {
-		data := bytes.Repeat([]byte{byte(i)}, 900<<10)
-		_ = w.Write(pack.Object{ID: sha(data), Data: data})
+		objs = append(objs, bytes.Repeat([]byte{byte(i)}, 900<<10))
 	}
-	_ = w.Close()
-	c.do("POST", "/v1/projects/"+proj["id"].(string)+"/objects", buf.Bytes(), 413)
+	c.do("POST", "/v1/projects/"+proj["id"].(string)+"/objects", mkPack(objs...), 413)
 
 	big := bytes.Repeat([]byte{9}, 2<<20)
-	buf.Reset()
-	w = pack.NewWriter(&buf)
-	_ = w.Write(pack.Object{ID: sha(big), Data: big})
-	_ = w.Close()
-	c.do("POST", "/v1/projects/"+proj["id"].(string)+"/objects", buf.Bytes(), 400)
+	c.do("POST", "/v1/projects/"+proj["id"].(string)+"/objects", mkPack(big), 400)
 }

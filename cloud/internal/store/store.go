@@ -80,6 +80,13 @@ type Learn interface {
 	InsertLearnRecords(ctx context.Context, recs []domain.LearnRecord) (int, error)
 }
 
+// Measure stores accepted measurement records.
+type Measure interface {
+	// InsertMeasureRecords stores records, skipping (user, record id) pairs
+	// that exist, and returns how many were inserted.
+	InsertMeasureRecords(ctx context.Context, recs []domain.MeasureRecord) (int, error)
+}
+
 // Store is every repository plus a liveness check.
 type Store interface {
 	Users
@@ -87,6 +94,7 @@ type Store interface {
 	Teams
 	Projects
 	Learn
+	Measure
 	Ping(ctx context.Context) error
 	Close()
 }

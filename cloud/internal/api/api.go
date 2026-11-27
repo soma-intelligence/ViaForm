@@ -32,6 +32,8 @@ type Server struct {
 	Logger        zerolog.Logger
 	MaxPackBytes  int64
 	MaxLearnBytes int64
+	// MaxMeasureBytes bounds a measurement batch (default 16 MiB).
+	MaxMeasureBytes int64
 }
 
 // maxJSONBytes bounds every small JSON body (auth, teams, refs, id lists).
@@ -71,6 +73,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("PUT /v1/projects/{project}/refs/{name...}", s.authed(s.updateRef))
 
 	mux.HandleFunc("POST /v1/learn/records", s.authed(s.submitLearn))
+	mux.HandleFunc("POST /v1/measure/records", s.authed(s.submitMeasure))
 
 	return httplog.Middleware(s.Logger, "api")(mux)
 }
@@ -651,5 +654,28 @@ func (s *Server) submitLearn(w http.ResponseWriter, r *http.Request, uid string)
 	}
 	logging.Ctx(r.Context()).Info().Int("count", res.Received).Int("added", res.Stored).Int("skipped", res.Duplicates).
 		Msg("learn_records_received")
+	writeJSON(w, http.StatusOK, map[string]int{"received": res.Received, "stored": res.Stored, "duplicates": res.Duplicates})
+}
+
+// Measurements
+
+func (s *Server) submitMeasure(w http.ResponseWriter, r *http.Request, uid string) {
+	limit := s.MaxMeasureBytes
+	if limit <= 0 {
+		limit = 16 << 20
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, limit)
+	body, err := io.ReadAll(r.Body)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	res, err := s.App.SubmitMeasure(r.Context(), uid, body)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	logging.Ctx(r.Context()).Info().Int("count", res.Received).Int("added", res.Stored).Int("skipped", res.Duplicates).
+		Msg("measure_records_received")
 	writeJSON(w, http.StatusOK, map[string]int{"received": res.Received, "stored": res.Stored, "duplicates": res.Duplicates})
 }

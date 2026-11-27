@@ -33,7 +33,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 pub use anchor::{Anchor, Frame, ModelLink, Placement};
-pub use consent::Consent;
+pub use consent::{Consent, MAX_SHARE_BATCH, share_batches};
 pub use content::*;
 pub use instrument::{
     Calibration, CalibrationMethod, CalibrationModel, Certificate, Instrument, InstrumentKind,

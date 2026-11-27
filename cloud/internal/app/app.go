@@ -1,13 +1,11 @@
 // Package app holds the business rules above the stores: who may do what in
 // a team, how history objects are stored and deduplicated, how refs move,
-// how learning records are accepted. Every method takes the acting user id,
+// how learning and measurement records are accepted. Every method takes the acting user id,
 // already authenticated by the HTTP layer.
 package app
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -19,6 +17,7 @@ import (
 	"github.com/soma-intelligence/viaform/cloud/internal/blob"
 	"github.com/soma-intelligence/viaform/cloud/internal/domain"
 	"github.com/soma-intelligence/viaform/cloud/internal/learn"
+	"github.com/soma-intelligence/viaform/cloud/internal/measure"
 	"github.com/soma-intelligence/viaform/cloud/internal/pack"
 	"github.com/soma-intelligence/viaform/cloud/internal/store"
 )
@@ -275,22 +274,12 @@ type PushResult struct {
 	Linked       int // newly linked to the project
 }
 
-// verify checks the bytes against the id when the algorithm is one the
-// service knows. Other ids stay opaque: they are scoped to the team, so a
-// wrong claim can only hurt the team that made it.
-func verify(id string, data []byte) error {
-	if hexPart, ok := strings.CutPrefix(id, "sha256:"); ok {
-		sum := sha256.Sum256(data)
-		if hex.EncodeToString(sum[:]) != hexPart {
-			return domain.Invalidf("object %s does not match its sha256", id)
-		}
-	}
-	return nil
-}
-
-// Push reads a pack and stores each object once per team. Objects are linked
-// to the project only after their bytes are safely stored, so a failed push
-// never leaves an index entry without its bytes.
+// Push reads a pack and stores each object once per team. Ids are computed
+// from the bytes, never trusted. Objects are linked to the project only once
+// the pack's checksum is verified and every byte is safely stored, so a
+// damaged or failed push links nothing; bytes already written are
+// content-addressed and harmless. The pack's refs are not applied: refs move
+// through UpdateRef (compare-and-swap).
 func (a *App) Push(ctx context.Context, userID, projectID string, r io.Reader) (PushResult, error) {
 	p, _, err := a.Project(ctx, userID, projectID, domain.RoleEditor)
 	if err != nil {
@@ -298,21 +287,8 @@ func (a *App) Push(ctx context.Context, userID, projectID string, r io.Reader) (
 	}
 	var res PushResult
 	pr := pack.NewReader(r, a.maxObjectBytes)
-	const linkBatch = 500
-	var pending []domain.ObjectMeta
+	var metas []domain.ObjectMeta
 	inPack := map[string]bool{}
-	flush := func() error {
-		if len(pending) == 0 {
-			return nil
-		}
-		n, err := a.store.LinkObjects(ctx, projectID, pending, a.utcNow())
-		if err != nil {
-			return err
-		}
-		res.Linked += n
-		pending = pending[:0]
-		return nil
-	}
 	for {
 		o, err := pr.Next()
 		if errors.Is(err, io.EOF) {
@@ -327,12 +303,6 @@ func (a *App) Push(ctx context.Context, userID, projectID string, r io.Reader) (
 			return res, fmt.Errorf("%w: %w", domain.ErrInvalid, err)
 		}
 		res.Received++
-		if !domain.ValidObjectID(o.ID) {
-			return res, domain.Invalidf("malformed object id")
-		}
-		if err := verify(o.ID, o.Data); err != nil {
-			return res, err
-		}
 		if inPack[o.ID] {
 			res.Deduplicated++
 			continue
@@ -347,15 +317,15 @@ func (a *App) Push(ctx context.Context, userID, projectID string, r io.Reader) (
 		} else {
 			res.Deduplicated++
 		}
-		pending = append(pending, domain.ObjectMeta{ID: o.ID, SizeBytes: int64(len(o.Data))})
-		if len(pending) >= linkBatch {
-			if err := flush(); err != nil {
-				return res, err
-			}
-		}
+		metas = append(metas, domain.ObjectMeta{ID: o.ID, SizeBytes: int64(len(o.Data))})
 	}
-	if err := flush(); err != nil {
-		return res, err
+	const linkBatch = 500
+	for start := 0; start < len(metas); start += linkBatch {
+		n, err := a.store.LinkObjects(ctx, projectID, metas[start:min(start+linkBatch, len(metas))], a.utcNow())
+		if err != nil {
+			return res, err
+		}
+		res.Linked += n
 	}
 	return res, nil
 }
@@ -379,18 +349,25 @@ func (a *App) Fetch(ctx context.Context, userID, projectID string, ids []string,
 			return fmt.Errorf("object %s: %w", id, domain.ErrNotFound)
 		}
 	}
-	pw := pack.NewWriter(w)
+	var unique []string
 	sent := map[string]bool{}
 	for _, id := range ids {
-		if sent[id] {
-			continue
+		if !sent[id] {
+			sent[id] = true
+			unique = append(unique, id)
 		}
-		sent[id] = true
+	}
+	// No refs in a fetched pack: the client reads them with Refs.
+	pw, err := pack.NewWriter(w, nil, len(unique))
+	if err != nil {
+		return fmt.Errorf("write pack: %w", err)
+	}
+	for _, id := range unique {
 		data, err := a.blobs.Get(ctx, blob.ObjectKey(p.TeamID, id))
 		if err != nil {
 			return fmt.Errorf("read object: %w", err)
 		}
-		if err := pw.Write(pack.Object{ID: id, Data: data}); err != nil {
+		if err := pw.Write(data); err != nil {
 			return fmt.Errorf("write pack: %w", err)
 		}
 	}
@@ -490,4 +467,27 @@ func (a *App) SubmitLearn(ctx context.Context, userID string, body []byte) (Lear
 		return LearnResult{}, err
 	}
 	return LearnResult{Received: len(recs), Stored: n, Duplicates: len(recs) - n}, nil
+}
+
+// Measurement records
+
+// MeasureResult counts what an upload did.
+type MeasureResult struct {
+	Received   int
+	Stored     int
+	Duplicates int
+}
+
+// SubmitMeasure validates a batch of shareable measurement records and stores
+// them for the common model (P-D9). Any signed-in user may contribute.
+func (a *App) SubmitMeasure(ctx context.Context, userID string, body []byte) (MeasureResult, error) {
+	recs, err := measure.Parse(body, userID, a.utcNow())
+	if err != nil {
+		return MeasureResult{}, err
+	}
+	n, err := a.store.InsertMeasureRecords(ctx, recs)
+	if err != nil {
+		return MeasureResult{}, err
+	}
+	return MeasureResult{Received: len(recs), Stored: n, Duplicates: len(recs) - n}, nil
 }

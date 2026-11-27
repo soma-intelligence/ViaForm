@@ -503,3 +503,32 @@ func (s *Store) InsertLearnRecords(ctx context.Context, recs []domain.LearnRecor
 	}
 	return n, nil
 }
+
+func (s *Store) InsertMeasureRecords(ctx context.Context, recs []domain.MeasureRecord) (int, error) {
+	if len(recs) == 0 {
+		return 0, nil
+	}
+	batch := &pgx.Batch{}
+	for _, r := range recs {
+		batch.Queue(`INSERT INTO measure_records (user_id, record_id, schema, kind, consent_version, payload, received_at)
+			VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7) ON CONFLICT (user_id, record_id) DO NOTHING`,
+			r.UserID, r.RecordID, r.Schema, r.Kind, r.ConsentVersion, string(r.Payload), r.ReceivedAt)
+	}
+	n := 0
+	err := s.inTx(ctx, func(tx pgx.Tx) error {
+		br := tx.SendBatch(ctx, batch)
+		for range recs {
+			tag, err := br.Exec()
+			if err != nil {
+				_ = br.Close()
+				return fmt.Errorf("insert measure record: %w", err)
+			}
+			n += int(tag.RowsAffected())
+		}
+		return br.Close()
+	})
+	if err != nil {
+		return 0, err
+	}
+	return n, nil
+}

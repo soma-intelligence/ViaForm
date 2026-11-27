@@ -73,6 +73,13 @@ Un exemple complet par kind est dans `examples/`.
 - `shareable` construit le JSON exact envoyé au modèle commun (décision P-D9) : rien sans
   accord, `operator` et `notes` retirés, numéros de série remplacés par un hachage court,
   champs retenus par l'utilisateur supprimés. L'app montre ce même JSON à l'utilisateur.
+- `share_batches` met ces JSON en lots `{"schema": "viaform.measure/1", "records": [...]}`
+  (1 à 1000, chaque identifiant une fois), le format exact que reçoit le cloud
+  (`POST /v1/measure/records`, voir `cloud/API.md`). Un test écrit le lot de référence dans
+  `cloud/testdata/measure-share.json`, que le validateur Go du cloud doit accepter.
+- `serde_json` est compilé avec `float_roundtrip` : sans lui, relire un enregistrement change
+  le dernier chiffre de certains nombres, donc les octets et l'empreinte. Tout crate qui lit ou
+  écrit ces enregistrements l'active aussi.
 
 ## Tests
 
@@ -81,6 +88,7 @@ cd measure && cargo test
 ```
 
 `VIAFORM_MEASURE_REGEN=1 cargo test` réécrit les exemples dans la forme du rédacteur.
+`VIAFORM_WRITE_TESTDATA=1 cargo test` réécrit `cloud/testdata/measure-share.json`.
 
 Le crate est autonome (table `[workspace]` vide). Son entrée dans le workspace Cargo, le bridge
 et le format `.viaform` se fera dans l'étape commune prévue par la feuille de route.

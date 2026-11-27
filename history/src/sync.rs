@@ -1,7 +1,8 @@
-//! The exchange format the F4 cloud service will carry: each side announces its refs, the
+//! The exchange format the F4 cloud service carries: each side announces its refs, the
 //! other computes what it lacks, and the objects travel in one pack.
 //!
-//! Pack bytes:
+//! Pack bytes, the one format this crate and the cloud share (media type
+//! `application/x-viaform-pack`, `cloud/internal/pack`, `cloud/API.md`):
 //!
 //! ```text
 //! "viaform.history/1 pack\n"
@@ -9,6 +10,13 @@
 //! u64 BE object count, then for each object: u64 BE length, then its encoded bytes
 //! 32 bytes: SHA-256 of everything above
 //! ```
+//!
+//! The pack carries no object ids: an id is the SHA-256 of the object's bytes ([`ObjectId`]),
+//! which both sides compute. The refs JSON is compact with sorted keys, so decoding and
+//! re-encoding gives the same bytes on either side. The cloud does not apply a pushed pack's
+//! refs (they move by compare-and-swap through its refs API) and sends fetched packs with no
+//! refs; [`Store::receive_pack`] takes such a pack as objects only. `tests/cloud_interop.rs`
+//! checks both directions against `cloud/testdata`.
 
 use std::collections::{BTreeSet, VecDeque};
 

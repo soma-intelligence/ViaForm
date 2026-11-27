@@ -84,3 +84,43 @@ impl Consent {
         }
     }
 }
+
+/// Most records the cloud takes in one batch (`POST /v1/measure/records`).
+pub const MAX_SHARE_BATCH: usize = 1000;
+
+/// Longest notice version the cloud records, in bytes.
+pub const MAX_NOTICE_LEN: usize = 64;
+
+/// Whether the cloud accepts `id` as a record id: `[A-Za-z0-9._:-]{1,128}`.
+pub fn cloud_record_id(id: &str) -> bool {
+    (1..=128).contains(&id.len())
+        && id
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'.' | b'_' | b':' | b'-'))
+}
+
+/// The batches the ViaForm cloud takes at `POST /v1/measure/records` (`cloud/API.md`,
+/// `cloud/internal/measure`): `{"schema": "viaform.measure/1", "records": [...]}`, each record
+/// the exact [`crate::MeasureRecord::shareable`] JSON, 1 to [`MAX_SHARE_BATCH`] per batch.
+///
+/// Left out: records without consent, without an acceptance time, with an empty or over-long
+/// notice version, with an id the cloud refuses, and repeats of an id already taken (first wins).
+/// No batch at all when nothing is shareable.
+pub fn share_batches(records: &[crate::MeasureRecord]) -> Vec<serde_json::Value> {
+    let mut seen = std::collections::BTreeSet::new();
+    let shared: Vec<serde_json::Value> = records
+        .iter()
+        .filter(|r| {
+            r.consent.accepted_utc.is_some()
+                && !r.consent.notice_version.is_empty()
+                && r.consent.notice_version.len() <= MAX_NOTICE_LEN
+                && cloud_record_id(&r.id)
+                && seen.insert(r.id.clone())
+        })
+        .filter_map(crate::MeasureRecord::shareable)
+        .collect();
+    shared
+        .chunks(MAX_SHARE_BATCH)
+        .map(|c| serde_json::json!({"schema": crate::SCHEMA, "records": c}))
+        .collect()
+}

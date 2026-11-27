@@ -168,6 +168,19 @@ type LearnRecord struct {
 	ReceivedAt     time.Time
 }
 
+// MeasureRecord is one accepted measurement record, the output of the measure
+// crate's MeasureRecord::shareable(). Payload is the raw JSON the client sent;
+// the service only read its envelope fields.
+type MeasureRecord struct {
+	UserID         string
+	RecordID       string
+	Schema         string
+	Kind           string
+	ConsentVersion string // consent.notice_version
+	Payload        []byte
+	ReceivedAt     time.Time
+}
+
 // NewID returns a random 128-bit id in hex. It is not a UUID on purpose: ids
 // are opaque to clients.
 func NewID() string {
@@ -178,10 +191,12 @@ func NewID() string {
 	return hex.EncodeToString(b[:])
 }
 
-var objectIDRe = regexp.MustCompile(`^(?:[a-z0-9]{2,16}:)?[0-9a-f]{40,128}$`)
+var objectIDRe = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
-// ValidObjectID accepts "<algo>:<hex>" or bare lowercase hex of 40 to 128
-// digits. The service never decodes the object; the id is its address.
+// ValidObjectID accepts a history object id: the SHA-256 of the object's
+// encoded bytes as 64 lowercase hex digits, the form of the history crate
+// (history/src/id.rs). The service never decodes the object; the id is its
+// address, computed from the bytes on every push.
 func ValidObjectID(id string) bool { return objectIDRe.MatchString(id) }
 
 var refNameRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$`)

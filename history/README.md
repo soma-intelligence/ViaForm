@@ -23,6 +23,14 @@ Licence : MIT OR Apache-2.0. Dépendances : `serde`, `serde_json`, `sha2`.
   `pack_for` construit le paquet, `Pack::encode/decode` le sérialise (somme de contrôle),
   `receive_pack` vérifie chaque objet, crée les refs absentes, avance les branches en retard
   et signale les branches divergentes (à fusionner puis renvoyer).
+- **Paquet partagé avec le cloud** : ce format binaire est le seul que lit et écrit le service
+  F4 (`application/x-viaform-pack`, `cloud/internal/pack`, décrit dans `cloud/API.md` et dans
+  `src/sync.rs`). Le paquet ne porte pas d'identifiants : chaque côté calcule le SHA-256 des
+  octets de l'objet (64 chiffres hexadécimaux). Le cloud n'applique pas les refs d'un paquet
+  reçu (elles passent par son API de refs, en compare-and-swap) et renvoie des paquets sans
+  refs. `tests/cloud_interop.rs` vérifie les deux sens avec les fichiers de `cloud/testdata` ;
+  après un changement de format : `VIAFORM_WRITE_TESTDATA=1 cargo test` ici, puis
+  `VIAFORM_WRITE_TESTDATA=1 go test ./internal/app/` dans `cloud/`.
 - **Intégrité** : chaque lecture revérifie l'empreinte ; `verify()` parcourt tout le magasin
   (objets, liens entre objets, refs, HEAD). Écritures atomiques (fichier temporaire, flush,
   renommage).
@@ -56,7 +64,9 @@ Licence : MIT OR Apache-2.0. Dépendances : `serde`, `serde_json`, `sha2`.
    (`solidcraft-container/1`).
 4. Commandes du moteur avec schéma : `history.commit`, `history.log`, `history.checkout`,
    `history.branch.*`, `history.tag`, `history.diff`, `history.merge`, exposées par le bridge.
-5. F4 : le service échange les refs, appelle `missing_for` / `pack_for` / `receive_pack`.
+5. F4 : le client lit les refs du cloud, appelle `missing_for` / `pack_for`, envoie le paquet,
+   déplace les refs du cloud en compare-and-swap ; dans l'autre sens, il demande les objets
+   manquants et les reçoit avec `receive_pack`.
 
 ## Limites connues
 

@@ -18,7 +18,7 @@ pub mod record;
 pub mod store;
 pub mod tune;
 
-pub use export::{EXPORT_SCHEMA, ExportBatch, batch};
+pub use export::{ExportBatch, MAX_BATCH_RECORDS, MAX_NOTICE_LEN, SharedConsent, SharedRecord, batch, batches};
 pub use judge::{Aesthetic, Category, Judge, JudgeNote, Panel, Verdict, Weights, compose};
 pub use mirror::{Brief, MmaSettings, ResultSummary, Settings};
 pub use record::{Consent, Draft, GenerationRecord, Geometry, MeasureLink, SCHEMA, Smoothing};

@@ -23,6 +23,7 @@ func Run(t *testing.T, newStore func(t *testing.T) store.Store) {
 	t.Run("refs_cas", func(t *testing.T) { testRefs(t, newStore(t)) })
 	t.Run("refs_cas_concurrent", func(t *testing.T) { testRefsConcurrent(t, newStore(t)) })
 	t.Run("learn", func(t *testing.T) { testLearn(t, newStore(t)) })
+	t.Run("measure", func(t *testing.T) { testMeasure(t, newStore(t)) })
 }
 
 var t0 = time.Date(2026, 11, 27, 12, 0, 0, 0, time.UTC)
@@ -302,5 +303,27 @@ func testLearn(t *testing.T, s store.Store) {
 	n, err = s.InsertLearnRecords(ctx, []domain.LearnRecord{rec("b"), rec("c")})
 	if err != nil || n != 1 {
 		t.Fatalf("insert with duplicate: %v %d", err, n)
+	}
+}
+
+func testMeasure(t *testing.T, s store.Store) {
+	ctx := context.Background()
+	u := mkUser(t, s, "measure@example.com")
+	rec := func(id string) domain.MeasureRecord {
+		return domain.MeasureRecord{UserID: u.ID, RecordID: id, Schema: "viaform.measure/1", Kind: "scan",
+			ConsentVersion: "2026-11-27", Payload: []byte(`{"id":"` + id + `"}`), ReceivedAt: t0}
+	}
+	n, err := s.InsertMeasureRecords(ctx, []domain.MeasureRecord{rec("a"), rec("b")})
+	if err != nil || n != 2 {
+		t.Fatalf("insert: %v %d", err, n)
+	}
+	n, err = s.InsertMeasureRecords(ctx, []domain.MeasureRecord{rec("b"), rec("c")})
+	if err != nil || n != 1 {
+		t.Fatalf("insert with duplicate: %v %d", err, n)
+	}
+	// Learning and measurement ids live apart: the same id in both is fine.
+	if n, err := s.InsertLearnRecords(ctx, []domain.LearnRecord{{UserID: u.ID, RecordID: "a", Schema: "viaform.learn/1",
+		ConsentVersion: "1", Payload: []byte(`{}`), ReceivedAt: t0}}); err != nil || n != 1 {
+		t.Fatalf("learn record with a measure id: %v %d", err, n)
 	}
 }

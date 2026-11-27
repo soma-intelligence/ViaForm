@@ -1,5 +1,5 @@
 // Command viaform-cloud runs the ViaForm cloud service: accounts, teams,
-// history object sync and learning record intake. Configuration comes from
+// history object sync, learning and measurement record intake. Configuration comes from
 // VIAFORM_CLOUD_* environment variables (see README.md).
 package main
 
@@ -77,7 +77,7 @@ func main() {
 
 	srv := &api.Server{
 		Auth: authSvc, App: appSvc, DB: st, Logger: logging.Module("api"),
-		MaxPackBytes: cfg.MaxPackBytes, MaxLearnBytes: cfg.MaxLearnBytes,
+		MaxPackBytes: cfg.MaxPackBytes, MaxLearnBytes: cfg.MaxLearnBytes, MaxMeasureBytes: cfg.MaxMeasureBytes,
 	}
 	httpSrv := &http.Server{
 		Addr:              cfg.Addr,

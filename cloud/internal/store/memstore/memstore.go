@@ -18,6 +18,7 @@ type memberKey struct{ team, user string }
 type refKey struct{ project, name string }
 type objKey struct{ project, id string }
 type learnKey struct{ user, record string }
+type measureKey struct{ user, record string }
 
 // Store is the in-memory implementation.
 type Store struct {
@@ -33,6 +34,7 @@ type Store struct {
 	objects   map[objKey]domain.ObjectMeta
 	refs      map[refKey]domain.Ref
 	learn     map[learnKey]domain.LearnRecord
+	measure   map[measureKey]domain.MeasureRecord
 }
 
 var _ store.Store = (*Store)(nil)
@@ -51,6 +53,7 @@ func New() *Store {
 		objects:   map[objKey]domain.ObjectMeta{},
 		refs:      map[refKey]domain.Ref{},
 		learn:     map[learnKey]domain.LearnRecord{},
+		measure:   map[measureKey]domain.MeasureRecord{},
 	}
 }
 
@@ -408,6 +411,21 @@ func (s *Store) InsertLearnRecords(_ context.Context, recs []domain.LearnRecord)
 			continue
 		}
 		s.learn[k] = r
+		n++
+	}
+	return n, nil
+}
+
+func (s *Store) InsertMeasureRecords(_ context.Context, recs []domain.MeasureRecord) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	n := 0
+	for _, r := range recs {
+		k := measureKey{r.UserID, r.RecordID}
+		if _, ok := s.measure[k]; ok {
+			continue
+		}
+		s.measure[k] = r
 		n++
 	}
 	return n, nil

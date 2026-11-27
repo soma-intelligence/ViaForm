@@ -158,6 +158,11 @@ fn features_from_the_scan_and_the_record() {
         "operator": "op-7", "created_utc": "2026-11-27T10:12:00Z", "conditions": {"temperature_c": 21.5, "humidity": 0.48}}));
     let text = std::fs::read_to_string(&rpath).unwrap();
     let rec = MeasureRecord::from_json_validated(&text).unwrap();
+    // Exact read back: rewriting what was read gives the same bytes, so the fingerprint (the
+    // dedup key) survives a save and reopen (needs serde_json's float_roundtrip in measure).
+    assert_eq!(rec.to_json(), text, "a record read back must rewrite to the same bytes");
+    assert_eq!(rec.fingerprint(), r["fingerprint"].as_str().unwrap());
+    assert_eq!(MeasureRecord::from_json(&rec.to_json()).unwrap(), rec);
     assert_eq!(rec.kind(), "inspection");
     assert_eq!(rec.id, r["id"].as_str().unwrap());
     let viaform_measure::Measurement::Inspection(c) = &rec.measurement else { panic!() };

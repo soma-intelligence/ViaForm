@@ -27,9 +27,10 @@ type Config struct {
 	AzureBlobURL   string
 	AzureContainer string
 
-	MaxObjectBytes int64
-	MaxPackBytes   int64
-	MaxLearnBytes  int64
+	MaxObjectBytes  int64
+	MaxPackBytes    int64
+	MaxLearnBytes   int64
+	MaxMeasureBytes int64
 }
 
 // Load reads every VIAFORM_CLOUD_* variable. getenv is os.Getenv in main and
@@ -71,21 +72,22 @@ func Load(getenv func(string) string) (Config, error) {
 	}
 
 	c := Config{
-		Addr:           str("VIAFORM_CLOUD_ADDR", ":8080"),
-		Env:            str("VIAFORM_CLOUD_ENV", "dev"),
-		Version:        str("VIAFORM_CLOUD_VERSION", "dev"),
-		DatabaseURL:    str("VIAFORM_CLOUD_DATABASE_URL", ""),
-		TokenSecret:    []byte(getenv("VIAFORM_CLOUD_TOKEN_SECRET")),
-		AccessTTL:      dur("VIAFORM_CLOUD_ACCESS_TTL", 15*time.Minute),
-		RefreshTTL:     dur("VIAFORM_CLOUD_REFRESH_TTL", 30*24*time.Hour),
-		InviteTTL:      dur("VIAFORM_CLOUD_INVITE_TTL", 7*24*time.Hour),
-		BlobBackend:    str("VIAFORM_CLOUD_BLOB_BACKEND", "fs"),
-		BlobDir:        str("VIAFORM_CLOUD_BLOB_DIR", "./data/blobs"),
-		AzureBlobURL:   str("VIAFORM_CLOUD_AZURE_BLOB_URL", ""),
-		AzureContainer: str("VIAFORM_CLOUD_AZURE_CONTAINER", ""),
-		MaxObjectBytes: size("VIAFORM_CLOUD_MAX_OBJECT_BYTES", 64<<20),
-		MaxPackBytes:   size("VIAFORM_CLOUD_MAX_PACK_BYTES", 1<<30),
-		MaxLearnBytes:  size("VIAFORM_CLOUD_MAX_LEARN_BYTES", 16<<20),
+		Addr:            str("VIAFORM_CLOUD_ADDR", ":8080"),
+		Env:             str("VIAFORM_CLOUD_ENV", "dev"),
+		Version:         str("VIAFORM_CLOUD_VERSION", "dev"),
+		DatabaseURL:     str("VIAFORM_CLOUD_DATABASE_URL", ""),
+		TokenSecret:     []byte(getenv("VIAFORM_CLOUD_TOKEN_SECRET")),
+		AccessTTL:       dur("VIAFORM_CLOUD_ACCESS_TTL", 15*time.Minute),
+		RefreshTTL:      dur("VIAFORM_CLOUD_REFRESH_TTL", 30*24*time.Hour),
+		InviteTTL:       dur("VIAFORM_CLOUD_INVITE_TTL", 7*24*time.Hour),
+		BlobBackend:     str("VIAFORM_CLOUD_BLOB_BACKEND", "fs"),
+		BlobDir:         str("VIAFORM_CLOUD_BLOB_DIR", "./data/blobs"),
+		AzureBlobURL:    str("VIAFORM_CLOUD_AZURE_BLOB_URL", ""),
+		AzureContainer:  str("VIAFORM_CLOUD_AZURE_CONTAINER", ""),
+		MaxObjectBytes:  size("VIAFORM_CLOUD_MAX_OBJECT_BYTES", 64<<20),
+		MaxPackBytes:    size("VIAFORM_CLOUD_MAX_PACK_BYTES", 1<<30),
+		MaxLearnBytes:   size("VIAFORM_CLOUD_MAX_LEARN_BYTES", 16<<20),
+		MaxMeasureBytes: size("VIAFORM_CLOUD_MAX_MEASURE_BYTES", 16<<20),
 	}
 
 	if len(c.TokenSecret) < 32 {

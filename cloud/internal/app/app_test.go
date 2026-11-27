@@ -3,10 +3,10 @@ package app
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"io"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -71,17 +71,17 @@ func (f *fixture) join(t *testing.T, owner, teamID, userID, email string, role d
 	}
 }
 
-func sha(data []byte) string {
-	s := sha256.Sum256(data)
-	return "sha256:" + hex.EncodeToString(s[:])
-}
+func sha(data []byte) string { return pack.IDOf(data) }
 
 func mkPack(t *testing.T, objs ...[]byte) *bytes.Buffer {
 	t.Helper()
 	var buf bytes.Buffer
-	w := pack.NewWriter(&buf)
+	w, err := pack.NewWriter(&buf, nil, len(objs))
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, o := range objs {
-		if err := w.Write(pack.Object{ID: sha(o), Data: o}); err != nil {
+		if err := w.Write(o); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -254,31 +254,28 @@ func TestPushRefusesBadObjects(t *testing.T) {
 	team, _ := f.app.CreateTeam(ctx, u, "T")
 	p, _ := f.app.CreateProject(ctx, u, team.ID, "P")
 
-	var buf bytes.Buffer
-	w := pack.NewWriter(&buf)
-	_ = w.Write(pack.Object{ID: sha([]byte("real")), Data: []byte("forged")})
-	_ = w.Close()
-	if _, err := f.app.Push(ctx, u, p.ID, &buf); !errors.Is(err, domain.ErrInvalid) {
-		t.Fatalf("sha256 mismatch: %v", err)
+	// A damaged pack (checksum mismatch) links nothing, even objects read before the damage.
+	damaged := mkPack(t, []byte("blob ok"), []byte("blob also ok")).Bytes()
+	damaged[len(damaged)-40] ^= 1
+	if _, err := f.app.Push(ctx, u, p.ID, bytes.NewReader(damaged)); !errors.Is(err, domain.ErrInvalid) {
+		t.Fatalf("damaged pack: %v", err)
 	}
-	buf.Reset()
-	w = pack.NewWriter(&buf)
-	_ = w.Write(pack.Object{ID: "../../etc/passwd", Data: []byte("x")})
-	_ = w.Close()
-	if _, err := f.app.Push(ctx, u, p.ID, &buf); !errors.Is(err, domain.ErrInvalid) {
-		t.Fatalf("bad id: %v", err)
+	if has, _ := f.st.HasObjects(ctx, p.ID, []string{sha([]byte("blob ok"))}); has[sha([]byte("blob ok"))] {
+		t.Fatal("a damaged pack linked an object")
+	}
+	// A truncated pack (no checksum) is refused the same way.
+	whole := mkPack(t, []byte("blob ok")).Bytes()
+	if _, err := f.app.Push(ctx, u, p.ID, bytes.NewReader(whole[:len(whole)-32])); !errors.Is(err, domain.ErrInvalid) {
+		t.Fatalf("truncated pack: %v", err)
 	}
 	if _, err := f.app.Push(ctx, u, p.ID, bytes.NewReader([]byte("garbage"))); !errors.Is(err, domain.ErrInvalid) {
 		t.Fatalf("garbage pack: %v", err)
 	}
-	// Opaque ids (other algorithms) are accepted unverified.
-	buf.Reset()
-	w = pack.NewWriter(&buf)
-	opaque := "blake3:" + hex.EncodeToString(bytes.Repeat([]byte{1}, 32))
-	_ = w.Write(pack.Object{ID: opaque, Data: []byte("x")})
-	_ = w.Close()
-	if _, err := f.app.Push(ctx, u, p.ID, &buf); err != nil {
-		t.Fatalf("opaque id: %v", err)
+	// Ids other than a bare SHA-256 hex are refused everywhere.
+	for _, id := range []string{"sha256:" + sha([]byte("x")), "../../etc/passwd", sha([]byte("x"))[:40]} {
+		if _, err := f.app.Missing(ctx, u, p.ID, []string{id}); !errors.Is(err, domain.ErrInvalid) {
+			t.Fatalf("id %q: %v", id, err)
+		}
 	}
 }
 
@@ -335,6 +332,24 @@ func TestSubmitLearn(t *testing.T) {
 	}
 }
 
+func TestSubmitMeasure(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	u := f.user(t, "m@example.com")
+	body, err := os.ReadFile(filepath.Join("..", "..", "testdata", "measure-share.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := f.app.SubmitMeasure(ctx, u, body)
+	if err != nil || res.Stored == 0 || res.Stored != res.Received {
+		t.Fatalf("submit: %v %+v", err, res)
+	}
+	res, _ = f.app.SubmitMeasure(ctx, u, body)
+	if res.Stored != 0 || res.Duplicates != res.Received {
+		t.Fatalf("resubmit: %+v", res)
+	}
+}
+
 func TestValidNames(t *testing.T) {
 	for _, ok := range []string{"main", "heads/feature-x", "v1.2", "a"} {
 		if !domain.ValidRefName(ok) {
@@ -345,5 +360,83 @@ func TestValidNames(t *testing.T) {
 		if domain.ValidRefName(bad) {
 			t.Errorf("%q accepted", bad)
 		}
+	}
+}
+
+// TestHistoryCratePackThroughTheCloud pushes the pack the history crate wrote
+// (history/tests/cloud_interop.rs), fetches every object back and checks the
+// cloud returns the same objects in the same order. The fetched pack is the
+// testdata the history crate reads back in turn: VIAFORM_WRITE_TESTDATA=1
+// rewrites it, otherwise it must match byte for byte.
+func TestHistoryCratePackThroughTheCloud(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	u := f.user(t, "h@example.com")
+	team, _ := f.app.CreateTeam(ctx, u, "T")
+	p, _ := f.app.CreateProject(ctx, u, team.ID, "P")
+
+	push, err := os.ReadFile(filepath.Join("..", "..", "testdata", "history-push.vfpack"))
+	if err != nil {
+		t.Fatalf("read the history crate pack (run VIAFORM_WRITE_TESTDATA=1 cargo test in history/): %v", err)
+	}
+	r := pack.NewReader(bytes.NewReader(push), 1<<20)
+	var ids []string
+	var data [][]byte
+	for {
+		o, err := r.Next()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids, data = append(ids, o.ID), append(data, o.Data)
+	}
+	refs, _ := r.Refs()
+
+	res, err := f.app.Push(ctx, u, p.ID, bytes.NewReader(push))
+	if err != nil {
+		t.Fatalf("push of the history crate pack: %v", err)
+	}
+	if res.Received != len(ids) || res.Linked != len(ids) {
+		t.Fatalf("push: %+v for %d objects", res, len(ids))
+	}
+	// The history crate's refs, moved through the refs API by their full names.
+	for name, id := range refs {
+		if err := f.app.UpdateRef(ctx, u, p.ID, name, "", id); err != nil {
+			t.Fatalf("ref %s: %v", name, err)
+		}
+	}
+
+	var fetched bytes.Buffer
+	if err := f.app.Fetch(ctx, u, p.ID, ids, &fetched); err != nil {
+		t.Fatal(err)
+	}
+	fr := pack.NewReader(bytes.NewReader(fetched.Bytes()), 1<<20)
+	for i := 0; ; i++ {
+		o, err := fr.Next()
+		if errors.Is(err, io.EOF) {
+			if i != len(ids) {
+				t.Fatalf("fetched %d objects, want %d", i, len(ids))
+			}
+			break
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		if o.ID != ids[i] || !bytes.Equal(o.Data, data[i]) {
+			t.Fatalf("fetched object %d differs", i)
+		}
+	}
+
+	path := filepath.Join("..", "..", "testdata", "history-fetch.vfpack")
+	if os.Getenv("VIAFORM_WRITE_TESTDATA") != "" {
+		if err := os.WriteFile(path, fetched.Bytes(), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want, err := os.ReadFile(path)
+	if err != nil || !bytes.Equal(want, fetched.Bytes()) {
+		t.Fatalf("%s is stale or missing (run VIAFORM_WRITE_TESTDATA=1 go test ./internal/app/): %v", path, err)
 	}
 }

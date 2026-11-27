@@ -1,8 +1,9 @@
 // Package learn checks the envelope of shareable learning records. Records
-// follow schema viaform.learn/1, defined by the learn crate; the cloud reads
-// only the envelope fields below and keeps the rest of each record as sent.
+// follow schema viaform.learn/1, emitted by the learn crate (learn/src/export.rs,
+// ExportBatch): one wire form for both sides. The cloud reads only the
+// envelope fields below and keeps the rest of each record as sent.
 //
-// Batch:
+// Batch (other fields, such as learn_version and created_at_ms, are ignored):
 //
 //	{"schema": "viaform.learn/1", "records": [ <record>, ... ]}
 //
@@ -10,7 +11,7 @@
 //
 //	{"schema": "viaform.learn/1",
 //	 "id": "<client id, unique per user, 1..128 chars>",
-//	 "consent": {"granted": true, "version": "<consent text version>"},
+//	 "consent": {"granted": true, "version": "<notice the user was shown>"},
 //	 ...}
 package learn
 

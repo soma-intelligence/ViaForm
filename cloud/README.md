@@ -9,11 +9,19 @@ Ce qu'il fait :
 - comptes par e-mail et mot de passe (argon2id), jetons d'accès courts (JWT HS256, 15 min) et
   jetons de rafraîchissement tournants (30 jours, réutilisation détectée, famille révoquée) ;
 - équipes avec rôles owner, editor, viewer, invitations liées à une adresse e-mail ;
-- projets d'équipe : envoi et lecture des objets d'historique du crate `history` en paquets,
-  objets opaques adressés par leur empreinte, dédupliqués par équipe ; refs avec
-  compare-and-swap sur l'ancienne valeur ;
-- réception des lots d'apprentissage `viaform.learn/1` du crate `learn` : seule l'enveloppe est
-  vérifiée (schéma, id, consentement), le reste est gardé tel quel pour le modèle commun.
+- projets d'équipe : envoi et lecture des objets d'historique du crate `history` dans le format
+  de paquet de ce crate (le même des deux côtés), objets opaques adressés par leur SHA-256,
+  dédupliqués par équipe ; refs avec compare-and-swap sur l'ancienne valeur ;
+- réception des lots d'apprentissage `viaform.learn/1` tels que le crate `learn` les émet : seule
+  l'enveloppe est vérifiée (schéma, id, consentement), le reste est gardé tel quel pour le
+  modèle commun ;
+- réception des mesures partageables `viaform.measure/1` du crate `measure`
+  (`MeasureRecord::shareable()`), sur le même modèle.
+
+Les formats partagés avec les crates Rust sont vérifiés dans les deux sens par des fichiers de
+`testdata/` : chaque côté écrit le sien et lit celui de l'autre. Après un changement de format,
+`VIAFORM_WRITE_TESTDATA=1 cargo test` dans `learn/`, `measure/` et `history/`, puis
+`VIAFORM_WRITE_TESTDATA=1 go test ./internal/app/` ici (paquet renvoyé par le cloud).
 
 L'API est décrite dans `API.md`. Les passkeys viendront comme un second type d'identifiant
 (table `credentials`, `domain.CredentialKind`), sans toucher aux comptes.
@@ -24,12 +32,14 @@ L'API est décrite dans `API.md`. Les passkeys viendront comme un second type d'
 |---|---|
 | `cmd/viaform-cloud` | point d'entrée, configuration, arrêt propre |
 | `internal/api` | routes HTTP JSON, erreurs, journal par requête |
-| `internal/app` | règles métier : rôles, objets, refs, apprentissage |
+| `internal/app` | règles métier : rôles, objets, refs, apprentissage, mesures |
 | `internal/auth` | argon2id, jetons, inscription, connexion, rafraîchissement |
 | `internal/store` | interfaces des dépôts ; `pgstore` (Postgres), `memstore` (mémoire), `storetest` (contrat commun) |
 | `internal/blob` | stockage des objets : `FS` (disque, dev et tests) et `Azure` (Blob Storage, identité managée) |
-| `internal/pack` | format de transport des objets |
+| `internal/pack` | paquets d'historique, format du crate `history` |
 | `internal/learn` | vérification de l'enveloppe `viaform.learn/1` |
+| `internal/measure` | vérification de l'enveloppe `viaform.measure/1` |
+| `testdata` | fichiers croisés avec les crates `learn`, `measure` et `history` |
 | `internal/logging` | copie du package canonique `Soma_Backend/pkg/logging` (zerolog) |
 | `migrations` | migrations SQL versionnées, appliquées au démarrage |
 
@@ -68,7 +78,7 @@ go vet ./...
 go test ./...
 ```
 
-Les tests unitaires (auth, rôles, refs CAS, déduplication, paquets, enveloppe) et le scénario de
+Les tests unitaires (auth, rôles, refs CAS, déduplication, paquets, enveloppes) et le scénario de
 bout en bout HTTP tournent contre les dépôts en mémoire. Le même contrat de dépôts
 (`internal/store/storetest`) tourne contre Postgres si la base de test est fournie :
 
@@ -99,6 +109,7 @@ Chaque test crée son propre schéma et le supprime ensuite.
 | `VIAFORM_CLOUD_MAX_OBJECT_BYTES` | 64 Mio | taille maximale d'un objet |
 | `VIAFORM_CLOUD_MAX_PACK_BYTES` | 1 Gio | taille maximale d'un paquet |
 | `VIAFORM_CLOUD_MAX_LEARN_BYTES` | 16 Mio | taille maximale d'un lot d'apprentissage |
+| `VIAFORM_CLOUD_MAX_MEASURE_BYTES` | 16 Mio | taille maximale d'un lot de mesures |
 | `LOG_LEVEL`, `LOG_FORMAT` | `info`, auto | lus par `internal/logging` |
 
 ## Ce qui reste pour la production Azure
@@ -125,7 +136,7 @@ Rien n'est déployé et aucune ressource Azure n'a été créée. Sur le modèle
    - rotation du secret des jetons (accepter l'ancien et le nouveau pendant la bascule) ;
    - nettoyage périodique des jetons de rafraîchissement expirés et des invitations ;
    - quotas de stockage par équipe et facturation ;
-   - texte de consentement de l'apprentissage relu (P-D9) et procédure de retrait des données
-     d'un utilisateur ;
+   - texte de consentement de l'apprentissage et des mesures relu (P-D9) et procédure de retrait
+     des données d'un utilisateur ;
    - passkeys (WebAuthn) comme second identifiant.
 7. Vérifier `blob.Azure` contre un vrai compte : il compile mais n'est pas exécuté par les tests.

@@ -87,6 +87,38 @@ fn round_trip_is_byte_stable() {
     }
 }
 
+/// Floats whose shortest form needs all 17 digits read back to the same bits, so the bytes and
+/// the fingerprint (the dedup key) survive a save and reopen. Needs serde_json's
+/// `float_roundtrip` feature: without it the last digit of some of these drifts.
+#[test]
+fn awkward_floats_read_back_exactly() {
+    for x in [
+        0.1 + 0.2,
+        1.0 / 3.0,
+        // Each of these reads back one unit in the last place off without `float_roundtrip`.
+        985.6906946328695,
+        212.91890726713459,
+        92.42132512813595,
+        441.66130716816645,
+        972.6104788033849,
+    ] {
+        // Set in memory, not through JSON: the parse under test must be the read back.
+        let mut r = example("modal_test");
+        r.conditions
+            .as_mut()
+            .unwrap()
+            .temperature
+            .as_mut()
+            .unwrap()
+            .value = x;
+        let text = r.to_json();
+        let back = MeasureRecord::from_json(&text).unwrap();
+        assert_eq!(back, r, "{x:e}");
+        assert_eq!(back.to_json(), text, "{x:e}");
+        assert_eq!(back.fingerprint(), r.fingerprint(), "{x:e}");
+    }
+}
+
 #[test]
 fn built_in_code_record_round_trips() {
     let content = Measurement::DeflectionTest(DeflectionTestContent {
@@ -519,4 +551,53 @@ fn shareable_removes_array_items_in_a_safe_order() {
     let list = shared["instruments"].as_array().unwrap();
     assert_eq!(list.len(), 1);
     assert_eq!(list[0]["id"], "hub");
+}
+
+/// The batch the cloud's Go validator reads (`cloud/internal/measure/envelope_test.go`,
+/// `TestAcceptsMeasureCrateBatch`): every example's shareable JSON, plus a local-only record
+/// that must stay out. `VIAFORM_WRITE_TESTDATA=1 cargo test` rewrites it; otherwise it must
+/// match what this crate emits today.
+#[test]
+fn cloud_testdata_matches_the_share_batch() {
+    let mut records: Vec<MeasureRecord> = KINDS.iter().map(|k| example(k)).collect();
+    let mut local = example("scan");
+    local.id = "local-only-scan".into();
+    local.consent = Consent::local_only("2026-11-27");
+    records.push(local);
+    records.push(example("scan")); // a repeat: sent once
+    let batches = share_batches(&records);
+    assert_eq!(batches.len(), 1);
+    let sent = batches[0]["records"].as_array().unwrap();
+    let shared: Vec<&str> = KINDS
+        .into_iter()
+        .filter(|k| example(k).consent.shared_model)
+        .collect();
+    assert!(
+        shared.len() >= 4 && shared.len() < KINDS.len(),
+        "the examples mix shared and local records"
+    );
+    assert_eq!(sent.len(), shared.len());
+    for (r, kind) in sent.iter().zip(shared) {
+        assert_eq!(r["kind"], kind);
+        assert!(r.get("operator").is_none() && r.get("notes").is_none());
+    }
+    assert!(
+        share_batches(&[]).is_empty(),
+        "the cloud refuses an empty batch"
+    );
+
+    let text = serde_json::to_string(&batches[0]).unwrap() + "\n";
+    let path =
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../cloud/testdata/measure-share.json");
+    if std::env::var_os("VIAFORM_WRITE_TESTDATA").is_some() {
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, &text).unwrap();
+    }
+    let on_disk = std::fs::read_to_string(&path).unwrap_or_default();
+    assert_eq!(
+        on_disk,
+        text,
+        "{} is stale: run VIAFORM_WRITE_TESTDATA=1 cargo test",
+        path.display()
+    );
 }
