@@ -60,8 +60,8 @@ fichier `.viaform`, garde des changements non enregistrés.
 
 **Dans le moteur, pas dans l'app :** `sketch.auto_constrain` (B-6), optimisation thermique
 (`generative/src/solid/thermal*`), solveur fluide (`fluid/` non lié), verbes d'assemblage de
-`core/src/asm`, 44 outils MCP de SolidCraft (`engines/solidcraft/crates/mcp`). Le noyau a des
-noms persistants (`persistent_id`, `persistent_name` dans `crates/kernel`), mais les apps
+`core/src/asm`, 21 outils MCP de SolidCraft au commit épinglé (`engines/solidcraft/crates/mcp`), 369 commandes encore sans schéma typé. Le moteur a des
+noms persistants (`crates/doc`: `persistent_name.rs`, `naming.rs`, `name_lookup.rs`), mais les apps
 Swift sélectionnent par index de face (le commit `3a6dff5` retrouve une sélection par le point
 cliqué) : à vérifier dans la spec de la piste B.
 
