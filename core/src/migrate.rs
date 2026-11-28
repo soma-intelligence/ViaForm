@@ -143,10 +143,12 @@ fn replay(p: &Value) -> Migrated {
             run(&mut s_new, "footprint.rotate", json!({"id": id, "degrees": deg}), &mut warnings, &format!("Footprint {reference}"));
         }
     }
+    // Old net id to new net id, through a pin each old net reached: names can repeat (PCBCraft
+    // and `net.rename` both allow it), so a track never looks its net up by name.
+    let net_map: BTreeMap<u64, u64> = net_pin.iter().filter_map(|(old, r)| Some((*old, pin_net(&s_new, r)?))).collect();
     let mut skipped_tracks = 0;
     for t in list(&b, "tracks") {
-        let name = t.get("net").and_then(Value::as_u64).and_then(|n| old_nets.get(&n)).cloned().unwrap_or_default();
-        let Some(net) = s_new.project.nets.iter().find(|n| n.name == name).map(|n| n.id) else {
+        let Some(net) = t.get("net").and_then(Value::as_u64).and_then(|n| net_map.get(&n)).copied() else {
             skipped_tracks += 1;
             continue;
         };
@@ -246,6 +248,42 @@ mod tests {
         let m = replay(&v);
         assert_eq!(m.session.project.components.len(), old.project.components.len() - 1);
         assert_eq!(m.warnings.iter().filter(|w| w.contains(&reference) && w.contains("opamp")).count(), 1, "{:?}", m.warnings);
+    }
+
+    /// The pads (reference.pad, sorted) of the net every migrated track sits on.
+    fn track_nets(s: &viaform_pcb::Session) -> Vec<Vec<String>> {
+        let p = &s.project;
+        p.board.tracks.iter().map(|t| {
+            let mut pads: Vec<String> = p.board.footprints.iter().flat_map(|f| {
+                let r = p.component(f.component).map(|c| c.reference.clone()).unwrap_or_default();
+                f.pads.iter().filter(|q| q.net == Some(t.net)).map(move |q| format!("{r}.{}", q.number)).collect::<Vec<_>>()
+            }).collect();
+            pads.sort();
+            pads
+        }).collect()
+    }
+
+    #[test]
+    fn tracks_follow_their_net_by_id_even_when_two_nets_share_a_name() {
+        let old = sample_with_a_track();
+        let v = old.inspect()["project"].clone();
+        let nets: Vec<Value> = v["nets"].as_array().unwrap().iter().map(|n| n["id"].clone()).collect();
+        assert!(nets.len() > 1);
+        // The track moved onto each net in turn: with unique names, then with every net named
+        // alike, where a lookup by name lands on whichever net comes first.
+        for net in nets {
+            let mut one = v.clone();
+            one["board"]["tracks"] = json!([v["board"]["tracks"][0].clone()]);
+            one["board"]["tracks"][0]["net"] = net.clone();
+            let want = track_nets(&replay(&one).session);
+            assert!(want.iter().all(|p| !p.is_empty()), "net {net}: {want:?}");
+            let mut dup = one.clone();
+            for n in dup["nets"].as_array_mut().unwrap() {
+                n["name"] = json!("SAME");
+            }
+            let m = replay(&dup);
+            assert_eq!(track_nets(&m.session), want, "net {net}: {:?}", m.warnings);
+        }
     }
 
     #[test]
