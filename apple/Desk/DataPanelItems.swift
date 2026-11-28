@@ -137,7 +137,7 @@ struct DataPanelItems: View {
                 }
                 .padding(.horizontal, VFSpace.s).padding(.vertical, VFSpace.xxs)
                 .background(theme.well, in: RoundedRectangle(cornerRadius: VFRadius.mark, style: .continuous))
-                VFStatusDot(status: r.status, reason: r.reason)
+                CompatStateMark(state: r.state, size: VFSize.dot + 2, reason: r.reason)
             }
             .padding(.horizontal, VFSpace.l).padding(.vertical, VFSpace.xs).contentShape(Rectangle())
         }
@@ -324,7 +324,7 @@ struct ItemDetailSheet: View {
             VStack(alignment: .leading, spacing: VFSpace.m) {
                 ForEach(state.reasons) { e in
                     HStack(alignment: .top, spacing: VFSpace.s) {
-                        VFStatusDot(status: e.state.vfStatus, reason: e.state.title)
+                        CompatStateMark(state: e.state, size: VFSize.dot + 2, reason: e.state.title)
                         VStack(alignment: .leading, spacing: VFSpace.xxs) {
                             Text(e.interface).font(VFFont.rowEmphasis).foregroundStyle(theme.ink)
                             Text("\(state.label(of: e.requirer)) needs \(state.label(of: e.provider))")

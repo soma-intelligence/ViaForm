@@ -158,6 +158,7 @@ final class CompatModel {
         registry = registry.filter { $0.value.design != nil }
         if let s = registry[ObjectIdentifier(design)] { return s.model }
         let m = CompatModel()
+        m.design = design
         registry[ObjectIdentifier(design)] = Slot(design, m)
         return m
     }
@@ -171,6 +172,10 @@ final class CompatModel {
     nonisolated static let ownedEntries = ["items/", "compat/interfaces/", "firmware/", "cables/"]
 
     nonisolated let engine = CompatEngine()
+
+    /// The window's design. The items are read against it, so a part reads as changed only when
+    /// its bodies changed (without the live design a part cannot be extracted at all).
+    private(set) weak var design: DesignModel?
 
     private(set) var items: [CompatItem] = []
     var selected: String?
@@ -210,7 +215,7 @@ final class CompatModel {
         let history = Self.historyURL(for: project)
         var p: [String: Any] = ["history": history.path]
         if FileManager.default.fileExists(atPath: project.path) { p["project"] = project.path }
-        guard let list = await run("compat.items", p) else { return }
+        guard let list = await run("compat.items", p, design: design) else { return }
         items = Self.dicts(list).compactMap(CompatItem.init)
         if let s = selected, !items.contains(where: { $0.id == s }) { selected = nil }
         // The Accept counts follow the items (a save refreshes them).

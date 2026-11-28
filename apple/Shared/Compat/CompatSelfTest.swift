@@ -52,6 +52,11 @@ enum CompatSelfTest {
         out.append((!ours.isEmpty && ours.allSatisfy { $0.number == 1 },
                     "VF-42 every item is at version 1 after the save's record (\(ours.map { "\($0.id)#\($0.number)" }.prefix(4)))"))
         out.append((Set(ours.map(\.id)) == Set(before.map(\.id)), "VF-42 refresh lists the items that were added"))
+        let named = ["Body1", "Body10", "Body2", "Body11", "Body3"].compactMap { CompatItem(["id": $0.lowercased(), "name": $0]) }
+        let order = CompatItemActions.rows(named).map(\.name)
+        out.append((order == ["Body1", "Body2", "Body3", "Body10", "Body11"], "VF-42 items sort in natural order (\(order))"))
+        let dirtyNow = ours.filter(\.dirty).map(\.id)
+        out.append((dirtyNow.isEmpty, "VF-42 no item is changed right after the save's record (\(dirtyNow.count) of \(ours.count) changed: \(dirtyNow.prefix(3)))"))
 
         // Detail: the timeline of one item has its one version.
         if let first = ours.first {
@@ -87,7 +92,7 @@ enum CompatSelfTest {
 
         let tiles = TouchItemsLibrary.tiles(model.items)
         out.append((!tiles.isEmpty && tiles.count == model.items.count
-                    && zip(tiles, model.items).allSatisfy { $0.id == $1.id && $0.badge == $1.label && !$0.badge.isEmpty },
+                    && zip(tiles, CompatItemActions.ordered(model.items)).allSatisfy { $0.id == $1.id && $0.badge == $1.label && !$0.badge.isEmpty },
                     "VF-42 the library grid shows one tile per item with its badge (\(tiles.count) tiles, \(model.items.count) items, first badge \(tiles.first?.badge ?? "none"))"))
 
         // The item sheet of the item that has the most edges: its timeline and one row per edge.
@@ -128,7 +133,7 @@ enum CompatSelfTest {
 
         // Rows: one per item, each badge is the item's label.
         let rows = DataPanelActions.rows(model.items)
-        out.append((!rows.isEmpty && rows.count == model.items.count && zip(rows, model.items).allSatisfy { $0.badge == $1.label && $0.id == $1.id },
+        out.append((!rows.isEmpty && rows.count == model.items.count && zip(rows, CompatItemActions.ordered(model.items)).allSatisfy { $0.badge == $1.label && $0.id == $1.id },
                     "VF-42 Data Panel lists items with version badges (\(rows.count) rows, \(model.items.count) items, first badge \(rows.first?.badge ?? "none"))"))
 
         // A firmware item that needs the board's pinout, its crate imported without the open panel.

@@ -106,7 +106,7 @@ struct CompatGraphView: View {
         var line = Path()
         line.move(to: start)
         line.addLine(to: end)
-        let color = theme.status(e.state.vfStatus)
+        let color = e.state.color(theme)
         let style = StrokeStyle(lineWidth: e.state == .broken ? Metrics.thick : Metrics.thin, lineCap: .round,
                                 dash: e.state == .unknown ? Metrics.dash : [])
         context.stroke(line, with: .color(color), style: style)

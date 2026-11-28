@@ -12,15 +12,26 @@ enum CompatItemActions {
         let symbol: String
         let badge: String
         let dirty: Bool
-        let status: VFStatus
+        let state: CompatEdgeState
         let reason: String
     }
 
-    /// One row per item: kind symbol, name, version badge (its label), worst edge state.
+    /// Names in natural order (Body2 before Body10), then by id.
+    static func ordered(_ items: [CompatItem]) -> [CompatItem] {
+        items.sorted {
+            switch $0.name.localizedStandardCompare($1.name) {
+            case .orderedAscending: true
+            case .orderedDescending: false
+            case .orderedSame: $0.id < $1.id
+            }
+        }
+    }
+
+    /// One row per item in natural name order: kind symbol, name, version badge (its label), worst edge state.
     static func rows(_ items: [CompatItem]) -> [Row] {
-        items.map { i in
+        ordered(items).map { i in
             Row(id: i.id, name: i.name, kind: i.kind, symbol: symbol(for: i.kind), badge: i.label, dirty: i.dirty,
-                status: i.worst.vfStatus, reason: i.worst.title)
+                state: i.worst, reason: i.worst.title)
         }
     }
 

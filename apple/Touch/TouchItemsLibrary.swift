@@ -110,7 +110,7 @@ struct TouchItemsLibrary: View {
                         .font(VFFont.glyph(LibraryMetrics.kindIconSize)).foregroundStyle(theme.inkSecondary)
                         .accessibilityHidden(true)
                     Spacer(minLength: VFSpace.s)
-                    VFStatusDot(status: t.status, size: VFSize.dot * 2, reason: t.reason)
+                    CompatStateMark(state: t.state, reason: t.reason)
                         .accessibilityHidden(true)
                 }
                 Spacer(minLength: 0)
@@ -124,7 +124,7 @@ struct TouchItemsLibrary: View {
                     .padding(.horizontal, VFSpace.s).padding(.vertical, VFSpace.xxs)
                     .background(theme.well, in: RoundedRectangle(cornerRadius: VFRadius.mark, style: .continuous))
                     // A broken item says so in words as well as in its dot.
-                    if t.status == .failed {
+                    if t.state == .broken {
                         Text(t.reason).font(VFFont.small).foregroundStyle(theme.danger).lineLimit(1)
                     }
                 }
@@ -247,7 +247,7 @@ struct TouchItemSheet: View {
             }
             ForEach(state.reasons) { e in
                 HStack(alignment: .top, spacing: VFSpace.m) {
-                    VFStatusDot(status: e.state.vfStatus, reason: e.state.title)
+                    CompatStateMark(state: e.state, size: VFSize.dot + 2, reason: e.state.title)
                     VStack(alignment: .leading, spacing: VFSpace.xxs) {
                         Text(e.interface).font(VFFont.rowEmphasis).foregroundStyle(theme.ink)
                         Text("\(state.label(of: e.requirer)) needs \(state.label(of: e.provider))")
