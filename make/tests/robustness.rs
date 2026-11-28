@@ -83,3 +83,25 @@ fn the_bundle_copies_the_project_bytes_that_were_checked() {
     assert!(r.dir.is_some(), "{:#?}", r.checks);
     assert_eq!(std::fs::read(out.join("source/Robot.viaform")).unwrap(), checked);
 }
+
+#[test]
+fn verify_ignores_the_app_version_and_says_so() {
+    let p = fixture::project(&tmp("rb-app"), Fixture { bom: true, ..Fixture::default() });
+    let out = tmp("rb-app-out").join("bundle");
+    viaform_make::build(&req(&p, &out), &mut ok).unwrap();
+    let path = out.join("manifest.json");
+    let mut m: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    m["app"] = json!("0.0.1");
+    std::fs::write(&path, serde_json::to_string_pretty(&m).unwrap() + "\n").unwrap();
+    let v = viaform_make::verify(&out, &mut ok).unwrap();
+    assert!(v.same, "{v:?}");
+    assert!(v.differing.is_empty(), "{v:?}");
+    assert!(v.info.iter().any(|i| i.contains("0.0.1")), "{v:?}");
+
+    // Any other manifest change still counts.
+    m["warnings"] = json!(99);
+    std::fs::write(&path, serde_json::to_string_pretty(&m).unwrap() + "\n").unwrap();
+    let v = viaform_make::verify(&out, &mut ok).unwrap();
+    assert!(!v.same);
+    assert_eq!(v.differing, ["manifest.json"]);
+}

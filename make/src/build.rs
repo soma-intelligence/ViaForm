@@ -58,6 +58,15 @@ pub struct Verify {
     pub missing: Vec<String>,
     pub extra: Vec<String>,
     pub entries_match: bool,
+    /// Differences that do not count, such as a bundle built by another ViaForm version.
+    pub info: Vec<String>,
+}
+
+/// The manifest of `dir` as JSON without its `app` version, and that version.
+fn manifest_without_app(dir: &Path) -> Option<(serde_json::Value, String)> {
+    let mut v: serde_json::Value = serde_json::from_slice(&std::fs::read(dir.join(MANIFEST)).ok()?).ok()?;
+    let app = v.as_object_mut()?.remove("app")?.as_str().unwrap_or_default().to_string();
+    Some((v, app))
 }
 
 /// The source opened and checked, ready to write.
@@ -434,16 +443,27 @@ pub fn verify(bundle: &Path, tick: Progress) -> Result<Verify, String> {
         let want: Vec<FileEntry> = hash_tree(&out, &[])?.into_iter().filter(|f| !is_source(&f.path)).collect();
         let mut differing = Vec::new();
         let mut missing = Vec::new();
+        let mut info = Vec::new();
         for w in &want {
             match have.iter().find(|h| h.path == w.path) {
                 None => missing.push(w.path.clone()),
-                Some(h) if h.sha256 != w.sha256 => differing.push(w.path.clone()),
+                Some(h) if h.sha256 != w.sha256 => {
+                    // The manifest names the app that built it; a newer app is not a difference.
+                    if w.path == MANIFEST
+                        && let (Some((a, built)), Some((b, now))) = (manifest_without_app(bundle), manifest_without_app(&out))
+                        && a == b
+                    {
+                        info.push(format!("Built with ViaForm {built}; checked with ViaForm {now}"));
+                        continue;
+                    }
+                    differing.push(w.path.clone());
+                }
                 Some(_) => {}
             }
         }
         let extra: Vec<String> = have.iter().filter(|h| !want.iter().any(|w| w.path == h.path)).map(|h| h.path.clone()).collect();
         let same = differing.is_empty() && missing.is_empty() && extra.is_empty() && entries_match;
-        Ok(Verify { same, differing, missing, extra, entries_match })
+        Ok(Verify { same, differing, missing, extra, entries_match, info })
     })();
     let _ = std::fs::remove_dir_all(&root);
     result
