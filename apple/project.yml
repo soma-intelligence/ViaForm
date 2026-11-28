@@ -41,6 +41,12 @@ targets:
         buildPhase: resources
       - { path: Resources/Samples, type: folder, buildPhase: resources }
       - path: Resources/AppIcons.xcassets
+    # The repository files the app reads at run time (samples, drone frame, component files),
+    # copied into the bundle so the app never reads the checkout on the Desktop.
+    postBuildScripts:
+      - name: Bundle source data
+        script: sh "$SRCROOT/../scripts/bundle-source-data.sh"
+        basedOnDependencyAnalysis: false
     settings:
       base:
         PRODUCT_NAME: ViaForm
@@ -79,6 +85,12 @@ targets:
         buildPhase: resources
       - { path: Resources/Samples, type: folder, buildPhase: resources }
       - path: Resources/AppIcons.xcassets
+    # The repository files the app reads at run time (samples, drone frame, component files),
+    # copied into the bundle so the app never reads the checkout on the Desktop.
+    postBuildScripts:
+      - name: Bundle source data
+        script: sh "$SRCROOT/../scripts/bundle-source-data.sh"
+        basedOnDependencyAnalysis: false
     settings:
       base:
         PRODUCT_NAME: ViaForm

@@ -59,9 +59,10 @@ items, track B (`docs/specs/2026-11-27-track-b-cad-core.md`) or track C
    on an M5 Max under heavy load (load average 180 to 260). Idle rerun and the M3 Pro run named
    by the criterion are open (`docs/render-acceptance.md`, VF-10). iPad renders on the simulator
    fall back to the CPU preview; no device run yet.
-3. **Make screenshots.** `docs/screenshots/make-mac.png` and `docs/screenshots/make-ipad.png`
-   are missing, and the full iPad self test was not rerun: launching the app from the shell
-   hits the macOS Desktop folder access prompt, which only Quentin can accept.
+3. **Make screenshots.** Taken on 2026-11-27 (`docs/screenshots/make-mac.png`,
+   `docs/screenshots/make-ipad.png`) once the apps stopped reading the checkout: the repository
+   files they need ship in the bundle (`scripts/bundle-source-data.sh`), so the Desktop folder
+   prompt is gone and the full iPad self test runs to ALL PASS.
 4. **Hand checks.** The spec's section 7 asks Quentin to redo HandKit and the drone flight
    controller in the app on the Mac and the iPad by hand. Only the self tests ran; no
    hand-driven click checks were made.

@@ -1097,6 +1097,7 @@
 			buildPhases = (
 				81817E3B775368C727F2DA81 /* Sources */,
 				2BB99BD4121C4241C47528E0 /* Resources */,
+				3F244E75D4C6A9A612CE052A /* Bundle source data */,
 			);
 			buildRules = (
 			);
@@ -1132,6 +1133,7 @@
 			buildPhases = (
 				0DCF00579466B42BD5E6A406 /* Sources */,
 				9831FAF8F9CD5253A224D534 /* Resources */,
+				7BA0A4C6709F619828086DD2 /* Bundle source data */,
 			);
 			buildRules = (
 			);
@@ -1202,6 +1204,47 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		3F244E75D4C6A9A612CE052A /* Bundle source data */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Bundle source data";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "sh \"$SRCROOT/../scripts/bundle-source-data.sh\"";
+		};
+		7BA0A4C6709F619828086DD2 /* Bundle source data */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Bundle source data";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "sh \"$SRCROOT/../scripts/bundle-source-data.sh\"";
+		};
+/* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		0DCF00579466B42BD5E6A406 /* Sources */ = {

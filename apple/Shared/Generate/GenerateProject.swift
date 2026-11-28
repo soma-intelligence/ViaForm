@@ -42,8 +42,7 @@ struct GenerateProject: Sendable, Equatable {
         }
     }
 
-    /// The repository's docs/generative folder: `VIAFORM_REPO` when set, else the source tree
-    /// this app was built from.
+    /// The repository's docs/generative folder, as the app bundle carries it (`SourceTree`).
     static var docsRoot: URL? {
         let fm = FileManager.default
         let roots = [SourceTree.root].compactMap { $0 }

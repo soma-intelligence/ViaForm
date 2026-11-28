@@ -47,8 +47,8 @@ the two engines, so the board to 3D link behaves the same everywhere.
 ![macOS: sections and details](docs/screenshots/drawing-mac-m3.png)
 ![iPad: dimensions](docs/screenshots/drawing-ipad-m4.png)
 
-Screenshots of the Make workspace (`docs/screenshots/make-mac.png`, `make-ipad.png`) are not
-taken yet.
+![macOS: the Make workspace with its checks](docs/screenshots/make-mac.png)
+![iPad: the Package sheet of the Make stage](docs/screenshots/make-ipad.png)
 
 ## At a glance
 
@@ -311,8 +311,11 @@ Launch flags of the Apple apps (pass them to the built binary, for example
 | `--make-package` | iPad: opens the Package sheet with the Make stage (for screenshots). |
 | `--sample` | Opens the bracket sample. |
 
-Launched from a shell inside `~/Desktop`, macOS asks once for Desktop folder access; until
-that prompt is accepted the app cannot read the project and self tests stall.
+The apps never read the checkout at run time. The files they need from the repository (the
+`docs/generative` hand and drone samples with their meshes, `drone-frame.json`, `docs/components`,
+`bom/tests/fixtures`) are copied into the bundle under `SourceData/` by
+`scripts/bundle-source-data.sh`, a build phase of both app targets. A checkout on the Desktop
+therefore asks for no folder access.
 
 `cargo test --workspace --exclude viaform-node` runs the Rust tests, including `pcb/`,
 `drawing/`, `make/` and the bridge smoke tests. The slow end to end bundles (HandKit and the

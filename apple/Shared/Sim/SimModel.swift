@@ -224,15 +224,13 @@ final class SimModel {
 
     // MARK: Generated frame
 
-    /// Where the generative design writes the drone's frame. An app run from the repo finds it
-    /// next to its sources; `VIAFORM_DRONE_FRAME` points elsewhere; a copy in the app's documents
-    /// (iPad file sharing) comes first.
+    /// Where the drone's files are looked for: the file `env` names, then a copy the user put in
+    /// the app's own folder (iPad file sharing, Application Support on the Mac), then the one the
+    /// app bundle carries (`SourceTree`).
     static func docsURLs(_ relative: String, env: String, fileName: String) -> [URL] {
         var urls: [URL] = []
         if let e = ProcessInfo.processInfo.environment[env] { urls.append(URL(fileURLWithPath: e)) }
-        if let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first {
-            urls.append(docs.appendingPathComponent(fileName))
-        }
+        if let docs = SourceTree.userFolder { urls.append(docs.appendingPathComponent(fileName)) }
         if let repo = SourceTree.root { urls.append(repo.appendingPathComponent(relative)) }
         return urls
     }
@@ -245,9 +243,7 @@ final class SimModel {
     static func generatedFrameURLs() -> [URL] {
         var urls: [URL] = []
         if let env = ProcessInfo.processInfo.environment["VIAFORM_DRONE_FRAME"] { urls.append(URL(fileURLWithPath: env)) }
-        if let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first {
-            urls.append(docs.appendingPathComponent("drone-frame.json"))
-        }
+        if let docs = SourceTree.userFolder { urls.append(docs.appendingPathComponent("drone-frame.json")) }
         if let repo = SourceTree.root { urls.append(repo.appendingPathComponent("docs/generative/drone-frame.json")) }
         return urls
     }
@@ -392,23 +388,28 @@ final class SimTraining {
     }
 }
 
-/// The repository this app was built from, for the sample files under docs/.
+/// The repository files the app reads at run time (docs/generative, docs/components,
+/// bom/tests/fixtures), as the app bundle carries them: `scripts/bundle-source-data.sh` copies
+/// them under `SourceData/` with the repository's layout at build time.
 ///
-/// `VIAFORM_REPO` wins when set. Otherwise the Mac uses the source tree next to this file. iOS
-/// never guesses it: on a device the path does not exist, and in the Simulator it points into the
-/// host's Desktop, where the privacy prompt blocks the read and leaves the app on a white screen.
-/// Launch the Simulator app with `SIMCTL_CHILD_VIAFORM_REPO=<repo>` to read the repo from there.
+/// The app never reads the checkout itself. It lives on the Desktop, where macOS asks for folder
+/// access (a prompt nobody answers in a scripted run, a white screen in the Simulator), and on a
+/// device it does not exist.
 enum SourceTree {
-    static var root: URL? {
-        if let r = ProcessInfo.processInfo.environment["VIAFORM_REPO"], !r.isEmpty {
-            return URL(fileURLWithPath: r, isDirectory: true)
-        }
+    static let root: URL? = {
+        guard let u = Bundle.main.resourceURL?.appendingPathComponent("SourceData", isDirectory: true),
+              FileManager.default.fileExists(atPath: u.path) else { return nil }
+        return u
+    }()
+
+    /// The app's own folder for files the user drops in: Documents on iOS (file sharing), the
+    /// app's Application Support folder on the Mac (Documents there is a protected folder).
+    static var userFolder: URL? {
         #if os(macOS)
-        // apple/Shared/Sim/SimModel.swift -> the repo root.
-        return URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .deletingLastPathComponent().deletingLastPathComponent()
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("ViaForm", isDirectory: true)
         #else
-        return nil
+        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
         #endif
     }
 }
