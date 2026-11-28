@@ -163,14 +163,12 @@ enum CompatSelfTest {
         return out
     }
 
-    /// Two broken links on one board, one accepted: the other stays broken.
+    /// A broken cable edge offers no Accept, only a hint; a firmware's too.
     @MainActor private static func acceptChecks(a: URL, ctx: ProjectFiles.Context, model: CompatModel, board: String) -> [(Bool, String)] {
         let key = ObjectIdentifier(ctx.design)
         let connectors = (ctx.pcb.project?.components ?? []).filter { DataPanelActions.sortedConnectors([$0.reference]).count == 1 && $0.pins.contains { $0.net != nil } }
-        let used = model.items.first { $0.kind == "cable" }?.name ?? ""
-        guard let second = connectors.first(where: { !used.contains($0.reference) && $0.reference != connectors.first?.reference }) ?? (connectors.count > 1 ? connectors[1] : nil),
-              let net = second.pins.compactMap(\.net).first else {
-            return [(false, "VF-42 accepting one broken edge needs a second connector with a net (connectors \(connectors.map(\.reference)))")]
+        guard let second = connectors.dropFirst().first, let net = second.pins.compactMap(\.net).first else {
+            return [(false, "VF-42 the broken cable checks need a second connector with a net (connectors \(connectors.map(\.reference)))")]
         }
         AssembleSelfTest.wait { await model.cableFrom(connector: second.reference, board: board, project: a) }
         ctx.pcb.run("net.rename", ["id": net, "name": "SELFTEST_RENAMED_2"])
@@ -179,29 +177,18 @@ enum CompatSelfTest {
         ProjectFiles.confirmImpact[key] = nil
         AssembleSelfTest.wait { await model.refresh(project: a) }
         AssembleSelfTest.wait { await model.loadBroken(project: a) }
-        let counts = model.brokenRequirements.mapValues(\.count)
         let state = ItemDetailState(item: board, compat: model, project: a)
         AssembleSelfTest.wait { await state.load() }
         let broken = state.reasons.filter { $0.state == .broken && $0.provider == board }
-        var out: [(Bool, String)] = [(saved && broken.count >= 2 && counts.values.filter { $0 >= 1 }.count >= 2,
-                                      "VF-42 two cables are broken after the board changed (\(broken.count) broken edges, per item \(counts))")]
-        guard let one = broken.first, let other = broken.last, one.id != other.id else { return out }
-        func accepted(_ item: String, _ use: String) -> String? {
-            let d = (try? JSONSerialization.jsonObject(with: Data(zipText(a, "items/\(item).json").utf8))) as? [String: Any]
-            return (d?["accepted"] as? [String: String])?[use]
-        }
-        let oneBefore = accepted(one.requirer, one.interface), otherBefore = accepted(other.requirer, other.interface)
-        AssembleSelfTest.wait { await state.accept(one) }
-        // The acceptance is a pending change of the requirer: it reaches the project with the next save.
-        ProjectFiles.confirmImpact[key] = { _ in true }
-        let resaved = AssembleSelfTest.wait { await ProjectFiles.save(a, in: ctx) }
-        ProjectFiles.confirmImpact[key] = nil
-        AssembleSelfTest.wait { await model.refresh(project: a) }
-        AssembleSelfTest.wait { await state.load() }
-        let otherNow = state.reasons.first { $0.requirer == other.requirer && $0.interface == other.interface }?.state
-        let oneAfter = accepted(one.requirer, one.interface), otherAfter = accepted(other.requirer, other.interface)
-        out.append((resaved && model.error == nil && state.acceptedPending == 1 && oneBefore != nil && oneAfter != oneBefore && otherAfter == otherBefore && otherNow == .broken,
-                    "VF-42 accepting one broken edge leaves the other broken (\(one.requirer) accepted contract changed: \(oneAfter != oneBefore), \(other.requirer) unchanged: \(otherAfter == otherBefore), now \(otherNow?.title ?? "none"), \(model.error ?? "no error"))"))
+        var out: [(Bool, String)] = [(saved && broken.count >= 2, "VF-42 two cables are broken after the board changed (\(broken.count) broken edges)")]
+        let actions = broken.map { state.action(for: $0) }
+        out.append((!actions.isEmpty && actions.allSatisfy { $0 == .hint("Edit the cable to match") } && model.brokenRequirements.isEmpty,
+                    "VF-42 Accept is not offered on a broken cable edge, only a hint (\(actions.count) edges, accept counts \(model.brokenRequirements.mapValues(\.count)))"))
+        let fw = CompatEdge(["requirer_item": "fw-selftest", "provider_item": board, "requirer": "fw-selftest@x", "provider": "x@y", "interface": "pinout.U1", "state": "broken"])
+        let part = model.items.first { $0.kind == "part" }
+        let partEdge = part.flatMap { CompatEdge(["requirer_item": $0.id, "provider_item": board, "requirer": "\($0.id)@x", "provider": "x@y", "interface": "outline", "state": "broken"]) }
+        out.append((fw.map { state.action(for: $0) } == .hint("Change the firmware to match") && partEdge.map { state.action(for: $0) } == .accept,
+                    "VF-42 a broken firmware edge gets a hint and a broken part edge gets Accept"))
         return out
     }
 

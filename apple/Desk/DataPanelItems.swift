@@ -135,6 +135,24 @@ final class ItemDetailState {
         await load()
     }
 
+    /// What the reasons list offers on an edge: Accept where the requirement is the accepted
+    /// contract, else a hint for what to change.
+    enum EdgeAction: Equatable {
+        case accept
+        case hint(String)
+        case none
+    }
+
+    func action(for edge: CompatEdge) -> EdgeAction {
+        guard edge.state == .broken, edge.provider != nil else { return .none }
+        if compat.canAccept(requirer: edge.requirer) { return .accept }
+        switch compat.items.first(where: { $0.id == edge.requirer })?.kind {
+        case "firmware": return .hint(String(localized: "Change the firmware to match"))
+        case "cable": return .hint(String(localized: "Edit the cable to match"))
+        default: return .none
+        }
+    }
+
     /// Accepts what one broken requirement now points at, for its requirer only.
     func accept(_ edge: CompatEdge) async {
         await compat.accept(item: edge.requirer, use: edge.interface)
@@ -192,7 +210,8 @@ struct DataPanelItems: View {
             VStack(alignment: .leading, spacing: 0) {
                 VFCaption(String(localized: "Items")).padding(.horizontal, VFSpace.l).padding(.top, VFSpace.m)
                 list
-                if let e = compat.error {
+                // One place at a time: the sheet shows the error while it is open.
+                if let e = compat.error, detail == nil {
                     Text(e).font(VFFont.small).foregroundStyle(theme.danger)
                         .padding(.horizontal, VFSpace.l).padding(.top, VFSpace.xs)
                 }
@@ -363,6 +382,10 @@ struct ItemDetailSheet: View {
             case .compatibility:
                 compatibility
             }
+            if let e = state.compat.error {
+                Text(e).font(VFFont.small).foregroundStyle(theme.danger)
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(VFSpace.l)
+            }
         }
         .frame(width: ItemMetrics.sheetWidth, height: ItemMetrics.sheetHeight)
         .background(theme.panel)
@@ -440,10 +463,15 @@ struct ItemDetailSheet: View {
                         }
                     }
                     .accessibilityElement(children: .combine)
-                    if e.state == .broken, e.provider != nil {
+                    switch state.action(for: e) {
+                    case .accept:
                         Button("Accept") { Task { await state.accept(e) } }
                             .buttonStyle(.vfSecondary)
                             .accessibilityLabel(Text("Accept the change to \(e.interface)"))
+                    case .hint(let text):
+                        Text(text).font(VFFont.small).foregroundStyle(theme.inkSecondary)
+                    case .none:
+                        EmptyView()
                     }
                 }
                 if state.acceptedPending > 0 {

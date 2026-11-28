@@ -268,13 +268,22 @@ final class CompatModel {
     /// Reads the broken requirement names of every broken item (one depth-1 graph each).
     func loadBroken(project: URL) async {
         var found: [String: [String]] = [:]
-        for item in items where item.worst == .broken {
-            if let names = await brokenNames(of: item.id, project: project) { found[item.id] = names }
+        for item in items where item.worst == .broken && canAccept(requirer: item.id) {
+            if let names = await brokenNames(of: item.id, project: project), !names.isEmpty { found[item.id] = names }
         }
         brokenRequirements = found
     }
 
+    /// Accept only helps where the requirement IS the accepted contract: a part's board outline and
+    /// holes, an assembly's envelopes. A cable's pins come from its own ends and a firmware's from
+    /// its source, so those edges stay broken until the cable or firmware changes.
+    func canAccept(requirer id: String) -> Bool {
+        guard let kind = items.first(where: { $0.id == id })?.kind else { return false }
+        return kind == "part" || kind == "assembly"
+    }
+
     private func brokenNames(of item: String, project: URL) async -> [String]? {
+        guard canAccept(requirer: item) else { return [] }
         let history = Self.historyURL(for: project).path
         guard let g = await run("compat.graph", ["history": history, "root": item, "depth": 1], quiet: true) as? [String: Any] else { return nil }
         return Self.dicts(g["edges"]).compactMap(CompatEdge.init)
