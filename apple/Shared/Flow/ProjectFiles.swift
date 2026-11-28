@@ -136,6 +136,8 @@ enum ProjectFiles {
             activity?.begin(String(localized: "Saving \(url.lastPathComponent)"))
         }) {
             if let refused = DrawingFile.refusal(saving: url, design: c.design) { c.bom.say(refused, error: true); return false }
+            // make.json is taken before the BOM engine rewrites the file without it.
+            let make = await MakeFile.settings(before: url, previous: from, design: c.design)
             guard await c.bom.saveProject(url, design: c.design, pcb: c.pcb) else { return false }
             if let flowDoc, let e = await FlowFile.write(flowDoc, into: url) {
                 c.bom.say(e, error: true)
@@ -144,6 +146,7 @@ enum ProjectFiles {
             // The project was just written without its drawings: a drawing that is not written
             // back now is lost, so its failure fails the save (the save alert offers Try Again).
             if let e = await DrawingFile.writeAll(into: url, design: c.design) { c.bom.say(e, error: true); return false }
+            if let e = await MakeFile.write(make, into: url, design: c.design) { c.bom.say(e, error: true); return false }
             if let e = c.assemble?.saveInto(url) { c.bom.say(e, error: true); return false }
             return true
         }
