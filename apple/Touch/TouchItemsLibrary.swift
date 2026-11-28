@@ -8,7 +8,7 @@ private enum LibraryMetrics {
     static let tileMinHeight: CGFloat = 112
     static let kindIconSize: CGFloat = 22
     static let graphHeight: CGFloat = 220
-    static let timelineHeight: CGFloat = 260
+    static let latestVersions = 5
 }
 
 // MARK: - Library
@@ -26,6 +26,7 @@ struct TouchItemsLibrary: View {
     @State private var sheet: SheetRequest?
     @State private var tagging: TagRequest?
     @State private var importing = false
+    @State private var removing: String?
 
     private var compat: CompatModel { CompatModel.of(model) }
     private var project: URL? { CompatItemActions.project(for: model) }
@@ -76,11 +77,21 @@ struct TouchItemsLibrary: View {
             }
         }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.folder]) { r in
-            guard case .success(let folder) = r else { return }
-            Task { await CompatItemActions.importFirmware(folder: folder, into: nil, compat: compat, project: project) }
+            switch r {
+            case .failure(let e): compat.error = e.localizedDescription
+            case .success(let folder):
+                Task { await CompatItemActions.importFirmware(folder: folder, into: nil, compat: compat, project: project) }
+            }
         }
         .sheet(item: $sheet) { r in
             TouchItemSheet(item: r.id, model: model)
+        }
+        .confirmationDialog(Text("Remove this item?"), isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible) {
+            Button("Remove Item", role: .destructive) {
+                if let id = removing { Task { await compat.remove(id) } }
+                removing = nil
+            }
+            Button("Cancel", role: .cancel) { removing = nil }
         }
         .sheet(item: $tagging) { r in
             TouchTagSheet(title: String(localized: "Add Tag")) { label in
@@ -129,7 +140,7 @@ struct TouchItemsLibrary: View {
         .accessibilityAddTraits(.isButton)
         .contextMenu {
             Button("Add Tag", systemImage: "tag") { tagging = TagRequest(item: t.id) }
-            Button("Remove Item", systemImage: "trash", role: .destructive) { Task { await compat.remove(t.id) } }
+            Button("Remove Item", systemImage: "trash", role: .destructive) { removing = t.id }
         }
     }
 }
@@ -143,6 +154,8 @@ struct TouchItemSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var state: ItemDetailState?
     @State private var tagging: CompatVersion?
+    @State private var showAll = false
+    @State private var missingProject = false
     let item: String
     let model: DesignModel
 
@@ -152,7 +165,12 @@ struct TouchItemSheet: View {
     var body: some View {
         NavigationStack {
             Group {
-                if let state { content(state) } else { Color.clear }
+                if let state { content(state) }
+                else if missingProject {
+                    Text("Save the design as a project to see this item.")
+                        .font(VFFont.row).foregroundStyle(theme.inkSecondary).padding(VFSpace.xl)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else { Color.clear }
             }
             .background(theme.panel)
             .navigationTitle(Text(state?.current?.name ?? item))
@@ -166,7 +184,7 @@ struct TouchItemSheet: View {
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
         .task {
-            guard let project = CompatItemActions.project(for: model) else { return }
+            guard let project = CompatItemActions.project(for: model) else { missingProject = true; return }
             let s = ItemDetailState(item: item, compat: CompatModel.of(model), project: project)
             state = s
             await s.load()
@@ -194,10 +212,14 @@ struct TouchItemSheet: View {
                     .padding(.horizontal, VFSpace.xl)
                 }
                 section(String(localized: "Versions"))
-                ItemTimeline(versions: state.compat.timeline) { tagging = $0 }
-                    .frame(maxWidth: .infinity, minHeight: 0, maxHeight: LibraryMetrics.timelineHeight)
+                let all = ItemTimeline.ordered(state.compat.timeline)
+                ItemTimeline(versions: showAll ? all : Array(all.prefix(LibraryMetrics.latestVersions)), onTag: { tagging = $0 }, scrolls: false)
+                if all.count > LibraryMetrics.latestVersions {
+                    Button(showAll ? "Show fewer" : "Show all \(all.count)") { showAll.toggle() }
+                        .frame(minHeight: VFSize.touchTarget).padding(.horizontal, VFSpace.xl)
+                }
                 section(String(localized: "Compatibility"))
-                if Self.showsGraph(idiom: UIDevice.current.userInterfaceIdiom), let g = state.compat.graph, !g.nodes.isEmpty {
+                if Self.showsGraph(idiom: UIDevice.current.userInterfaceIdiom), let g = state.compat.graph, !g.edges.isEmpty {
                     CompatGraphView(graph: g, root: item)
                         .frame(height: LibraryMetrics.graphHeight)
                         .padding(.horizontal, VFSpace.xl)

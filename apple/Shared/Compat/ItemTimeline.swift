@@ -7,6 +7,9 @@ struct ItemTimeline: View {
     @Environment(\.viaFormTheme) private var theme
     let versions: [CompatVersion]
     let onTag: (CompatVersion) -> Void
+    /// False inside a page that scrolls on its own (the iPad and iPhone item sheet): the rows then
+    /// sit in that page, so a finger never lands in a second scroll view.
+    var scrolls = true
 
     /// Newest first.
     static func ordered(_ versions: [CompatVersion]) -> [CompatVersion] {
@@ -20,13 +23,19 @@ struct ItemTimeline: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(VFSpace.l)
         } else {
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 0) {
-                    ForEach(Self.ordered(versions)) { v in
-                        row(v)
-                        VFHairline()
-                    }
-                }
+            if scrolls {
+                ScrollView { rows }
+            } else {
+                rows
+            }
+        }
+    }
+
+    private var rows: some View {
+        LazyVStack(alignment: .leading, spacing: 0) {
+            ForEach(Self.ordered(versions)) { v in
+                row(v)
+                VFHairline()
             }
         }
     }

@@ -18980,6 +18980,46 @@
           }
         }
       }
+    },
+    "Remove this item?": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retirer cet élément ?"
+          }
+        }
+      }
+    },
+    "Save the design as a project to see this item.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistre le design comme projet pour voir cet élément."
+          }
+        }
+      }
+    },
+    "Show all %lld": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tout afficher (%lld)"
+          }
+        }
+      }
+    },
+    "Show fewer": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afficher moins"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

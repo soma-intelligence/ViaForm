@@ -50,13 +50,10 @@ enum CompatItemActions {
             let name = folder.lastPathComponent
             let new = CompatModel.slug("fw-\(name)")
             // A folder imported before goes into its item again (the files are replaced), not into a second one.
-            if compat.items.contains(where: { $0.id == new }) { id = new }
-        }
-        if id == nil {
-            let name = folder.lastPathComponent
-            let new = CompatModel.slug("fw-\(name)")
-            await compat.add(["id": new, "name": name, "kind": "firmware", "sources": [], "uses": []])
-            guard compat.error == nil else { return }
+            if !compat.items.contains(where: { $0.id == new }) {
+                await compat.add(["id": new, "name": name, "kind": "firmware", "sources": [], "uses": []])
+                guard compat.error == nil else { return }
+            }
             id = new
         }
         if let id { await compat.importFirmware(item: id, folder: folder) }
