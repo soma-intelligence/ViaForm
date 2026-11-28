@@ -252,23 +252,27 @@ final class PCBModel {
         routing = engine.routePoll()
         message = nil
         // The model lives on the main thread (the views and the self tests drive it from there);
-        // the poll runs there too, so the reference crosses no thread.
+        // the poll runs there too, so the reference crosses no thread. The loop belongs to this
+        // engine: once `newProject` or `loadSample` replaced it, the loop ends without a word.
         nonisolated(unsafe) weak var owner = self
+        let routed = engine
         Task { @MainActor in
-            while let self = owner, let st = self.engine.routePoll() {
+            while let self = owner, self.engine === routed, let st = routed.routePoll() {
                 self.routing = st
                 if st.state == "running" {
                     try? await Task.sleep(for: .milliseconds(100))
                     continue
                 }
-                self.landRoute(st)
+                self.landRoute(st, on: routed)
                 return
             }
         }
     }
 
-    /// Takes a finished, cancelled or failed route off the engine.
-    func landRoute(_ st: PCBRouteStatus) {
+    /// Takes a finished, cancelled or failed route off `engine` (the current one by default).
+    /// A poll from an engine that was replaced meanwhile is ignored.
+    func landRoute(_ st: PCBRouteStatus, on routed: PCBEngine? = nil) {
+        guard routed.map({ $0 === engine }) ?? true else { return }
         do {
             let r = try engine.routeFinish() as? [String: Any]
             refresh()
@@ -293,6 +297,14 @@ final class PCBModel {
     }
 
     func cancelRoute() { engine.routeCancel() }
+
+    /// Puts in `next` in place of the engine: a running route of the old board is stopped and
+    /// forgotten, so its poll loop ends and its plan never lands.
+    private func replaceEngine(_ next: PCBEngine) {
+        if routing != nil { engine.routeCancel() }
+        routing = nil
+        engine = next
+    }
 
     /// Writes the chosen fabrication files into `dir`. Answers the files written.
     @discardableResult
@@ -324,7 +336,7 @@ final class PCBModel {
     }
 
     func newProject() {
-        engine = PCBEngine()
+        replaceEngine(PCBEngine())
         selection = nil
         tool = .select
         sheet = .schematic
@@ -332,7 +344,7 @@ final class PCBModel {
     }
 
     func loadSample() {
-        engine = PCBEngine(sample: true)
+        replaceEngine(PCBEngine(sample: true))
         selection = nil
         refresh()
     }

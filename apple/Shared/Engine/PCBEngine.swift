@@ -31,7 +31,11 @@ final class PCBEngine: @unchecked Sendable {
         raw = pcb_session_new(sample)
     }
 
-    deinit { pcb_session_free(raw) }
+    /// A route still running on this board stops with it.
+    deinit {
+        pcb_route_cancel(raw)
+        pcb_session_free(raw)
+    }
 
     /// Runs `body` with the session to itself, on any thread.
     func withSession<T>(_ body: (OpaquePointer) throws -> T) rethrows -> T {
