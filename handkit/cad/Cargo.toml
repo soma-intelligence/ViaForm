@@ -9,8 +9,6 @@ description = "HandKit CAD: every printed part of the hand and forearm, grown co
 [dependencies]
 serde.workspace = true
 serde_json.workspace = true
-viaform-generative.workspace = true
-viaform-core.workspace = true
 rayon = "1.12"
 zip = { version = "9.1.3", default-features = false, features = ["deflate-flate2"] }
 png = "0.18.1"

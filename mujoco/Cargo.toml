@@ -15,7 +15,6 @@ links = "mujoco"
 mujoco = ["dep:cc"]
 
 [dependencies]
-serde.workspace = true
 serde_json.workspace = true
 viaform-kin.workspace = true
 viaform-phys.workspace = true

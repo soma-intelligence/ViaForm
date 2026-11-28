@@ -1073,8 +1073,6 @@ dependencies = [
  "rayon",
  "serde",
  "serde_json",
- "viaform-core",
- "viaform-generative",
  "zip",
 ]
 
@@ -1086,7 +1084,6 @@ version = "0.2.0"
 name = "handkit-pcb"
 version = "0.2.0"
 dependencies = [
- "serde",
  "serde_json",
  "viaform-pcb",
 ]
@@ -3338,7 +3335,6 @@ dependencies = [
  "cc",
  "nalgebra",
  "rayon",
- "serde",
  "serde_json",
  "viaform-generative",
  "viaform-kin",
@@ -3411,7 +3407,6 @@ dependencies = [
  "hmac",
  "minicbor",
  "serde",
- "serde_json",
  "sha2 0.10.9",
  "viaform-measure",
 ]

@@ -12,5 +12,3 @@ minicbor = { version = "0.26", features = ["std", "derive"] }
 serde = "1"
 hmac = "0.12"
 sha2 = "0.10"
-# Exact f64 parsing: a record written by `to_json` reads back to the same bytes.
-serde_json = { version = "1", features = ["float_roundtrip"] }
