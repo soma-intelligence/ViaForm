@@ -24,7 +24,40 @@ final class ItemDetailState {
 
     var current: CompatItem? { compat.items.first { $0.id == item } }
 
-    func load() async { await compat.loadDetail(item: item, project: project) }
+    func load() async {
+        await compat.loadDetail(item: item, project: project)
+        await loadUses()
+    }
+
+    // MARK: Uses (a firmware's board pinouts)
+
+    /// The board pinouts this firmware item uses, and every one it could use.
+    private(set) var uses: [CompatUse] = []
+    private(set) var useChoices: [CompatUse] = []
+
+    var isFirmware: Bool { current?.kind == "firmware" }
+
+    func loadUses() async {
+        guard isFirmware else { uses = []; useChoices = []; return }
+        let r = await compat.uses(of: item)
+        uses = r.uses
+        // A pinout used before and gone from the board stays listed, so it can be turned off.
+        useChoices = r.choices + r.uses.filter { !r.choices.contains($0) }
+    }
+
+    func uses(_ u: CompatUse) -> Bool { uses.contains(u) }
+
+    /// Turns one pinout on or off; the firmware's requirement follows with the next save.
+    func setUse(_ u: CompatUse, on: Bool) async {
+        var next = uses.filter { $0 != u }
+        if on { next.append(u) }
+        await compat.setUses(next, of: item, project: project)
+        guard compat.error == nil else { return }
+        uses = next
+    }
+
+    /// The row title of a pinout: the board's name and the pinout.
+    func title(of u: CompatUse) -> String { "\(label(of: u.item)) \(u.interface)" }
 
     func addTag(_ label: String, to version: CompatVersion?) async {
         await compat.tag(item: item, label: label, vref: version?.vref, project: project)
@@ -41,12 +74,21 @@ final class ItemDetailState {
         case none
     }
 
+    /// Accept only where the engine says it fixes the edge (`acceptable`): a part's or an
+    /// assembly's accepted contract that the provider changed. A failed check, a provider that is
+    /// gone or a requirement measured on the item itself (a part to part joint) gets a hint.
     func action(for edge: CompatEdge) -> EdgeAction {
-        guard edge.state == .broken, edge.provider != nil else { return .none }
-        if compat.canAccept(requirer: edge.requirer) { return .accept }
+        guard edge.state == .broken else { return .none }
+        if edge.acceptable { return .accept }
+        switch edge.cause {
+        case "evidence": return .hint(String(localized: "Fix it and run the check again"))
+        case "missing": return .hint(String(localized: "Nothing provides this any more"))
+        default: break
+        }
         switch compat.items.first(where: { $0.id == edge.requirer })?.kind {
         case "firmware": return .hint(String(localized: "Change the firmware to match"))
         case "cable": return .hint(String(localized: "Edit the cable to match"))
+        case "part", "assembly": return .hint(String(localized: "Change the part to match"))
         default: return .none
         }
     }

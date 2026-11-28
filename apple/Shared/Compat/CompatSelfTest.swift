@@ -80,6 +80,26 @@ enum CompatSelfTest {
         #if os(iOS)
         out += touchLibraryChecks(dir: dir, model: model)
         #endif
+
+        // A removed item stays out of the list after the next refresh.
+        if let gone = model.items.first(where: { $0.kind == "part" })?.id, let p = model.project {
+            AssembleSelfTest.wait { await model.remove(gone) }
+            AssembleSelfTest.wait { await model.refresh(project: p) }
+            out.append((model.error == nil && !model.items.contains { $0.id == gone },
+                        "VF-42 a removed item does not come back on the next refresh (\(gone), \(model.error ?? "no error"))"))
+        } else {
+            out.append((false, "VF-42 a removed item does not come back on the next refresh (no part item)"))
+        }
+
+        // Opening another project in the window shows none of the last one's items.
+        let plain = dir.appendingPathComponent("Plain.viaform")
+        let plainSaved = AssembleSelfTest.wait { await ctx.bom.saveProject(plain, design: design, pcb: ctx.pcb) }
+        let hadItems = !model.items.isEmpty
+        let reopened = AssembleSelfTest.wait { await ProjectFiles.open(plain, in: ctx) }
+        let clearedOnOpen = model.items.isEmpty && model.project == nil
+        AssembleSelfTest.wait { await model.refresh(project: plain) }
+        out.append((plainSaved && hadItems && reopened && clearedOnOpen && model.items.isEmpty,
+                    "VF-42 opening another project shows none of the last one's items (cleared on open \(clearedOnOpen), \(model.items.count) items after refresh)"))
         return out
     }
 
@@ -165,6 +185,17 @@ enum CompatSelfTest {
         // The graph: firmware needs the board, so the board sits to its right.
         let fwState = ItemDetailState(item: "fw-selftest", compat: model, project: a)
         AssembleSelfTest.wait { await fwState.load() }
+        // Uses: the firmware lists the board pinout it was added with, and turns it off and on.
+        let use = CompatUse(item: board, interface: pinout)
+        let listed = fwState.useChoices.contains(use) && fwState.uses(use)
+        AssembleSelfTest.wait { await fwState.setUse(use, on: false) }
+        AssembleSelfTest.wait { await fwState.loadUses() }
+        let turnedOff = !fwState.uses(use)
+        AssembleSelfTest.wait { await fwState.setUse(use, on: true) }
+        AssembleSelfTest.wait { await fwState.loadUses() }
+        out.append((listed && turnedOff && fwState.uses(use) && model.error == nil,
+                    "VF-42 a firmware item's Uses lists the board pinout and turns it off and on (\(fwState.useChoices.count) choices, \(model.error ?? "no error"))"))
+        AssembleSelfTest.wait { await fwState.load() }
         let columns = model.graph.map { CompatGraphLayout.columns($0, root: "fw-selftest") } ?? [:]
         out.append(((columns[board] ?? -9) > (columns["fw-selftest"] ?? 9),
                     "VF-42 the graph puts the board to the right of the firmware (board column \(columns[board].map(String.init) ?? "none"), firmware \(columns["fw-selftest"].map(String.init) ?? "none"), \(model.graph?.edges.count ?? 0) edges)"))
@@ -235,9 +266,16 @@ enum CompatSelfTest {
                     "VF-42 Accept is not offered on a broken cable edge, only a hint (\(actions.count) edges, accept counts \(model.brokenRequirements.mapValues(\.count)))"))
         let fw = CompatEdge(["requirer_item": "fw-selftest", "provider_item": board, "requirer": "fw-selftest@x", "provider": "x@y", "interface": "pinout.U1", "state": "broken"])
         let part = model.items.first { $0.kind == "part" }
-        let partEdge = part.flatMap { CompatEdge(["requirer_item": $0.id, "provider_item": board, "requirer": "\($0.id)@x", "provider": "x@y", "interface": "outline", "state": "broken"]) }
-        out.append((fw.map { state.action(for: $0) } == .hint("Change the firmware to match") && partEdge.map { state.action(for: $0) } == .accept,
-                    "VF-42 a broken firmware edge gets a hint and a broken part edge gets Accept"))
+        func partEdge(_ extra: [String: Any]) -> CompatEdge? {
+            part.flatMap { CompatEdge(["requirer_item": $0.id, "provider_item": board, "requirer": "\($0.id)@x", "provider": "x@y", "interface": "outline", "state": "broken"].merging(extra) { $1 }) }
+        }
+        out.append((fw.map { state.action(for: $0) } == .hint("Change the firmware to match")
+                    && partEdge(["cause": "contract", "acceptable": true]).map { state.action(for: $0) } == .accept,
+                    "VF-42 a broken firmware edge gets a hint and an acceptable broken part edge gets Accept"))
+        out.append((partEdge(["cause": "evidence", "acceptable": false]).map { state.action(for: $0) } == .hint("Fix it and run the check again")
+                    && partEdge(["cause": "contract", "acceptable": false]).map { state.action(for: $0) } == .hint("Change the part to match")
+                    && partEdge(["cause": "missing", "acceptable": false]).map { state.action(for: $0) } == .hint("Nothing provides this any more"),
+                    "VF-42 Accept is hidden on a part edge broken by a failed check, a joint or a missing provider"))
         return out
     }
 

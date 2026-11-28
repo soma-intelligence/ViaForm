@@ -194,6 +194,8 @@ final class StressModel {
     private(set) var running = false
     private(set) var stopping = false
     private(set) var startedAt: Date?
+    /// The design revision the running study started from (VF-42 evidence).
+    @ObservationIgnored private var evidenceRevision: Int?
     private(set) var progress: StressJob.Progress?
     private(set) var error: String?
     private(set) var notice: String?
@@ -465,6 +467,7 @@ final class StressModel {
         running = true
         stopping = false
         startedAt = Date()
+        evidenceRevision = compatDesign?.snapshot.revision
         progress = nil
         Task { [weak self] in
             while let self, self.runID == id, self.running {
@@ -521,8 +524,10 @@ final class StressModel {
 
     /// A finished study of a design body as evidence for that body's item (VF-42): pass when the
     /// minimum safety factor reaches the study's target. No item for the body, no evidence.
+    /// The body is read again when the evidence is added, so a design edited while the study ran
+    /// records nothing: the study did not run on that version.
     func recordEvidence(_ r: StressReport) {
-        guard let design = compatDesign, case .body(let name) = source else { return }
+        guard let design = compatDesign, case .body(let name) = source, design.snapshot.revision == evidenceRevision else { return }
         let compat = CompatModel.of(design)
         guard let item = compat.partItem(named: name), r.minSafetyFactor.isFinite else { return }
         let entry: [String: Any] = ["check": "fea.stress", "items": [item],

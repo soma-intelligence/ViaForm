@@ -322,6 +322,7 @@ struct ItemDetailSheet: View {
     private var reasons: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: VFSpace.m) {
+                if state.isFirmware { uses }
                 ForEach(state.reasons) { e in
                     HStack(alignment: .top, spacing: VFSpace.s) {
                         CompatStateMark(state: e.state, size: VFSize.dot + 2, reason: e.state.title)
@@ -355,6 +356,24 @@ struct ItemDetailSheet: View {
             }
             .padding(VFSpace.l)
             .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    /// The board pinouts the firmware drives: each one on makes the firmware require it.
+    private var uses: some View {
+        VStack(alignment: .leading, spacing: VFSpace.s) {
+            VFCaption(String(localized: "Uses"))
+            if state.useChoices.isEmpty {
+                Text("No board pinout to use. Add the board as an item first.")
+                    .font(VFFont.small).foregroundStyle(theme.inkSecondary)
+            }
+            ForEach(state.useChoices) { u in
+                Toggle(isOn: Binding(get: { state.uses(u) }, set: { on in Task { await state.setUse(u, on: on) } })) {
+                    Text(state.title(of: u)).font(VFFont.row).foregroundStyle(theme.ink)
+                }
+                .toggleStyle(.checkbox)
+            }
+            VFHairline()
         }
     }
 }

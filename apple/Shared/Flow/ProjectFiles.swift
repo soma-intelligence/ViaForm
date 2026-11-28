@@ -113,6 +113,15 @@ enum ProjectFiles {
         return now != e.saved
     }
 
+    /// Whether the board or the assembly changed since the last save or open (VF-42: a check of
+    /// either is evidence only for the saved version). A window that never registered counts
+    /// as saved.
+    static func unsaved(_ design: DesignModel) -> (board: Bool, assembly: Bool) {
+        guard let e = entries[ObjectIdentifier(design)], let c = e.context else { return (false, false) }
+        let now = Marks(c)
+        return (now.board != e.saved.board, e.assemble != nil && now.assembly != e.saved.assembly)
+    }
+
     /// Marks the window's models as matching what is on disk: as they are now, or as a save
     /// found them when it started (an edit made while it ran stays edited).
     static func markSaved(_ c: Context, at marks: Marks? = nil) {
@@ -185,7 +194,7 @@ enum ProjectFiles {
             compat.error = nil
             let copy = copyHistory(from: source, to: url)
             let copied = copy.copied
-            let breaks = await compat.stage(staging: staging, project: url, design: c.design)
+            let breaks = await compat.stage(staging: staging, project: url, source: source, design: c.design)
             if let breaks {
                 if !breaks.isEmpty, let ask = confirmImpact[ObjectIdentifier(c.design)], !(await ask(breaks)) {
                     if copied { try? FileManager.default.removeItem(at: CompatModel.historyURL(for: url)) }
@@ -197,13 +206,22 @@ enum ProjectFiles {
                 if copied { try? FileManager.default.removeItem(at: CompatModel.historyURL(for: url)) }
                 return failed(e)
             }
+            // The file holds the staged edits now; a stage that failed keeps them for the next save.
+            await compat.saved(project: url, staged: breaks != nil)
             // One history commit per save; a failure is reported and the save stays saved.
             let stageError = compat.error
             await compat.record(project: url, message: String(localized: "Saved \(url.lastPathComponent)"))
-            var notes: [String] = []
-            if let e = copy.error { notes.append(String(localized: "History not copied: \(e)")) }
-            if stageError == nil, let e = compat.error { notes.append(String(localized: "The version was not recorded: \(e)")) }
-            if !notes.isEmpty { c.bom.say(String(localized: "Saved. ") + notes.joined(separator: " "), error: true) }
+            let notRecorded = stageError == nil ? compat.error : nil
+            switch (copy.error, notRecorded) {
+            case let (copyError?, recordError?):
+                c.bom.say(String(localized: "Saved. History not copied: \(copyError). The version was not recorded: \(recordError)"), error: true)
+            case let (copyError?, nil):
+                c.bom.say(String(localized: "Saved. History not copied: \(copyError)"), error: true)
+            case let (nil, recordError?):
+                c.bom.say(String(localized: "Saved. The version was not recorded: \(recordError)"), error: true)
+            case (nil, nil):
+                break
+            }
             await compat.refresh(project: url)
             return true
         }
@@ -212,6 +230,8 @@ enum ProjectFiles {
         MakeFile.saved(make, to: url, previous: from, design: c.design)
         c.flow.adoptSavedProject(url)
         markSaved(c, at: marks)
+        // A board check of the edits just saved is evidence for the saved version now (VF-42).
+        c.pcb.recordEvidence()
         pathChanged(c.design, from: from, to: url.path, kind: from == nil || from == url.path ? "save" : "saveAs")
         return true
     }
@@ -309,6 +329,8 @@ enum ProjectFiles {
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
             let doc = await FlowFile.read(from: url, autosave: autosave)
             drawingProblem = await DrawingFile.readAll(from: url, design: c.design)
+            // Nothing of the last project's items stays (VF-42), before the window reads this one.
+            CompatModel.of(c.design).reset()
             c.flow.adoptOpenedProject(url, doc: doc)
             await c.assemble?.openProject(url)
             // The Make settings, report, zip and job of the last project go.
@@ -361,6 +383,7 @@ enum ProjectFiles {
     static func newDesign(_ design: DesignModel, in c: Context?) {
         let c = c ?? context(for: design)
         let from = c?.flow.documentKey
+        CompatModel.of(design).reset()
         design.newDesign()
         // Nothing of the last project stays: its drawing and its assembly go too.
         DrawingModel.existing(design)?.reset()

@@ -77,11 +77,12 @@ final class PCBModel {
 
     /// The board's ERC and DRC reply as evidence for the board item (VF-42). The engine derives the
     /// result and the numbers; an unchanged reply is not sent twice, and with no board item (or
-    /// nothing saved yet) nothing is recorded.
+    /// nothing saved yet) nothing is recorded. The board's version is the one in the saved file,
+    /// so a board with unsaved edits records nothing (the save sends it again).
     @MainActor func recordEvidence() {
         guard let design = compatDesign, let c = checks else { return }
         let compat = CompatModel.of(design)
-        guard let board = compat.firstItem(kind: "board") else { return }
+        guard let board = compat.firstItem(kind: "board"), !ProjectFiles.unsaved(design).board else { return }
         func list(_ f: [PCBChecks.Finding]) -> [[String: Any]] {
             f.map { ["code": $0.code, "message": $0.message, "severity": $0.severity] }
         }

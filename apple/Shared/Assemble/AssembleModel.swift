@@ -587,8 +587,9 @@ final class AssembleModel: @unchecked Sendable {
                 nonisolated(unsafe) let ev = ev
                 nonisolated(unsafe) weak var design = m.design
                 // One at a time: a pair with a component no item stands for must not drop the others.
+                // The components' versions come from the saved assembly: unsaved edits record nothing.
                 Task { @MainActor in
-                    guard let design else { return }
+                    guard let design, !ProjectFiles.unsaved(design).assembly else { return }
                     let compat = CompatModel.of(design)
                     for e in ev { await compat.addEvidence([e], quiet: true) }
                 }

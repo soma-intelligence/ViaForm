@@ -218,6 +218,7 @@ struct TouchItemSheet: View {
                     Button(showAll ? "Show fewer" : "Show all \(all.count)") { showAll.toggle() }
                         .frame(minHeight: VFSize.touchTarget).padding(.horizontal, VFSpace.xl)
                 }
+                if state.isFirmware { uses(state) }
                 section(String(localized: "Compatibility"))
                 if Self.showsGraph(idiom: UIDevice.current.userInterfaceIdiom), let g = state.compat.graph, !g.edges.isEmpty {
                     CompatGraphView(graph: g, root: item)
@@ -230,6 +231,26 @@ struct TouchItemSheet: View {
                 }
             }
             .padding(.vertical, VFSpace.l)
+        }
+    }
+
+    /// The board pinouts the firmware drives: each one on makes the firmware require it.
+    private func uses(_ state: ItemDetailState) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            section(String(localized: "Uses"))
+            if state.useChoices.isEmpty {
+                Text("No board pinout to use. Add the board as an item first.")
+                    .font(VFFont.small).foregroundStyle(theme.inkSecondary)
+                    .padding(.horizontal, VFSpace.xl).padding(.vertical, VFSpace.m)
+            }
+            ForEach(state.useChoices) { u in
+                Toggle(isOn: Binding(get: { state.uses(u) }, set: { on in Task { await state.setUse(u, on: on) } })) {
+                    Text(state.title(of: u)).font(VFFont.row).foregroundStyle(theme.ink)
+                }
+                .padding(.horizontal, VFSpace.xl)
+                .frame(minHeight: VFSize.touchTarget)
+                VFHairline()
+            }
         }
     }
 

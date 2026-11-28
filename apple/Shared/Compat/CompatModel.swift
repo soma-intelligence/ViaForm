@@ -99,6 +99,10 @@ struct CompatEdge: Identifiable, Hashable {
     let interface: String
     let state: CompatEdgeState
     let reason: String?
+    /// Why a broken edge is broken: "contract", "evidence" (a check failed) or "missing".
+    let cause: String?
+    /// The engine can fix the edge with Accept (a part's or an assembly's accepted contract).
+    let acceptable: Bool
     var id: String { "\(requirerRef)>\(providerRef ?? "-")#\(interface)" }
 
     init?(_ d: [String: Any]) {
@@ -110,6 +114,8 @@ struct CompatEdge: Identifiable, Hashable {
         interface = d["interface"] as? String ?? ""
         state = CompatEdgeState(rawValue: d["state"] as? String ?? "") ?? .unknown
         reason = d["reason"] as? String
+        cause = d["cause"] as? String
+        acceptable = d["acceptable"] as? Bool ?? false
     }
 }
 
@@ -126,6 +132,20 @@ struct CompatBreak: Identifiable, Hashable {
         provider = d["provider"] as? String ?? ""
         interface = d["interface"] as? String ?? ""
         reason = d["reason"] as? String ?? ""
+    }
+}
+
+/// One interface of another item that an item uses (a firmware's board pinout).
+struct CompatUse: Hashable, Identifiable {
+    let item: String
+    let interface: String
+    var id: String { "\(item)#\(interface)" }
+
+    init(item: String, interface: String) { self.item = item; self.interface = interface }
+
+    init?(_ d: [String: Any]) {
+        guard let item = d["item"] as? String, let interface = d["interface"] as? String else { return nil }
+        self.init(item: item, interface: interface)
     }
 }
 
@@ -171,12 +191,18 @@ final class CompatModel {
     /// The entries the compat stage rewrites in full.
     nonisolated static let ownedEntries = ["items/", "compat/interfaces/", "firmware/", "cables/"]
 
-    nonisolated let engine = CompatEngine()
+    /// The engine handle of the project the window shows; a new one when it opens another
+    /// project or a new design (`reset`).
+    private(set) var engine = CompatEngine()
+    /// Counts the resets: a reply from before the last reset is dropped.
+    private var epoch = 0
 
     /// The window's design. The items are read against it, so a part reads as changed only when
     /// its bodies changed (without the live design a part cannot be extracted at all).
     private(set) weak var design: DesignModel?
 
+    /// The project file the items were last read from or saved to.
+    private(set) var project: URL?
     private(set) var items: [CompatItem] = []
     var selected: String?
     private(set) var edges: [CompatEdge] = []
@@ -195,7 +221,10 @@ final class CompatModel {
         let json = CompatEngine.encode(params)
         let engine = engine
         let cad = design?.engine
+        let mine = epoch
         let reply = await Task.detached { engine.callText(op, json, design: cad) }.value
+        // The window moved to another project while this ran: its answer belongs to the old one.
+        guard mine == epoch else { return nil }
         do {
             return try CompatEngine.parse(reply)
         } catch {
@@ -207,11 +236,23 @@ final class CompatModel {
 
     private static func dicts(_ v: Any?) -> [[String: Any]] { v as? [[String: Any]] ?? [] }
 
+    /// The window opened another project or a new design: nothing of the last one stays, not
+    /// its items, its pending edits nor its last extraction (a fresh engine handle).
+    func reset() {
+        epoch += 1
+        detailGeneration += 1
+        engine = CompatEngine()
+        project = nil; items = []; selected = nil; edges = []; graph = nil; latestGood = nil; timeline = []; usedBy = []
+        brokenRequirements = [:]
+        error = nil
+    }
+
     // MARK: Items
 
     /// Reads the items, from the history and, with `project`, from the working copy.
     func refresh(project: URL?) async {
         guard let project else { items = []; return }
+        self.project = project
         let history = Self.historyURL(for: project)
         var p: [String: Any] = ["history": history.path]
         if FileManager.default.fileExists(atPath: project.path) { p["project"] = project.path }
@@ -275,7 +316,7 @@ final class CompatModel {
     /// How many times the counts were read (the self test watches that a refresh reads them).
     private(set) var brokenLoads = 0
 
-    /// Reads the broken requirement names of every broken item (one depth-1 graph each).
+    /// Reads the broken requirement names Accept can fix, per broken item (one depth-1 graph each).
     func loadBroken(project: URL) async {
         brokenLoads += 1
         var found: [String: [String]] = [:]
@@ -298,7 +339,7 @@ final class CompatModel {
         let history = Self.historyURL(for: project).path
         guard let g = await run("compat.graph", ["history": history, "root": item, "depth": 1], quiet: quiet) as? [String: Any] else { return nil }
         return Self.dicts(g["edges"]).compactMap(CompatEdge.init)
-            .filter { $0.requirer == item && $0.state == .broken }.map(\.interface)
+            .filter { $0.requirer == item && $0.state == .broken && $0.acceptable }.map(\.interface)
     }
 
     /// Accepts what every broken requirement of `item` now points at (the Data Panel's Accept
@@ -367,11 +408,19 @@ final class CompatModel {
         await refresh(project: project)
     }
 
-    /// Adds evidence for the next record. `quiet` (the check hooks) keeps a refusal out of `error`:
-    /// evidence for an item that has no version yet (nothing saved so far) is simply dropped.
-    func addEvidence(_ list: [[String: Any]], quiet: Bool = false) async {
-        guard !list.isEmpty else { return }
-        if let r = await run("compat.evidence.add", ["evidence": list], quiet: quiet) as? [String: Any] {
+    /// What a check ran on, for its evidence: the live design (a check of the open design, read
+    /// again now so the evidence names that version) or the saved file (Make checks the file).
+    enum Tested { case live, file }
+
+    /// Adds evidence for the next record, pinned to the versions the check ran on: the window's
+    /// project read with the live design (`.live`) or as saved (`.file`). `quiet` (the check
+    /// hooks) keeps a refusal out of `error`: evidence for an item that has no version yet
+    /// (nothing saved so far), or a window that has not read a project yet, is simply dropped.
+    func addEvidence(_ list: [[String: Any]], quiet: Bool = false, tested: Tested = .live) async {
+        guard !list.isEmpty, let design, let project else { return }
+        var p: [String: Any] = ["evidence": list, "project": project.path]
+        if tested == .file { p["versions"] = "file" }
+        if let r = await run("compat.evidence.add", p, design: tested == .live ? design : nil, quiet: quiet) as? [String: Any] {
             evidenceAdded += (r["added"] as? NSNumber)?.intValue ?? 0
         }
     }
@@ -394,11 +443,35 @@ final class CompatModel {
 
     /// Before a save finishes: writes the compat entries into the staging file. The breaks the
     /// save causes, or nil when the stage failed (`error` set; the save carries the old entries).
-    func stage(staging: URL, project: URL, design: DesignModel) async -> [CompatBreak]? {
+    /// `source` is the project the save came from (nil for a new or plain design): the stage
+    /// starts from its compat entries.
+    func stage(staging: URL, project: URL, source: URL? = nil, design: DesignModel) async -> [CompatBreak]? {
         let history = Self.historyURL(for: project).path
         if Self.failStageForTests { error = "compat.stage failed (self test)"; return nil }
-        guard let r = await run("compat.stage", ["staging": staging.path, "history": history], design: design) as? [String: Any] else { return nil }
+        var p: [String: Any] = ["staging": staging.path, "history": history]
+        if let source { p["source"] = source.path }
+        guard let r = await run("compat.stage", p, design: design) as? [String: Any] else { return nil }
         return Self.dicts(r["breaks"]).compactMap(CompatBreak.init)
+    }
+
+    /// After the file is in place: with `staged`, the pending edits are in it and go; without
+    /// (the stage failed), they wait for the next save. The state follows the file (Save As).
+    func saved(project: URL, staged: Bool) async {
+        self.project = project
+        _ = await run("compat.saved", ["project": project.path, "staged": staged], quiet: true)
+    }
+
+    /// The board pinouts a firmware item can use, and the ones it uses now.
+    func uses(of item: String) async -> (uses: [CompatUse], choices: [CompatUse]) {
+        guard let r = await run("compat.uses", ["item": item]) as? [String: Any] else { return ([], []) }
+        return (Self.dicts(r["uses"]).compactMap(CompatUse.init), Self.dicts(r["choices"]).compactMap(CompatUse.init))
+    }
+
+    /// Sets what `item` uses; it takes effect with the next save.
+    func setUses(_ uses: [CompatUse], of item: String, project: URL) async {
+        error = nil
+        guard await run("compat.uses.set", ["item": item, "uses": uses.map { ["item": $0.item, "interface": $0.interface] }]) != nil else { return }
+        await refresh(project: project)
     }
 
     /// After a save: one history commit of the saved project, none when nothing changed.
@@ -418,6 +491,7 @@ final class CompatModel {
             else if !out.hasSuffix("-") { out.append("-") }
         }
         let t = out.trimmingCharacters(in: CharacterSet(charactersIn: "-"))
-        return String((t.isEmpty ? "item" : t).prefix(80))
+        // The engine's slug gives "part" for an empty name too.
+        return String((t.isEmpty ? "part" : t).prefix(80))
     }
 }

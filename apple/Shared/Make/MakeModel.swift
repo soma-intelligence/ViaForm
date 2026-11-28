@@ -284,7 +284,8 @@ final class MakeModel {
         let failed = r.checks.contains { $0.severity == .error }
         let entry: [String: Any] = ["check": "make.check", "items": ids, "result": failed ? "fail" : "pass",
                                     "numbers": ["errors": r.errors, "warnings": r.warnings]]
-        Task { await compat.addEvidence([entry], quiet: true) }
+        // The checks read the saved project: the evidence names the versions the file records.
+        Task { await compat.addEvidence([entry], quiet: true, tested: .file) }
     }
 
     private func finish(_ handle: MakeJobHandle, state: MakeJobHandle.Status) {

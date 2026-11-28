@@ -191,6 +191,16 @@
         }
       }
     },
+    "%@ needs %@ %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ a besoin de %2$@ %3$@"
+          }
+        }
+      }
+    },
     "%@ Plane": {
       "localizations": {
         "fr": {
@@ -981,6 +991,16 @@
         }
       }
     },
+    "%lld links would break": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld liens seraient rompus"
+          }
+        }
+      }
+    },
     "%lld MPa": {
       "localizations": {
         "fr": {
@@ -1657,6 +1677,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "1 ligne sans prix"
+          }
+        }
+      }
+    },
+    "1 link would break": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 lien serait rompu"
           }
         }
       }
@@ -3257,6 +3287,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Modifie le firmware pour qu'il corresponde"
+          }
+        }
+      }
+    },
+    "Change the part to match": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modifie la pièce pour qu'elle corresponde"
           }
         }
       }
@@ -5977,6 +6017,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "F.Cu"
+          }
+        }
+      }
+    },
+    "Fix it and run the check again": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Corrige-le et relance la vérification"
           }
         }
       }
@@ -9421,6 +9471,16 @@
         }
       }
     },
+    "No board pinout to use. Add the board as an item first.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun brochage de carte à utiliser. Ajoute d'abord la carte comme élément."
+          }
+        }
+      }
+    },
     "No ERC or DRC findings": {
       "localizations": {
         "fr": {
@@ -10211,6 +10271,16 @@
         }
       }
     },
+    "Nothing provides this any more": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plus rien ne fournit ceci"
+          }
+        }
+      }
+    },
     "Opening %@": {
       "localizations": {
         "fr": {
@@ -10281,12 +10351,72 @@
         }
       }
     },
+    "Save Anyway": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistrer quand même"
+          }
+        }
+      }
+    },
+    "Save cancelled: %lld links would break": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistrement annulé : %lld liens seraient rompus"
+          }
+        }
+      }
+    },
+    "Saved. History not copied: %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistré. Historique non copié : %@"
+          }
+        }
+      }
+    },
+    "Saved. History not copied: %@. The version was not recorded: %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistré. Historique non copié : %1$@. La version n'a pas été enregistrée dans l'historique : %2$@"
+          }
+        }
+      }
+    },
+    "Saved. The version was not recorded: %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistré. La version n'a pas été enregistrée dans l'historique : %@"
+          }
+        }
+      }
+    },
     "Saving %@": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Enregistrement de %@"
+          }
+        }
+      }
+    },
+    "Saving changes what these links rely on. Nothing is lost: the earlier version stays in the history.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistrer change ce dont ces liens dépendent. Rien n'est perdu : la version précédente reste dans l'historique."
           }
         }
       }
@@ -17617,6 +17747,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Utilisé par"
+          }
+        }
+      }
+    },
+    "Uses": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utilise"
           }
         }
       }
