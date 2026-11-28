@@ -411,7 +411,7 @@ résolution dépassée par un nouveau glisser.
 
 ## 6. Tests
 
-- Rust : `cargo test --workspace --exclude viaform-node` vert à chaque commit. Nouveaux tests :
+- Rust : `cargo test --workspace` vert à chaque commit. Nouveaux tests :
   `core` (noms dans la scène et correspondance des arêtes sans coutures, `link.diff` et
   `link.apply` dans les deux sens, `drc_3d` sur une carte qui touche, aiguillage thermique),
   `fea/` (tests de `generative/` déplacés, identiques au bit près ; poutre console et plaque

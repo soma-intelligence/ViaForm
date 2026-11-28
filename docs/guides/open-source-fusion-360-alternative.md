@@ -2,8 +2,7 @@
 
 ViaForm is an open source (GPL-3.0-or-later) app that puts parametric 3D CAD and PCB design
 in one project, like Fusion's design and electronics workspaces, and links the board to the
-3D model. It runs on Windows, Linux and macOS (Electron) and on macOS, iPad and iPhone
-(SwiftUI). It is early (version 0.2.0) and covers a small part of what Fusion does, so treat it
+3D model. It runs on macOS, iPad and iPhone (native SwiftUI apps over a Rust backend). It is early (version 0.2.0) and covers a small part of what Fusion does, so treat it
 as a young open source option, and check the feature list below against your work.
 
 ViaForm is an independent project. It is not affiliated with or endorsed by Autodesk; its
@@ -31,10 +30,6 @@ and Electronics are two workspaces of one project.
 | Exchange | STEP export; `.kicad_pcb` export | Many formats |
 | CAM, simulation, drawings | Not in ViaForm | Yes |
 
-The Electron app's design toolbar is smaller than the Apple apps' (Box, Cylinder, Sphere,
-Union, Subtract, Delete), with every other engine command reachable from Find Command
-(Cmd/Ctrl+K), where you pick a command and type its parameters as JSON.
-
 ## Gaps listed by the project itself
 
 From [IMPROVEMENTS.md](../../IMPROVEMENTS.md): no drag handles on faces yet, extrude takes all
@@ -49,7 +44,8 @@ build it from source.
 git clone https://github.com/soma-intelligence/ViaForm.git
 cd ViaForm
 git submodule update --init --recursive
-cd electron && npm ci && npm start
+scripts/build-bridge.sh
+cd apple && xcodegen generate && open ViaForm.xcodeproj
 ```
 
 File > Open Sample loads a sample board. Full steps: [Build ViaForm from source](build-from-source.md).

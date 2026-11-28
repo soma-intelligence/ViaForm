@@ -207,7 +207,7 @@ principal.
 
 ## 6. Tests
 
-- Rust : `cargo test --workspace --exclude viaform-node` vert à chaque commit ; nouveaux tests
+- Rust : `cargo test --workspace` vert à chaque commit ; nouveaux tests
   dans `pcb/` (sérigraphie), `drawing/` (projection, lignes cachées sur cas connus,
   cotes qui suivent une modification amont, PDF et DXF relus), `core` (link sur
   `link.geometry`, migration `.pcbcraft`, `mate_cad` sur un design utilisateur).

@@ -4,9 +4,10 @@ Notes for coding agents and contributors working in this repository.
 
 ## What this repo is
 
-ViaForm: 3D CAD and PCB design in one app. Front ends (SwiftUI in `apple/`, Electron in
-`electron/`) call one Rust core (`core/`, crate `viaform-core`) through a C ABI bridge
-(`bridge/`, crate `solidcraft-ffi`) or an N-API addon (`node/`, crate `viaform-node`). The
+ViaForm: 3D CAD and PCB design in one app. A Rust backend and native Swift apps for Mac, iPad
+and iPhone (SwiftUI in `apple/`), which call one Rust core (`core/`, crate `viaform-core`)
+through a C ABI bridge (`bridge/`, crate `viaform-ffi`). The Electron app (`electron/`) and its
+N-API addon (`node/`) were removed on 2026-11-27. The
 engines are git submodules in `engines/solidcraft` and `engines/pcbcraft`.
 
 ## Setup
@@ -23,18 +24,15 @@ patches inside them.
 | Task | Command |
 |---|---|
 | Core tests | `cargo test --release -p viaform-core` |
-| Electron addon | `cd electron && npm ci && npm run native` |
-| Electron typecheck | `cd electron && npm run typecheck` |
-| Electron end-to-end tests | `cd electron && npm test` |
-| Run Electron app | `cd electron && npm start` |
-| Package Electron app | `cd electron && npm run dist` |
+| Workspace tests | `cargo test --release --workspace` |
 | Apple bridge | `scripts/build-bridge.sh` (needs Rust targets `aarch64-apple-darwin`, `aarch64-apple-ios`, `aarch64-apple-ios-sim`) |
 | Xcode project | `cd apple && xcodegen generate` (the `.xcodeproj` is generated from `apple/project.yml`) |
 | Apple self-test | launch the app with `--selftest` |
 
-CI (`.github/workflows/ci.yml`) runs the core tests, `npm run native`, `npm run typecheck`,
-`npm test` and `npm run build:renderer` on macOS, Ubuntu and Windows. Run the same before
-proposing a change.
+CI (`.github/workflows/ci.yml`) runs `cargo test --release --workspace` on macOS (four
+wall-clock tests skipped, listed in the workflow), builds the bridge, generates the Xcode
+project and builds `ViaForm-macOS` and `ViaForm-iOS` (simulator) unsigned. Run the same, plus
+the app's `--selftest`, before proposing a change.
 
 ## Layout
 
@@ -43,12 +41,7 @@ core/src/lib.rs      Workspace { cad, pcb }, PCB file commands
 core/src/link.rs     board to 3D link (push, mount, linked_revision)
 core/src/project.rs  .viaform zip (save, open, FORMAT_VERSION)
 core/src/scene.rs    GPU-ready scene buffers
-bridge/              C ABI for Swift; header in bridge/include/solidcraft.h
-node/                N-API addon for Electron
-electron/src/main    main process: menus, files, updater, the one Workspace
-electron/src/preload window.viaform bridge
-electron/src/renderer UI, three.js viewport, PCB canvas, command palette
-electron/src/shared  api.ts: the renderer API types
+bridge/              C ABI for Swift; headers in bridge/include/viaform*.h
 apple/Shared         engine wrappers, Metal renderer, models, shared UI
 apple/Desk           macOS layout
 apple/Touch          iPad and iPhone layout
@@ -60,7 +53,7 @@ docs/                screenshots, research/cad-ui/, guides/
 
 - Every user action is an engine command (id plus JSON params). Do not add geometry logic to
   the front ends; put anything that joins the two engines in `core/`.
-- Keep the C header (`bridge/include/solidcraft.h`) in step with `bridge/src/lib.rs`. Every
+- Keep the C headers (`bridge/include/viaform*.h`) in step with `bridge/src/lib.rs`. Every
   `char*` returned is freed with `sc_string_free`; every entry point catches panics.
 - Bump `FORMAT_VERSION` in `core/src/project.rs` for any incompatible `.viaform` change; older
   apps must refuse newer files.
@@ -73,10 +66,8 @@ docs/                screenshots, research/cad-ui/, guides/
 
 - `engines/`: submodules. Changes go upstream as pull requests to SolidCraft or PCBCraft
   (see `IMPROVEMENTS.md`); move them only with `scripts/engine-sync.sh`.
-- `apple/SolidCraftNative.xcodeproj`: generated; edit `apple/project.yml`.
-- `electron/package.json` `version` on `main`: a change there triggers the Release workflow
-  (tag, signed builds, GitHub Release). The Engine sync workflow bumps it.
-- Release signing secrets and `electron/electron-builder.yml` publish settings.
+- `apple/ViaForm.xcodeproj`: generated; edit `apple/project.yml`.
+- Release signing secrets.
 
 ## Licence
 

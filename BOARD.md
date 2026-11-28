@@ -29,10 +29,6 @@
 - VF-43 P2 Retirer Electron et PCBCraft `since:2026-11-27`
 
 ## Blocked
-- VF-7 P1 Mises à jour automatiques macOS signées
-  Bloqué : Quentin doit créer les secrets de signature et de notarisation Apple dans les secrets GitHub de soma-intelligence/ViaForm, sans quoi macOS refuse les mises à jour.
-- VF-8 P1 Pousser fusion-layout et ouvrir la PR vers main
-  Bloqué : Quentin doit dire quand pousser (84 commits d'avance, 3 de retard sur origin/main) et trancher la fusion avec la branche Electron de main.
 - VF-9 P2 Relicence en MIT OR Apache-2.0
   Bloqué : Quentin doit obtenir l'avis du conseil juridique, et valider le retrait de PCBCraft et le remplacement du port top3d.
 - VF-10 P2 Mesure du rendu 4K sur M3 Pro
@@ -46,7 +42,6 @@
 - VF-12 P2 Choisir les profils à extruder au clic
 - VF-13 P2 Cotes et contraintes d'esquisse sur le canevas
 - VF-14 P2 Construction de scène en tâche de fond
-- VF-15 P3 Icône d'application Mac, iPad et Electron
 - VF-16 P2 Fermer les écarts rouges de HandKit (DFM, ROM)
 
 ## Later
@@ -56,6 +51,12 @@
 - VF-20 P3 XCFramework et paquet Swift du bridge pour Soma et Matex
 
 ## Done
+- VF-15 P3 Icône d'application Mac, iPad et Electron `done:2026-11-27`
+  Reste : Electron removed 2026-11-27 : l'icône Mac et iPad existe (AppIcons.xcassets), l'icône Electron n'a plus d'objet.
+- VF-8 P1 Pousser fusion-layout et ouvrir la PR vers main `done:2026-11-27`
+  Reste : Electron removed 2026-11-27 : la fusion avec la branche Electron de main est abandonnée. Le push de fusion-layout et la PR vers main restent à décider par Quentin.
+- VF-7 P1 Mises à jour automatiques macOS signées `done:2026-11-27`
+  Reste : Electron removed 2026-11-27 : les mises à jour signées passaient par electron-updater et release.yml, retirés avec l'app Electron. Une mise à jour signée de l'app Mac native serait une nouvelle carte.
 - VF-41 P2 Retraits sûrs de l'audit minimal `since:2026-11-27` `done:2026-11-27`
 - VF-40 P1 HandKit : 12e unité TAB et cap option A à 12 disques `since:2026-11-27` `done:2026-11-27`
   Reste : mesure du temps hub (148 us) sur Pico 2, placement TAB et remplissage des canaux de câbles côté CAD, sim Python à 11 unités. Trame d'état hôte : 168 octets à 12 moteurs, hub refuse au-delà de 160 (rejet silencieux). Limite passée à 192, liée au nombre de moteurs, non commitée. Limite côté app vérifiée : aucune. Tests firmware verts, écart entre voisines sous 1 µs.

@@ -6,8 +6,8 @@ design, saved by the SolidCraft engine) and `board.pcbcraft` (the schematic and 
 PCBCraft). Any zip tool can list and extract it. The current format version is `1`, and a file
 with a higher version is refused with a message to update ViaForm.
 
-The format is defined in `core/src/project.rs` (`viaform-core`). The Electron app saves and
-opens it; the Swift apps save the design and the PCB project as separate files today.
+The format is defined in `core/src/project.rs` (`viaform-core`); the Mac and iPad apps save and
+open it through the bridge.
 
 ## Layout
 
@@ -64,22 +64,13 @@ unzip -p project.viaform viaform.json
 
 ## Use it from code
 
-Node, through the addon the Electron app ships (`node/`):
+From Rust, through `viaform-core`:
 
-```js
-const native = require("./electron/native/viaform.node");
-const w = new native.Workspace(true);  // true: start from PCBCraft's sample board
-w.save("/tmp/demo.viaform");
-const back = new native.Workspace(false);
-back.open("/tmp/demo.viaform");
-console.log(native.versions().format);  // 1
+```rust
+let mut ws = viaform_core::Workspace::default();
+viaform_core::project::open(&mut ws, std::path::Path::new("project.viaform"))?;
+viaform_core::project::save(&mut ws, std::path::Path::new("/tmp/copy.viaform"))?;
 ```
-
-Build the addon first with `cd electron && npm ci && npm run native`.
-
-In the Electron app, File > Save (Cmd/Ctrl+S) and Save As write `.viaform`, File > Open reads
-it, and packaged builds register the `.viaform` extension as a "ViaForm project"
-(`electron/electron-builder.yml`).
 
 ## Related
 

@@ -1,5 +1,4 @@
-//! The 3D scene flattened to `f32` buffers a GPU takes as they are (Metal in the Swift apps,
-//! WebGL in the Electron app).
+//! The 3D scene flattened to `f32` buffers a GPU takes as they are (Metal in the Swift apps).
 
 use solidcraft_engine::Session;
 use solidcraft_engine::render::{Camera, Rgb, Scene, SceneLine};

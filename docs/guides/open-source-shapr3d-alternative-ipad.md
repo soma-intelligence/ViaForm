@@ -35,7 +35,7 @@ From `apple/Touch/TouchRootView.swift` and `apple/Shared/Model/Tools.swift`:
 | License | GPL-3.0-or-later | Proprietary |
 | Cost | Free | Subscription, free plan |
 | Distribution | Build from source with Xcode | App Store and other stores |
-| Platforms | iPad, iPhone, macOS (plus Windows and Linux through Electron) | iPad, macOS, Windows |
+| Platforms | iPad, iPhone, macOS | iPad, macOS, Windows |
 | PCB design | Electronics space (schematic, board, KiCad export) | No |
 | Drag handles on faces | Not yet (value card instead) | Yes |
 | Apple Pencil Pro gestures | Not yet | Yes |

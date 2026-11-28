@@ -468,7 +468,7 @@ Le même banc sert à comparer `gpt-6.1-sol` et Claude (C-D1, point 5).
 
 ## 10. Tests
 
-- Rust : `cargo test --workspace --exclude viaform-node` vert à chaque commit. Nouveaux tests
+- Rust : `cargo test --workspace` vert à chaque commit. Nouveaux tests
   dans `agent/` : analyseur et compilateur (programmes valides, refusés, fuzz de l'analyseur),
   résolution des noms persistants en prises, sélection (rappel sur le jeu), garde-fous,
   `merge_undo`, machine à états, adaptateurs fournisseurs sur réponses enregistrées, banc en

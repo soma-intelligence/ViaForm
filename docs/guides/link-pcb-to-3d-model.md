@@ -6,14 +6,14 @@ tagged with the PCB revision. Then use Mount on a Part and click a face to seat 
 with a rigid group. When the board changes, the button turns into Update 3D, which rebuilds the
 bodies inside the same component so its placement and joints stay.
 
-The logic lives in `core/src/link.rs` (`viaform-core`) and is shared by the Electron, macOS,
+The logic lives in `core/src/link.rs` (`viaform-core`) and is shared by the macOS,
 iPad and iPhone apps.
 
 ## Steps
 
 1. Draw the schematic and press **Update PCB from schematic** (`board.sync`).
 2. Place and route the board.
-3. Press **Send to 3D** (Electron: the 3D group of the toolbar; Mac: "Send board to the 3D
+3. Press **Send to 3D** (Mac: "Send board to the 3D
    design"; iPad: "Send to 3D Design"). A component named `PCB <project name>` (or
    `PCB Board`) appears in the design.
 4. Model or open the enclosure in the Design workspace.
@@ -55,8 +55,7 @@ The component's metadata records `description: "Linked to ViaForm PCB"`, `revisi
 `link::push` looks for the component by name. If it exists, it removes the old bodies and
 rebuilds new ones inside the same component, so the occurrence, its transform and the rigid
 group stay. The core test `board_goes_to_3d_and_mounts_on_a_face` (`core/src/link.rs`) checks
-that the joint list is unchanged after an update, and the Electron end-to-end test checks the
-same flow through the addon.
+that the joint list is unchanged after an update.
 
 ## From code
 

@@ -185,7 +185,7 @@ arêtes" produit un plan, un aperçu, s'applique après accord et s'annule en un
 - **Lien carte et 3D** : la piste A rend la carte fabricable, la piste B change le lien. Le
   format `.viaform` change en piste A (carte `board.vfpcb`, mises en plan) et en piste B ;
   chaque changement monte la version du format, un rédacteur à la fois.
-- **Tests** : `cargo test --workspace --exclude viaform-node`, `SolidCraft --selftest` et les
+- **Tests** : `cargo test --workspace`, `SolidCraft --selftest` et les
   tests Swift restent verts à chaque commit, quelle que soit la piste.
 
 ## 7. Exécution

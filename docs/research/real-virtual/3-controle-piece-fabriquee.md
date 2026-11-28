@@ -267,7 +267,7 @@ maillage du modèle, pas sur le scan, pour être comparables d'une pièce à l'a
 | E5 | `inspect.record` local, `compensate.profile.fit` modèle `field`, `preview`, `apply` maillage | Paume HandKit imprimée 3 fois, puis une 4e compensée : écart absolu moyen réduit d'au moins 50 %, mesuré par la même chaîne |
 | E6 | Cloud : envoi, modèle commun, `compensate.prior`, note réelle au juge génératif | Nouveau profil sans contrôle : l'a priori réduit l'écart du 1er tirage par rapport à aucune compensation; le juge classe différemment deux candidates selon l'écart prédit |
 
-Chaque étape garde `cargo test --workspace --exclude viaform-node` vert et livre Mac et iPad
+Chaque étape garde `cargo test --workspace` vert et livre Mac et iPad
 ensemble (iPhone réduit à partir d'E3).
 
 ## 9. Risques et questions pour Quentin

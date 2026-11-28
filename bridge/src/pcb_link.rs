@@ -6,7 +6,7 @@ use serde_json::json;
 
 use super::{PcbSession, ScSession, guard, link_reply, out, text};
 
-// MARK: Board to 3D link (viaform-core), the same code the Electron app runs
+// MARK: Board to 3D link (viaform-core)
 
 /// Builds or rebuilds the board of `pcb` as a component of the design `sc`.
 ///

@@ -16,7 +16,7 @@ ViaForm facts are from the code on `main`; KiCad facts are from its public site.
 |---|---|---|
 | License | GPL-3.0-or-later | GPL-3.0 |
 | Maturity | Version 0.2.0, no published release | Long-running project with stable releases |
-| Platforms | Windows, Linux, macOS (Electron); macOS, iPad, iPhone (SwiftUI) | Windows, macOS, Linux |
+| Platforms | macOS, iPad, iPhone (SwiftUI) | Windows, macOS, Linux |
 | Schematic | Place parts, wire pins, rotate, delete | Full schematic editor, hierarchy, symbol libraries |
 | Parts | Four built-in kinds: resistor, capacitor, LED, connector | Large symbol and footprint libraries |
 | Board | Update from schematic, route pad to pad or all airwires | Full PCB editor, interactive router |
@@ -30,7 +30,7 @@ ViaForm facts are from the code on `main`; KiCad facts are from its public site.
 ## Moving a board from ViaForm to KiCad
 
 1. Build the board in ViaForm's Electronics workspace (Update PCB from schematic, then route).
-2. Export: Electron File > Export KiCad Board..., Mac "Export KiCad board" in the Electronics
+2. Export: Mac "Export KiCad board" in the Electronics
    toolbar, iPad "Export KiCad".
 3. Open the `.kicad_pcb` in KiCad's PCB editor.
 

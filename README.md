@@ -3,8 +3,8 @@
 ViaForm is an open source CAD and PCB design app for makers and hardware engineers that puts
 3D mechanical design and electronics (schematic and board) in one project, and links the
 printed circuit board to the 3D model so an enclosure and its board stay in step. It is
-licensed GPL-3.0-or-later, runs as an Electron desktop app on Windows, Linux and macOS and as
-native SwiftUI apps on macOS, iPad and iPhone, and is built on open source Rust engines:
+licensed GPL-3.0-or-later, runs as native SwiftUI apps on macOS, iPad and iPhone over a Rust
+backend, and is built on open source Rust engines:
 SolidCraft (parametric 3D CAD) and `viaform-pcb` (PCB design, in `pcb/`, which replaced
 PCBCraft in November 2026). On the Mac and the iPad a project goes from idea to a fabrication
 bundle: parts, an assembly driven by its joints, a routed board, rendered images, drawings and
@@ -18,23 +18,15 @@ a Make bundle with STEP, 3MF, Gerber, drill, BOM and an assembly guide. Status: 
   a right-click marking menu, command search on S and a view cube.
 - **iPad and iPhone**: a touch-first layout with a project sidebar, items and history
   sidebars, a tool column (a bottom row on iPhone) and tools suggested from the selection.
-- **Windows, Linux and macOS**: an Electron app (`electron/`), in maintenance (see Platforms).
-  Design and Electronics are two workspaces of one project, saved together as a `.viaform`
-  file. It updates itself from this repository's GitHub Releases.
 
 ## Platforms
 
-The Swift apps on Mac and iPad are the product: new stages and features land there first.
-The Electron app is in maintenance. CI still builds and tests it on macOS, Linux and Windows,
-and it gets fixes, but no new stages, until a Windows user needs it (decision D-1 in
-`docs/specs/VIAFORM-SPEC.md`).
+ViaForm is a Rust backend with native Swift apps for Mac, iPad and iPhone. The Electron app
+for Windows and Linux (`electron/`, with its N-API addon `node/`) was removed on 2026-11-27;
+it lives on in the git history.
 
-The Apple apps draw with Metal, the Electron app with WebGL. All of them run every action
-through the engines' command APIs, and share one Rust core (`core/`) for everything that joins
-the two engines, so the board to 3D link behaves the same everywhere.
-
-![Electron: board mounted in the assembly](docs/electron-design.png)
-![Electron: schematic](docs/electron-schematic.png)
+The Apple apps draw with Metal, run every action through the engines' command APIs, and share
+one Rust core (`core/`) for everything that joins the two engines.
 
 ![macOS](docs/macos.png)
 ![iPad](docs/ipad.png)
@@ -56,12 +48,12 @@ the two engines, so the board to 3D link behaves the same everywhere.
 |---|---|
 | What | 3D CAD and PCB design in one app, with a board to 3D link |
 | License | GPL-3.0-or-later (`LICENSE`) |
-| Version | 0.2.0 (`Cargo.toml`, `electron/package.json`); Apple targets carry 0.1.0 |
-| Platforms | Windows, Linux, macOS (Electron); macOS 14+ on Apple silicon, iPadOS and iOS 17+ (SwiftUI) |
-| Stack | Rust (core, C ABI bridge, N-API addon), TypeScript + three.js (Electron), Swift 6 + Metal (Apple) |
+| Version | 0.2.0 (`Cargo.toml`); Apple targets carry 0.1.0 |
+| Platforms | macOS 26+ on Apple silicon, iPadOS and iOS 26+ (SwiftUI) |
+| Stack | Rust (core and C ABI bridge), Swift 6 + Metal (Apple) |
 | Engines | [SolidCraft](https://github.com/tangency-labs/solidcraft) (3D CAD, git submodule), `viaform-pcb` (PCB, `pcb/` in this repo); [PCBCraft](https://github.com/soma-intelligence/pcbcraft) stays only to migrate old projects |
 | File format | `.viaform` version 2: a zip of the design, the board (`board.vfpcb`), the assembly, the drawings and the Make settings ([details](docs/guides/viaform-file-format.md)) |
-| Install | Build from source: `git submodule update --init --recursive && cd electron && npm ci && npm start` |
+| Install | Build from source: `git submodule update --init --recursive && scripts/build-bridge.sh && cd apple && xcodegen generate` |
 | Homepage | https://github.com/soma-intelligence/ViaForm |
 
 ## Features
@@ -73,10 +65,8 @@ the two engines, so the board to 3D link behaves the same everywhere.
   Delete, Measure.
 - Parametric timeline on the Mac (roll back, edit, suppress, delete a feature) and a history
   list on iPad and iPhone.
-- Electron design workspace: Box, Cylinder and Sphere placement, Union, Subtract and Delete in
-  the toolbar, and every engine command through Find Command (Cmd/Ctrl+K).
-- Export STEP from every app; the Apple apps also export STL, and the Mac's Export dialog
-  offers OBJ and 3MF. The Apple apps open STEP and mesh files (STL, OBJ, 3MF, PLY, glTF)
+- Export STEP and STL from every app, and the Mac's Export dialog
+  offers OBJ and 3MF. The apps open STEP and mesh files (STL, OBJ, 3MF, PLY, glTF)
   through the engine's import commands and save designs as SolidCraft `.sc` files.
 
 **Electronics (viaform-pcb engine)**
@@ -140,10 +130,9 @@ the two engines, so the board to 3D link behaves the same everywhere.
   Shapr3D's grammar with an export sheet per output.
 
 **App**
-- `.viaform` project file (Electron) with a format version; a file from a newer format is
-  refused with a message to update.
-- Self-update from GitHub Releases (Electron), checked at launch and every four hours.
-- Command search: Find Command on Cmd/Ctrl+K (Electron), Toolbox search on S (macOS).
+- `.viaform` project file with a format version; a file from a newer format is refused with
+  a message to update.
+- Command search: Toolbox search on S (macOS).
 - Marking menu, ViewCube, browser tree and timeline on the Mac; adaptive tool suggestions on
   iPad and iPhone.
 
@@ -158,12 +147,11 @@ drawing/             viaform-drawing: sheets, views, hidden lines, dimensions, P
 make/                viaform-make: the Make bundle, its checks, manifest, zip and verify
 bom/                 viaform-bom: bill of materials and priced rollup
 bridge/              viaform-ffi: a C ABI static library over the core, for the Swift apps
-node/                viaform-node: a Node addon (N-API) over the core, for the Electron app
-electron/            the cross-platform app: main process, preload, renderer (TypeScript, three.js)
 apple/               XcodeGen project: Shared (engine, renderer, model), Desk (macOS), Touch (iOS)
 docs/                screenshots, the UI reference sheet and the guides
+samples/             drone.viaform: the drone flight controller sample project
 scripts/             build-bridge.sh (Apple bridge), engine-sync.sh (move the engines to upstream)
-.github/workflows/   CI, Release (signed builds and the update feed), Engine sync (daily)
+.github/workflows/   CI (Rust tests, Mac and iOS builds), Engine sync (daily)
 ```
 
 ## Build
@@ -172,22 +160,12 @@ scripts/             build-bridge.sh (Apple bridge), engine-sync.sh (move the en
 git submodule update --init --recursive
 ```
 
-Electron app (any platform, needs Rust and Node 22):
+`cargo test --workspace` runs every Rust crate's tests, including the bridge smoke tests
+(`bridge/tests/smoke.rs`).
 
-```bash
-cd electron && npm ci && npm start
-```
-
-`npm test` runs the app's end-to-end tests on the addon; `cargo test --workspace --exclude
-viaform-node` runs every Rust crate's, including the bridge smoke tests (`bridge/tests/smoke.rs`). `npm run test:ui` starts the app and drives its interface (toolbar, browser, view cube,
-timeline, sketch, electronics); it needs a display. `npm run dist` packages for the current platform.
-
-`npm test` includes a flying drone built end to end (`electron/src/test/drone.ts`): a 5-inch X
-frame with motors, propellers and a 4S pack; a flight controller drawn, placed and routed to a
-clean DRC; the board seated on the frame; then mass, balance, thrust to weight, interferences and
-the propellers spun through a full turn against the airframe, with STEP and KiCad exports.
-`npm run sample:drone` writes it to `samples/` as `drone.viaform` (open it in the app),
-`drone.step` and `flight-controller.kicad_pcb`.
+`samples/drone.viaform` is a 5-inch X drone with its flight controller board, first built end
+to end by the removed Electron app's test suite. It was migrated once to format 2 on
+2026-11-27: 9 of its 12 board parts came over; U1, U2, U3 and their tracks were left out.
 
 ![Drone sample, design](docs/drone-design.png)
 ![Drone sample, flight controller](docs/drone-board.png)
@@ -197,8 +175,8 @@ the propellers spun through a full turn against the airframe, with STEP and KiCa
 The Simulation workspace (Ctrl+3) flies a small 3-inch drone through an obstacle course, or holds
 it in a hover, in hard weather. The simulation is the Rust crate `sim/`: the SwiftUI apps call it
 through the bridge (`bridge/src/sim.rs`, `vf_sim_*` and `vf_train_*`), and the same crate runs the
-tests (`cargo test -p viaform-sim`) and the training. The TypeScript in `electron/src/shared/sim`
-is the reference it was ported from:
+tests (`cargo test -p viaform-sim`) and the training. It was ported from the TypeScript of the
+removed Electron app:
 
 - **Physics.** Rigid-body X quad: motor lag, thrust and torque against the air, drag, ground
   effect, and crash and collision detection.
@@ -210,12 +188,11 @@ is the reference it was ported from:
   - snow load and icing on the props;
   - LiPo: cold internal resistance and voltage sag;
   - time-of-flight sensors: range, plus false returns from drops and flakes.
-- **Frame by generative design** (`generative.ts`). Beam FEM over a ground structure, optimised
+- **Frame by generative design** (`sim/src/frame.rs`, the study in `generative/`). Beam FEM over a ground structure, optimised
   for mass under three load cases at full thrust: punch-out, radial crash and side crash. The
   constraints are prop clearance, deflection and stress. At a 1.5 safety factor the result is a
   3 mm carbon frame with tapered 60.2 mm arms. The frame weighs 11.0 g and the drone 153 g all up.
-  `node scripts/design-frame.mjs` reruns the study.
-- **Parts** (`parts.ts`). All on Amazon:
+- **Parts** (`sim/src/parts.rs`). All on Amazon:
   - SpeedyBee F405 Mini stack;
   - T-Motor F1404 4600KV motors;
   - Gemfan 3016 props;
@@ -227,12 +204,12 @@ is the reference it was ported from:
   Links and masses are in the file. Prices and stock were not checked.
 - **Controller.** Cascaded PID: position, velocity, attitude, then rates and the mixer. A small
   neural net (17-16-3) adds a correction to the acceleration command.
-  `node scripts/train-drone.mjs` trains both in two stages, over randomised weather, mass and
+  The training (`sim/src/train.rs`) runs in two stages, over randomised weather, mass and
   thrust:
   1. tunes the gains (cross-entropy method);
   2. trains the net (evolution strategies).
 
-  The script writes `trained.ts`. On held-out episodes the velocity-tracking cost was:
+  The result is in `sim/src/trained.rs`. On held-out episodes the velocity-tracking cost was:
 
   | Controller | Cost |
   |---|---|
@@ -252,8 +229,8 @@ Results on the obstacle course (seven weathers, five seeds each):
 | Trained gains + net | 33/35 |
 
 Most failures are walls met in strong wind with short sensor range, such as bright sun at
-altitude. The toolbar's check button reruns this table in the app. `npm test` runs these sim
-tests:
+altitude. The toolbar's check button reruns this table in the app. `cargo test -p viaform-sim`
+runs these sim tests:
 
 - physics;
 - weather effects;
@@ -277,8 +254,7 @@ Assist modes:
 
 The best time for each weather and mode is kept locally.
 
-**Video.** `npx electron . --record=docs/sim-video.mp4` (from `electron/`, after a build) films
-the shots in `electron/scripts/sim-shots.json` frame by frame and encodes them with ffmpeg.
+**Video.** Filmed by the removed Electron app:
 
 [Simulation video (53 s, 13 MB)](docs/sim-video.mp4)
 
@@ -317,7 +293,7 @@ The apps never read the checkout at run time. The files they need from the repos
 `scripts/bundle-source-data.sh`, a build phase of both app targets. A checkout on the Desktop
 therefore asks for no folder access.
 
-`cargo test --workspace --exclude viaform-node` runs the Rust tests, including `pcb/`,
+`cargo test --workspace` runs the Rust tests, including `pcb/`,
 `drawing/`, `make/` and the bridge smoke tests. The slow end to end bundles (HandKit and the
 drone flight controller, rebuilt to the same hashes) run with `cargo test -p viaform-make
 --test samples -- --ignored --nocapture`. External PCB gates:
@@ -334,19 +310,13 @@ the project, never inside it:
 - **Standard hardware** (ISO, ASME, ANSI screws, nuts, washers, pins, bearings), built by the design
   engine from its tables: search `M3x12`, `nut M5` or `608`.
 - **DigiKey, Mouser and Octopart (Nexar)** through their official APIs: price breaks, stock,
-  datasheets. You create the developer account; the keys are encrypted by the OS keychain
-  (Electron `safeStorage`) in the app's data folder, outside every project and repository.
+  datasheets. You create the developer account; the keys stay in the OS keychain, outside every
+  project and repository.
 - **By hand** for shops without an open API (McMaster-Carr, MISUMI, LCSC, SnapMagic, GrabCAD...):
   part number, link and notes, with the CAD file you download attached. Sites are never scraped;
   each has a button that opens its own search page in the browser.
 
-Saved parts, attached files and settings live in `<userData>/library`. The code is in
-`electron/src/main/library` (sources in `electron/src/shared/library/sources.ts`), the panel in
-`electron/src/renderer/library.ts`, the tests in `electron/src/test/library.test.ts`.
-
-![Electron: Libraries](docs/electron-library.png)
-
-In the Apple apps the same Rust crate (`library/`) runs behind the C bridge (`vf_library_*`,
+The Rust crate `library/` runs behind the C bridge (`vf_library_*`,
 `bridge/src/library.rs`), with the panel in `apple/Shared/Library`. Saved parts live in
 `~/Library/Application Support/ViaForm/Library`; API keys go to the macOS or iOS Keychain
 (service `me.somalabs.viaform.library`, this device only) and are passed with each search, never
@@ -364,12 +334,9 @@ SolidCraft `Session` (the 3D design) and a `viaform-pcb` `Project` (schematic an
 by side, with the assembly in `core/src/asm`. `core/src/link.rs` is the board to 3D link, `core/src/project.rs` the `.viaform` file,
 `core/src/scene.rs` the 3D scene flattened to `f32` buffers for the GPU.
 
-- The Swift apps call the core through `bridge/` (`viaform-ffi`, a static library with the
+- The Swift apps (the only front ends since the Electron app was removed) call the core through `bridge/` (`viaform-ffi`, a static library with the
   C headers in `bridge/include/` (`viaform.h` and one per module): `sc_*` for CAD, `pcb_*` for PCB, `vf_link_*` for the
   link) and draw with Metal.
-- The Electron app loads `node/` (`viaform-node`, an N-API addon exposing a `Workspace` class)
-  in its main process; the renderer reaches it over IPC as `window.viaform` and draws with
-  three.js.
 
 More: [Architecture of the Rust core and FFI](docs/guides/architecture-rust-core-ffi.md).
 
@@ -381,8 +348,8 @@ More: [Architecture of the Rust core and FFI](docs/guides/architecture-rust-core
 - Use ViaForm to check that a board fits its housing: send it to 3D, mount it on a face, then
   update it after each board change.
 - Use ViaForm to model parts on an iPad or iPhone with a touch layout.
-- Use ViaForm's Rust core as an example of joining two engines behind a C ABI and an N-API
-  addon for native and Electron front ends.
+- Use ViaForm's Rust core as an example of joining two engines behind a C ABI for native
+  Swift front ends.
 
 ## How it compares
 
@@ -394,7 +361,7 @@ is not affiliated with Autodesk, Shapr3D or KiCad.
 |---|---|---|---|---|
 | License | GPL-3.0-or-later, open source | Proprietary | Proprietary | GPL-3.0, open source |
 | Scope | 3D CAD and PCB in one app | 3D CAD, CAM, electronics | 3D CAD | Schematic and PCB |
-| Platforms | Windows, Linux, macOS, iPad, iPhone | Windows, macOS | iPad, macOS, Windows | Windows, macOS, Linux |
+| Platforms | macOS, iPad, iPhone | Windows, macOS | iPad, macOS, Windows | Windows, macOS, Linux |
 | Cost model | Free | Subscription, free personal-use license | Subscription, free plan | Free |
 
 Per-product notes: [Fusion](docs/guides/open-source-fusion-360-alternative.md),
@@ -405,7 +372,7 @@ Per-product notes: [Fusion](docs/guides/open-source-fusion-360-alternative.md),
 
 **What is ViaForm?**
 An open source (GPL-3.0-or-later) app that combines parametric 3D CAD and PCB design in one
-project, on the SolidCraft and `viaform-pcb` Rust engines, for Windows, Linux, macOS, iPad and iPhone.
+project, on the SolidCraft and `viaform-pcb` Rust engines, for macOS, iPad and iPhone.
 
 **Is ViaForm free?**
 Yes. It is free and open source under GPL-3.0-or-later.
@@ -415,11 +382,10 @@ ViaForm is one: it pairs 3D design and electronics in one project with a board t
 It is early and has far fewer features than Fusion. See [the comparison](docs/guides/open-source-fusion-360-alternative.md).
 
 **Can I download ViaForm?**
-Not yet as a published release. Build it from source; the Release workflow is set up to
-publish signed builds to GitHub Releases once signing secrets are configured.
+Not yet as a published release. Build it from source.
 
 **Does ViaForm run on iPad?**
-Yes, from source. The `ViaForm-iOS` target builds a touch app for iPad and iPhone (iOS 17+).
+Yes, from source. The `ViaForm-iOS` target builds a touch app for iPad and iPhone (iOS 26+).
 GPL rules out App Store distribution. See [PCB design on iPad](docs/guides/pcb-design-on-ipad.md).
 
 **Can ViaForm open KiCad files?**
@@ -439,8 +405,8 @@ In Electronics, press Send to 3D, then Mount on a Part and click a face. See
 [Link a PCB to the 3D model](docs/guides/link-pcb-to-3d-model.md).
 
 **What file formats can ViaForm export?**
-STEP from the design and `.kicad_pcb` from the board in every app; STL in the Apple apps, OBJ
-and 3MF on the Mac; `.viaform` for the whole project in the Electron app. The Mac and iPad also
+STEP and STL from the design and `.kicad_pcb` from the board in every app, OBJ and 3MF on the
+Mac, `.viaform` for the whole project. The Mac and iPad also
 export Gerber, Excellon, pick and place, BOM, PNG and EXR renders, PDF and DXF drawings, MJCF
 and URDF, and the whole Make bundle.
 
@@ -452,13 +418,8 @@ the `pcb/`, `drawing/` and `make/` crates carry MIT or Apache-2.0 in their manif
 The engine's built-in kinds (resistor, capacitor, LED, connector) and KiCad library symbols
 through the Libraries panel.
 
-**Does ViaForm update itself?**
-The Electron app checks GitHub Releases at launch and every four hours, downloads in the
-background and installs on quit. macOS only applies updates to a signed app.
-
 **What do I need to build it?**
-Rust, Node 22 and the engine submodules for the Electron app; for the Apple apps also Xcode,
-XcodeGen and the `aarch64-apple-darwin`, `aarch64-apple-ios` and `aarch64-apple-ios-sim` Rust
+Rust, the engine submodules, Xcode 26, XcodeGen and the `aarch64-apple-darwin`, `aarch64-apple-ios` and `aarch64-apple-ios-sim` Rust
 targets.
 
 ## Notes
@@ -473,17 +434,10 @@ targets.
   part stand-ins) tagged with the PCB revision. Mount on a Part seats it on a picked face with a
   rigid group. When the board changes, Update 3D rebuilds it inside the same component, so the
   placement and joints stay.
-- Updates, two ways. The app checks the latest GitHub Release at launch and every four hours,
-  downloads a newer version in the background and installs it on quit (or right away from the
-  banner). The Engine sync workflow moves the engine submodules to their upstream tips every
-  day, builds and tests the whole app on them and opens a pull request with a patch version
-  bump; merging it makes Release build, sign and publish that version, which installed copies
-  then pick up. A `.viaform` saved by a newer format is refused with a message to update,
-  never half read.
-- Signing: Release reads `CSC_LINK`, `CSC_KEY_PASSWORD`, `APPLE_ID`,
-  `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID`, `WIN_CSC_LINK` and `WIN_CSC_KEY_PASSWORD`
-  from the repository secrets. macOS only applies updates to a signed app.
-- No app icon yet: the Electron package and the Apple targets use the platform defaults.
+- The Engine sync workflow moves the engine submodules to their upstream tips every day,
+  builds and tests the core and the bridge on them and opens a pull request. A `.viaform`
+  saved by a newer format is refused with a message to update, never half read.
+- No release workflow: the Electron release and self-update left with the Electron app.
 - Next steps are in `IMPROVEMENTS.md`.
 
 ## Documentation

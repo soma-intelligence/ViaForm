@@ -3,9 +3,6 @@ apple/build/
 *.log
 .DS_Store
 node_modules/
-electron/out/
-electron/dist/
-electron/native/
 
 # The drone project is tracked (migrated once to format 2); the rest is old generator output.
 /samples/*

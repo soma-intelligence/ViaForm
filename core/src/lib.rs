@@ -1,9 +1,8 @@
-//! ViaForm's shared core, used by every front end (the Swift apps through the C bridge, the
-//! Electron app through the Node addon).
+//! ViaForm's shared core, used by the Swift apps through the C bridge (`bridge/`).
 //!
 //! A [`Workspace`] holds the two engines side by side: a SolidCraft design (3D CAD) and a
 //! viaform-pcb project (schematic and board). Everything that crosses between them lives here, so
-//! both front ends behave as one product: the PCB file commands, the scene the 3D view draws,
+//! the Mac, iPad and iPhone apps behave as one product: the PCB file commands, the scene the 3D view draws,
 //! the board to 3D link ([`link`]), generative design ([`generative`]) and the single `.viaform`
 //! project file ([`project`]).
 

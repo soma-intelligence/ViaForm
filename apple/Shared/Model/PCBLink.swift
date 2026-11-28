@@ -3,7 +3,7 @@ import ViaFormFFI
 import simd
 
 /// The link between the electronics project and the 3D design. The work is done in the shared
-/// Rust core (`viaform-core`), the same code the Electron app runs: the board becomes a
+/// Rust core (`viaform-core`): the board becomes a
 /// component of the design (board, copper, holes and simple part bodies), tagged with the PCB
 /// revision it was built from. Updating rebuilds the bodies inside the same component, so its
 /// placement and the joints that hold it in an assembly stay.

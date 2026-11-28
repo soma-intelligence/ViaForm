@@ -1,5 +1,5 @@
-//! The JSON facade (RUST-ENGINES 9.1): one call `(op, params) -> reply` for the Swift and
-//! Electron front ends through the C ABI (`bridge/src/phys.rs`). Replies are
+//! The JSON facade (RUST-ENGINES 9.1): one call `(op, params) -> reply` for the Swift front
+//! ends through the C ABI (`bridge/src/phys.rs`). Replies are
 //! `{"ok": ...}` or `{"error", "code"}` with the codes of [`crate::error`].
 //!
 //! Ops:

@@ -369,7 +369,7 @@ fn link_reply(r: Result<Value, String>) -> *mut c_char {
     })
 }
 
-// MARK: Generative design (viaform-core), the same code the Electron app runs
+// MARK: Generative design (viaform-core)
 
 /// Runs a generative study (`spec` as JSON). Answers `{"ok": outcome}` or `{"error": message}`.
 ///

@@ -96,7 +96,7 @@ items, track B (`docs/specs/2026-11-27-track-b-cad-core.md`) or track C
    still use generated forms; joints got their own dialog in A2, sheet metal is track B3.
 7. **XCFramework and Swift package** for the bridge (VF-20), so the Soma iOS app or Matex can
    embed the CAD view.
-8. **App icon** for Mac, iPad and Electron (VF-15).
+8. **App icon** for Mac and iPad (VF-15; the Electron app was removed on 2026-11-27).
 9. **GPU picking** (VF-17). Face and edge ids rendered to an offscreen target instead of the CPU
    ray cast, for large meshes.
 10. **Section view** through the scene's `clip` field, exported by the engine and not drawn yet.

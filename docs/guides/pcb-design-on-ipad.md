@@ -28,9 +28,8 @@ On iPhone the tool column becomes a horizontal row and the sidebars open as shee
 ## Limits today
 
 - Parts are the four built-in kinds; KiCad library parts are listed as next in the README.
-- The iPad app has no save for the PCB project yet; export the board as `.kicad_pcb`. The Mac
-  app opens and saves PCBCraft projects, and the Electron app saves design and board together
-  as one `.viaform` file.
+- The Mac and iPad apps save design and board together as one `.viaform` file; export the
+  board as `.kicad_pcb` for KiCad.
 - No published build: install from Xcode onto your own device.
 
 ## Build and install
