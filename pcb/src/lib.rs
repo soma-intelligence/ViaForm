@@ -7,6 +7,7 @@
 //! stateless facade shared with the other engines.
 
 pub mod checks;
+pub mod compat;
 pub mod copper;
 pub mod engine;
 pub mod error;
