@@ -23,7 +23,9 @@
 - VF-31 P2 Routeur push-and-shove viaform-router `since:2026-11-27`
   Reste : crate committé (e0eee16), résultat de l'agent non relu. Relire le résultat et relancer les tests du crate.
 - VF-37 P2 Clôture piste A (A6) : IMPROVEMENTS, README, PARITY `since:2026-11-27`
-  Reste : IMPROVEMENTS, README et pcb/PARITY.md réécrits et committés. Reste l'étape 3 d'A6 : captures Mac et iPad des ateliers Assemble, Render et Make (make-mac.png, make-ipad.png), bloquées par l'accès au dossier Bureau que Quentin doit autoriser.
+  Reste : IMPROVEMENTS, README et pcb/PARITY.md réécrits et committés (d503c9e). Reste l'étape 3 d'A6 : captures Mac et iPad des ateliers Assemble, Render et Make (make-mac.png, make-ipad.png), bloquées par l'accès au dossier Bureau que Quentin doit autoriser. Revue finale de la piste A : 18 défauts corrigés et committés (commits VF-37 de df9b9f1 à 2250cd1), à vérifier par les autotests. Piste A pas encore close.
+- VF-39 P2 HandKit électronique : timing RS-485 par interruptions et option B HK-CAP `since:2026-11-27`
+  Reste : option B non finie : 132 connexions sur 142 routées, 6 couches au lieu de 4, bloquée autour du MCU. Option A retenue (3 cartes, capot 85 mm). Rien commité sur option B.
 
 ## Blocked
 - VF-7 P1 Mises à jour automatiques macOS signées
@@ -50,7 +52,6 @@
 - VF-20 P3 XCFramework et paquet Swift du bridge pour Soma et Matex
 
 ## Done
-- VF-39 P2 HandKit électronique : timing RS-485 par interruptions et option B HK-CAP `since:2026-11-27` `done:2026-11-27`
 - VF-21 P1 ViaScan : ScanCore et ScanCapture en paquet autonome `done:2026-11-27` `817f96b`
 - VF-22 P2 viaform-smooth : lissage Taubin et SDF des résultats génératifs `done:2026-11-27` `b5df474`
 - VF-23 P2 viaform-testlab : identification par test de frappe `done:2026-11-27` `a4bc35d`
