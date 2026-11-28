@@ -28,7 +28,7 @@ patches inside them.
 | Workspace tests | `cargo test --release --workspace` |
 | Apple bridge | `scripts/build-bridge.sh` (needs Rust targets `aarch64-apple-darwin`, `aarch64-apple-ios`, `aarch64-apple-ios-sim`) |
 | Xcode project | `cd apple && xcodegen generate` (the `.xcodeproj` is generated from `apple/project.yml`) |
-| Apple self-test | launch the app with `--selftest` |
+| Apple self-test | launch the app with `--selftest`; `--compat-selftest` runs only the versions and compatibility checks |
 
 CI (`.github/workflows/ci.yml`) runs `cargo test --release --workspace` on macOS (four
 wall-clock tests skipped, listed in the workflow), builds the bridge, generates the Xcode
@@ -41,6 +41,8 @@ the app's `--selftest`, before proposing a change.
 core/src/lib.rs      Workspace { cad, pcb }, PCB file commands
 core/src/link.rs     board to 3D link (push, mount, linked_revision)
 core/src/project.rs  .viaform zip (save, open, FORMAT_VERSION)
+core/src/compat/     compat stage, record and engine ops (items, versions, edges); extractors in asm/compat.rs
+compat/              viaform-compat: item model, contracts, comparators, firmware reader, graph queries (MIT OR Apache-2.0)
 core/src/scene.rs    GPU-ready scene buffers
 bridge/              C ABI for Swift; headers in bridge/include/viaform*.h
 apple/Shared         engine wrappers, Metal renderer, models, shared UI

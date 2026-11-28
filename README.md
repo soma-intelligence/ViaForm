@@ -143,6 +143,7 @@ one Rust core (`core/`) for everything that joins the two engines.
 engines/solidcraft   submodule: tangency-labs/solidcraft, parametric 3D CAD in Rust
 pcb/                 viaform-pcb: schematic, board, ERC, DRC, autorouter, zones, Gerber, Excellon, KiCad
 core/                viaform-core: the design and the board in one workspace, link, assembly (asm/), .viaform file
+compat/              viaform-compat: item versions and the compatibility graph
 drawing/             viaform-drawing: sheets, views, hidden lines, dimensions, PDF and DXF
 make/                viaform-make: the Make bundle, its checks, manifest, zip and verify
 bom/                 viaform-bom: bill of materials and priced rollup
@@ -283,6 +284,7 @@ Launch flags of the Apple apps (pass them to the built binary, for example
 | `--selftest --a3-only` | Runs only the Render (A3) checks, then quits. |
 | `--drawing-selftest` | Runs only the Drawing checks once the window is up, then quits. |
 | `--assemble-selftest` | Runs only the Assemble checks once the window is up, so the iPad can run them (its full `--selftest` runs before the window). |
+| `--compat-selftest` | Runs only the versions and compatibility checks (Items section, item sheet, impact sheet, library grid) once the window is up, prints `ALL PASS` or the failing lines, then quits. |
 | `--make-checks` | Mac: runs the Make checks and opens the Checks panel at launch (for screenshots). |
 | `--make-package` | iPad: opens the Package sheet with the Make stage (for screenshots). |
 | `--sample` | Opens the bracket sample. |
@@ -453,6 +455,7 @@ Guides (one question each):
 - [Build ViaForm from source](docs/guides/build-from-source.md)
 - [Architecture of the Rust core and FFI](docs/guides/architecture-rust-core-ffi.md)
 - [Link a PCB to the 3D model](docs/guides/link-pcb-to-3d-model.md)
+- [Versions and compatibility of parts, boards and firmware](docs/guides/versions-and-compatibility.md)
 
 Reference:
 

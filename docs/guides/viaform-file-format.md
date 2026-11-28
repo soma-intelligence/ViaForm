@@ -20,10 +20,30 @@ project.viaform  (zip, Deflate)
 ├── board.vfpcb        viaform-pcb project (schematic, board, rules)
 ├── assembly.json      assembly (when the project has one)
 ├── make.json          Make settings
-└── drawings/*.json    one file per drawing
+├── drawings/*.json    one file per drawing
+├── items/*.json       versions and compatibility: one file per item (when the project has any)
+├── compat/            interfaces/, contracts/ and evidence/ of those items
+├── firmware/<item>/   imported firmware source of a firmware item
+└── cables/*.json      cable ends of a cable item
 ```
 
-Renders are not inside the zip: they live beside it in `Name.viaform-data/renders`.
+Renders are not inside the zip: they live beside it in `Name.viaform-data/renders`. So does the
+project history, in `Name.viaform-data/history/` (`viaform-history`, format `viaform.history/1`),
+and the compatibility graph cache, in `Name.viaform-data/compat-cache/`.
+
+## Versions and compatibility entries
+
+The `items/`, `compat/`, `firmware/` and `cables/` entries are additive: `FORMAT_VERSION` stays
+`2`, and a ViaForm that does not know them opens the file and carries them through a save
+untouched (`finish_save` keeps every entry the save did not write). They hold the items of the
+product, what each one provides and requires, and the check results; see
+[Versions and compatibility](versions-and-compatibility.md) and
+[compat/README.md](../../compat/README.md) for the layout and the rules. Contracts and evidence
+files are named by the SHA-256 of their canonical JSON and are only ever added.
+
+Each Save of a project also commits the saved entries to the history as one version. A save that
+is identical to the last commit commits nothing, and Save As copies the history into the new
+project's data folder.
 
 The manifest, written with pretty JSON:
 
@@ -90,5 +110,6 @@ viaform_core::project::save(&mut ws, std::path::Path::new("/tmp/copy.viaform"))?
 
 - [Architecture of the Rust core and FFI](architecture-rust-core-ffi.md)
 - [Link a PCB to the 3D model](link-pcb-to-3d-model.md)
+- [Versions and compatibility](versions-and-compatibility.md)
 - [Build ViaForm from source](build-from-source.md)
 - [README](../../README.md)

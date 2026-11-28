@@ -48,25 +48,25 @@ Licence : MIT OR Apache-2.0. Dépendances : `serde`, `serde_json`, `sha2`.
 <dossier>/refs/tags/<étiquette>
 ```
 
-## Branchement prévu au format `.viaform` (plus tard, pas dans ce lot)
+## Branchement au format `.viaform`
 
-À faire lors de l'étape de câblage commune (feuille de route, section 2), un seul rédacteur :
+Fait (VF-42). Chaque enregistrement d'un projet `.viaform` crée un commit de ce magasin, rangé
+dans `<Nom>.viaform-data/history/` (le dossier de données du projet, à côté des rendus). Le
+commit prend les entrées du zip enregistré telles quelles : `design.solidcraft`, `board.vfpcb`,
+les fichiers annexes et les entrées de versions et de compatibilité (`items/`, `compat/`,
+`firmware/`, `cables/`). Un enregistrement identique au dernier commit ne crée rien ;
+« Enregistrer sous » copie l'historique dans le nouveau dossier de données.
 
-1. Ajouter `history` aux membres du workspace racine et retirer la table `[workspace]` vide
-   de ce `Cargo.toml`.
-2. Ranger l'historique à côté du projet : `Bracket.viaform` et `Bracket.viaform-history/`.
-   Un dossier plutôt que des entrées du zip, pour ne pas réécrire tout le zip à chaque commit.
-   Option plus tard : exporter l'historique dans le zip sous forme de `Pack` pour l'envoyer.
-3. Dans `core/src/project.rs`, une fonction `snapshot(ws)` produit le `Snapshot` à partir des
-   fichiers que `save` écrit déjà (`design.solidcraft`, `board.pcbcraft`, plus les mises en
-   plan et mesures quand elles existent), et `restore(ws, files)` fait l'inverse de `open`.
-   La révision du moteur vient de `env!("CARGO_PKG_VERSION")` et du format SolidCraft
-   (`solidcraft-container/1`).
-4. Commandes du moteur avec schéma : `history.commit`, `history.log`, `history.checkout`,
-   `history.branch.*`, `history.tag`, `history.diff`, `history.merge`, exposées par le bridge.
-5. F4 : le client lit les refs du cloud, appelle `missing_for` / `pack_for`, envoie le paquet,
-   déplace les refs du cloud en compare-and-swap ; dans l'autre sens, il demande les objets
-   manquants et les reçoit avec `receive_pack`.
+Le code est dans `core/src/compat/record.rs` (`record`, `history_dir`, `data_folder`) ; les
+versions d'un élément et le graphe de compatibilité sont lus par le crate `viaform-compat`
+(`compat/README.md`). Les étiquettes de version sont `<élément>/<libellé>` (`refs/tags/`).
+
+Reste à faire : les commandes `history.commit`, `history.checkout`, `history.branch.*` ne servent
+pas encore à un projet (leur commit ne prend que du texte, il écraserait les entrées binaires) ;
+l'écran Versions de la fenêtre Pro reste en lecture seule sur l'historique d'un projet. La
+synchronisation (F4) lit les refs du cloud, appelle `missing_for` / `pack_for`, envoie le paquet
+et déplace les refs en compare-and-swap ; dans l'autre sens, elle demande les objets manquants
+et les reçoit avec `receive_pack`.
 
 ## Limites connues
 
