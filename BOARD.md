@@ -1,5 +1,5 @@
 # Board
-<!-- board v1 prefix:VF next:44 -->
+<!-- board v1 prefix:VF next:45 -->
 
 ## Roadmap
 
@@ -9,15 +9,15 @@
 - VF-2 P1 Mac identique à Fusion, iPad identique à Shapr3D `since:2026-11-24`
   Reste : 194 fichiers modifiés non commités sur fusion-layout, écarts restants dans docs/research/cad-ui/gaps.md, auto-tests Mac à relancer.
 - VF-3 P2 Module de contraintes mécaniques Stress `since:2026-11-27`
-  Reste : FEA livrée non commitée : viaform-fea (auto depuis assembly.json : tendons, vis, contacts, remplissage), docs/handkit/fea (R5 avant FROZEN, 30/32 pièces sous SF 2), UI Stress Mac/iPad/iPhone verte. Relancer à FROZEN ; commit par le lead.
+  Reste : FEA livrée non commitée : viaform-fea (auto depuis assembly.json : tendons, vis, contacts, remplissage), docs/handkit/fea (R5 avant FROZEN, 30/32 pièces sous SF 2), UI Stress Mac/iPad/iPhone verte. Relancer à FROZEN ; commit par le lead. Session 2026-11-27 : FEA R5 WIP, 30 pièces sur 32 sous SF 2 dans un cas, 23 dans le cas principal, pire forearm_frame 0,10. Non investigué.
 - VF-4 P2 Main robotique HandKit, taux d'attrapage `since:2026-11-26`
-  Reste : attrapage à 46 % pour une cible 90/85 (rebond de balle 15 ms contre fermeture 88 ms), écart pouce-index 1,13 mm, 8 points DFM, avant-bras 116x104 mm pour 95x75 visé. Session 2026-11-27 : CAD, simulation, cartes, firmware et actuator.json repris par l'autre session ViaForm (socket uds:/tmp/cc-socks/74553.sock) ; ici le rendu, le rapport viaform-report (dossier de 37 planches généré, non commité) et la FEA. Snapshot R5 commité (0f8057c, 282 fichiers). Rendus et dossier provisoires tant que la main n'est pas figée. Findings R5 transmis à l'agent mécanique, correction non confirmée : interpénétration 19 mm, 19 articulations sous leur limite, 13 pièces DFM, FEA sous SF 2 à 170 N, pronation absente (spec -80 à +80°), STEP 241 Mo, contact balle-main en échec. Capot de coude : option A retenue (3 cartes, capot 85 mm, à intégrer à l'avant-bras par l'agent mécanique), option B abandonnée (132 connexions sur 142 routées, 6 couches au lieu de 4, bloquée autour du MCU). Chaleur : 26 W moyen dans le capot, 77 W en rafale, option A refroidie à l'air. Deuxième axe moteur au pouce (décision de Quentin). Attend le fichier FROZEN. Moteurs : 11 moteurs FPV XING2 2207, réducteurs cycloïdaux 6:1, encodeurs 14 bits, drivers 34 A.
+  Reste : attrapage à 46 % pour une cible 90/85 (rebond de balle 15 ms contre fermeture 88 ms), écart pouce-index 1,13 mm, 8 points DFM, avant-bras 116x104 mm pour 95x75 visé. Session 2026-11-27 : CAD, simulation, cartes, firmware et actuator.json repris par l'autre session ViaForm (socket uds:/tmp/cc-socks/74553.sock) ; ici le rendu, le rapport viaform-report (dossier de 37 planches généré, non commité) et la FEA. Snapshot R5 commité (0f8057c, 282 fichiers). Rendus et dossier provisoires tant que la main n'est pas figée. Findings R5 transmis à l'agent mécanique, correction non confirmée : interpénétration 19 mm, 19 articulations sous leur limite, 13 pièces DFM, FEA sous SF 2 à 170 N, pronation absente (spec -80 à +80°), STEP 241 Mo, contact balle-main en échec. Capot de coude : option A retenue (3 cartes, capot 85 mm, à intégrer à l'avant-bras par l'agent mécanique), option B abandonnée (132 connexions sur 142 routées, 6 couches au lieu de 4, bloquée autour du MCU). Chaleur : 26 W moyen dans le capot, 77 W en rafale, option A refroidie à l'air. Deuxième axe moteur au pouce (décision de Quentin). Attend le fichier FROZEN. Moteurs : 11 moteurs FPV XING2 2207, réducteurs cycloïdaux 6:1, encodeurs 14 bits, drivers 34 A. Session 2026-11-27 (suite) : CAD R5, tous les contrôles passent, contact balle compris (balles 40 mm et 67 mm sur les 4 quarts du siège, opposition du pouce -0,61 ou mieux). 40 pièces imprimées, 31 vis, 0 colle. Capot 100 mm, 12 fusibles. Non figé : attend FROZEN.
 - VF-5 P2 Assemblage des pièces utilisateur, plan A2 `since:2026-11-27`
   Reste : correctifs Swift committés (42f1502, 7a55e4c, f2808bd, 81c46ee, 0f4f28b), Assemble 31/31 sur Mac et iPad, mises en plan 37/37 Mac et 36/36 iPad. Correctifs Rust dans core/src/asm committés (818fcc3, 26949ea, 4edbda5, 792fdfa, ca6e3f7, 0ac26ee, 1c7b1ef, ec0e61a). Correcteur Rust : 7 défauts corrigés, chacun avec un test qui échouait avant (undo d'un mate, assembly.json absent, composants suivant le design, joints renommés, vue orpheline, arrondis ISO 286), hashes à relever dans git log. Câblage app : close ou nouveau projet remet l'assemblage à zéro (1c7b1ef), undo/redo relance le mate (0ac26ee), Delete View supprime la vue (edfe78b). Tolérances : rien à faire côté UI. 55 cases ouvertes dans le plan A2, valider la dérivation de l'arbre sur des projets réels.
 - VF-6 P2 Rendu affiché et exporté, plan A3 `since:2026-11-27`
   Reste : corrections de la revue A3 committées en 6461d0a (Save As copie les rendus au lieu de les déplacer). 57 cases ouvertes, 4K à 512 échantillons mesuré au-dessus des 3 minutes sous charge sur M5 Max. Deux échecs de l'autotest Mac viennent de ce correcteur, à vérifier.
 - VF-29 P2 Dossier Make : STEP, 3MF et fichiers de fabrication, plan A5 `since:2026-11-27`
-  Reste : Tâches 5 à 13 committées (board/BOM/dessins/guide, check/build/verify, job et bridge, modèle Swift, atelier Make Mac façon Fusion, étape Make iPad façon Shapr3D, tests HandKit et drone). Self-tests Mac 557 PASS, 12 checks A5 verts sur iPad. Reste : captures make-mac.png et make-ipad.png et suite iPad complète bloquées par l'accès au Bureau (Quentin doit cliquer Allow), vérifs à la main (spec section 7), gerbv et kicad-cli à installer, traductions françaises.
+  Reste : Tâches 5 à 13 committées (board/BOM/dessins/guide, check/build/verify, job et bridge, modèle Swift, atelier Make Mac façon Fusion, étape Make iPad façon Shapr3D, tests HandKit et drone). Self-tests Mac 557 PASS, 12 checks A5 verts sur iPad. Captures make-mac.png et make-ipad.png committées (dcfb629). Reste : suite iPad complète, vérifs à la main (spec section 7), kicad-cli à installer, traductions françaises.
 - VF-30 P1 Brancher les crates pro dans l'app Mac et iPad `since:2026-11-27`
   Reste : Pro Lab branché (3637ff0, 19d410c), 18 écrans vérifiés sur simulateur iPhone et corrigés (593c1ab), lancement iOS sans lecture du Bureau (2de3ea5). Reste : installer sur l'iPhone 18 Pro Max (injoignable le 2026-11-27), essayer micro, LiDAR et Bluetooth sur appareil, vérifier la courbe PDN (Max Z 16,3 ohms pour 15 mohms visés avec les valeurs par défaut), commiter project.pbxproj une fois les fichiers Stress* suivis.
 - VF-31 P2 Routeur push-and-shove viaform-router `since:2026-11-27`
@@ -27,14 +27,15 @@
 - VF-39 P2 HandKit électronique : timing RS-485 par interruptions et option B HK-CAP `since:2026-11-27`
   Reste : option B non finie : 132 connexions sur 142 routées, 6 couches au lieu de 4, bloquée autour du MCU. Option A retenue (3 cartes, capot 85 mm). Rien commité sur option B.
 - VF-43 P2 Retirer Electron et PCBCraft `since:2026-11-27`
+  Reste : suite Rust complète à confirmer, rapport de l'agent provisoire. Commits 212038d (Electron et addon N-API retirés) et 83aaf44.
 
 ## Blocked
 - VF-9 P2 Relicence en MIT OR Apache-2.0
-  Bloqué : Quentin doit obtenir l'avis du conseil juridique, et valider le retrait de PCBCraft et le remplacement du port top3d.
+  Bloqué : Quentin doit obtenir l'avis du conseil juridique. PCBCraft est retiré (2026-11-27) et le port top3d remplacé (2026-11-22) : plus aucune dépendance GPL liée.
 - VF-10 P2 Mesure du rendu 4K sur M3 Pro
   Bloqué : Quentin doit lancer le benchmark d'acceptation sur le M3 Pro (docs/render-acceptance.md), et cliquer Allow une fois pour l'accès au Bureau avant les auto-tests.
 - VF-42 P2 Gestionnaire de fichiers et graphe de compatibilité `since:2026-11-27`
-  Bloqué : Quentin doit répondre à la question 1 du brainstorm, réponse absente du log.
+  Bloqué : Quentin doit répondre à la question 1 du brainstorm : entre quoi la compatibilité est-elle suivie ? A, entre pièces d'un même produit (recommandé), B, entre fichiers et versions de l'app, ou C, les deux.
   Reste : brainstorm arrêté à la question 1. Existants à réutiliser : apple/Shared/Pro/Project/VersionsScreen.swift (historique local façon git) et core/src/flow (révisions par étape). Ensuite : spec écrite, puis plan.
 
 ## Todo
@@ -43,6 +44,8 @@
 - VF-13 P2 Cotes et contraintes d'esquisse sur le canevas
 - VF-14 P2 Construction de scène en tâche de fond
 - VF-16 P2 Fermer les écarts rouges de HandKit (DFM, ROM)
+- VF-44 P2 Invite d'accès au Bureau encore affichée dans l'app `since:2026-11-27`
+  Reste : une ancienne demande d'accès au Bureau reste affichée. Taille de l'app +360 Mo (maillages d'échantillons) à surveiller avant une version publiée.
 
 ## Later
 - VF-17 P3 Sélection GPU par rendu des identifiants
