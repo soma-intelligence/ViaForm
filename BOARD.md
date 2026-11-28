@@ -1,5 +1,5 @@
 # Board
-<!-- board v1 prefix:VF next:38 -->
+<!-- board v1 prefix:VF next:39 -->
 
 ## Roadmap
 
@@ -42,6 +42,8 @@
 - VF-14 P2 Construction de scène en tâche de fond
 - VF-15 P3 Icône d'application Mac, iPad et Electron
 - VF-16 P2 Fermer les écarts rouges de HandKit (DFM, ROM)
+- VF-38 P1 Corriger les 18 défauts de la revue finale piste A
+  Risques de perte de données à traiter en premier : deux sauvegardes simultanées peuvent restaurer une vieille version alors que l'app affiche « sauvegardé » ; sauvegarde en plusieurs écritures (crash entre deux = données perdues) ; réglages Make écrits dans un autre projet ouvert ; `make.json` illisible ou plus récent remplacé sans sauvegarde.
 
 ## Later
 - VF-17 P3 Sélection GPU par rendu des identifiants
