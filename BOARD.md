@@ -31,7 +31,7 @@
   Reste : Electron retiré en 212038d (app et addon N-API). PCBCraft retiré en d2ea05a (submodule, migration à sens unique, bandeau Swift). Reste : `cargo test --release --workspace` non confirmé après ce retrait, à lancer avant de clore la carte.
 - VF-42 P0 Gestionnaire de fichiers et graphe de compatibilité `since:2026-11-27`
   Réponse : Décide toi-même : prends l'option la plus prudente et réversible, explique ton choix dans le commit.
-  Reste : Task 12 save hook (stage before finish, record after), Tasks 13-14 UI; iPad self test and full --selftest not run
+  Reste : Plan docs/superpowers/plans/2026-11-27-versions-compat.md (15 tâches), suivi dans .superpowers/sdd/2026-11-27-versions-compat/progress.md. Tâches 1 à 11 faites et relues (dernier commit b5d17d7, tâche 11 en relecture). Reste : tâche 12 (stage avant la fin de sauvegarde, record après), tâches 13 et 14 (interface Mac et iPad), tâche 15, puis relecture finale de la branche avec la suite complète du workspace. Auto-test iPad et --selftest complet pas lancés (écran verrouillé).
 - VF-44 P2 Invite d'accès au Bureau encore affichée dans l'app `since:2026-11-27`
   Reste : une ancienne demande d'accès au Bureau reste affichée. Cause : anciennes versions de l'app (builds de test). Dossier /tmp/vf-dd-fea supprimé (2,3 Go), aucune version lancée ; target/dd-a3 déjà absent. Exemples intégrés au bundle, l'app ne lit plus le Bureau (VF-37). À vérifier sur un build neuf. Taille de l'app +360 Mo (maillages d'échantillons) à surveiller avant une version publiée.
 - VF-45 P2 Film de rattrapage HandKit, provisoire `since:2026-11-28`
