@@ -49,11 +49,11 @@
   Reste : brainstorm arrêté à la question 1. Existants à réutiliser : apple/Shared/Pro/Project/VersionsScreen.swift (historique local façon git) et core/src/flow (révisions par étape). Ensuite : spec écrite, puis plan.
   Question : Quentin doit répondre à la question 1 du brainstorm : entre quoi la compatibilité est-elle suivie ? A, entre pièces d'un même produit (recommandé), B, entre fichiers et versions de l'app, ou C, les deux.
   Réponse : Décide toi-même : prends l'option la plus prudente et réversible, explique ton choix dans le commit.
+- VF-19 P0 Apple Pencil Pro : pincement, rotation, survol
 
 ## Later
 - VF-17 P3 Sélection GPU par rendu des identifiants
 - VF-18 P3 Documents natifs, iCloud et multi-fenêtres sur Mac
-- VF-19 P3 Apple Pencil Pro : pincement, rotation, survol
 - VF-20 P3 XCFramework et paquet Swift du bridge pour Soma et Matex
 
 ## Done
