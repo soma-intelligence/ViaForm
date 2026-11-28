@@ -241,6 +241,10 @@ unsafe extern "C" {
     fn vf_drawing_update_cancel(j: *mut c_void);
     fn vf_drawing_update_finish(h: *mut c_void, j: *mut c_void) -> *mut c_char;
     fn vf_drawing_update_free(j: *mut c_void);
+
+    fn vf_compat_new() -> *mut c_void;
+    fn vf_compat_free(h: *mut c_void);
+    fn vf_compat_call(h: *mut c_void, sc: *mut c_void, op: *const c_char, params: *const c_char) -> *mut c_char;
 }
 
 #[test]
@@ -307,5 +311,25 @@ fn drawing_update_job_runs_in_the_background() {
         vf_drawing_update_free(null_mut());
         vf_drawing_free(h);
         sc_session_free(s);
+    }
+}
+
+#[test]
+fn compat_handle_answers_json() {
+    unsafe {
+        let h = vf_compat_new();
+        assert!(!h.is_null());
+        let dir = std::env::temp_dir().join(format!("vf-compat-smoke-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let p = c(&format!("{{\"history\": {}}}", serde_json::to_string(dir.to_str().unwrap()).unwrap()));
+        let r = take(vf_compat_call(h, null_mut(), c("compat.items").as_ptr(), p.as_ptr()));
+        assert_eq!(r, serde_json::json!({"ok": []}), "{r}");
+        let r = take(vf_compat_call(h, null_mut(), c("compat.nope").as_ptr(), std::ptr::null()));
+        assert!(r["error"].is_string(), "{r}");
+        let r = take(vf_compat_call(null_mut(), null_mut(), c("compat.items").as_ptr(), std::ptr::null()));
+        assert!(r["error"].is_string(), "{r}");
+        vf_compat_free(h);
+        vf_compat_free(null_mut());
+        std::fs::remove_dir_all(&dir).ok();
     }
 }

@@ -8,6 +8,7 @@
 
 mod asm;
 mod bom;
+mod compat;
 mod drawing;
 mod flow;
 mod generate;
