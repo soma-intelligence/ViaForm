@@ -232,6 +232,7 @@ enum ProjectFiles {
         markSaved(c, at: marks)
         // A board check of the edits just saved is evidence for the saved version now (VF-42).
         c.pcb.recordEvidence()
+        c.assemble?.recordEvidence()
         pathChanged(c.design, from: from, to: url.path, kind: from == nil || from == url.path ? "save" : "saveAs")
         return true
     }
@@ -363,9 +364,12 @@ enum ProjectFiles {
             return
         }
         let from = c?.flow.documentKey
-        design.open(url)
         let ext = url.pathExtension.lowercased()
-        if ["sc", "solidcraft"].contains(ext) || !knownInserts.contains(ext) {
+        let replaces = ["sc", "solidcraft"].contains(ext) || !knownInserts.contains(ext)
+        // A design file is not the last project: none of its items or pending edits stay (VF-42).
+        if replaces { CompatModel.of(design).reset() }
+        design.open(url)
+        if replaces {
             // A design file has no drawing and no assembly of its own: the last project's go.
             DrawingModel.existing(design)?.reset()
             c?.assemble?.close()

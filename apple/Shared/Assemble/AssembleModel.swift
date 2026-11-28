@@ -584,17 +584,27 @@ final class AssembleModel: @unchecked Sendable {
             m.poseRevision += 1
             // A reply with adjacent pairs carries evidence for the joints' components (VF-42).
             if let ev = r["evidence"] as? [[String: Any]], !ev.isEmpty {
-                nonisolated(unsafe) let ev = ev
-                nonisolated(unsafe) weak var design = m.design
-                // One at a time: a pair with a component no item stands for must not drop the others.
-                // The components' versions come from the saved assembly: unsaved edits record nothing.
-                Task { @MainActor in
-                    guard let design, !ProjectFiles.unsaved(design).assembly else { return }
-                    let compat = CompatModel.of(design)
-                    for e in ev { await compat.addEvidence([e], quiet: true) }
-                }
+                m.heldEvidence = (m.documentRevision, ev)
+                nonisolated(unsafe) weak var model = m
+                Task { @MainActor in model?.recordEvidence() }
             }
         }
+    }
+
+    /// The last interference check's evidence and the document revision it ran on, until it is sent.
+    @ObservationIgnored private var heldEvidence: (revision: Int, list: [[String: Any]])?
+
+    /// Sends the last interference check's evidence in one call (one extraction; a pair with a
+    /// component no item stands for is skipped by the engine). The components' versions come
+    /// from the saved assembly, so while it has unsaved edits the evidence waits: the save sends
+    /// it, unless the assembly changed after the check (VF-42).
+    @MainActor func recordEvidence() {
+        guard let held = heldEvidence, held.revision == documentRevision else { heldEvidence = nil; return }
+        guard let design, !ProjectFiles.unsaved(design).assembly else { return }
+        heldEvidence = nil
+        nonisolated(unsafe) let list = held.list
+        let compat = CompatModel.of(design)
+        Task { await compat.addEvidence(list, quiet: true) }
     }
 
     /// Runs one check op off the main thread (against the design on the open project, like the

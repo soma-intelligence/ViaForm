@@ -100,6 +100,15 @@ enum CompatSelfTest {
         AssembleSelfTest.wait { await model.refresh(project: plain) }
         out.append((plainSaved && hadItems && reopened && clearedOnOpen && model.items.isEmpty,
                     "VF-42 opening another project shows none of the last one's items (cleared on open \(clearedOnOpen), \(model.items.count) items after refresh)"))
+
+        // Opening a design file (.sc) clears the last project's items too.
+        AssembleSelfTest.wait { await model.refresh(project: url) }
+        let hadHandItems = !model.items.isEmpty
+        let sc = dir.appendingPathComponent("Plain.sc")
+        design.save(to: sc)
+        ProjectFiles.open(sc, design: design, in: ctx)
+        out.append((hadHandItems && model.items.isEmpty && model.project == nil,
+                    "VF-42 opening a design file shows none of the last project's items (had items \(hadHandItems), \(model.items.count) after open)"))
         return out
     }
 
