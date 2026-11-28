@@ -26,7 +26,6 @@
   Reste : IMPROVEMENTS, README et pcb/PARITY.md réécrits et committés (d503c9e). Reste l'étape 3 d'A6 : captures Mac et iPad des ateliers Assemble, Render et Make (make-mac.png, make-ipad.png), bloquées par l'accès au dossier Bureau que Quentin doit autoriser. Revue finale de la piste A : 18 défauts corrigés et committés (commits VF-37 de df9b9f1 à 2250cd1), à vérifier par les autotests. Piste A pas encore close.
 - VF-39 P2 HandKit électronique : timing RS-485 par interruptions et option B HK-CAP `since:2026-11-27`
   Reste : option B non finie : 132 connexions sur 142 routées, 6 couches au lieu de 4, bloquée autour du MCU. Option A retenue (3 cartes, capot 85 mm). Rien commité sur option B.
-- VF-41 P2 Retraits sûrs de l'audit minimal `since:2026-11-27`
 
 ## Blocked
 - VF-7 P1 Mises à jour automatiques macOS signées
@@ -53,6 +52,7 @@
 - VF-20 P3 XCFramework et paquet Swift du bridge pour Soma et Matex
 
 ## Done
+- VF-41 P2 Retraits sûrs de l'audit minimal `since:2026-11-27` `done:2026-11-27`
 - VF-40 P1 HandKit : 12e unité TAB et cap option A à 12 disques `since:2026-11-27` `done:2026-11-27`
   Reste : mesure du temps hub (148 us) sur Pico 2, placement TAB et remplissage des canaux de câbles côté CAD, vérifier la limite 160 octets côté bridge/apple et la sim Python à 11 unités
 - VF-21 P1 ViaScan : ScanCore et ScanCapture en paquet autonome `done:2026-11-27` `817f96b`
