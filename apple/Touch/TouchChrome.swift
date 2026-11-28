@@ -186,9 +186,13 @@ struct TouchTopCapsule: View {
                 .accessibilityAddTraits(.isHeader)
             TouchBarButton(symbol: "arrow.uturn.backward", label: undoLabel, action: undo)
                 .vfDisabled(!undoTarget.canUndo, reason: String(localized: "Nothing to undo in \(stage.title)"))
-            TouchBarButton(symbol: "arrow.uturn.forward", label: String(localized: "Redo"), action: redo)
-                .vfDisabled(!undoTarget.canRedo, reason: String(localized: "Nothing to redo in \(stage.title)"))
-            if !flow.queue.isEmpty { TouchJobsButton(flow: flow) }
+            // A running job takes Redo's place (Redo moves into the menu), so the title keeps room.
+            if flow.queue.isEmpty {
+                TouchBarButton(symbol: "arrow.uturn.forward", label: String(localized: "Redo"), action: redo)
+                    .vfDisabled(!undoTarget.canRedo, reason: String(localized: "Nothing to redo in \(stage.title)"))
+            } else {
+                TouchJobsButton(flow: flow)
+            }
             share
             moreMenu
         }
@@ -201,6 +205,9 @@ struct TouchTopCapsule: View {
                 ForEach(TouchSideCard.allCases) { c in
                     Button { side = side == c ? nil : c } label: { Label(c.title, systemImage: side == c ? "checkmark" : c.symbol) }
                 }
+            }
+            if compact && !flow.queue.isEmpty {
+                Button("Redo", systemImage: "arrow.uturn.forward", action: redo).disabled(!undoTarget.canRedo)
             }
             Divider()
             Button("Commands", systemImage: "magnifyingglass", action: showPalette)

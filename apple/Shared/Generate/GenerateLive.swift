@@ -38,7 +38,10 @@ struct LiveRunPanel: View {
             if steps.count > 1 {
                 LiveChart(steps: steps, key: \.compliance, title: String(localized: "Compliance"), unit: "N·mm", color: theme.accent)
                 LiveChart(steps: steps, key: \.volume, title: String(localized: "Volume fraction"), unit: "", color: theme.success)
-                LiveChart(steps: steps, key: \.maxStress, title: String(localized: "Peak stress"), unit: "MPa", color: theme.warning)
+                // The engine reports peak stress only on some studies; a flat 0 MPa line says nothing.
+                if steps.contains(where: { $0.maxStress > 0 }) {
+                    LiveChart(steps: steps, key: \.maxStress, title: String(localized: "Peak stress"), unit: "MPa", color: theme.warning)
+                }
             } else {
                 VStack(alignment: .leading, spacing: VFSpace.s) {
                     ForEach(0..<3, id: \.self) { _ in SkeletonBlock().frame(height: 44) }
@@ -47,7 +50,8 @@ struct LiveRunPanel: View {
                 .accessibilityLabel("Waiting for the first iterations")
             }
         }
-        .frame(width: compact ? VFSize.inspectorMin - VFSpace.xl : VFSize.inspector)
+        .frame(maxWidth: compact ? .infinity : nil)
+        .frame(width: compact ? nil : VFSize.inspector)
         .padding(VFSpace.panelPadding)
         .vfSurface(.floating)
     }
@@ -77,7 +81,9 @@ struct LiveChart: View {
     let color: Color
 
     private func format(_ v: Double) -> String {
-        let n = v >= 100 ? String(format: "%.0f", v) : String(format: "%.3g", v)
+        // 1.51E9 rather than 1509697689: three figures are all a converging curve needs.
+        let n = abs(v) >= 1e5 ? v.formatted(.number.notation(.scientific).precision(.significantDigits(3)))
+            : v >= 100 ? String(format: "%.0f", v) : String(format: "%.3g", v)
         return unit.isEmpty ? n : "\(n) \(unit)"
     }
 

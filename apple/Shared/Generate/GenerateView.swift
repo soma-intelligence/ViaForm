@@ -183,9 +183,11 @@ struct GenerateView: View {
                     GenerateModeSwitch(model: model)
                     Spacer(minLength: 0)
                 }
+                // On the iPhone the live panel goes under the display controls at full width:
+                // beside them it is wider than the screen and pushed the column off the left edge.
                 HStack(alignment: .top, spacing: VFSpace.m) {
-                    if model.running && model.display != .assembly {
-                        LiveRunPanel(model: model, compact: !sideBySide)
+                    if sideBySide, model.running && model.display != .assembly {
+                        LiveRunPanel(model: model, compact: false)
                             .vfTransition(.opacity)
                     }
                     Spacer(minLength: 0)
@@ -209,6 +211,10 @@ struct GenerateView: View {
                             CandidateMapOverlay(model: model, scene: scene, preview: p, study: s, index: i)
                         }
                     }
+                }
+                if !sideBySide, model.running && model.display != .assembly {
+                    LiveRunPanel(model: model, compact: true)
+                        .vfTransition(.opacity)
                 }
                 Spacer(minLength: 0)
                 if let holder = EngineGate.shared.holder {
@@ -270,53 +276,79 @@ struct GenerateRunBar: View {
     var showSetup: Binding<Bool>?
 
     var body: some View {
-        HStack(spacing: VFSpace.l) {
-            VStack(alignment: .leading, spacing: VFSpace.xxs) {
-                if model.running {
-                    Button(role: .destructive) { model.requestStop() } label: {
-                        Label(model.stopping ? "Stopping…" : "Stop", systemImage: "stop.fill")
-                    }
-                        .buttonStyle(.vfSecondary(loading: model.stopping))
-                        .fixedSize()
-                        .vfDisabled(model.stopping, reason: String(localized: "Keeping the best design so far."))
-                        .help("Stop the study and keep its best design so far (Command-.). After 30 s it asks first.")
-                        .accessibilityHint(Text("Stops the study and keeps its best design so far as a candidate"))
-                } else {
-                    Button { model.run() } label: { Label("Run", systemImage: model.outcome == nil ? "play.fill" : "arrow.clockwise") }
-                        .buttonStyle(.vfPrimary)
-                        .fixedSize()
-                        .keyboardShortcut("r", modifiers: .command)
-                        .vfDisabled(model.readiness != nil, reason: model.readiness ?? "")
-                        .help(model.readiness ?? String(localized: "Run the study"))
-                }
-                if !model.running, model.outcome == nil || model.readiness != nil {
-                    Label {
-                        Text(model.readinessLine).lineLimit(2)
-                    } icon: {
-                        Image(systemName: model.readiness == nil ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
-                            .foregroundStyle(model.readiness == nil ? theme.success : theme.warning)
-                    }
-                    .font(VFFont.micro)
-                    .foregroundStyle(theme.inkSecondary)
-                    .frame(maxWidth: VFSize.inspector, alignment: .leading)
-                }
-            }
+        Group {
             if let showSetup {
-                VFIconButton("slider.horizontal.3", label: String(localized: "Study setup"), size: 15) { showSetup.wrappedValue = true }
+                // iPhone: the buttons on one row, the words under them at full width, so
+                // neither the readiness nor the status is cut to a few letters.
+                VStack(alignment: .leading, spacing: VFSpace.s) {
+                    HStack(spacing: VFSpace.m) {
+                        runButton
+                        VFIconButton("slider.horizontal.3", label: String(localized: "Study setup"), size: 15) { showSetup.wrappedValue = true }
+                        Spacer(minLength: 0)
+                        buildButton
+                    }
+                    // While it runs, the live panel above already says how far it is.
+                    if showsReadiness { readinessLabel } else if !model.running { status }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                HStack(spacing: VFSpace.l) {
+                    VStack(alignment: .leading, spacing: VFSpace.xxs) {
+                        runButton
+                        if showsReadiness { readinessLabel.frame(maxWidth: VFSize.inspector, alignment: .leading) }
+                    }
+                    Divider().frame(height: VFSize.chip)
+                    status.frame(minWidth: 60, maxWidth: 360, alignment: .leading)
+                    Divider().frame(height: VFSize.chip)
+                    buildButton
+                }
             }
-            Divider().frame(height: VFSize.chip)
-            status.frame(minWidth: 60, maxWidth: 360, alignment: .leading)
-            Divider().frame(height: VFSize.chip)
-            Button { model.build(into: design) } label: { Label("Build", systemImage: "hammer.fill") }
-                .buttonStyle(.vfSecondary(loading: model.building))
-                .fixedSize()
-                .vfDisabled(buildBlocked != nil, reason: buildBlocked ?? "")
-                .help(buildBlocked ?? String(localized: "Build the picked candidate into the design"))
         }
         .labelStyle(.titleAndIcon)
         .lineLimit(1)
         .padding(.horizontal, VFSpace.xl).padding(.vertical, VFSpace.m)
         .vfSurface(.control)
+    }
+
+    private var showsReadiness: Bool { !model.running && (model.outcome == nil || model.readiness != nil) }
+
+    @ViewBuilder private var runButton: some View {
+        if model.running {
+            Button(role: .destructive) { model.requestStop() } label: {
+                Label(model.stopping ? "Stopping…" : "Stop", systemImage: "stop.fill")
+            }
+                .buttonStyle(.vfSecondary(loading: model.stopping))
+                .fixedSize()
+                .vfDisabled(model.stopping, reason: String(localized: "Keeping the best design so far."))
+                .help("Stop the study and keep its best design so far (Command-.). After 30 s it asks first.")
+                .accessibilityHint(Text("Stops the study and keeps its best design so far as a candidate"))
+        } else {
+            Button { model.run() } label: { Label("Run", systemImage: model.outcome == nil ? "play.fill" : "arrow.clockwise") }
+                .buttonStyle(.vfPrimary)
+                .fixedSize()
+                .keyboardShortcut("r", modifiers: .command)
+                .vfDisabled(model.readiness != nil, reason: model.readiness ?? "")
+                .help(model.readiness ?? String(localized: "Run the study"))
+        }
+    }
+
+    private var readinessLabel: some View {
+        Label {
+            Text(model.readinessLine).lineLimit(2)
+        } icon: {
+            Image(systemName: model.readiness == nil ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
+                .foregroundStyle(model.readiness == nil ? theme.success : theme.warning)
+        }
+        .font(VFFont.micro)
+        .foregroundStyle(theme.inkSecondary)
+    }
+
+    private var buildButton: some View {
+        Button { model.build(into: design) } label: { Label("Build", systemImage: "hammer.fill") }
+            .buttonStyle(.vfSecondary(loading: model.building))
+            .fixedSize()
+            .vfDisabled(buildBlocked != nil, reason: buildBlocked ?? "")
+            .help(buildBlocked ?? String(localized: "Build the picked candidate into the design"))
     }
 
     /// Why Build is off, or nil.
