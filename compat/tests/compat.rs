@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
-use viaform_compat::graph::{tag_version, timeline};
+use viaform_compat::graph::{load_entries, tag_version, timeline};
 use viaform_compat::model::{ItemState, Item, ItemKind};
 use viaform_compat::Entries;
 use viaform_history::{NewCommit, ObjectId, Signature, Snapshot, Store};
@@ -115,7 +115,8 @@ fn a_tag_names_the_version() {
     assert_eq!(tag_version(&store, "board", "latest", None).unwrap(), "board/latest");
     assert_eq!(timeline(&store, "HEAD", None).unwrap().versions["board"][1].label, "latest");
     let err = tag_version(&store, "board", "rev c", None).unwrap_err();
-    assert!(!err.is_empty(), "{err}");
+    assert!(err.contains("only letters, digits"), "{err}");
+    assert!(err.contains("rev c"), "{err}");
 }
 
 #[test]
@@ -130,6 +131,12 @@ fn the_cache_gives_the_same_timeline() {
     let second = timeline(&store, "HEAD", Some(&cache)).unwrap();
     assert_eq!(plain, first);
     assert_eq!(plain, second);
+    // A damaged cache file is recomputed and rewritten.
+    let victim = std::fs::read_dir(&cache).unwrap().next().unwrap().unwrap().path();
+    std::fs::write(&victim, b"{").unwrap();
+    assert_eq!(timeline(&store, "HEAD", Some(&cache)).unwrap(), plain);
+    serde_json::from_slice::<serde_json::Value>(&std::fs::read(&victim).unwrap()).unwrap();
+    assert_eq!(std::fs::read_dir(&cache).unwrap().count(), 3);
 }
 
 #[test]
@@ -158,4 +165,30 @@ fn a_deleted_item_keeps_its_versions() {
     let tl = timeline(&store, "HEAD", None).unwrap();
     assert_eq!(tl.versions["fw"].len(), 2);
     assert!(!tl.commits[2].items.contains_key("fw"));
+}
+
+#[test]
+fn a_return_to_an_old_hash_is_the_old_version() {
+    let dir = Scratch::new("return");
+    let store = Store::init(dir.path()).unwrap();
+    let c1 = commit(&store, &[("board", 'a')], "c1", 10);
+    commit(&store, &[("board", 'b')], "c2", 20);
+    let c3 = commit(&store, &[("board", 'a')], "c3", 30);
+    let tl = timeline(&store, "HEAD", None).unwrap();
+    let board = &tl.versions["board"];
+    assert_eq!(board.len(), 2);
+    assert_eq!(board[0].commits, vec![c1.to_hex(), c3.to_hex()]);
+    assert_eq!(tl.commits[2].items["board"], board[0].vref);
+}
+
+#[test]
+fn load_entries_skips_non_compat_paths() {
+    let dir = Scratch::new("skip");
+    let store = Store::init(dir.path()).unwrap();
+    let c = commit(&store, &[("board", 'a')], "c1", 10);
+    // The design blob is not JSON; it must never be parsed.
+    let e = load_entries(&store, &c).unwrap();
+    assert_eq!(e.items.len(), 1);
+    assert_eq!(e.states["board"].source_hash, hash('a'));
+    assert!(e.files.is_empty());
 }

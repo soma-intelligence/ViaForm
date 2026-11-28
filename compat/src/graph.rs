@@ -80,14 +80,23 @@ fn cached(store: &Store, id: &ObjectId, cache: Option<&Path>) -> Result<CachedCo
     }
     let e = load_entries(store, id)?;
     let c = CachedCommit { items: e.items, states: e.states };
+    // A cache that cannot be written only costs time on the next run.
     if let Some(f) = &file {
-        if let Some(dir) = f.parent() {
-            std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-        }
-        let bytes = serde_json::to_vec(&c).map_err(|e| e.to_string())?;
-        std::fs::write(f, bytes).map_err(|e| format!("{}: {e}", f.display()))?;
+        let _ = write_cache(f, &c);
     }
     Ok(c)
+}
+
+fn write_cache(file: &Path, c: &CachedCommit) -> Result<(), String> {
+    let dir = file.parent().ok_or_else(|| "cache path has no folder".to_string())?;
+    std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    let bytes = serde_json::to_vec(c).map_err(|e| e.to_string())?;
+    let tmp = dir.join(format!(".{}.{}.tmp", std::process::id(), file.file_name().and_then(|n| n.to_str()).unwrap_or("c")));
+    let done = std::fs::write(&tmp, bytes).and_then(|_| std::fs::rename(&tmp, file));
+    if done.is_err() {
+        let _ = std::fs::remove_file(&tmp);
+    }
+    done.map_err(|e| e.to_string())
 }
 
 /// Walks the history of `rev` oldest first and lists every item's versions.
