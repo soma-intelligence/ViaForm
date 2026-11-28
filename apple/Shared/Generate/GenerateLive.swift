@@ -9,23 +9,93 @@ struct LiveRunPanel: View {
     @Environment(\.viaFormTheme) private var theme
     @Bindable var model: GenerateModel
     var compact = false
+    /// iPhone with a result on screen too: the panel folds to one line with its progress, and
+    /// this opens it again. Nil keeps it open.
+    var expanded: Binding<Bool>? = nil
+
+    private var title: LocalizedStringKey { model.stopping ? "Stopping…" : model.paused ? "Paused" : "Solving" }
 
     var body: some View {
+        if let expanded, !expanded.wrappedValue {
+            folded(expanded)
+        } else {
+            full
+        }
+    }
+
+    /// One line: open, what it does, how far, pause and stop.
+    private func folded(_ expanded: Binding<Bool>) -> some View {
+        HStack(spacing: VFSpace.m) {
+            Button {
+                withAnimation(.snappy) { expanded.wrappedValue = true }
+            } label: {
+                HStack(spacing: VFSpace.m) {
+                    Image(systemName: "chevron.down")
+                        .font(VFFont.glyph(11, weight: .bold))
+                        .foregroundStyle(theme.inkSecondary)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: VFSpace.xxs) {
+                        HStack(spacing: VFSpace.xs) {
+                            Text(title).font(VFFont.rowEmphasis).foregroundStyle(theme.ink)
+                            if let p = model.progress {
+                                Text(GenerateRunBar.describe(p)).font(VFFont.micro).foregroundStyle(theme.inkSecondary)
+                            }
+                        }
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        ProgressView(value: min(max(model.progress?.fraction ?? 0, 0), 1))
+                            .accessibilityHidden(true)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text(title))
+            .accessibilityValue(Text(model.progress.map { GenerateRunBar.describe($0) } ?? ""))
+            .accessibilityHint(Text("Shows the run's figures and charts"))
+            controls
+        }
+        .padding(.horizontal, VFSpace.l).padding(.vertical, VFSpace.s)
+        .frame(maxWidth: .infinity)
+        .vfSurface(.floating)
+    }
+
+    @ViewBuilder private var controls: some View {
+        VFIconButton(model.paused ? "play.fill" : "pause.fill",
+                     label: model.paused ? String(localized: "Resume") : String(localized: "Pause after this iteration")) {
+            model.togglePause()
+        }
+        VFIconButton("stop.fill", label: String(localized: "Stop and keep the best so far"), role: .destructive) { model.requestStop() }
+            .vfDisabled(model.stopping, reason: String(localized: "Keeping the best design so far."))
+    }
+
+    private var full: some View {
         VStack(alignment: .leading, spacing: VFSpace.m) {
             HStack(spacing: VFSpace.m) {
+                if let expanded {
+                    Button {
+                        withAnimation(.snappy) { expanded.wrappedValue = false }
+                    } label: {
+                        Image(systemName: "chevron.up")
+                            .font(VFFont.glyph(11, weight: .bold))
+                            .foregroundStyle(theme.inkSecondary)
+                            .frame(width: VFSize.minTarget, height: VFSize.minTarget)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.leading, -VFSpace.l)
+                    .padding(.trailing, -VFSpace.m)
+                    .accessibilityLabel("Fold the run panel")
+                }
                 VStack(alignment: .leading, spacing: VFSpace.xxs) {
-                    Text(model.stopping ? "Stopping…" : model.paused ? "Paused" : "Solving").font(VFFont.rowEmphasis).foregroundStyle(theme.ink)
+                    Text(title).font(VFFont.rowEmphasis).foregroundStyle(theme.ink)
                     if let p = model.progress {
                         Text(GenerateRunBar.describe(p)).font(VFFont.small).foregroundStyle(theme.inkSecondary)
                     }
                 }
                 Spacer(minLength: VFSpace.m)
-                VFIconButton(model.paused ? "play.fill" : "pause.fill",
-                             label: model.paused ? String(localized: "Resume") : String(localized: "Pause after this iteration")) {
-                    model.togglePause()
-                }
-                VFIconButton("stop.fill", label: String(localized: "Stop and keep the best so far"), role: .destructive) { model.requestStop() }
-                    .vfDisabled(model.stopping, reason: String(localized: "Keeping the best design so far."))
+                controls
             }
             HStack(spacing: VFSpace.l) {
                 figure(String(localized: "Time left"), eta)

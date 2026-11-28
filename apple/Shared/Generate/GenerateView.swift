@@ -24,6 +24,8 @@ struct GenerateView: View {
     @State private var scene: GenerateScene?
     @State private var stressScene: StressScene?
     @State private var showSheet = false
+    /// iPhone: the live panel opened while a result is on screen too (folded by default).
+    @State private var liveOpen = false
     /// `--stress-sheet`: the Stress test's setup sheet open at launch on iPhone (screenshots).
     @State private var showStressSheet = ProcessInfo.processInfo.arguments.contains("--stress-sheet")
     #if os(iOS)
@@ -208,12 +210,14 @@ struct GenerateView: View {
                             AssemblyBadge(model: model, project: p)
                         }
                         if model.display == .result, let i = model.selected, let p = model.previews[safe: i], let s = model.studied {
-                            CandidateMapOverlay(model: model, scene: scene, preview: p, study: s, index: i)
+                            CandidateMapOverlay(model: model, scene: scene, preview: p, study: s, index: i, compact: !sideBySide)
                         }
                     }
                 }
                 if !sideBySide, model.running && model.display != .assembly {
-                    LiveRunPanel(model: model, compact: true)
+                    // With a result on screen as well, the panel folds to one line so the
+                    // legend, the candidates and the run bar all fit over the model.
+                    LiveRunPanel(model: model, compact: true, expanded: showsStrip || liveOpen ? $liveOpen : nil)
                         .vfTransition(.opacity)
                 }
                 Spacer(minLength: 0)
@@ -228,19 +232,27 @@ struct GenerateView: View {
                 if let error = model.error, !model.running {
                     ErrorBanner(message: error, retry: model.readiness == nil ? { model.run() } : nil) { model.clearError() }
                 }
-                if !sideBySide, model.outcome != nil, model.display == .result {
+                // An opened live panel takes the strip's place until it is folded again.
+                if showsStrip, !(model.running && liveOpen) {
                     CandidateStrip(model: model, order: model.sortedOutcomes, compact: true)
-                        .padding(.vertical, VFSpace.m)
+                        .padding(.vertical, VFSpace.s)
                         .vfSurface(.floating)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 // The stage's introduction sits above its run bar, inside the stage column.
                 StageIntro(workspace: .generate)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 GenerateRunBar(model: model, design: design, showSetup: sideBySide ? nil : $showSheet)
+                    // The run bar keeps its height whatever floats above it: Stop stays on screen.
+                    .layoutPriority(1)
             }
             .padding(VFSpace.panelPadding)
         }
+        .onChange(of: model.running) { _, running in if !running { liveOpen = false } }
     }
+
+    /// The iPhone candidate strip over the preview.
+    private var showsStrip: Bool { !sideBySide && model.outcome != nil && model.display == .result }
 }
 
 extension GenerateModel.Display {
@@ -440,7 +452,19 @@ struct CandidateStrip: View {
 
     var body: some View {
         if let o = model.outcome, let s = model.studied {
-            ScrollView(.horizontal) {
+            if compact {
+                // iPhone: as wide as its cards, scrolling only when they overflow the screen.
+                ViewThatFits(in: .horizontal) {
+                    cards(o, s)
+                    ScrollView(.horizontal) { cards(o, s) }.scrollIndicators(.hidden)
+                }
+            } else {
+                ScrollView(.horizontal) { cards(o, s) }.scrollIndicators(.hidden)
+            }
+        }
+    }
+
+    private func cards(_ o: StudyOutcome, _ s: Study) -> some View {
                 HStack(spacing: VFSpace.l) {
                     ForEach(order ?? Array(o.candidates.indices), id: \.self) { i in
                         let c = o.candidates[i]
@@ -461,10 +485,7 @@ struct CandidateStrip: View {
                         .accessibilityAddTraits(model.selected == i ? .isSelected : [])
                     }
                 }
-                .padding(.horizontal, VFSpace.l)
-            }
-            .scrollIndicators(.hidden)
-        }
+                .padding(.horizontal, compact ? VFSpace.s : VFSpace.l)
     }
 
     /// The card's key numbers, for VoiceOver.
@@ -510,7 +531,7 @@ struct CandidateCard: View {
                     SkeletonBlock()
                 }
             }
-            .frame(width: width, height: width * 0.6875)
+            .frame(width: width, height: width * (compact ? 0.55 : 0.6875))
             .clipShape(RoundedRectangle(cornerRadius: VFRadius.well, style: .continuous))
             HStack(spacing: VFSpace.xs) {
                 Text("#\(candidate.id + 1)").font(VFFont.rowEmphasis).foregroundStyle(theme.ink)
@@ -523,13 +544,25 @@ struct CandidateCard: View {
                 }
                 Spacer(minLength: VFSpace.xs)
                 FeasibleBadge(feasible: candidate.feasible, compact: compact)
+                // iPhone: the badge as an icon beside the other, its words for VoiceOver.
+                if compact, !candidate.converged { NotConvergedBadge(compact: true) }
             }
             Text("\(VFFormat.mass(candidate.massG)), safety \(formatFactor(candidate.analysis.safetyFactor))")
                 .font(VFFont.small)
                 .foregroundStyle(theme.inkSecondary)
                 .lineLimit(1)
             if !candidate.converged {
-                StoppedLine(candidate: candidate, compact: compact)
+                if compact {
+                    if let n = candidate.stoppedAt {
+                        Text("Stopped at iteration \(n)")
+                            .font(VFFont.micro)
+                            .foregroundStyle(theme.inkSecondary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                    }
+                } else {
+                    StoppedLine(candidate: candidate, compact: compact)
+                }
             }
             if let checks, !compact {
                 CheckStatusLabel(status: checks.status, word: checks.summary)
@@ -537,7 +570,7 @@ struct CandidateCard: View {
             }
         }
         .frame(width: width)
-        .padding(VFSpace.m)
+        .padding(compact ? VFSpace.s : VFSpace.m)
         .background(RoundedRectangle(cornerRadius: VFRadius.card, style: .continuous).fill(selected ? theme.selection : (hovered ? theme.ink.opacity(0.06) : .clear)))
         .overlay(RoundedRectangle(cornerRadius: VFRadius.card, style: .continuous).strokeBorder(selected ? theme.accent : (hovered ? theme.hairline : .clear), lineWidth: 2))
         .contentShape(RoundedRectangle(cornerRadius: VFRadius.card, style: .continuous))
@@ -552,15 +585,17 @@ struct FeasibleBadge: View {
 
     var body: some View {
         let tint = feasible ? theme.success : theme.warning
-        Label(feasible ? String(localized: "Feasible") : String(localized: "Over limit"),
-              systemImage: feasible ? "checkmark.seal.fill" : "exclamationmark.triangle.fill")
-            .labelStyle(.titleAndIcon)
+        let word = feasible ? String(localized: "Feasible") : String(localized: "Over limit")
+        Label(word, systemImage: feasible ? "checkmark.seal.fill" : "exclamationmark.triangle.fill")
+            .labelStyle(BadgeLabelStyle(iconOnly: compact))
             .font(VFFont.micro)
             .lineLimit(1)
-            .padding(.horizontal, VFSpace.s).padding(.vertical, VFSpace.xxs)
+            .padding(.horizontal, compact ? VFSpace.xs : VFSpace.s).padding(.vertical, VFSpace.xxs)
             .foregroundStyle(tint)
             .background(tint.opacity(0.15), in: Capsule())
-            .accessibilityElement(children: .combine)
+            .help(word)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(word))
     }
 }
 
@@ -591,17 +626,33 @@ struct StoppedLine: View {
 /// The badge on a candidate whose optimisation was stopped before it settled.
 struct NotConvergedBadge: View {
     @Environment(\.viaFormTheme) private var theme
+    /// iPhone card: the icon alone, its words for VoiceOver.
+    var compact = false
 
     var body: some View {
         Label(String(localized: "Not converged"), systemImage: "hourglass.bottomhalf.filled")
-            .labelStyle(.titleAndIcon)
+            .labelStyle(BadgeLabelStyle(iconOnly: compact))
             .font(VFFont.micro)
             .lineLimit(1)
-            .padding(.horizontal, VFSpace.s).padding(.vertical, VFSpace.xxs)
+            .padding(.horizontal, compact ? VFSpace.xs : VFSpace.s).padding(.vertical, VFSpace.xxs)
             .foregroundStyle(theme.warning)
             .background(theme.warning.opacity(0.15), in: Capsule())
             .help("The run was stopped before this design settled. Run again to let it converge.")
-            .accessibilityElement(children: .combine)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text("Not converged"))
+    }
+}
+
+/// A badge's icon and word, or on an iPhone card the icon alone.
+struct BadgeLabelStyle: LabelStyle {
+    let iconOnly: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        if iconOnly {
+            configuration.icon
+        } else {
+            Label(configuration).labelStyle(.titleAndIcon)
+        }
     }
 }
 
@@ -625,6 +676,9 @@ struct StressLegend: View {
     var differentiateOverride: Bool? = nil
     /// The colour scale menu (offscreen snapshots cannot draw a menu).
     var showsScaleMenu = true
+    /// iPhone: the scale, its marks and the peak on one line (the worded bands of Differentiate
+    /// Without Color keep the full card).
+    var compact = false
 
     private let barWidth: CGFloat = 200
     /// P2-26: worded bands, a hatch on the over-limit part and a count of the regions over it.
@@ -633,6 +687,80 @@ struct StressLegend: View {
     private var bands: [StressColors.Band] { StressColors.bands(limit: study.stressLimit, allowable: allowable) }
 
     var body: some View {
+        if compact, preview.coloredByStress, !differentiate {
+            compactBody
+        } else {
+            fullBody
+        }
+    }
+
+    /// The gradient with the limit marked.
+    private func scaleBar(height: CGFloat) -> some View {
+        GeometryReader { g in
+            let x = min(max(study.stressLimit / allowable, 0), 1) * g.size.width
+            ZStack(alignment: .leading) {
+                RoundedRectangle(cornerRadius: VFRadius.mark)
+                    .fill(LinearGradient(gradient: StressColors.gradient(scale), startPoint: .leading, endPoint: .trailing))
+                if differentiate {
+                    ForEach(bands) { b in
+                        BandPattern(kind: b.kind, ink: theme.ink, halo: theme.panel)
+                            .frame(width: max(g.size.width * (b.to - b.from), 0), height: g.size.height)
+                            .offset(x: g.size.width * b.from)
+                    }
+                }
+                Rectangle().fill(theme.ink).frame(width: 2, height: g.size.height + 6).offset(x: x - 1)
+            }
+        }
+        .frame(height: height)
+        .accessibilityHidden(true)
+    }
+
+    private var peak: Double { Double(preview.peakStress) }
+
+    /// One line: the scale over its marks, then the peak, then the colours menu.
+    private var compactBody: some View {
+        HStack(alignment: .center, spacing: VFSpace.l) {
+            VStack(alignment: .leading, spacing: VFSpace.xs) {
+                scaleBar(height: 8)
+                HStack(spacing: VFSpace.xs) {
+                    Text("0")
+                    Spacer(minLength: VFSpace.xs)
+                    Text("limit \(Int(study.stressLimit.rounded()))")
+                    Spacer(minLength: VFSpace.xs)
+                    Text("\(Int(study.material.allowable.rounded())) MPa")
+                }
+                .font(VFFont.micro)
+                .foregroundStyle(theme.inkSecondary)
+                .lineLimit(1)
+                .accessibilityHidden(true)
+            }
+            .frame(maxWidth: .infinity)
+            Group {
+                if peak > study.stressLimit {
+                    Label("Peak \(Int(peak.rounded()))", systemImage: "exclamationmark.triangle.fill")
+                        .foregroundStyle(theme.warning)
+                } else {
+                    Text("Peak \(Int(peak.rounded()))").foregroundStyle(theme.ink)
+                }
+            }
+            .font(VFFont.rowEmphasis)
+            .lineLimit(1)
+            .fixedSize()
+            if showsScaleMenu { scaleMenu.frame(minWidth: VFSize.minTarget, minHeight: VFSize.minTarget).contentShape(Rectangle()) }
+        }
+        .monospacedDigit()
+        .padding(.leading, VFSpace.l).padding(.trailing, VFSpace.xs).padding(.vertical, VFSpace.xxs)
+        .vfSurface(.floating)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(legendLabel)
+        .accessibilityValue(Text(regionsLine))
+    }
+
+    private var legendLabel: Text {
+        Text("Stress legend, 0 to \(Int(study.material.allowable.rounded())) MPa, limit \(Int(study.stressLimit.rounded())) MPa, peak \(Int(Double(preview.peakStress).rounded())) MPa")
+    }
+
+    private var fullBody: some View {
         VStack(alignment: .leading, spacing: VFSpace.xs) {
             if preview.coloredByStress {
                 HStack {
@@ -640,23 +768,8 @@ struct StressLegend: View {
                     Spacer(minLength: VFSpace.m)
                     if showsScaleMenu { scaleMenu }
                 }
-                GeometryReader { g in
-                    let x = min(max(study.stressLimit / allowable, 0), 1) * g.size.width
-                    ZStack(alignment: .leading) {
-                        RoundedRectangle(cornerRadius: VFRadius.mark)
-                            .fill(LinearGradient(gradient: StressColors.gradient(scale), startPoint: .leading, endPoint: .trailing))
-                        if differentiate {
-                            ForEach(bands) { b in
-                                BandPattern(kind: b.kind, ink: theme.ink, halo: theme.panel)
-                                    .frame(width: max(g.size.width * (b.to - b.from), 0), height: g.size.height)
-                                    .offset(x: g.size.width * b.from)
-                            }
-                        }
-                        Rectangle().fill(theme.ink).frame(width: 2, height: g.size.height + 6).offset(x: x - 1)
-                    }
-                }
-                .frame(width: barWidth, height: differentiate ? 16 : 10)
-                .accessibilityHidden(true)
+                scaleBar(height: differentiate ? 16 : 10)
+                    .frame(width: barWidth)
                 HStack {
                     Text("0")
                     Spacer()
@@ -669,7 +782,6 @@ struct StressLegend: View {
                 .frame(width: barWidth)
                 .accessibilityHidden(true)
                 if differentiate { bandRows }
-                let peak = Double(preview.peakStress)
                 if peak > study.stressLimit {
                     Label("Peak \(Int(peak.rounded())) MPa, over the limit", systemImage: "exclamationmark.triangle.fill")
                         .font(VFFont.rowEmphasis)
@@ -694,7 +806,7 @@ struct StressLegend: View {
         .padding(VFSpace.panelPadding)
         .vfSurface(.floating)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(Text("Stress legend, 0 to \(Int(study.material.allowable.rounded())) MPa, limit \(Int(study.stressLimit.rounded())) MPa, peak \(Int(Double(preview.peakStress).rounded())) MPa"))
+        .accessibilityLabel(legendLabel)
         .accessibilityValue(preview.coloredByStress ? Text(regionsLine) : Text(""))
     }
 

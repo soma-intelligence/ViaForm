@@ -409,6 +409,8 @@ struct CandidateMapOverlay: View {
     let preview: PreviewMesh
     let study: Study
     let index: Int
+    /// iPhone: the stress legend on one line.
+    var compact = false
 
     private var state: CandidateMapState { CandidateMapState.of(model) }
 
@@ -430,7 +432,7 @@ struct CandidateMapOverlay: View {
             picker
             switch shown {
             case .stress:
-                StressLegend(preview: preview, study: study, scale: $model.stressScale)
+                StressLegend(preview: preview, study: study, scale: $model.stressScale, compact: compact)
             case .none:
                 EmptyView()
             case .overhang, .wall, .access:
