@@ -1,5 +1,5 @@
 # Board
-<!-- board v1 prefix:VF next:43 -->
+<!-- board v1 prefix:VF next:44 -->
 
 ## Roadmap
 
@@ -26,6 +26,7 @@
   Reste : IMPROVEMENTS, README et pcb/PARITY.md committés (d503c9e). Captures make-mac.png et make-ipad.png prises et committées (dcfb629) : l'app ne lit plus le dépôt sur le Bureau, les fichiers docs/generative et docs/components sont copiés dans le bundle (scripts/bundle-source-data.sh). Autotests ALL PASS : Mac 565 + dessin 42 + Assemble 33, iPad 541. gerbv installé : il ouvre sans erreur les Gerber et perçages de la carte drone (remarques seulement sur des attributs X2 ignorés). tracespace abandonné, doublon de gerbv. kicad-cli non installé : `brew install --cask kicad` demande le mot de passe administrateur, à lancer par Quentin (environ 1,5 Go, 222 Go libres). Reste pour clore la piste A : porte kicad-cli (fichiers .kicad_pcb et règles DRC), rendu 4K à remesurer au repos, vérifs à la main (spec section 7), traductions françaises de Make.
 - VF-39 P2 HandKit électronique : timing RS-485 par interruptions et option B HK-CAP `since:2026-11-27`
   Reste : option B non finie : 132 connexions sur 142 routées, 6 couches au lieu de 4, bloquée autour du MCU. Option A retenue (3 cartes, capot 85 mm). Rien commité sur option B.
+- VF-43 P2 Retirer Electron et PCBCraft `since:2026-11-27`
 
 ## Blocked
 - VF-7 P1 Mises à jour automatiques macOS signées
