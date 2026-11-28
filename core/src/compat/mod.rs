@@ -230,6 +230,8 @@ impl Compat {
             made.push(Evidence { check: check.to_string(), inputs, result, numbers, tool: "viaform".into(), date: now() });
         }
         let shas: Vec<String> = made.iter().map(Evidence::sha).collect();
+        // A repeated check of the same versions replaces its pending record.
+        self.pending_evidence.retain(|old| !made.iter().any(|n| n.check == old.check && n.inputs == old.inputs));
         self.pending_evidence.extend(made);
         Ok(json!({"added": shas.len(), "evidence": shas}))
     }

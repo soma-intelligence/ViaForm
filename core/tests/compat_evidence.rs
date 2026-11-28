@@ -91,13 +91,18 @@ fn interference_evidence_verifies_then_a_change_drops_the_edge() {
     let staged = c.call("compat.stage", &json!({"staging": project, "history": history}), None).unwrap();
     // The assembly's accepted envelope of b no longer holds; the joint edge of b does not break.
     let breaks = staged["breaks"].as_array().unwrap();
-    assert!(breaks.iter().all(|b| b["requirer"] == "rig"), "{staged}");
-    let cfg = c.call("compat.config", &json!({"history": history, "root": "component-b"}), None).unwrap().to_string();
-    assert!(cfg.contains("compatible") && !cfg.contains("verified"), "{cfg}");
+    assert!(!breaks.is_empty() && breaks.iter().all(|b| b["requirer"] == "rig"), "{staged}");
+    let cfg = c.call("compat.config", &json!({"history": history, "root": "component-b"}), None).unwrap();
+    let state = edge(cfg["interfaces"].as_array().unwrap(), "component-b", "joint.Rev1")["state"].clone();
+    assert_eq!(state, "compatible", "{cfg}");
 
     let r = c.call("compat.verify", &json!({"project": project, "history": history}), None).unwrap();
-    let e = edge(r["edges"].as_array().unwrap(), "component-b", "joint.Rev1");
+    let e = edge(r["edges"].as_array().unwrap(), "component-b", "joint.Rev1").clone();
     assert_eq!(e["state"], "broken", "{e}");
+    // A second verify replaces the pending records instead of piling up copies.
+    let pending = c.pending_evidence.len();
+    c.call("compat.verify", &json!({"project": project, "history": history}), None).unwrap();
+    assert_eq!(c.pending_evidence.len(), pending, "{:?}", c.pending_evidence);
     assert!(e["reason"].as_str().unwrap().contains("asm.interference"), "{e}");
 }
 
@@ -135,4 +140,15 @@ fn cli_records_firmware_test_evidence() {
     let bad = cli("nope", "fail");
     assert_eq!(bad.status.code(), Some(2));
     assert!(!bad.stderr.is_empty());
+
+    // A number that is not finite is refused too.
+    let nan = std::process::Command::new(env!("CARGO_BIN_EXE_viaform-compat"))
+        .args(["evidence", "--project"])
+        .arg(&project)
+        .arg("--history")
+        .arg(&history)
+        .args(["--check", "fw.test", "--items", "component-a", "--result", "pass", "--number", "tests=nan"])
+        .output()
+        .unwrap();
+    assert_eq!(nan.status.code(), Some(2));
 }

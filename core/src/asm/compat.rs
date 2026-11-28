@@ -307,7 +307,7 @@ pub fn interference_evidence(asm: &Assembly, reply: &Value) -> Value {
     let mut out = Vec::new();
     for j in &asm.joints {
         let (a, b) = if j.parent <= j.child { (&j.parent, &j.child) } else { (&j.child, &j.parent) };
-        if a == b || !seen.insert((a.clone(), b.clone())) {
+        if a == b || asm.component(a).is_none() || asm.component(b).is_none() || !seen.insert((a.clone(), b.clone())) {
             continue;
         }
         let hit = hits.iter().find(|h| {
@@ -369,7 +369,7 @@ mod tests {
     fn interference_evidence_covers_each_jointed_pair_once() {
         let comp = |id: &str| Component { id: id.into(), name: id.into(), ..Component::default() };
         let joint = |id: &str, p: &str, c: &str| Joint { id: id.into(), parent: p.into(), child: c.into(), axis: [0.0, 0.0, 1.0], ..Joint::default() };
-        let asm = Assembly { name: "t".into(), components: vec![comp("a"), comp("b"), comp("c")], joints: vec![joint("J1", "a", "b"), joint("J2", "b", "a"), joint("J3", "b", "c")], ..Assembly::default() };
+        let asm = Assembly { name: "t".into(), components: vec![comp("a"), comp("b"), comp("c")], joints: vec![joint("J1", "a", "b"), joint("J2", "b", "a"), joint("J3", "b", "c"), joint("J4", "c", "ghost")], ..Assembly::default() };
         let reply = json!({"pairs": [{"a": "c", "b": "b", "volume_mm3": 12.5}]});
         let ev = interference_evidence(&asm, &reply);
         let ev = ev.as_array().unwrap();

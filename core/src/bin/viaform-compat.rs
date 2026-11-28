@@ -52,6 +52,9 @@ fn parse(args: &[String]) -> Result<Args, String> {
             "--number" => {
                 let (k, v) = value.split_once('=').ok_or_else(|| format!("--number wants k=v, not {value:?}"))?;
                 let n: f64 = v.parse().map_err(|_| format!("--number {k}: {v:?} is not a number"))?;
+                if !n.is_finite() {
+                    return Err(format!("--number {k}: {v:?} is not a finite number"));
+                }
                 numbers.insert(k.to_string(), n);
             }
             other => return Err(format!("unknown option {other:?}\n{USAGE}")),

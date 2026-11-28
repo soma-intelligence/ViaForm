@@ -102,6 +102,7 @@ fn changing_the_hk_md_pin_map_names_the_firmware_and_cable_edges() {
     zipio::write_entries(&s.project, &files, &[]).unwrap();
     let breaks = impact(&mut s);
     let reasons: Vec<String> = breaks.iter().map(|b| b["reason"].as_str().unwrap().to_string()).collect();
+    // TODO(VF-42): assert GPIO6 too once the comparator lists every broken pin
     // Both GPIO4 (ENC_CS) and GPIO6 (ENC_DO) now differ; the comparator reports the first pin
     // in key order, GPIO4. The brief named GPIO6.
     assert!(reasons.contains(&"pinout.U1 pin GPIO4: board has ENC_DO, firmware expects ENC_CS".into()), "{reasons:?}");
