@@ -5,6 +5,7 @@ pub mod canon;
 pub mod compare;
 pub mod entries;
 pub mod fw;
+pub mod graph;
 pub mod manual;
 pub mod model;
 

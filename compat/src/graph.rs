@@ -1,0 +1,175 @@
+//! Item versions and labels, read from the project history.
+//!
+//! A version of an item is one distinct source hash. A commit holds a version when its
+//! `compat/interfaces/<item>.json` carries that hash. Labels are per-item tags
+//! `<item-id>/<label>`; a version without a tag shows `V<number>`.
+
+use crate::entries::{Entries, CONTRACTS, EVIDENCE, FIRMWARE, CABLES, INTERFACES, ITEMS};
+use crate::model::{version_ref, Item, ItemState};
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+use std::path::Path;
+use viaform_history::{check_ref_name, ObjectId, Snapshot, Store};
+
+/// Reads the compat entries of one commit. Only tree entries under the compat prefixes are
+/// opened, so the design blob and every other project file stay untouched.
+pub fn load_entries(store: &Store, commit: &ObjectId) -> Result<Entries, String> {
+    let tree = store.commit_tree(commit).map_err(|e| e.to_string())?;
+    let prefixes = [ITEMS, INTERFACES, CONTRACTS, EVIDENCE, FIRMWARE, CABLES];
+    let mut files = Snapshot::new();
+    for (path, blob) in tree {
+        if prefixes.iter().any(|p| path.starts_with(p)) {
+            files.insert(path, store.blob(&blob).map_err(|e| e.to_string())?);
+        }
+    }
+    Entries::from_files(&files)
+}
+
+/// One version of one item.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct ItemVersion {
+    pub item: String,
+    pub source_hash: String,
+    /// `<item>@<12 hex>`.
+    pub vref: String,
+    /// Order of first appearance on the walk, from 1.
+    pub number: u32,
+    /// The tag label when one exists, else `V<number>`.
+    pub label: String,
+    /// Full id of the oldest commit holding this version.
+    pub first_commit: String,
+    /// Every commit on the walk holding this version, oldest first.
+    pub commits: Vec<String>,
+    /// Every tag label on those commits for this item, sorted.
+    pub tags: Vec<String>,
+    /// Time of the first commit.
+    pub date: i64,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct CommitView {
+    pub id: String,
+    pub time: i64,
+    pub message: String,
+    /// Item to version ref.
+    pub items: BTreeMap<String, String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Timeline {
+    /// Oldest first.
+    pub commits: Vec<CommitView>,
+    pub versions: BTreeMap<String, Vec<ItemVersion>>,
+}
+
+/// What the cache keeps per commit.
+#[derive(Default, Serialize, Deserialize)]
+struct CachedCommit {
+    items: BTreeMap<String, Item>,
+    states: BTreeMap<String, ItemState>,
+}
+
+fn cached(store: &Store, id: &ObjectId, cache: Option<&Path>) -> Result<CachedCommit, String> {
+    let file = cache.map(|dir| dir.join(format!("{}.json", id.to_hex())));
+    if let Some(f) = &file {
+        if let Ok(bytes) = std::fs::read(f) {
+            if let Ok(c) = serde_json::from_slice::<CachedCommit>(&bytes) {
+                return Ok(c);
+            }
+        }
+    }
+    let e = load_entries(store, id)?;
+    let c = CachedCommit { items: e.items, states: e.states };
+    if let Some(f) = &file {
+        if let Some(dir) = f.parent() {
+            std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+        }
+        let bytes = serde_json::to_vec(&c).map_err(|e| e.to_string())?;
+        std::fs::write(f, bytes).map_err(|e| format!("{}: {e}", f.display()))?;
+    }
+    Ok(c)
+}
+
+/// Walks the history of `rev` oldest first and lists every item's versions.
+pub fn timeline(store: &Store, rev: &str, cache: Option<&Path>) -> Result<Timeline, String> {
+    let mut log = store.log(rev, None).map_err(|e| e.to_string())?;
+    log.reverse();
+    let tags = store.tags().map_err(|e| e.to_string())?;
+    // commit hex -> (item, label) for every item tag.
+    let mut tags_at: BTreeMap<String, Vec<(String, String)>> = BTreeMap::new();
+    for (name, id) in &tags {
+        if let Some((item, label)) = name.split_once('/') {
+            tags_at.entry(id.to_hex()).or_default().push((item.to_string(), label.to_string()));
+        }
+    }
+
+    let mut commits = Vec::new();
+    let mut versions: BTreeMap<String, Vec<ItemVersion>> = BTreeMap::new();
+    for entry in &log {
+        let hex = entry.id.to_hex();
+        let c = cached(store, &entry.id, cache)?;
+        let time = entry.commit.author.time;
+        let mut view = BTreeMap::new();
+        for (item, state) in &c.states {
+            let list = versions.entry(item.clone()).or_default();
+            let at = match list.iter().position(|v| v.source_hash == state.source_hash) {
+                Some(i) => i,
+                None => {
+                    let number = list.len() as u32 + 1;
+                    list.push(ItemVersion {
+                        item: item.clone(),
+                        source_hash: state.source_hash.clone(),
+                        vref: version_ref(item, &state.source_hash),
+                        number,
+                        label: format!("V{number}"),
+                        first_commit: hex.clone(),
+                        commits: Vec::new(),
+                        tags: Vec::new(),
+                        date: time,
+                    });
+                    list.len() - 1
+                }
+            };
+            let v = &mut list[at];
+            v.commits.push(hex.clone());
+            if let Some(ts) = tags_at.get(&hex) {
+                for (ti, label) in ts {
+                    if ti == item && !v.tags.contains(label) {
+                        v.tags.push(label.clone());
+                    }
+                }
+            }
+            view.insert(item.clone(), v.vref.clone());
+        }
+        commits.push(CommitView { id: hex, time, message: entry.commit.message.clone(), items: view });
+    }
+    for list in versions.values_mut() {
+        for v in list {
+            v.tags.sort();
+            v.tags.dedup();
+            if let Some(first) = v.tags.first() {
+                v.label = first.clone();
+            }
+        }
+    }
+    Ok(Timeline { commits, versions })
+}
+
+/// Tags a version of `item` as `<item>/<label>` at its first commit. Without `vref` the
+/// version at HEAD is tagged. Returns the tag name.
+pub fn tag_version(store: &Store, item: &str, label: &str, vref: Option<&str>) -> Result<String, String> {
+    let name = format!("{item}/{label}");
+    check_ref_name(&name).map_err(|e| e.to_string())?;
+    let tl = timeline(store, "HEAD", None)?;
+    let list = tl.versions.get(item).ok_or_else(|| format!("item {item:?} has no versions"))?;
+    let version = match vref {
+        Some(r) => list.iter().find(|v| v.vref == r).ok_or_else(|| format!("version {r:?} not found"))?,
+        None => {
+            let head = tl.commits.last().ok_or_else(|| "the history has no commit".to_string())?;
+            let r = head.items.get(item).ok_or_else(|| format!("item {item:?} is not in the latest commit"))?;
+            list.iter().find(|v| &v.vref == r).ok_or_else(|| format!("version {r:?} not found"))?
+        }
+    };
+    store.create_tag(&name, &version.first_commit).map_err(|e| e.to_string())?;
+    Ok(name)
+}
