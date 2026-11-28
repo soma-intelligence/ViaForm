@@ -1,5 +1,5 @@
 # Board
-<!-- board v1 prefix:VF next:40 -->
+<!-- board v1 prefix:VF next:41 -->
 
 ## Roadmap
 
@@ -19,7 +19,7 @@
 - VF-29 P2 Dossier Make : STEP, 3MF et fichiers de fabrication, plan A5 `since:2026-11-27`
   Reste : Tâches 5 à 13 committées (board/BOM/dessins/guide, check/build/verify, job et bridge, modèle Swift, atelier Make Mac façon Fusion, étape Make iPad façon Shapr3D, tests HandKit et drone). Self-tests Mac 557 PASS, 12 checks A5 verts sur iPad. Reste : captures make-mac.png et make-ipad.png et suite iPad complète bloquées par l'accès au Bureau (Quentin doit cliquer Allow), vérifs à la main (spec section 7), gerbv et kicad-cli à installer, traductions françaises.
 - VF-30 P1 Brancher les crates pro dans l'app Mac et iPad `since:2026-11-27`
-  Reste : dispatcher pro 3637ff0 (157 commandes), écrans Pro Lab committés, Mac et iOS compilent, autotest Mac ALL PASS, Pro Lab vérifié sur simulateur iPhone (Measure, Validate). Blocage de lancement sur simulateur corrigé (2de3ea5 : plus de lecture du source sans VIAFORM_REPO). Formats des crates alignés (f2d93ad, non poussé). Reste : vérif visuelle des 18 écrans Pro Lab (résultat de l'agent non reçu), installer sur l'iPhone 18 Pro Max (injoignable le 2026-11-27), essayer micro, LiDAR et Bluetooth sur appareil, valider chaque écran à l'oeil, commiter project.pbxproj une fois les fichiers Stress* des autres committés.
+  Reste : Pro Lab branché (3637ff0, 19d410c), 18 écrans vérifiés sur simulateur iPhone et corrigés (593c1ab), lancement iOS sans lecture du Bureau (2de3ea5). Reste : installer sur l'iPhone 18 Pro Max (injoignable le 2026-11-27), essayer micro, LiDAR et Bluetooth sur appareil, vérifier la courbe PDN (Max Z 16,3 ohms pour 15 mohms visés avec les valeurs par défaut), commiter project.pbxproj une fois les fichiers Stress* suivis.
 - VF-31 P2 Routeur push-and-shove viaform-router `since:2026-11-27`
   Reste : crate committé (e0eee16), résultat de l'agent non relu. Relire le résultat et relancer les tests du crate.
 - VF-37 P2 Clôture piste A (A6) : IMPROVEMENTS, README, PARITY `since:2026-11-27`
@@ -52,6 +52,8 @@
 - VF-20 P3 XCFramework et paquet Swift du bridge pour Soma et Matex
 
 ## Done
+- VF-40 P1 HandKit : 12e unité TAB et cap option A à 12 disques `since:2026-11-27` `done:2026-11-27`
+  Reste : mesure du temps hub (148 us) sur Pico 2, placement TAB et remplissage des canaux de câbles côté CAD, vérifier la limite 160 octets côté bridge/apple et la sim Python à 11 unités
 - VF-21 P1 ViaScan : ScanCore et ScanCapture en paquet autonome `done:2026-11-27` `817f96b`
 - VF-22 P2 viaform-smooth : lissage Taubin et SDF des résultats génératifs `done:2026-11-27` `b5df474`
 - VF-23 P2 viaform-testlab : identification par test de frappe `done:2026-11-27` `a4bc35d`
