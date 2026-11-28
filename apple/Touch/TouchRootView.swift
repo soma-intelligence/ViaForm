@@ -436,6 +436,8 @@ struct TouchShell: View {
             TouchToolColumn(model: model, showPalette: { showPalette = true }, constraintSlot: nil, footer: railFooter, assembleStage: true)
         case .render:
             TouchVisualizationColumn(model: model, flow: flow)
+        case .make:
+            TouchMakeTools(design: model)
         default:
             EmptyView()
         }
@@ -456,7 +458,7 @@ struct TouchShell: View {
             switch stage {
             case .assemble: TouchAssembleInspector(assemble: assemble, model: model, pcb: pcb, flow: flow, open: open)
             case .render: TouchVisualizationPanel(model: model, flow: flow, open: open)
-            case .make: TouchMakeInspector(flow: flow, open: open, export: { exporting = $0 }, showBom: { showBom = true })
+            case .make: TouchMakeStage(design: model, flow: flow, open: open, export: { exporting = $0 }, showBom: { showBom = true })
             default: TouchDesignInspector(model: model, flow: flow, stage: stage, open: open)
             }
         }
