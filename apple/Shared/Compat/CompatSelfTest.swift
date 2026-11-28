@@ -102,19 +102,20 @@ enum CompatSelfTest {
         ctx.pcb.run("net.rename", ["id": net, "name": "SELFTEST_RENAMED"])
         let before = (try? Data(contentsOf: a)) ?? Data()
         var asked: [CompatBreak] = []
-        ProjectFiles.confirmImpact = { breaks in asked = breaks; return false }
+        let key = ObjectIdentifier(ctx.design)
+        ProjectFiles.confirmImpact[key] = { breaks in asked = breaks; return false }
         let cancelled = AssembleSelfTest.wait { await ProjectFiles.save(a, in: ctx) }
         let after = (try? Data(contentsOf: a)) ?? Data()
         out.append((!cancelled && asked.count == 1 && before == after && !before.isEmpty,
                     "VF-42 a breaking save shows the impact sheet (\(asked.count) breaks: \(asked.first?.reason ?? "none"), file unchanged: \(before == after))"))
         out.append((ctx.bom.message?.contains("Save cancelled") == true, "VF-42 a cancelled save says why (\(ctx.bom.message ?? "no message"))"))
 
-        ProjectFiles.confirmImpact = { breaks in asked = breaks; return true }
+        ProjectFiles.confirmImpact[key] = { breaks in asked = breaks; return true }
         let anyway = AssembleSelfTest.wait { await ProjectFiles.save(a, in: ctx) }
         AssembleSelfTest.wait { await model.refresh(project: a) }
         let newNumber = model.items.first { $0.id == boardItem }?.number ?? 0
         out.append((anyway && newNumber == boardNumber + 1, "VF-42 Save Anyway saves and records a new version (board V\(boardNumber) to V\(newNumber))"))
-        ProjectFiles.confirmImpact = nil
+        ProjectFiles.confirmImpact[key] = nil
 
         // A stage that failed keeps the project's compat entries (no owned entry is dropped).
         #if os(macOS)
@@ -125,12 +126,32 @@ enum CompatSelfTest {
         model.error = nil
         #endif
 
-        // Save As copies the history when the new project has none.
+        // Save As copies the history when the new project has none; the old one stays as it was.
+        func versions(_ p: URL) -> [String] {
+            AssembleSelfTest.wait { await model.loadDetail(item: boardItem, project: p) }
+            return model.timeline.map(\.vref)
+        }
+        func files(_ p: URL) -> Int {
+            (fm.enumerator(atPath: CompatModel.historyURL(for: p).path)?.allObjects.count) ?? 0
+        }
+        let aVersions = versions(a), aFiles = files(a)
         let copied = AssembleSelfTest.wait { await ProjectFiles.save(b, in: ctx) }
-        AssembleSelfTest.wait { await model.refresh(project: b) }
-        let copyNumber = model.items.first { $0.id == boardItem }?.number ?? 0
-        out.append((copied && copyNumber >= newNumber, "VF-42 Save As copies the history (board V\(copyNumber) in the copy, V\(newNumber) before)"))
+        let bVersions = versions(b)
+        out.append((copied && aVersions.count >= 2 && Set(aVersions).isSubset(of: Set(bVersions)) && bVersions.count >= aVersions.count,
+                    "VF-42 Save As copies the history (board: \(aVersions.count) versions in the original, \(bVersions.count) in the copy)"))
+        out.append((versions(a) == aVersions && files(a) == aFiles, "VF-42 Save As leaves the original's history untouched (\(files(a)) files)"))
         AssembleSelfTest.wait { await model.refresh(project: a) }
+
+        // A pending impact request is answered with Cancel when its window goes away.
+        let prompt = ImpactPrompt()
+        var answer: Bool?
+        Task { @MainActor in answer = await prompt.ask([CompatBreak(["requirer": "x", "provider": "y", "interface": "i", "reason": "r"])!]) }
+        let waitUntil = Date().addingTimeInterval(10)
+        while prompt.request == nil, Date() < waitUntil { RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.01)) }
+        let shown = prompt.request != nil
+        prompt.cancelPending()
+        while answer == nil, Date() < waitUntil { RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.01)) }
+        out.append((shown && answer == false && prompt.request == nil, "VF-42 a pending impact request is answered false when its window disappears (\(answer.map { "\($0)" } ?? "still waiting"))"))
 
         // Interference with adjacent pairs adds evidence to the model.
         guard let asm = ctx.assemble else { return out }

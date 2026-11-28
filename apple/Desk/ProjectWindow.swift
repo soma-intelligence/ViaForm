@@ -34,7 +34,7 @@ struct ProjectWindow: View {
     /// The mass properties report (marking menu Mass Properties), instead of the old toast.
     @State private var showMass = false
     /// The save waiting on the impact sheet (VF-42).
-    @State private var impact: ImpactRequest?
+    @State private var impactPrompt = ImpactPrompt()
     @State private var showShortcuts = ProcessInfo.processInfo.arguments.contains("--show-shortcuts")
     /// "Undone" or "Redone", shown a moment over the stage after an undo or a redo.
     @State private var undoFlash: String?
@@ -395,31 +395,20 @@ struct ProjectWindow: View {
             showMass = true
         }
         .sheet(isPresented: $showMass) { MassPropertiesView(model: model) { showMass = false } }
-        .sheet(item: $impact) { r in
-            ImpactSheet(breaks: r.breaks, onSave: { impactAnswer?(true) }, onCancel: { impactAnswer?(false) })
+        .sheet(item: $impactPrompt.request) { r in
+            ImpactSheet(breaks: r.breaks, onSave: { impactPrompt.answer(true) }, onCancel: { impactPrompt.answer(false) })
         }
-        .onAppear { ProjectFiles.confirmImpact = { breaks in await askImpact(breaks) } }
+        .onAppear {
+            let prompt = impactPrompt
+            ProjectFiles.confirmImpact[ObjectIdentifier(model)] = { breaks in await prompt.ask(breaks) }
+        }
+        .onDisappear {
+            ProjectFiles.confirmImpact[ObjectIdentifier(model)] = nil
+            impactPrompt.cancelPending()
+        }
         .vfParameterLinks(model)
         .onAppear(perform: launchHooks)
     }
-
-    /// The impact sheet as one question: true for Save Anyway. A second save asked while one waits
-    /// answers the first with Cancel.
-    private func askImpact(_ breaks: [CompatBreak]) async -> Bool {
-        impactAnswer?(false)
-        return await withCheckedContinuation { (k: CheckedContinuation<Bool, Never>) in
-            let r = ImpactRequest(breaks: breaks)
-            r.resume = { [weak r] answer in
-                guard let r, r.resume != nil else { return }
-                r.resume = nil
-                impact = nil
-                k.resume(returning: answer)
-            }
-            impact = r
-        }
-    }
-
-    private var impactAnswer: ((Bool) -> Void)? { impact?.resume }
 
     private func closePalette() { showPalette = false; paletteSBar = false }
 
@@ -1261,11 +1250,3 @@ struct WindowSizer: NSViewRepresentable {
     }
 }
 #endif
-
-/// One question the impact sheet asks: the links a save would break and how to answer it.
-@MainActor
-final class ImpactRequest: Identifiable {
-    let breaks: [CompatBreak]
-    var resume: ((Bool) -> Void)?
-    init(breaks: [CompatBreak]) { self.breaks = breaks }
-}

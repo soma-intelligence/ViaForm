@@ -50,3 +50,40 @@ struct ImpactSheet: View {
         .interactiveDismissDisabled()
     }
 }
+
+/// One question the impact sheet asks: the links a save would break and who waits for the answer.
+@MainActor
+final class ImpactRequest: Identifiable {
+    let breaks: [CompatBreak]
+    fileprivate var continuation: CheckedContinuation<Bool, Never>?
+    init(breaks: [CompatBreak]) { self.breaks = breaks }
+}
+
+/// A window's impact question (VF-42). `ask` suspends the save until the sheet is answered;
+/// `cancelPending` (the window disappearing) answers a waiting save with Cancel, so the save
+/// queue never hangs on a sheet nobody can answer.
+@MainActor @Observable
+final class ImpactPrompt {
+    var request: ImpactRequest?
+
+    func ask(_ breaks: [CompatBreak]) async -> Bool {
+        // A second save asked while one waits cancels the first.
+        answer(false)
+        return await withCheckedContinuation { (k: CheckedContinuation<Bool, Never>) in
+            let r = ImpactRequest(breaks: breaks)
+            r.continuation = k
+            request = r
+        }
+    }
+
+    /// Answers the waiting save: true for Save Anyway.
+    func answer(_ saveAnyway: Bool) {
+        guard let r = request else { return }
+        request = nil
+        let k = r.continuation
+        r.continuation = nil
+        k?.resume(returning: saveAnyway)
+    }
+
+    func cancelPending() { answer(false) }
+}

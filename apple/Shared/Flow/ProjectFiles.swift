@@ -125,9 +125,10 @@ enum ProjectFiles {
 
     static let projectExtension = "viaform"
 
-    /// Asked when a save would break links between items (VF-42): the Mac window shows the impact
-    /// sheet and answers true for Save Anyway. nil saves without asking (iPad and iPhone).
-    static var confirmImpact: (@MainActor ([CompatBreak]) async -> Bool)?
+    /// Asked when a save would break links between items (VF-42), by window design: the Mac window
+    /// shows the impact sheet and answers true for Save Anyway. No entry saves without asking
+    /// (iPad and iPhone, a window that closed).
+    static var confirmImpact: [ObjectIdentifier: @MainActor ([CompatBreak]) async -> Bool] = [:]
 
     /// The self tests' record of each save and open as it begins and ends ("save.begin", ...).
     static var trace: [String]?
@@ -182,10 +183,11 @@ enum ProjectFiles {
             // the Data Panel); a save that breaks links asks first.
             let compat = CompatModel.of(c.design)
             compat.error = nil
-            let copied = copyHistory(from: source, to: url)
+            let copy = copyHistory(from: source, to: url)
+            let copied = copy.copied
             let breaks = await compat.stage(staging: staging, project: url, design: c.design)
             if let breaks {
-                if !breaks.isEmpty, let ask = confirmImpact, !(await ask(breaks)) {
+                if !breaks.isEmpty, let ask = confirmImpact[ObjectIdentifier(c.design)], !(await ask(breaks)) {
                     if copied { try? FileManager.default.removeItem(at: CompatModel.historyURL(for: url)) }
                     return failed(String(localized: "Save cancelled: \(breaks.count) links would break"))
                 }
@@ -198,9 +200,10 @@ enum ProjectFiles {
             // One history commit per save; a failure is reported and the save stays saved.
             let stageError = compat.error
             await compat.record(project: url, message: String(localized: "Saved \(url.lastPathComponent)"))
-            if stageError == nil, let e = compat.error {
-                c.bom.say(String(localized: "Saved, but the version was not recorded: \(e)"), error: true)
-            }
+            var notes: [String] = []
+            if let e = copy.error { notes.append(String(localized: "History not copied: \(e)")) }
+            if stageError == nil, let e = compat.error { notes.append(String(localized: "The version was not recorded: \(e)")) }
+            if !notes.isEmpty { c.bom.say(String(localized: "Saved. ") + notes.joined(separator: " "), error: true) }
             await compat.refresh(project: url)
             return true
         }
@@ -214,19 +217,19 @@ enum ProjectFiles {
     }
 
     /// Save As from project A to B: A's history comes along when B has none (the old project keeps
-    /// its own). True when it was copied.
-    static func copyHistory(from source: URL?, to dest: URL) -> Bool {
-        guard let source, source.path != dest.path else { return false }
+    /// its own). `copied` is true when it was copied; `error` says why a copy failed.
+    static func copyHistory(from source: URL?, to dest: URL) -> (copied: Bool, error: String?) {
+        guard let source, source.path != dest.path else { return (false, nil) }
         let fm = FileManager.default
         let from = CompatModel.historyURL(for: source), to = CompatModel.historyURL(for: dest)
-        guard fm.fileExists(atPath: from.path), !fm.fileExists(atPath: to.path) else { return false }
+        guard fm.fileExists(atPath: from.path), !fm.fileExists(atPath: to.path) else { return (false, nil) }
         do {
             try fm.createDirectory(at: to.deletingLastPathComponent(), withIntermediateDirectories: true)
             try fm.copyItem(at: from, to: to)
-            return true
+            return (true, nil)
         } catch {
             try? fm.removeItem(at: to)
-            return false
+            return (false, error.localizedDescription)
         }
     }
 
