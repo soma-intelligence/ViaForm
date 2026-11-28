@@ -1,0 +1,316 @@
+import Foundation
+import Observation
+
+// MARK: - Value types
+
+/// The state of one edge (one requirement checked against its provider).
+enum CompatEdgeState: String, Sendable {
+    case verified, compatible, broken, unknown
+
+    var vfStatus: VFStatus {
+        switch self {
+        case .verified: .current
+        case .compatible: .running
+        case .broken: .failed
+        case .unknown: .empty
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .verified: String(localized: "Verified")
+        case .compatible: String(localized: "Compatible")
+        case .broken: String(localized: "Broken")
+        case .unknown: String(localized: "Unknown")
+        }
+    }
+}
+
+struct CompatVersion: Identifiable, Hashable {
+    let vref: String
+    let label: String
+    let number: Int
+    let commit: String
+    let date: Date
+    let tags: [String]
+    var id: String { vref }
+
+    init?(_ d: [String: Any]) {
+        guard let vref = d["vref"] as? String else { return nil }
+        self.vref = vref
+        label = d["label"] as? String ?? ""
+        number = (d["number"] as? NSNumber)?.intValue ?? 0
+        commit = d["commit"] as? String ?? ""
+        date = Date(timeIntervalSince1970: (d["date"] as? NSNumber)?.doubleValue ?? 0)
+        tags = d["tags"] as? [String] ?? []
+    }
+}
+
+struct CompatItem: Identifiable, Hashable {
+    let id: String
+    let kind: String
+    let name: String
+    let current: String?
+    let label: String
+    let number: Int
+    let dirty: Bool
+    let worst: CompatEdgeState
+    let versions: [CompatVersion]
+
+    init?(_ d: [String: Any]) {
+        guard let id = d["id"] as? String else { return nil }
+        self.id = id
+        kind = d["kind"] as? String ?? "part"
+        name = d["name"] as? String ?? id
+        current = d["current"] as? String
+        label = d["label"] as? String ?? ""
+        number = (d["number"] as? NSNumber)?.intValue ?? 0
+        dirty = d["dirty"] as? Bool ?? false
+        worst = CompatEdgeState(rawValue: d["worst"] as? String ?? "") ?? .unknown
+        versions = (d["versions"] as? [[String: Any]] ?? []).compactMap(CompatVersion.init)
+    }
+}
+
+struct CompatEdge: Identifiable, Hashable {
+    /// Item ids (`requirer_item`, `provider_item`); the version refs are `requirerRef` and `providerRef`.
+    let requirer: String
+    let provider: String?
+    let requirerRef: String
+    let providerRef: String?
+    let interface: String
+    let state: CompatEdgeState
+    let reason: String?
+    var id: String { "\(requirerRef)>\(providerRef ?? "-")#\(interface)" }
+
+    init?(_ d: [String: Any]) {
+        guard let r = d["requirer_item"] as? String ?? d["requirer"] as? String else { return nil }
+        requirer = r
+        provider = d["provider_item"] as? String
+        requirerRef = d["requirer"] as? String ?? r
+        providerRef = d["provider"] as? String
+        interface = d["interface"] as? String ?? ""
+        state = CompatEdgeState(rawValue: d["state"] as? String ?? "") ?? .unknown
+        reason = d["reason"] as? String
+    }
+}
+
+struct CompatBreak: Identifiable, Hashable {
+    let requirer: String
+    let provider: String
+    let interface: String
+    let reason: String
+    var id: String { "\(requirer)>\(provider)#\(interface)" }
+
+    init?(_ d: [String: Any]) {
+        guard let r = d["requirer"] as? String else { return nil }
+        requirer = r
+        provider = d["provider"] as? String ?? ""
+        interface = d["interface"] as? String ?? ""
+        reason = d["reason"] as? String ?? ""
+    }
+}
+
+struct CompatGraph: Equatable {
+    struct Node: Identifiable, Hashable {
+        let id: String
+        let item: String
+        let kind: String
+        let label: String
+    }
+    var nodes: [Node]
+    var edges: [CompatEdge]
+}
+
+// MARK: - Model
+
+/// What the Versions screen, the Data Panel and the item sheets show about compatibility.
+/// Every action is an engine command run off the main actor; nothing here matches contracts.
+@MainActor @Observable
+final class CompatModel {
+    private final class Slot {
+        weak var design: DesignModel?
+        let model: CompatModel
+        init(_ d: DesignModel, _ m: CompatModel) { design = d; model = m }
+    }
+    private static var registry: [ObjectIdentifier: Slot] = [:]
+
+    /// The compat model of `design` (one per window), made on first use.
+    static func of(_ design: DesignModel) -> CompatModel {
+        registry = registry.filter { $0.value.design != nil }
+        if let s = registry[ObjectIdentifier(design)] { return s.model }
+        let m = CompatModel()
+        registry[ObjectIdentifier(design)] = Slot(design, m)
+        return m
+    }
+
+    /// `<path>-data/history`, next to the renders (`<Name>.viaform-data`).
+    nonisolated static func historyURL(for project: URL) -> URL {
+        URL(fileURLWithPath: project.path + "-data", isDirectory: true).appendingPathComponent("history", isDirectory: true)
+    }
+
+    /// The entries the compat stage rewrites in full.
+    nonisolated static let ownedEntries = ["items/", "compat/interfaces/", "firmware/", "cables/"]
+
+    nonisolated let engine = CompatEngine()
+
+    private(set) var items: [CompatItem] = []
+    var selected: String?
+    private(set) var edges: [CompatEdge] = []
+    private(set) var graph: CompatGraph?
+    private(set) var latestGood: [String: String]?
+    private(set) var timeline: [CompatVersion] = []
+    private(set) var usedBy: [(item: String, interface: String, vrefs: [String])] = []
+    var error: String?
+
+    init() {}
+
+    // MARK: Engine
+
+    /// Runs one op off the main actor; nil with `error` set when it fails.
+    private func run(_ op: String, _ params: [String: Any] = [:], design: DesignModel? = nil) async -> Any? {
+        let json = CompatEngine.encode(params)
+        let engine = engine
+        let cad = design?.engine
+        let reply = await Task.detached { engine.callText(op, json, design: cad) }.value
+        do {
+            return try CompatEngine.parse(reply)
+        } catch {
+            self.error = error.localizedDescription
+            return nil
+        }
+    }
+
+    private static func dicts(_ v: Any?) -> [[String: Any]] { v as? [[String: Any]] ?? [] }
+
+    // MARK: Items
+
+    /// Reads the items, from the history and, with `project`, from the working copy.
+    func refresh(project: URL?) async {
+        guard let project else { items = []; return }
+        let history = Self.historyURL(for: project)
+        historyPath = history.path
+        var p: [String: Any] = ["history": history.path]
+        if FileManager.default.fileExists(atPath: project.path) { p["project"] = project.path }
+        guard let list = await run("compat.items", p) else { return }
+        items = Self.dicts(list).compactMap(CompatItem.init)
+        if let s = selected, !items.contains(where: { $0.id == s }) { selected = nil }
+    }
+
+    /// Items found in the project and not yet added.
+    func discover(project: URL) async -> [CompatItem] {
+        guard let r = await run("compat.discover", ["project": project.path]) as? [String: Any] else { return [] }
+        return Self.dicts(r["items"]).compactMap(CompatItem.init)
+    }
+
+    /// Adds every item `discover` found, then refreshes.
+    func addSuggested(project: URL) async {
+        guard let r = await run("compat.discover", ["project": project.path]) as? [String: Any] else { return }
+        for item in Self.dicts(r["items"]) {
+            guard await run("compat.item.add", ["item": item]) != nil else { return }
+        }
+        await refresh(project: project)
+    }
+
+    func add(_ item: [String: Any]) async {
+        _ = await run("compat.item.add", ["item": item])
+    }
+
+    func remove(_ id: String) async {
+        guard await run("compat.item.remove", ["id": id]) != nil else { return }
+        items.removeAll { $0.id == id }
+        if selected == id { selected = nil }
+    }
+
+    func importFirmware(item: String, folder: URL) async {
+        let scoped = folder.startAccessingSecurityScopedResource()
+        defer { if scoped { folder.stopAccessingSecurityScopedResource() } }
+        _ = await run("compat.firmware.import", ["item": item, "folder": folder.path])
+    }
+
+    func cableFrom(connector: String, board: String, project: URL) async {
+        let id = Self.slug("cable-\(board)-\(connector)")
+        _ = await run("compat.cable.from_connector", ["id": id, "name": "\(connector) cable", "board": board, "connector": connector, "project": project.path])
+        await refresh(project: project)
+    }
+
+    func accept(item: String, use: String) async {
+        _ = await run("compat.accept", ["item": item, "use": use])
+    }
+
+    func tag(item: String, label: String, vref: String?) async {
+        var p: [String: Any] = ["item": item, "label": label]
+        p["history"] = historyPath
+        if let vref { p["vref"] = vref }
+        _ = await run("compat.tag", p)
+    }
+
+    /// Timeline, where used, graph (depth 2) and edges of one item.
+    func loadDetail(item: String, project: URL) async {
+        let history = Self.historyURL(for: project).path
+        if let t = await run("compat.timeline", ["history": history, "item": item]) as? [String: Any] {
+            timeline = Self.dicts(t["versions"]).compactMap(CompatVersion.init)
+        }
+        if let cur = items.first(where: { $0.id == item })?.current,
+           let w = await run("compat.where_used", ["history": history, "item": item, "vref": cur]) as? [String: Any] {
+            usedBy = Self.dicts(w["used_by"]).map { ($0["item"] as? String ?? "", $0["interface"] as? String ?? "", $0["vrefs"] as? [String] ?? []) }
+        } else {
+            usedBy = []
+        }
+        if let g = await run("compat.graph", ["history": history, "root": item, "depth": 2]) as? [String: Any] {
+            let nodes = Self.dicts(g["nodes"]).compactMap { d -> CompatGraph.Node? in
+                guard let id = d["id"] as? String, let it = d["item"] as? String else { return nil }
+                return CompatGraph.Node(id: id, item: it, kind: d["kind"] as? String ?? "part", label: d["label"] as? String ?? it)
+            }
+            let es = Self.dicts(g["edges"]).compactMap(CompatEdge.init)
+            graph = CompatGraph(nodes: nodes, edges: es)
+            edges = es
+        }
+        let good = await run("compat.latest_good", ["history": history, "root": item])
+        latestGood = (good as? [String: Any])?["versions"] as? [String: String]
+    }
+
+    /// Records assembly interference as evidence between the items' components.
+    func verify(project: URL, design: DesignModel) async {
+        let history = Self.historyURL(for: project).path
+        guard let r = await run("compat.verify", ["project": project.path, "history": history], design: design) as? [String: Any] else { return }
+        edges = Self.dicts(r["edges"]).compactMap(CompatEdge.init)
+        await refresh(project: project)
+    }
+
+    func addEvidence(_ list: [[String: Any]]) async {
+        _ = await run("compat.evidence.add", ["evidence": list])
+    }
+
+    // MARK: Save hooks
+
+    /// Before a save finishes: writes the compat entries into the staging file. The breaks the
+    /// save causes, or nil when the stage failed (`error` set; the save carries the old entries).
+    func stage(staging: URL, project: URL, design: DesignModel) async -> [CompatBreak]? {
+        let history = Self.historyURL(for: project).path
+        guard let r = await run("compat.stage", ["staging": staging.path, "history": history], design: design) as? [String: Any] else { return nil }
+        return Self.dicts(r["breaks"]).compactMap(CompatBreak.init)
+    }
+
+    /// After a save: one history commit of the saved project, none when nothing changed.
+    func record(project: URL, message: String) async {
+        let history = Self.historyURL(for: project)
+        try? FileManager.default.createDirectory(at: history.deletingLastPathComponent(), withIntermediateDirectories: true)
+        _ = await run("compat.record", ["project": project.path, "history": history.path, "message": message])
+    }
+
+    // MARK: Helpers
+
+    /// The history folder of the project the model last worked on (set by `refresh`).
+    private var historyPath = ""
+
+    /// A ref safe id: lowercase letters, digits, `.`, `-`, `_`.
+    nonisolated static func slug(_ s: String) -> String {
+        var out = ""
+        for ch in s.lowercased() {
+            if ch.isASCII, ch.isLetter || ch.isNumber || ch == "." || ch == "_" { out.append(ch) }
+            else if !out.hasSuffix("-") { out.append("-") }
+        }
+        let t = out.trimmingCharacters(in: CharacterSet(charactersIn: "-"))
+        return String((t.isEmpty ? "item" : t).prefix(80))
+    }
+}

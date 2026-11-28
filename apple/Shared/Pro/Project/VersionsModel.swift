@@ -55,7 +55,15 @@ final class VersionsModel {
     private(set) var headFiles: [String: String] = [:]
     var error: String?
 
-    var path: URL { Self.repositoryURL }
+    /// A project's own history (`<Name>.viaform-data/history`). When set the model reads it and
+    /// nothing else: `history.commit` takes text only and would replace every binary entry of
+    /// the project (design, zips) with an empty file, so commit, checkout, branch and tag are
+    /// off. The history grows through Save.
+    var projectHistory: URL?
+
+    var isReadOnly: Bool { projectHistory != nil }
+
+    var path: URL { projectHistory ?? Self.repositoryURL }
 
     static var repositoryURL: URL {
         let fm = FileManager.default
@@ -170,6 +178,7 @@ final class VersionsModel {
     }
 
     func commit(message: String) async -> Bool {
+        guard !isReadOnly else { return false }
         let msg = message.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !msg.isEmpty else { error = "Write a message for the commit."; return false }
         guard await run("history.commit", ["message": msg, "files": working]) != nil else { return false }
@@ -178,6 +187,7 @@ final class VersionsModel {
     }
 
     func createBranch(_ name: String, at rev: String?) async {
+        guard !isReadOnly else { return }
         var p: [String: Any] = ["name": name]
         if let rev { p["at"] = rev }
         guard await run("history.branch", p) != nil else { return }
@@ -185,16 +195,19 @@ final class VersionsModel {
     }
 
     func deleteBranch(_ name: String) async {
+        guard !isReadOnly else { return }
         guard await run("history.branch", ["name": name, "delete": true]) != nil else { return }
         await refresh()
     }
 
     func checkout(_ target: String) async {
+        guard !isReadOnly else { return }
         guard await run("history.checkout", ["target": target]) != nil else { return }
         await refresh(resetWorking: true)
     }
 
     func tag(_ name: String, rev: String) async {
+        guard !isReadOnly else { return }
         guard await run("history.tag", ["name": name, "rev": rev]) != nil else { return }
         await refresh()
     }

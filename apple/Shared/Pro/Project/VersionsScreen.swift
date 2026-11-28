@@ -4,7 +4,7 @@ import UniformTypeIdentifiers
 /// Versions: the local project history. Stage files and notes, commit, browse the timeline,
 /// branch, tag, compare two revisions and read the files of any revision.
 struct VersionsScreen: View {
-    @State private var model = VersionsModel()
+    @State private var model: VersionsModel
     @State private var message = ""
     @State private var importing = false
     @State private var noteSheet = false
@@ -13,14 +13,35 @@ struct VersionsScreen: View {
     @State private var compareNew: String?
     @State private var comparison: [VersionsModel.Change]?
 
+    /// `projectHistory`: show that project's history, read only. Without it, the app's own repository.
+    init(projectHistory: URL? = nil) {
+        let m = VersionsModel()
+        m.projectHistory = projectHistory
+        _model = State(initialValue: m)
+    }
+
+    /// The project a history folder (`<Name>.viaform-data/history`) belongs to.
+    private var projectName: String {
+        guard let h = model.projectHistory else { return "" }
+        let folder = h.deletingLastPathComponent().lastPathComponent
+        return folder.hasSuffix("-data") ? String(folder.dropLast(5)) : folder
+    }
+
     var body: some View {
         Form {
             if model.opened {
+                if model.isReadOnly {
+                    Section {
+                        Label("Project history (read only): \(projectName)", systemImage: "lock")
+                    } footer: {
+                        Text("Save adds a version. Check out, branches and tags are not offered here.")
+                    }
+                }
                 repositorySection
-                nextCommitSection
+                if !model.isReadOnly { nextCommitSection }
                 timelineSection
                 compareSection
-                branchesSection
+                if !model.isReadOnly { branchesSection }
             } else {
                 Section {
                     HStack(spacing: 8) {
@@ -76,6 +97,9 @@ struct VersionsScreen: View {
     private var repositorySection: some View {
         Section {
             LabeledContent("Branch") {
+                if model.isReadOnly {
+                    Label(model.headLabel, systemImage: "arrow.triangle.branch").lineLimit(1)
+                } else {
                 Menu {
                     ForEach(model.branches) { b in
                         Button {
@@ -90,6 +114,7 @@ struct VersionsScreen: View {
                     Label(model.headLabel, systemImage: "arrow.triangle.branch")
                         .lineLimit(1)
                 }
+                }
             }
             LabeledContent("Revisions", value: "\(model.revisions.count)")
             LabeledContent("Folder") {
@@ -103,7 +128,7 @@ struct VersionsScreen: View {
         } header: {
             Text("Repository")
         } footer: {
-            if model.created { Text("A new history was created in the app's folder.") }
+            if model.created && !model.isReadOnly { Text("A new history was created in the app's folder.") }
         }
     }
 
@@ -166,8 +191,10 @@ struct VersionsScreen: View {
                                 isHead: rev.id == model.headCommit)
                 }
                 .contextMenu {
-                    Button("Check Out", systemImage: "arrow.uturn.backward") { Task { await model.checkout(rev.id) } }
-                    Button("New Branch Here", systemImage: "arrow.triangle.branch") { newBranch = NewBranchRequest(at: rev.id) }
+                    if !model.isReadOnly {
+                        Button("Check Out", systemImage: "arrow.uturn.backward") { Task { await model.checkout(rev.id) } }
+                        Button("New Branch Here", systemImage: "arrow.triangle.branch") { newBranch = NewBranchRequest(at: rev.id) }
+                    }
                     Button("Compare with HEAD", systemImage: "arrow.left.arrow.right") {
                         compareOld = rev.id
                         compareNew = model.headCommit
@@ -356,15 +383,17 @@ private struct RevisionDetailView: View {
                 let tags = model.tags[revision.id] ?? []
                 if !tags.isEmpty { LabeledContent("Tags", value: tags.joined(separator: ", ")) }
             }
-            Section {
-                HStack {
-                    Button("Check Out", systemImage: "arrow.uturn.backward") {
-                        Task { await model.checkout(revision.id) }
+            if !model.isReadOnly {
+                Section {
+                    HStack {
+                        Button("Check Out", systemImage: "arrow.uturn.backward") {
+                            Task { await model.checkout(revision.id) }
+                        }
+                        Button("Tag", systemImage: "tag") { tagSheet = true }
+                        Button("Branch", systemImage: "arrow.triangle.branch", action: branchHere)
                     }
-                    Button("Tag", systemImage: "tag") { tagSheet = true }
-                    Button("Branch", systemImage: "arrow.triangle.branch", action: branchHere)
+                    .buttonStyle(.bordered)
                 }
-                .buttonStyle(.bordered)
             }
             Section("Files") {
                 if let files {

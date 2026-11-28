@@ -65,6 +65,7 @@ struct DeskDrawingHost: View {
         .task {
             DrawingSelfTest.runIfAsked()
             AssembleSelfTest.runIfAsked()
+            CompatSelfTest.runIfAsked()
             // Screenshots: `--drawing-demo` opens a drawing of the loaded design.
             await m.demoWhenLoaded()
         }
