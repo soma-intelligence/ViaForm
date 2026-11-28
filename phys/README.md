@@ -91,7 +91,7 @@ objects costs more per contact.
 `set_controls`, `episode_record`, `wrench_history`, `batch_new`, `batch_step`,
 `episode_start`, `job_poll`, `job_cancel`, `model_info`), and the 60 fps path without JSON:
 `vf_phys_step(h, steps, out, n)` and `vf_phys_state_poses(h, out, n)` write `[x, y, z, qw, qx,
-qy, qz]` per link, `vf_phys_set_controls(h, controls, n)`.
+qy, qz]` per link. Controls go through the `set_controls` JSON op.
 
 ## MuJoCo backend
 

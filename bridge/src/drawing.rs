@@ -30,12 +30,6 @@ pub unsafe extern "C" fn vf_drawing_free(h: *mut VfDrawing) {
     }
 }
 
-/// Every drawing command: `[{id, title, params}]`.
-#[unsafe(no_mangle)]
-pub extern "C" fn vf_drawing_commands() -> *mut c_char {
-    guard(std::ptr::null_mut(), || out(&viaform_drawing::commands()))
-}
-
 /// Runs `op` with `params` (a JSON object, may be null); `sc` is null or the open design.
 ///
 /// # Safety

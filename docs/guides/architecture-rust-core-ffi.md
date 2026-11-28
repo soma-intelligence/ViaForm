@@ -51,8 +51,8 @@ A `staticlib` with the header `bridge/include/solidcraft.h` and a Clang module m
 | Group | Functions |
 |---|---|
 | CAD session | `sc_session_new`, `sc_session_free`, `sc_execute`, `sc_run_script`, `sc_commands`, `sc_home_camera`, `sc_bounds`, `sc_sketch_plane` |
-| Scene | `sc_scene_build`, `sc_scene_free`, `sc_scene_radius`, `sc_scene_background`, `sc_scene_mesh_count`, `sc_scene_mesh`, `sc_scene_body_name`, `sc_scene_line_count`, `sc_scene_line` |
-| PCB session | `pcb_session_new`, `pcb_session_free`, `pcb_execute`, `pcb_inspect`, `pcb_checks`, `pcb_commands` |
+| Scene | `sc_scene_build`, `sc_scene_free`, `sc_scene_radius`, `sc_scene_mesh_count`, `sc_scene_mesh`, `sc_scene_body_name`, `sc_scene_line_count`, `sc_scene_line` |
+| PCB session | `pcb_session_new`, `pcb_session_free`, `pcb_execute`, `pcb_inspect`, `pcb_checks` |
 | Link | `vf_link_push`, `vf_link_mount`, `vf_link_revision` |
 | Memory | `sc_string_free` frees every `char*` the library returns |
 

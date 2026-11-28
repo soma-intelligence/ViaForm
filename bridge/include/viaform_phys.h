@@ -24,8 +24,5 @@ int vf_phys_state_poses(VfPhys *h, double *out, int n);
 // Advances `steps` steps (a loaded scenario follows its drives) and writes the poses.
 // Returns -2 when the step failed (the state diverged).
 int vf_phys_step(VfPhys *h, int steps, double *out, int n);
-// Sets n actuator controls in actuator order (rad, m, V or N m by actuator kind).
-// Returns the number set, or -1 when there is no world.
-int vf_phys_set_controls(VfPhys *h, const double *controls, int n);
 
 #endif

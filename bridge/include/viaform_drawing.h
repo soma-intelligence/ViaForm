@@ -18,8 +18,6 @@ typedef struct ScSession ScSession;
 
 VfDrawing *vf_drawing_new(void);
 void vf_drawing_free(VfDrawing *drawing);
-// [{id, title, params}] for every op.
-char *vf_drawing_commands(void);
 
 // Runs one op. sc may be null for ops that do not read the design (they answer an error naming
 // the design otherwise). Ops (params JSON):

@@ -46,7 +46,6 @@ ScScene *sc_scene_build(ScSession *s, const char *camera_json);
 ScScene *sc_scene_build_guides(ScSession *s, const char *camera_json);
 void sc_scene_free(ScScene *sc);
 float sc_scene_radius(const ScScene *sc);
-void sc_scene_background(const ScScene *sc, float *out8);
 uint32_t sc_scene_mesh_count(const ScScene *sc);
 bool sc_scene_mesh(const ScScene *sc, uint32_t i, ScMeshView *out);
 const char *sc_scene_body_name(const ScScene *sc, uint32_t i);
@@ -60,7 +59,6 @@ void pcb_session_free(PcbSession *s);
 char *pcb_execute(PcbSession *s, const char *id, const char *params_json);
 char *pcb_inspect(const PcbSession *s);
 char *pcb_checks(const PcbSession *s);
-char *pcb_commands(void);
 
 // Board to 3D link (viaform-core): replies {"ok": ...} or {"error": ...}
 char *vf_link_push(ScSession *sc, const PcbSession *pcb);

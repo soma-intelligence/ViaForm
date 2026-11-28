@@ -19,7 +19,7 @@ viaform-phys, viaform-kin, nalgebra, rayon, serde, and `cc` (build, with the fea
 
 `world_new` or `scenario_load` through `vf_phys_call` takes `"engine": "phys" | "mujoco"`, at
 the top level or in the scenario file (default `phys`). The handle then sends every op and
-the binary entries (`vf_phys_step`, `vf_phys_state_poses`, `vf_phys_set_controls`) to that
+the binary entries (`vf_phys_step`, `vf_phys_state_poses`) to that
 engine; poses keep the flat `[x, y, z, qw, qx, qy, qz]` per link layout and `wrench_history`
 keeps the shape that `generative/src/solid/sim_loads.rs` (G3) reads. `viaform_phys.h` is
 unchanged. `mjcf_export` `{path?}` returns the current world as MJCF on either engine, or the

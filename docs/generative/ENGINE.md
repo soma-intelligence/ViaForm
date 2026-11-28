@@ -329,8 +329,8 @@ precision in the thermal V-cycle.
 
 ## Loads from simulation (G3)
 
-Module `solid/sim_loads.rs`, end-to-end test `generative/tests/sim_loads_arm.rs`, C entry
-`vf_generate_loads_from_record` (`bridge/include/viaform_generate.h`). A part's recorded wrench
+Module `solid/sim_loads.rs`, end-to-end test `generative/tests/sim_loads_arm.rs`, Rust entry
+`sim_loads::loads_from_record` (the C entry had no caller and was removed in 2026-11). A part's recorded wrench
 history (phys `record.rs`: per interface `t`, `force` N, `torque` N·m about `at` m, link frame)
 becomes a few governing static load cases. Generative does not depend on phys: its
 `sim_loads::WrenchHistory` has phys's JSON shape, so the `wrench_history` op's answer is read as

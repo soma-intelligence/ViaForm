@@ -81,13 +81,6 @@ pub unsafe extern "C" fn pcb_checks(s: *const PcbSession) -> *mut c_char {
     out(&guard(Value::Null, || s.session.checks()))
 }
 
-/// The PCB command registry: id, group, label, parameters and whether each command changes
-/// the project.
-#[unsafe(no_mangle)]
-pub extern "C" fn pcb_commands() -> *mut c_char {
-    out(&guard(json!([]), viaform_pcb::commands))
-}
-
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
@@ -116,7 +109,7 @@ pub(crate) mod tests {
     }
 
     fn commands_ids() -> Vec<String> {
-        take(pcb_commands()).as_array().unwrap().iter().filter_map(|c| c["id"].as_str().map(String::from)).collect()
+        viaform_pcb::commands().as_array().unwrap().iter().filter_map(|c| c["id"].as_str().map(String::from)).collect()
     }
 
     #[test]

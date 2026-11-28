@@ -12,7 +12,7 @@ use std::ptr::null_mut;
 
 use serde_json::Value;
 use viaform_ffi::{
-    pcb_checks, pcb_commands, pcb_execute, pcb_inspect, pcb_session_free, pcb_session_new, sc_commands, sc_execute, sc_home_camera,
+    pcb_checks, pcb_execute, pcb_inspect, pcb_session_free, pcb_session_new, sc_commands, sc_execute, sc_home_camera,
     sc_scene_build, sc_scene_free, sc_scene_mesh_count, sc_session_free, sc_session_new, sc_string_free,
 };
 
@@ -114,7 +114,6 @@ fn pcb_session_new_free_empty_and_sample() {
     }
     // SAFETY: null is allowed.
     unsafe { pcb_session_free(null_mut()) };
-    assert!(take(pcb_commands()).is_array());
 }
 
 #[test]
@@ -237,7 +236,6 @@ unsafe extern "C" {
     fn vf_drawing_new() -> *mut c_void;
     fn vf_drawing_free(h: *mut c_void);
     fn vf_drawing_call(h: *mut c_void, sc: *mut c_void, op: *const c_char, params: *const c_char) -> *mut c_char;
-    fn vf_drawing_commands() -> *mut c_char;
     fn vf_drawing_update_start(h: *mut c_void, sc: *mut c_void, params: *const c_char, error: *mut *mut c_char) -> *mut c_void;
     fn vf_drawing_update_poll(j: *mut c_void) -> *mut c_char;
     fn vf_drawing_update_cancel(j: *mut c_void);
@@ -257,7 +255,6 @@ fn drawing_handle_answers_json() {
         let p = c(&format!("{{\"sheet\": \"{sheet}\", \"orientation\": \"front\", \"at\": [100, 100]}}"));
         let r = take(vf_drawing_call(h, std::ptr::null_mut(), c("view.base").as_ptr(), p.as_ptr()));
         assert!(r["error"].as_str().is_some_and(|e| e.contains("design")), "{r}");
-        assert!(take(vf_drawing_commands()).as_array().is_some_and(|a| a.len() > 30));
         vf_drawing_free(h);
         vf_drawing_free(std::ptr::null_mut());
         let r = take(vf_drawing_call(std::ptr::null_mut(), std::ptr::null_mut(), c("drawing.get").as_ptr(), std::ptr::null()));

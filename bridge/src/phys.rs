@@ -93,30 +93,6 @@ impl VfPhys {
             Engine::Mujoco => self.mj.nlinks(),
         }
     }
-
-    fn set_controls(&mut self, c: &[f64]) -> Option<usize> {
-        match self.engine {
-            Engine::Phys => {
-                let w = self.phys.world_mut()?;
-                let k = w.act.len().min(c.len());
-                for (a, v) in c.iter().take(k).enumerate() {
-                    if v.is_finite() {
-                        w.set_control(a, *v);
-                    }
-                }
-                Some(k)
-            }
-            Engine::Mujoco => self.mj.set_controls_flat(c),
-        }
-    }
-
-    /// Number of actuators of the current world (to size the controls slice).
-    fn nact(&mut self) -> Option<usize> {
-        match self.engine {
-            Engine::Phys => self.phys.world_mut().map(|w| w.act.len()),
-            Engine::Mujoco => self.mj.nact(),
-        }
-    }
 }
 
 fn has_model(p: &Value) -> bool {
@@ -204,27 +180,6 @@ pub unsafe extern "C" fn vf_phys_step(h: *mut VfPhys, steps: i32, out: *mut f64,
     unsafe { vf_phys_state_poses(h, out, n) }
 }
 
-/// Sets `n` actuator controls (actuator order; rad, m, V or N m by actuator kind) without
-/// JSON. Returns the number set, or -1 when there is no world.
-///
-/// # Safety
-/// `h` is a live handle; `controls` points to `n` doubles.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn vf_phys_set_controls(h: *mut VfPhys, controls: *const f64, n: i32) -> i32 {
-    // SAFETY: the caller passes a live handle.
-    let Some(h) = (unsafe { h.as_mut() }) else { return -1 };
-    if controls.is_null() {
-        return -1;
-    }
-    guard(-1, || {
-        let Some(na) = h.nact() else { return -1 };
-        let k = na.min(n.max(0) as usize);
-        // SAFETY: `controls` points to `n >= k` doubles.
-        let c = unsafe { std::slice::from_raw_parts(controls, k) };
-        h.set_controls(c).map_or(-1, |k| k as i32)
-    })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -252,8 +207,7 @@ mod tests {
         let nl = info["ok"]["links"].as_array().unwrap().len();
         assert_eq!(nl, 7);
         let targets = [0.3, -0.2, 0.4, 0.0, 0.1, 0.0];
-        // SAFETY: live handle, 6 doubles.
-        assert_eq!(unsafe { vf_phys_set_controls(h, targets.as_ptr(), 6) }, 6);
+        assert!(call(h, "set_controls", &json!({"controls": targets}).to_string()).get("ok").is_some());
         // SAFETY: live handle, room for 8 links.
         let k = unsafe { vf_phys_step(h, 500, poses.as_mut_ptr(), 8) };
         assert_eq!(k, 7);
@@ -280,8 +234,7 @@ mod tests {
         if cfg!(feature = "mujoco") {
             assert_eq!(r["ok"]["engine"], "mujoco", "{r}");
             let targets = [0.3, -0.2, 0.4, 0.0, 0.1, 0.0];
-            // SAFETY: live handle, 6 doubles.
-            assert_eq!(unsafe { vf_phys_set_controls(h, targets.as_ptr(), 6) }, 6);
+            assert!(call(h, "set_controls", &json!({"controls": targets}).to_string()).get("ok").is_some());
             let mut poses = vec![0.0; 7 * 8];
             // SAFETY: live handle, room for 8 links.
             assert_eq!(unsafe { vf_phys_step(h, 500, poses.as_mut_ptr(), 8) }, 7);

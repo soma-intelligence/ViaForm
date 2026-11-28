@@ -28,7 +28,7 @@ s.call("route.auto", &serde_json::json!({}))?;        // -> {"result": {"routed"
 let reply = s.execute("check.drc", "{}");             // ABI shape: {"ok": ...} or {"error": ...}
 let ui = s.inspect();                                 // what pcb_inspect returns
 let rules = s.checks();                               // what pcb_checks returns
-let tools = viaform_pcb::commands();                  // what pcb_commands returns
+let tools = viaform_pcb::commands();                  // the command registry (Rust only)
 ```
 
 Lengths cross the facade in millimetres and are stored as integer nanometres. Creating commands

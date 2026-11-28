@@ -30,7 +30,7 @@ use solidcraft_engine::Session;
 use solidcraft_engine::render::Camera;
 use viaform_core::scene::{FlatLine, FlatScene};
 
-pub use pcb::{PcbSession, pcb_checks, pcb_commands, pcb_execute, pcb_inspect, pcb_session_free, pcb_session_new};
+pub use pcb::{PcbSession, pcb_checks, pcb_execute, pcb_inspect, pcb_session_free, pcb_session_new};
 use solidcraft_engine::view;
 
 /// An open design.
@@ -276,18 +276,6 @@ pub unsafe extern "C" fn sc_scene_free(sc: *mut ScScene) {
 pub unsafe extern "C" fn sc_scene_radius(sc: *const ScScene) -> f32 {
     // SAFETY: the caller passes a live scene.
     unsafe { sc.as_ref() }.map_or(1.0, |sc| sc.flat.radius)
-}
-
-/// The background gradient: top RGBA then bottom RGBA (all zero when the scene has none).
-///
-/// # Safety
-/// `sc` is a live scene; `out` points at 8 floats.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn sc_scene_background(sc: *const ScScene, out: *mut f32) {
-    // SAFETY: the caller passes a live scene and room for 8 floats.
-    if let (Some(sc), false) = (unsafe { sc.as_ref() }, out.is_null()) {
-        unsafe { std::ptr::copy_nonoverlapping(sc.flat.background.as_ptr(), out, 8) };
-    }
 }
 
 /// The name of the body mesh `i` draws (owned by the scene), or null.
