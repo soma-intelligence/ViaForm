@@ -310,8 +310,8 @@ final class PCBModel {
     @discardableResult
     func exportFabrication(to dir: URL, outputs: Set<PCBOutput> = Set(PCBOutput.allCases)) -> [URL] {
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        let name = (project?.name).flatMap { $0.isEmpty ? nil : $0 } ?? "board"
-        let before = Set((try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? [])
+        let name = Self.fileSafe((project?.name).flatMap { $0.isEmpty ? nil : $0 } ?? "board")
+        var written: [URL] = []
         var failed: [String] = []
         for o in PCBOutput.allCases where outputs.contains(o) {
             let (id, params): (String, [String: Any]) = switch o {
@@ -321,10 +321,19 @@ final class PCBModel {
             case .bom: ("export.bom", ["path": dir.appendingPathComponent("\(name)-bom.csv").path])
             case .kicad: ("file.export_kicad", ["path": dir.appendingPathComponent("\(name).kicad_pcb").path])
             }
-            do { try engine.execute(id, params) } catch { failed.append(error.localizedDescription) }
+            do {
+                let reply = try engine.execute(id, params)
+                // The Gerber and drill calls answer the files they wrote; the others write `path`.
+                if let files = ((reply as? [String: Any])?["result"] as? [String: Any])?["files"] as? [String] {
+                    written += files.map { dir.appendingPathComponent($0) }
+                } else if let path = params["path"] as? String {
+                    written.append(URL(fileURLWithPath: path))
+                }
+            } catch { failed.append(error.localizedDescription) }
         }
-        let after = (try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []
-        let written = after.filter { !before.contains($0) }.map { dir.appendingPathComponent($0) }
+        // Overwritten files count too: the count is what this export wrote, not what is new.
+        var seen = Set<String>()
+        written = written.filter { seen.insert($0.standardizedFileURL.path).inserted }
         if failed.isEmpty {
             message = String(localized: "Exported \(written.count) fabrication files")
             messageIsError = false
@@ -333,6 +342,14 @@ final class PCBModel {
             messageIsError = true
         }
         return written
+    }
+
+    /// `name` as one file name: path separators and characters fabs reject become `_`.
+    static func fileSafe(_ name: String) -> String {
+        let bad = CharacterSet(charactersIn: "/\\:*?\"<>|,").union(.controlCharacters)
+        let safe = String(name.unicodeScalars.map { bad.contains($0) ? "_" : Character($0) })
+        let trimmed = safe.trimmingCharacters(in: .whitespaces)
+        return trimmed.isEmpty || trimmed.hasPrefix(".") ? "board" + trimmed : trimmed
     }
 
     func newProject() {
