@@ -93,10 +93,25 @@ fn prepare(req: &Request, tick: Progress) -> Result<Prepared, String> {
     let (mut list, part_checks) = parts::list(&src);
     checks.extend(part_checks);
     for part in &mut list {
-        if !part.process.printed() {
+        // A component naming a body the design lost is a check with a Fix, never a failed job.
+        // Printed parts get their geometry checked by the mesh below, the others by their STEP.
+        let printed = part.process.printed();
+        if (printed || outputs.step)
+            && let Some(c) = parts::geometry_check(&src, part, !printed)
+        {
+            checks.push(c);
             continue;
         }
-        let (pos, tris, _, warning) = parts::laid_mesh(&src, part)?;
+        if !printed {
+            continue;
+        }
+        let (pos, tris, _, warning) = match parts::laid_mesh_or_check(&src, part) {
+            Ok(l) => l,
+            Err(c) => {
+                checks.push(c);
+                continue;
+            }
+        };
         checks.extend(warning);
         let laid = (pos, tris);
         checks.extend(print::check_part(part, &laid, &src.settings));

@@ -1,0 +1,65 @@
+//! Review findings on the build: missing bodies become checks, the bundle copy is the checked
+//! project, and verify ignores the app version.
+mod fixture;
+
+use std::path::Path;
+
+use fixture::{Fixture, tmp};
+use serde_json::json;
+use viaform_make::{PartSettings, Request, Settings, Severity};
+
+fn req(p: &Path, out: &Path) -> Request {
+    Request { project: p.to_path_buf(), renders: None, out: Some(out.to_path_buf()), built_on: "2026-11-27".into(), settings: None }
+}
+
+fn ok(_: u64, _: u64, _: &str) -> bool {
+    true
+}
+
+/// The fixture with one more assembly component, `Ghost`, naming a body the design does not have.
+fn with_ghost(dir: &Path) -> std::path::PathBuf {
+    let p = fixture::project(dir, Fixture { assembly: true, ..Fixture::default() });
+    let asm = viaform_core::asm::model::Assembly::from_json(&json!({
+        "format": "viaform-asm",
+        "version": 1,
+        "name": "Robot",
+        "ground": "Base",
+        "components": [
+            {"id": "Base", "name": "Base", "bodies": ["Base"]},
+            {"id": "Arm", "name": "Arm", "bodies": ["Arm"]},
+            {"id": "Ghost", "name": "Ghost", "bodies": ["Ghost"]}
+        ],
+        "joints": []
+    }))
+    .unwrap();
+    viaform_core::asm::store::write_into(&p, &asm).unwrap();
+    p
+}
+
+#[test]
+fn a_component_without_its_body_is_an_error_check_not_a_failed_job() {
+    let p = with_ghost(&tmp("rb-ghost"));
+    let out = tmp("rb-ghost-out").join("bundle");
+    let r = viaform_make::build(&req(&p, &out), &mut ok).expect("a report, not a failed job");
+    let c = r.checks.iter().find(|c| c.id == "part.missing_body").unwrap_or_else(|| panic!("{:#?}", r.checks));
+    assert_eq!(c.severity, Severity::Error);
+    assert!(c.title.contains("Ghost"), "{}", c.title);
+    assert!(!c.hint.is_empty());
+    assert_eq!(c.target.as_ref().unwrap().stage, "assemble");
+    assert_eq!(r.dir, None);
+    assert!(!out.exists());
+}
+
+#[test]
+fn a_machined_or_bought_part_without_its_body_is_an_error_check_too() {
+    for process in ["machine", "buy"] {
+        let p = with_ghost(&tmp(&format!("rb-ghost-{process}")));
+        let mut s = Settings::default();
+        s.parts.insert("Ghost".into(), PartSettings { process: Some(process.into()), ..PartSettings::default() });
+        let out = tmp(&format!("rb-ghost-{process}-out")).join("bundle");
+        let r = viaform_make::build(&Request { settings: Some(s), ..req(&p, &out) }, &mut ok).expect("a report, not a failed job");
+        let c = r.checks.iter().find(|c| c.id == "part.missing_body").unwrap_or_else(|| panic!("{process}: {:#?}", r.checks));
+        assert_eq!(c.severity, Severity::Error);
+        assert_eq!(r.dir, None);
+    }
+}

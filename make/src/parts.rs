@@ -170,6 +170,55 @@ fn print_face(src: &Source, bodies: &[String]) -> Result<(String, Orientation), 
     Err(why.unwrap_or_else(|| "no print face".into()))
 }
 
+/// Where a part's Fix goes: its assembly component, else its body in Design.
+fn part_target(src: &Source, part: &Part, check: Check) -> Check {
+    if src.assembly.is_some() { check.at("assemble", Some(&part.key)) } else { check.at("design", part.bodies.first().map(String::as_str)) }
+}
+
+/// An error check when a body of `part` is not in the design, or (with `geometry`) when the
+/// part has no geometry to write; None when its files can be written.
+pub fn geometry_check(src: &Source, part: &Part, geometry: bool) -> Option<Check> {
+    let state = match src.ws.cad.world_state() {
+        Ok(s) => s,
+        Err(e) => {
+            let c = Check::error("part.no_geometry", Area::Print, &format!("{} can't be read from the design", part.key), &e.to_string(), "Open Design and fix the timeline error, then build");
+            return Some(c.at("design", None));
+        }
+    };
+    let mut solid = false;
+    for name in &part.bodies {
+        let Some(b) = state.bodies.iter().find(|b| &b.name == name) else {
+            let c = Check::error(
+                "part.missing_body",
+                Area::Print,
+                &format!("{} names a body the design does not have", part.key),
+                &format!("{} lists the body \"{name}\", which is not in the design", part.key),
+                &format!("Add {name} back in Design, or take it out of {} in Assemble", part.key),
+            );
+            return Some(part_target(src, part, c));
+        };
+        solid |= !geometry || body_bounds(&b.body).is_some();
+    }
+    (!solid).then(|| {
+        let c = Check::error(
+            "part.no_geometry",
+            Area::Print,
+            &format!("{} has no geometry", part.key),
+            &format!("The bodies of {} give no solid to write", part.key),
+            &format!("Model {} in Design, or remove it from the assembly", part.key),
+        );
+        part_target(src, part, c)
+    })
+}
+
+/// [`laid_mesh`], with a failure turned into an error check on the part.
+pub fn laid_mesh_or_check(src: &Source, part: &Part) -> Result<Laid, Check> {
+    laid_mesh(src, part).map_err(|e| {
+        let c = Check::error("part.no_geometry", Area::Print, &format!("{} can't be meshed for printing", part.key), &e, &format!("Check the bodies of {} in Design", part.key));
+        part_target(src, part, c)
+    })
+}
+
 type Laid = (Vec<[f64; 3]>, Vec<[u32; 3]>, Orientation, Option<Check>);
 
 /// The part's bodies as one mesh, laid on the bed: with a print face, turned so the face looks
