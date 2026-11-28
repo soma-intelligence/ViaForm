@@ -234,13 +234,12 @@ struct TouchTextExport: FileDocument {
     }
 }
 
-/// Make: what the build bundle needs, the stale inputs, and the exports.
+/// The Make stage's Inputs card: what the bundle is built from, each at its revision. The
+/// exports moved to the Package sheet of `TouchMakeStage`, which embeds this card.
 struct TouchMakeInspector: View {
     @Environment(\.viaFormTheme) private var theme
     let flow: FlowModel
     let open: (Workspace) -> Void
-    let export: (ExportKind) -> Void
-    let showBom: () -> Void
 
     var body: some View {
         let _ = flow.version
@@ -265,33 +264,7 @@ struct TouchMakeInspector: View {
                 .buttonStyle(.vfTouch)
                 .accessibilityElement(children: .combine)
             }
-            VFCaption("Export").padding(.top, VFSpace.m)
-            exportRow(String(localized: "STEP"), String(localized: "Solid model for any CAD"), "doc") { export(.step) }
-            exportRow(String(localized: "STL"), String(localized: "Mesh for printing"), "doc") { export(.stl) }
-            exportRow(String(localized: "Design"), String(localized: "This design, to open again"), "doc.richtext") { export(.design) }
-            exportRow(String(localized: "KiCad Board"), String(localized: "The board, for KiCad"), "cpu") { export(.kicad) }
-            exportRow(String(localized: "Bill of Materials"), String(localized: "Parts, quantities and prices"), "list.bullet.rectangle") { showBom() }
         }
-    }
-
-    private func exportRow(_ title: String, _ detail: String, _ symbol: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 12) {
-                Image(systemName: symbol).font(VFFont.glyph(17)).foregroundStyle(theme.accentText).frame(width: 26).accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(title).foregroundStyle(theme.ink)
-                    Text(detail).font(VFFont.small).foregroundStyle(theme.inkSecondary)
-                }
-                Spacer()
-                Image(systemName: "square.and.arrow.up").font(VFFont.small).foregroundStyle(theme.inkTertiary).accessibilityHidden(true)
-            }
-            .font(VFFont.row)
-            .frame(minHeight: VFSize.touchTarget)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.vfTouch)
-        .accessibilityLabel(String(localized: "Export \(title)"))
-        .accessibilityHint(detail)
     }
 }
 

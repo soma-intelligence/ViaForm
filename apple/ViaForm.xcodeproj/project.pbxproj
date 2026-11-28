@@ -243,6 +243,7 @@
 		98389FB1F1A191E9A6F76F3B /* RenderQueueModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9305BB3FE2389DA88CDC3A3 /* RenderQueueModel.swift */; };
 		997DA648626DB8408AEB1EA0 /* BomEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE87EDD189629AF434131B00 /* BomEngine.swift */; };
 		9BADB811D33E900DCE560D54 /* StageLeaves.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D55A82506873CC48785050D /* StageLeaves.swift */; };
+		9C3781F9114E22D7161F64AF /* TouchMakeStage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C4A69CC926E8D31418B319D /* TouchMakeStage.swift */; };
 		9CB48732FE11C3C28CB182DF /* TouchSampleDrone.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3891112F94DFE17B5406D2A9 /* TouchSampleDrone.swift */; };
 		9CF4F7820A659652A13D9E09 /* GenerateProjectView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 091E7C5D0B2B4C8EA3C5C6EB /* GenerateProjectView.swift */; };
 		9E1D7187FAEE39288C9F5C77 /* DesignJoints.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E8ECA550003B304AF3FB723 /* DesignJoints.swift */; };
@@ -502,6 +503,7 @@
 		5A133B5F9BA2AAB553C67CD5 /* ToolValueHandles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToolValueHandles.swift; sourceTree = "<group>"; };
 		5A4371F4E1DDDCB1BAC2C62E /* GenerateStudy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GenerateStudy.swift; sourceTree = "<group>"; };
 		5B69BE8DA43987A4E5DE1B15 /* TouchJointChrome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TouchJointChrome.swift; sourceTree = "<group>"; };
+		5C4A69CC926E8D31418B319D /* TouchMakeStage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TouchMakeStage.swift; sourceTree = "<group>"; };
 		621A649CE8749DE1510775A6 /* TouchDrawingWorkspace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TouchDrawingWorkspace.swift; sourceTree = "<group>"; };
 		65085BBD229CB770B45F114C /* RobotSafety.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RobotSafety.swift; sourceTree = "<group>"; };
 		6521408DCC9EB4E95F5402BD /* AssembleScene.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssembleScene.swift; sourceTree = "<group>"; };
@@ -787,6 +789,7 @@
 				C6CD0CE116EBABA554CF1991 /* TouchItemsPanel.swift */,
 				5B69BE8DA43987A4E5DE1B15 /* TouchJointChrome.swift */,
 				284FABB0F02E8307B8FCE2FF /* TouchKeypad.swift */,
+				5C4A69CC926E8D31418B319D /* TouchMakeStage.swift */,
 				E1D7992B9AEED376D62C97CC /* TouchPCBTools.swift */,
 				D08BF28BFF34B87DB2D1D583 /* TouchPCBView.swift */,
 				E0B0746D575BE03F2FC39B08 /* TouchRail.swift */,
@@ -1363,6 +1366,7 @@
 				4F0500C3ACD38C33E9E1AF49 /* TouchItemsPanel.swift in Sources */,
 				61BD8BD5B31945EE9A491210 /* TouchJointChrome.swift in Sources */,
 				0ABDBC01BAAE88B4722E6B29 /* TouchKeypad.swift in Sources */,
+				9C3781F9114E22D7161F64AF /* TouchMakeStage.swift in Sources */,
 				755E1BE4E043D3A73E820E63 /* TouchPCBTools.swift in Sources */,
 				64CD2BBD8D38E7BE142B57D7 /* TouchPCBView.swift in Sources */,
 				0F22FE29D69E0E2327F4D32A /* TouchPanelsModel.swift in Sources */,

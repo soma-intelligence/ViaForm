@@ -97,6 +97,20 @@ enum MakeSelfTest {
         out.append((opened == .electronics, "A5 Fix on a board check opens Electronics (\(opened?.rawValue ?? "nothing"))"))
         #endif
 
+        #if os(iOS)
+        out.append((TouchMake.tools.map(\.title) == [String(localized: "Package"), String(localized: "Checks"), String(localized: "Print Settings"), String(localized: "Verify")],
+                    "A5 iPad Make tools are Package, Checks, Print Settings, Verify"))
+        out.append((!blocked.canExport && blocked.buildBlockedReason == String(localized: "Fix 1 error first"),
+                    "A5 Export is disabled with the reason while errors exist (\(blocked.buildBlockedReason ?? "enabled"))"))
+        out.append((TouchMake.chip == MakeModel.notice, "A5 the notice chip is shown"))
+        m.outputFolder = dir.appendingPathComponent("ipad bundle", isDirectory: true)
+        wait {
+            await m.build(project: url, edited: ProjectFiles.isEdited(c), zip: true) { await ProjectFiles.save(url, in: c) ? url : nil }
+            await m.waitIdle()
+        }
+        let zip = m.zipFile.map { FileManager.default.fileExists(atPath: $0.path) } ?? false
+        out.append((zip && m.zipFile?.pathExtension == "zip", "A5 Export writes a zip (\(m.zipFile?.lastPathComponent ?? m.message ?? "none"))"))
+        #endif
         return out
     }
 
