@@ -1,5 +1,5 @@
 # Board
-<!-- board v1 prefix:VF next:39 -->
+<!-- board v1 prefix:VF next:40 -->
 
 ## Roadmap
 
@@ -24,6 +24,8 @@
   Reste : crate committé (e0eee16), résultat de l'agent non relu. Relire le résultat et relancer les tests du crate.
 - VF-37 P2 Clôture piste A (A6) : IMPROVEMENTS, README, PARITY `since:2026-11-27`
   Reste : IMPROVEMENTS, README et pcb/PARITY.md réécrits et committés. Reste l'étape 3 d'A6 : captures Mac et iPad des ateliers Assemble, Render et Make (make-mac.png, make-ipad.png), bloquées par l'accès au dossier Bureau que Quentin doit autoriser.
+- VF-39 P2 HandKit électronique : timing RS-485 par interruptions et option B HK-CAP `since:2026-11-27`
+  Reste : option A (3 cartes, capot de coude 85 mm) retenue, à figer et committer. Option B (HK-CAP) en pause : 132 connexions routées sur 142, 6 couches au lieu de 4, blocage autour du microcontrôleur. Rien commité.
 
 ## Blocked
 - VF-7 P1 Mises à jour automatiques macOS signées
@@ -42,8 +44,6 @@
 - VF-14 P2 Construction de scène en tâche de fond
 - VF-15 P3 Icône d'application Mac, iPad et Electron
 - VF-16 P2 Fermer les écarts rouges de HandKit (DFM, ROM)
-- VF-38 P1 Corriger les 18 défauts de la revue finale piste A
-  Risques de perte de données à traiter en premier : deux sauvegardes simultanées peuvent restaurer une vieille version alors que l'app affiche « sauvegardé » ; sauvegarde en plusieurs écritures (crash entre deux = données perdues) ; réglages Make écrits dans un autre projet ouvert ; `make.json` illisible ou plus récent remplacé sans sauvegarde.
 
 ## Later
 - VF-17 P3 Sélection GPU par rendu des identifiants
@@ -64,3 +64,4 @@
 - VF-33 P2 Palier 3 system : netlist multi-cartes, rigide-flex, variantes `done:2026-11-27` `2542143`
 - VF-34 P2 Palier 3 surrogate : modèle de substitution avec garde-fous `done:2026-11-27` `1e834ae`
 - VF-35 P2 Palier 3 spice : simulateur clean-room `done:2026-11-27` `8209072`
+- VF-38 P1 Corriger les 18 défauts de la revue finale piste A `done:2026-11-27` `df9b9f1`
