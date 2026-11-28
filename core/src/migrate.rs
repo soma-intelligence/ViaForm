@@ -99,8 +99,19 @@ fn replay(p: &Value) -> Migrated {
     };
     let old_nets: BTreeMap<u64, String> = list(p, "nets").iter().filter_map(|n| Some((n.get("id")?.as_u64()?, s(n, "name").to_string()))).collect();
     let mut net_pin: BTreeMap<u64, Value> = BTreeMap::new();
+    let end = |r: Option<&Value>| -> String {
+        let Some(r) = r else { return "?".into() };
+        let reference = r.get("component").and_then(Value::as_u64).and_then(|c| refs.get(&c)).cloned().unwrap_or_else(|| "?".into());
+        let n = match r.get("pin") {
+            Some(Value::String(x)) => x.clone(),
+            Some(other) => other.to_string(),
+            None => "?".into(),
+        };
+        format!("{reference}.{n}")
+    };
     for w in list(p, "wires") {
         let (Some(a), Some(b)) = (w.get("from").and_then(|r| pin(r, &ids)), w.get("to").and_then(|r| pin(r, &ids))) else {
+            warnings.push(format!("A wire from {} to {} was not migrated: one of its parts was left out", end(w.get("from")), end(w.get("to"))));
             continue;
         };
         if run(&mut s_new, "wire.connect", json!({"from": a, "to": b}), &mut warnings, "A wire").is_some()
@@ -159,6 +170,25 @@ fn replay(p: &Value) -> Migrated {
     }
     if skipped_tracks > 0 {
         warnings.push(format!("{skipped_tracks} track segments were not migrated: route them again"));
+    }
+
+    // Board thickness and copper clearance.
+    let clearance = f(&b, "clearance");
+    if clearance > 0.0 {
+        run(&mut s_new, "rules.set", json!({"clearance": clearance}), &mut warnings, "The copper clearance");
+    }
+    let thickness = f(&b, "thickness");
+    if thickness > 0.0 && (thickness - viaform_pcb::geom::to_mm(s_new.project.board.thickness)).abs() > 1e-9 {
+        if !(0.2..=10.0).contains(&thickness) {
+            warnings.push(format!("The board thickness of {thickness} mm was not migrated: set it again"));
+        } else {
+            match s_new.call("board.stackup.set", &json!({"thickness": thickness})) {
+                Ok(_) => {}
+                // An engine without a stackup command keeps the thickness on the board itself.
+                Err(e) if e.code == "unknown_command" => s_new.project.board.thickness = viaform_pcb::geom::mm(thickness),
+                Err(e) => warnings.push(format!("The board thickness was not migrated: {}", e.message)),
+            }
+        }
     }
 
     // A fresh session: the replay is not something to undo.
@@ -284,6 +314,31 @@ mod tests {
             let m = replay(&dup);
             assert_eq!(track_nets(&m.session), want, "net {net}: {:?}", m.warnings);
         }
+    }
+
+    #[test]
+    fn board_thickness_and_clearance_are_migrated() {
+        let old = pcbcraft_engine::Session::sample().unwrap();
+        let mut v = old.inspect()["project"].clone();
+        v["board"]["thickness"] = json!(1.0);
+        v["board"]["clearance"] = json!(0.3);
+        let m = replay(&v);
+        assert_eq!(m.session.project.board.thickness, viaform_pcb::geom::mm(1.0), "{:?}", m.warnings);
+        assert_eq!(m.session.project.rules.clearance, viaform_pcb::geom::mm(0.3), "{:?}", m.warnings);
+    }
+
+    #[test]
+    fn wires_to_a_part_left_out_become_warnings() {
+        let old = pcbcraft_engine::Session::sample().unwrap();
+        let mut v = old.inspect()["project"].clone();
+        let gone = v["components"][1]["id"].clone();
+        let reference = v["components"][1]["reference"].as_str().unwrap().to_string();
+        v["components"][1]["kind"] = json!("opamp");
+        let touching = v["wires"].as_array().unwrap().iter().filter(|w| w["from"]["component"] == gone || w["to"]["component"] == gone).count();
+        assert!(touching > 0);
+        let m = replay(&v);
+        let wire_warnings = m.warnings.iter().filter(|w| w.starts_with("A wire") && w.contains(&reference)).count();
+        assert_eq!(wire_warnings, touching, "{:?}", m.warnings);
     }
 
     #[test]
