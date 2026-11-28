@@ -1,0 +1,205 @@
+# Stress tests (FEA on any part)
+
+ViaForm checks a finished part for strength on its real mesh: the STL voxelised, a printed
+(layer-aware) material, fixtures and load cases (written in full, or inferred automatically
+from the part and its assembly), solved with the same voxel finite elements and multigrid as the
+generative studies. Results: per case the worst von Mises stress, an interlayer index, the
+safety factor, the largest displacement, and where each happens; stress fields on the mesh's
+vertices; pictures (PNG). No person or model is needed to run it: the automatic mode infers
+every fixture and load and lists them for checking.
+
+Code: `generative/src/solid/stress.rs` (study, solve, report), `stress_auto.rs` (automatic
+cases), `stress_assembly.rs` (assembly file to per-part jobs), `voxelize.rs` (STL, voxels,
+bores), `render.rs` (PNG maps), `bin/fea.rs` (CLI), `core/src/stress.rs` (job for the apps),
+`bridge/src/stress.rs` + `bridge/include/viaform_stress.h` (C ABI), `apple/Shared/Generate/Stress*.swift`
+(the Stress test mode of the Generate workspace on Mac, iPad and iPhone).
+
+## 1. Library API (stable)
+
+```rust
+use viaform_generative::solid::stress::{stress_test, run_study, Options, PrintMaterial, Setup, StressResult};
+use viaform_generative::solid::stress_auto::{AutoInput, AutoParams};
+use viaform_generative::solid::voxelize::load_stl;
+
+let mesh = load_stl(path)?;                                  // closed mesh, mm
+let material = PrintMaterial::preset("PETG").unwrap();       // "PETG", "PLA+", "TPU 95A"
+let r: StressResult = stress_test(&mesh, &material, &Setup::Auto(AutoInput::default()), &Options::default())?;
+r.report.min_safety_factor;  // worst over the cases
+r.report.passed;             // every case >= options.safety_target
+r.report.inferred;           // what the automatic mode chose, with its rule
+r.von_mises[case][vertex];   // MPa on the input mesh's vertices
+r.utilisation[case][vertex]; // 1 / safety factor
+```
+
+- `stress_test(mesh, material, setup, options) -> Result<StressResult, String>`
+- `stress_test_with(..., report: &mut dyn FnMut(&StressProgress) -> bool)`: progress, and
+  cancel by answering false (error `"cancelled"`).
+- `run_study(&StressStudy, dir) -> Result<StressResult, String>`: the same from JSON.
+- `Setup::Cases { fixtures, cases }` (explicit) or `Setup::Auto(AutoInput)`.
+- `stress_assembly::jobs(assembly.json, &AssemblyParams) -> Vec<PartJob>`: one automatic job per
+  printed part of a CAD assembly file (`PartJob { name, stl, material, input, skip }`).
+- `render::png(&Picture)`: a field on a mesh as a PNG (two views, scale bar, title, marker).
+- Report types serialise with serde as in section 3.
+
+Units: mm, N, N mm, MPa, g/mm3, s; mesh frame = the STL's (for a part from the CAD: print
+orientation, build direction +Z).
+
+## 2. Study JSON
+
+```json
+{
+  "name": "bracket",
+  "mesh_path": "parts/bracket.stl",
+  "material": "PETG",
+  "setup": {
+    "mode": "cases",
+    "fixtures": [{"name": "mount", "target": {"kind": "faces", "seeds": [[40, 8, 3]], "angle": 25}, "fix": [true, true, true]}],
+    "cases": [
+      {"name": "pin pull", "loads": [{"type": "bearing", "target": {"kind": "bore", "base": [8, 8, 0], "axis": [0, 0, 1], "radius": 2.5, "length": 6}, "force": [-80, 0, 0]}]},
+      {"name": "drop", "acceleration": [0, 0, -490500], "loads": []}
+    ]
+  },
+  "options": {"voxel": null, "target_elements": 250000, "min_voxel": 0.3, "build": [0, 0, 1], "safety_target": 2.0, "exclude_layers": 1, "tolerance": 1e-6, "min_contact_mm2": 4.0,
+              "infill": {"skin": 1.2, "density": 0.15, "stiffness_exponent": 1.5, "strength_exponent": 1.5}}
+}
+```
+
+`material` is a preset name or the values `{name, e_xy, e_z, nu_xy, nu_z, g_z, density,
+yield_xy, yield_z, shear_z, source}`. `mesh` (inline `{positions, indices}`) can replace
+`mesh_path`.
+
+Targets (`kind`): `faces` (picked points; each grows over connected triangles within `angle`
+deg of its normal), `bore` (the wall round an axis segment; with no wall there, the surface
+within 4 mm of the axis), `patch` (surface within `radius` of a point), `region` (a generative
+Region: box, sphere, cylinder, tube), `slab` (surface within `depth` behind a plane), `near`
+(surface within `reach`, default 0.6 mm, of any of `points`: where the part rests on another).
+
+`infill` (optional): material deeper than `skin` mm is sparse infill of volume fraction
+`density`, a homogeneous solid with stiffness x density^stiffness_exponent and strength x
+density^strength_exponent (cellular solids, Gibson and Ashby: 1 stretch-dominated, 2
+bending-dominated; 1.5 by default for gyroid and grid infill). Omitted: solid.
+
+Loads (`type`): `force` (N, even over the target's surface nodes, at least `min_contact_mm2`),
+`bearing` (N, cosine-weighted on the wall facing the force: a pin in a bore), `pressure` (MPa,
+on picked faces along each triangle's inward normal), `torque` (N mm about `axis` through
+`center`). A case may carry its own `fixtures` and a body `acceleration` (mm/s2).
+
+Automatic setup: `{"mode": "auto", "pins": [...], "anchors": [...], "fasteners": [...],
+"params": {...}, "extra_cases": [...]}` (all optional), see section 4.
+
+## 3. Report
+
+```text
+StressReport {
+  name, material, build, voxel (mm), grid [nx, ny, nz], elements (solid voxels), fill (voxel
+  volume / mesh volume), mesh_mm3, open_columns (mesh not closed there), pieces, floating_mm3
+  (solid no fixture holds, left out), bores [{base, axis, radius, length}],
+  inferred [{case, kind ("fixture" | "load" | "case" | "skipped"), what, rule}],
+  cases [{name, note, max_von_mises, max_von_mises_raw, von_mises_at, max_interlayer,
+          utilisation, safety_factor (capped at 999), mode ("in_layer" | "interlayer"),
+          critical_at, max_displacement, displacement_at, applied, requested, iterations,
+          residual, warnings}],
+  min_safety_factor, governing_case, safety_target, passed, seconds, warnings,
+  infill_fraction (share of the solid modelled as infill)
+}
+```
+
+Locations are element centres (or nodes for displacement) in the mesh frame, mm.
+`max_von_mises` and the safety factor leave out the `exclude_layers` rings of voxels touching
+loaded or held nodes (voxel contact peaks); `max_von_mises_raw` keeps them.
+
+## 4. Automatic load cases (rules)
+
+1. Pins (given, or bores found in the voxels, radius 0.6 to 8 mm along the grid axes): the first
+   `support` pin, else the longest bore, is held on its wall in every case.
+   1b. When every pin loads the part, the far end of the part (surface within `end_depth` of its
+   farthest extent from the pins) is held.
+   1c. `contacts` (the parts this one rests on, as surface points in its frame): the surface
+   touching them is held too, in every case; hits and presses push the part onto them. With no
+   pin, the contacts alone hold the part (a pad on its shell).
+   Fallback: no pin and no bore: the bed face (lowest layer) is held; the report says it is a
+   guess.
+2. Every other pin (nearest `max_pins`) takes a bearing load of its force (else
+   `actuator_force`) along the part and across it. 2b: `torques` on named pins.
+3. Anchors take their force along their direction on a 1.5 mm patch; anchors sharing a `group`
+   load the part together in one case (one tendon's sites on the part).
+4. Press: `press_force` on a 2 mm patch at the contact point, across the part (perpendicular to
+   the support axis and the support-to-tip line). Contact point: `contact_at` = `farthest`
+   (exposed part) or `between_pins` (a core under a shell).
+5. Hits (balls, drops): peak force `F = (pi / 2) m v (1 + e) / t` (half-sine pulse of contact
+   time `t`; a drop takes `v = sqrt(2 g h)`), quasi-static, on a patch of the contact radius.
+6. Fasteners: preload on a ring round the hole at the head end, the ring at the other end held.
+7. `extra_cases` run as given (with the support when they hold nothing).
+
+`AutoParams` defaults: actuator_force 60 N, press_force 20 N, no hits, fastener_preload 300 N,
+detect_bores true, max_pins 4, end_depth 5 mm, contact_at "farthest".
+
+Assembly files (`stress_assembly::jobs`, CAD `assembly.json`): a joint whose child is the part's
+link is a support pin, whose parent is the part's link a load pin, the seat spans the part along
+the axis; joints whose axis misses the part's box by more than 3 mm are left out; the part's
+material picks the preset; cores with a shell or pad on their link take contacts between pins;
+`bed_file_to_hand` is read either as mapping the STL as written (CAD R5) or the STL moved to
+its lowest corner (pass 14): the reading that puts more of each link's joints inside its part's
+box wins. `studies/<part>.json` beside the assembly adds the CAD's own generative study cases (moved from
+the link frame to the print frame). Tendons (`tendons[].branches[].elements`, sites and
+wrapping cylinders per link): every site of a tendon on the part's link, inside its box, pulls
+with T (u_prev + u_next) / divisor (the resultant of the two tendon segments there), one case
+per tendon and pose (`tendon <name> <T> N (<pose>)`), T from `tendon_forces` by unit or name.
+Fasteners (`fasteners[]`, kind screw or insert) in the part take their preload (rule 6, hole
+radius from the spec: M3 1.6 mm). A part with look Pad or Skin, or a Shell on a link with a
+Mech part, rests on its link's stiffer parts (Mech over Shell over Pad and Skin): their surface
+in this part's frame becomes a contact (rule 1c). `AssemblyParams { params, pin_force, rules
+[{matches, hits, torques [{joint, moment, name}], press_force, skip, material, infill}],
+options, cad_studies, tendon_forces [{matches, force}], tendon_poses, contacts }`.
+
+## 5. Material model
+
+Transversely isotropic about the build direction (Bond rotation of the 6 x 6 elasticity), so
+the stiffness follows the layers. Failure index per voxel: max(von Mises / yield_xy,
+sqrt((max(sigma_n, 0) / yield_z)^2 + (tau / shear_z)^2)) with sigma_n and tau the normal and
+shear traction on the layer plane (Camanho and Davila 2002 quadratic criterion). Safety factor
+= 1 / index. Presets and their sources: `PrintMaterial::presets()` (`source` field).
+
+## 6. CLI: `viaform-fea`
+
+```text
+viaform-fea <part.stl | assembly.json | study.json> [--auto] [--json] [--out DIR]
+            [--params FILE] [--part NAME]... [--material NAME] [--voxel MM]
+            [--target-elements N] [--build X,Y,Z] [--target SF] [--threads N] [--no-images]
+```
+
+- `part.stl --auto`: automatic cases from the part alone (`--params`: AutoParams JSON).
+- `assembly.json --auto`: every printed part (`--params`: AssemblyParams JSON; `--part` limits).
+- `study.json`: a study in full.
+- `--json`: the summary on stdout. `--out DIR`: `<part>.json` (full report), `<part>.png`
+  (safety map, worst case, critical point ringed), `<part>_von_mises.png`, `results.json`.
+
+Summary document (`schema` 1):
+
+```text
+{tool: "viaform-fea", schema: 1, input, safety_target, passed, exit_code,
+ parts: [{name, status ("pass" | "fail" | "error" | "skipped"), material, min_safety_factor,
+          governing_case, voxel_mm, elements, fill, seconds,
+          cases: [{name, max_von_mises_mpa, max_von_mises_raw_mpa, max_interlayer,
+                   safety_factor, mode, location_mm, von_mises_at_mm, max_displacement_mm,
+                   displacement_at_mm, warnings}],
+          inferred, warnings, files, error?, reason?}],
+ worst: [{part, safety_factor}] (ten lowest)}
+```
+
+Exit codes: 0 every part keeps the target; 1 some part is under it; 2 bad arguments or input;
+3 some part could not be solved (the rest are still reported).
+
+## 7. C ABI and apps
+
+`bridge/include/viaform_stress.h`: `vf_stress_start` (mesh arrays or a sample or file, request
+JSON as section 2 without the mesh), `vf_stress_progress`, `vf_stress_cancel`,
+`vf_stress_report`, `vf_stress_field` (per-vertex von Mises or utilisation, a case or the
+worst), `vf_stress_write` (report + PNGs into a folder), `vf_stress_materials`,
+`vf_stress_sample`, `vf_stress_pick_face`, `vf_stress_free`. In the app: Generate workspace,
+"Stress test" mode (pick a part, tap faces for fixtures and loads or turn on Automatic, Run,
+colour map, report).
+
+## 8. Limits
+
+See `docs/handkit/GAPS.md`, lines starting "FEA:".

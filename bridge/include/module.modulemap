@@ -7,6 +7,7 @@ module ViaFormFFI {
     header "viaform_flow.h"
     header "viaform_generate.h"
     header "viaform_make.h"
+    header "viaform_stress.h"
     header "viaform_asm.h"
     header "viaform_kin.h"
     header "viaform_phys.h"

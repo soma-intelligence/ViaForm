@@ -1,4 +1,7 @@
 //! Copper zone fill with clearances and thermal reliefs, through polygon booleans (i_overlay).
+//! A zone on a plane layer is a plane: it also keeps the antipad gap (`rules.antipad`) from
+//! other nets' vias and through hole pads. Same-net vias join the plane solidly, same-net
+//! through hole pads through thermal spokes.
 
 use crate::copper::{collect, Item, ItemRef};
 use crate::geom::*;
@@ -21,11 +24,21 @@ fn spokes(at: Pt, reach: Nm, width: Nm) -> Vec<Shape> {
     ]
 }
 
+/// A via or a plated through hole pad: copper around a hole, on every layer.
+pub fn drilled(p: &Project, it: &Item) -> bool {
+    match it.what {
+        ItemRef::Via(_) => true,
+        ItemRef::Pad(f, k) => p.board.footprints[f].pads[k].kind == PadKind::Tht,
+        _ => false,
+    }
+}
+
 /// Fills zone `zi` against the copper currently on the board (other zones' fills included).
 pub fn fill_zone(p: &Project, zi: usize) -> Vec<Shape> {
     let z = &p.board.zones[zi];
     let items: Vec<Item> = collect(p).into_iter().filter(|it| !matches!(it.what, ItemRef::Zone(k, _) if k == zi)).collect();
     let region = intersection(&board_region(p), &[vec![z.outline.clone()]]);
+    let plane = p.board.stackup.is_plane(&z.layer);
     let mut obstacles: Vec<Shape> = vec![];
     let mut thermal_rings: Vec<Shape> = vec![];
     let mut thermal_spokes: Vec<Shape> = vec![];
@@ -41,14 +54,19 @@ pub fn fill_zone(p: &Project, zi: usize) -> Vec<Shape> {
             }
             continue;
         }
-        let clear = z.clearance.max(p.net_rules(it.net).0);
+        let mut clear = z.clearance.max(p.net_rules(it.net).0).max(p.layer_clearance(&z.layer));
+        if plane && drilled(p, it) {
+            // Antipad: the plane keeps its distance from other nets' vias and through pads.
+            clear = clear.max(p.rules.antipad);
+        }
         obstacles.push(it.prim.to_polygon(clear));
     }
     // Holes keep their clearance on every layer, whatever their net.
     for f in &p.board.footprints {
         for pad in f.pads.iter().filter(|q| q.kind == PadKind::Npth) {
             if let Some(d) = pad.drill {
-                obstacles.push(vec![stadium(f.pad_position(pad), f.pad_position(pad), d / 2 + z.clearance)]);
+                let gap = if plane { z.clearance.max(p.rules.antipad) } else { z.clearance };
+                obstacles.push(vec![stadium(f.pad_position(pad), f.pad_position(pad), d / 2 + gap)]);
             }
         }
     }

@@ -83,3 +83,12 @@ web pages only, nothing downloaded or read:
 
 Decision: no IPC-2581 writer in track A. Gerber, Excellon, pick and place and KiCad cover the
 target fabs. Revisit when an assembler requires it, starting with buying the text from IPC.
+
+### Multilayer boards (2026-11-27)
+
+Written from ViaForm's own design notes and public format descriptions only, nothing
+downloaded: the Gerber X2 file function and job file layout (Ucamco's public Gerber
+specification and job format description), the KiCad 8 board file layer list and
+`(setup (stackup ...))` block (public KiCad s-expression documentation), and common
+fabrication knowledge for the default dielectric thicknesses (7628 and 2116 prepreg). No
+other engine's source was read. Decisions are in `LAYERS.md`.

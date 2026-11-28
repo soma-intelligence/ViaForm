@@ -1,0 +1,750 @@
+{
+  "name": "",
+  "material": "PETG",
+  "build": [
+    0.0,
+    0.0,
+    1.0
+  ],
+  "voxel": 0.37170065664486107,
+  "grid": [
+    51,
+    174,
+    64
+  ],
+  "elements": 247861,
+  "fill": 0.9914440000000001,
+  "mesh_mm3": 12838.668745349014,
+  "open_columns": 0,
+  "pieces": 1,
+  "floating_mm3": 0.0,
+  "bores": [
+    {
+      "base": [
+        121.51755002907981,
+        123.71550435343846,
+        11.47090494187315
+      ],
+      "axis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "radius": 1.1473059757365853,
+      "length": 10.77931904270097
+    },
+    {
+      "base": [
+        121.51586020090623,
+        137.84012930594318,
+        11.471528049985713
+      ],
+      "axis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "radius": 1.1301672162939078,
+      "length": 8.549115102831804
+    },
+    {
+      "base": [
+        128.00213498143265,
+        153.89335045862728,
+        7.434013132897221
+      ],
+      "axis": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "radius": 1.6360528927018212,
+      "length": 8.177414446186944
+    },
+    {
+      "base": [
+        121.50982011978851,
+        114.05128728067208,
+        11.470244969170242
+      ],
+      "axis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "radius": 1.1162647934203545,
+      "length": 6.690611819607499
+    },
+    {
+      "base": [
+        127.96347977871584,
+        106.16694450607051,
+        0.37170065664486107
+      ],
+      "axis": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "radius": 1.5122377104171185,
+      "length": 3.7170065664486107
+    },
+    {
+      "base": [
+        127.95112300375582,
+        106.1865047821283,
+        18.956733488887913
+      ],
+      "axis": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "radius": 1.506410183112824,
+      "length": 3.7170065664486107
+    },
+    {
+      "base": [
+        133.83206129997413,
+        150.90654524616303,
+        11.523984643938464
+      ],
+      "axis": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "radius": 2.148884342669286,
+      "length": 2.6019045965140277
+    }
+  ],
+  "inferred": [
+    {
+      "case": "all",
+      "kind": "fixture",
+      "what": "thumb_cmc_flex held on its wall: axis (0.0, -0.0, 1.0) through (128.0, 106.2, 11.4), radius 1.51 mm, length 22.9 mm",
+      "rule": "rule 1 (assembly pin, snapped to the bore found in the part)"
+    },
+    {
+      "case": "thumb_mcp bearing along",
+      "kind": "load",
+      "what": "129 N bearing on thumb_mcp (centre (128.0, 153.9, 11.4), radius 1.64 mm) toward (0.0, 1.0, 0.0)",
+      "rule": "rule 2 (assembly pin, snapped to the bore found in the part); force: given"
+    },
+    {
+      "case": "thumb_mcp bearing across",
+      "kind": "load",
+      "what": "129 N bearing on thumb_mcp (centre (128.0, 153.9, 11.4), radius 1.64 mm) toward (-1.0, -0.0, 0.0)",
+      "rule": "rule 2 (assembly pin, snapped to the bore found in the part); force: given"
+    },
+    {
+      "case": "tendon fpl 138 N (home)",
+      "kind": "load",
+      "what": "fpl at mc_in: 37 N at (121.5, 115.2, 11.4) toward (-1.0, 0.1, -0.0)",
+      "rule": "rule 3 (assembly anchor or tendon site)"
+    },
+    {
+      "case": "tendon fpl 138 N (home)",
+      "kind": "load",
+      "what": "fpl at mc_out: 47 N at (121.5, 145.4, 11.4) toward (-1.0, -0.2, -0.0)",
+      "rule": "rule 3 (assembly anchor or tendon site)"
+    },
+    {
+      "case": "tendon epl 138 N (home)",
+      "kind": "load",
+      "what": "epl at CMC_dorsal: 37 N at (137.0, 106.2, 11.4) toward (-1.0, -0.1, -0.0)",
+      "rule": "rule 3 (assembly anchor or tendon site)"
+    },
+    {
+      "case": "tendon epl 138 N (home)",
+      "kind": "load",
+      "what": "epl at mc_in: 37 N at (134.5, 115.2, 11.4) toward (1.0, 0.1, -0.0)",
+      "rule": "rule 3 (assembly anchor or tendon site)"
+    },
+    {
+      "case": "tendon epl 138 N (home)",
+      "kind": "load",
+      "what": "epl at mc_out: 113 N at (134.5, 146.9, 11.4) toward (0.9, -0.4, 0.0)",
+      "rule": "rule 3 (assembly anchor or tendon site)"
+    },
+    {
+      "case": "tendon epl 138 N (home)",
+      "kind": "load",
+      "what": "epl at mc_head_pin: 152 N at (139.0, 150.9, 11.4) toward (-1.0, 0.3, -0.0)",
+      "rule": "rule 3 (assembly anchor or tendon site)"
+    },
+    {
+      "case": "tendon opp_opponens 138 N (home)",
+      "kind": "load",
+      "what": "opp_opponens at cmc_drum: 69 N at (119.0, 106.2, 3.4) toward (0.9, -0.5, 0.0)",
+      "rule": "rule 3 (assembly anchor or tendon site)"
+    },
+    {
+      "case": "tendon opp_opponens 138 N (home)",
+      "kind": "load",
+      "what": "opp_opponens at drum_anchor: 138 N at (126.0, 113.0, 3.4) toward (-0.7, -0.7, -0.0)",
+      "rule": "rule 3 (assembly anchor or tendon site)"
+    },
+    {
+      "case": "tendon opp_reposition 138 N (home)",
+      "kind": "load",
+      "what": "opp_reposition at cmc_drum: 69 N at (137.0, 106.2, 3.4) toward (-0.9, -0.5, -0.0)",
+      "rule": "rule 3 (assembly anchor or tendon site)"
+    },
+    {
+      "case": "tendon opp_reposition 138 N (home)",
+      "kind": "load",
+      "what": "opp_reposition at drum_anchor: 138 N at (130.0, 113.0, 3.4) toward (0.7, -0.7, 0.0)",
+      "rule": "rule 3 (assembly anchor or tendon site)"
+    },
+    {
+      "case": "tendon fpl 138 N (power_grasp)",
+      "kind": "load",
+      "what": "fpl at mc_in: 37 N at (121.5, 115.2, 11.4) toward (-1.0, 0.1, 0.0)",
+      "rule": "rule 3 (assembly anchor or tendon site)"
+    },
+    {
+      "case": "tendon fpl 138 N (power_grasp)",
+      "kind": "load",
+      "what": "fpl at mc_out: 59 N at (121.5, 145.4, 11.4) toward (-1.0, -0.2, 0.0)",
+      "rule": "rule 3 (assembly anchor or tendon site)"
+    },
+    {
+      "case": "tendon epl 138 N (power_grasp)",
+      "kind": "load",
+      "what": "epl at CMC_dorsal: 42 N at (137.0, 106.2, 11.4) toward (-0.9, -0.1, 0.5)",
+      "rule": "rule 3 (assembly anchor or tendon site)"
+    },
+    {
+      "case": "tendon epl 138 N (power_grasp)",
+      "kind": "load",
+      "what": "epl at mc_in: 37 N at (134.5, 115.2, 11.4) toward (1.0, 0.1, -0.0)",
+      "rule": "rule 3 (assembly anchor or tendon site)"
+    },
+    {
+      "case": "tendon epl 138 N (power_grasp)",
+      "kind": "load",
+      "what": "epl at mc_out: 113 N at (134.5, 146.9, 11.4) toward (0.9, -0.4, 0.0)",
+      "rule": "rule 3 (assembly anchor or tendon site)"
+    },
+    {
+      "case": "tendon epl 138 N (power_grasp)",
+      "kind": "load",
+      "what": "epl at mc_head_pin: 148 N at (139.0, 150.9, 11.4) toward (-1.0, 0.3, 0.0)",
+      "rule": "rule 3 (assembly anchor or tendon site)"
+    },
+    {
+      "case": "tendon opp_opponens 138 N (power_grasp)",
+      "kind": "load",
+      "what": "opp_opponens at cmc_drum: 75 N at (119.0, 106.2, 3.4) toward (0.8, -0.5, 0.2)",
+      "rule": "rule 3 (assembly anchor or tendon site)"
+    },
+    {
+      "case": "tendon opp_opponens 138 N (power_grasp)",
+      "kind": "load",
+      "what": "opp_opponens at drum_anchor: 138 N at (126.0, 113.0, 3.4) toward (-0.7, -0.7, -0.0)",
+      "rule": "rule 3 (assembly anchor or tendon site)"
+    },
+    {
+      "case": "tendon opp_reposition 138 N (power_grasp)",
+      "kind": "load",
+      "what": "opp_reposition at cmc_drum: 75 N at (137.0, 106.2, 3.4) toward (-0.8, -0.5, 0.2)",
+      "rule": "rule 3 (assembly anchor or tendon site)"
+    },
+    {
+      "case": "tendon opp_reposition 138 N (power_grasp)",
+      "kind": "load",
+      "what": "opp_reposition at drum_anchor: 138 N at (130.0, 113.0, 3.4) toward (0.7, -0.7, 0.0)",
+      "rule": "rule 3 (assembly anchor or tendon site)"
+    },
+    {
+      "case": "press 20 N",
+      "kind": "load",
+      "what": "20 N on a 2 mm patch at (129.4, 159.8, 15.6) toward (-1.0, 0.0, 0.0)",
+      "rule": "rule 4 (farthest surface point from the support, across the part)"
+    },
+    {
+      "case": "ball 150 g 9 m/s",
+      "kind": "load",
+      "what": "551 N peak on a 5.0 mm patch at (129.4, 159.8, 15.6) toward (-1.0, 0.0, 0.0) (0.150 kg at 9.00 m/s, 5.0 ms contact, e = 0.30)",
+      "rule": "rule 5 (half-sine impulse, quasi-static peak; farthest surface point from the support, across the part)"
+    }
+  ],
+  "cases": [
+    {
+      "name": "thumb_mcp bearing along",
+      "note": "pin load, along the part",
+      "max_von_mises": 8.562813825680102,
+      "max_von_mises_raw": 10.332797611988209,
+      "von_mises_at": [
+        134.01791162829656,
+        116.09564089221882,
+        2.416054268191597
+      ],
+      "max_interlayer": 0.27763250401005374,
+      "utilisation": 0.3810713283328567,
+      "safety_factor": 2.6241806340426743,
+      "mode": "in_layer",
+      "critical_at": [
+        131.04430637513767,
+        153.2657065567049,
+        11.336870027668262
+      ],
+      "max_displacement": 0.10297241522442074,
+      "displacement_at": [
+        127.88485079365635,
+        155.31006016825165,
+        11.894421012635554
+      ],
+      "applied": [
+        1.2544692064764102e-31,
+        128.59999999999988,
+        2.141620214501921e-14
+      ],
+      "requested": [
+        1.254469206476414e-31,
+        128.6,
+        2.1416202145019267e-14
+      ],
+      "iterations": 26,
+      "residual": 6.994613613374791e-7,
+      "warnings": []
+    },
+    {
+      "name": "thumb_mcp bearing across",
+      "note": "pin load, across the part",
+      "max_von_mises": 105.72345508067372,
+      "max_von_mises_raw": 128.35228105919046,
+      "von_mises_at": [
+        134.01791162829656,
+        116.09564089221882,
+        2.416054268191597
+      ],
+      "max_interlayer": 1.9514353955682213,
+      "utilisation": 3.9689541083976936,
+      "safety_factor": 0.2519555461435431,
+      "mode": "in_layer",
+      "critical_at": [
+        130.6726057184928,
+        106.43142381945243,
+        21.00108710043465
+      ],
+      "max_displacement": 5.164928925262436,
+      "displacement_at": [
+        129.3716534202358,
+        159.77046804799,
+        15.611427579084165
+      ],
+      "applied": [
+        -128.59999999999985,
+        -1.0633911154237116e-30,
+        7.138734048339748e-15
+      ],
+      "requested": [
+        -128.6,
+        -1.0633911154237115e-30,
+        7.138734048339756e-15
+      ],
+      "iterations": 31,
+      "residual": 7.614304454342641e-7,
+      "warnings": []
+    },
+    {
+      "name": "tendon fpl 138 N (home)",
+      "note": "tendon or cable at peak force",
+      "max_von_mises": 32.92581795573562,
+      "max_von_mises_raw": 42.86788205835147,
+      "von_mises_at": [
+        125.84049718210962,
+        106.8031244760973,
+        19.142583817210344
+      ],
+      "max_interlayer": 0.6060268545768285,
+      "utilisation": 1.3211592459934347,
+      "safety_factor": 0.7569110257015673,
+      "mode": "in_layer",
+      "critical_at": [
+        130.6726057184928,
+        106.43142381945243,
+        21.00108710043465
+      ],
+      "max_displacement": 1.6242410890913501,
+      "displacement_at": [
+        129.3716534202358,
+        159.77046804799,
+        15.611427579084165
+      ],
+      "applied": [
+        -82.86402944993004,
+        -2.8328054944930594,
+        -4.618527782440626e-14
+      ],
+      "requested": [
+        -82.86402944993007,
+        -2.832805494493056,
+        -4.618527782440651e-14
+      ],
+      "iterations": 30,
+      "residual": 9.083170407816705e-7,
+      "warnings": []
+    },
+    {
+      "name": "tendon epl 138 N (home)",
+      "note": "tendon or cable at peak force",
+      "max_von_mises": 100.71178377364934,
+      "max_von_mises_raw": 152.65681046194894,
+      "von_mises_at": [
+        135.13301359823114,
+        149.17699933361146,
+        11.336870027668262
+      ],
+      "max_interlayer": 1.5730524543609887,
+      "utilisation": 3.25954499446669,
+      "safety_factor": 0.3067912858075502,
+      "mode": "in_layer",
+      "critical_at": [
+        134.76131294158628,
+        148.43359802032174,
+        11.336870027668262
+      ],
+      "max_displacement": 1.7376542556054193,
+      "displacement_at": [
+        136.43396589648816,
+        149.73455031857873,
+        11.522720355990693
+      ],
+      "applied": [
+        -43.639431710323656,
+        -7.08170486902908,
+        -1.0658141036401496e-13
+      ],
+      "requested": [
+        -43.63943171032365,
+        -7.081704869029082,
+        -1.0658141036401503e-13
+      ],
+      "iterations": 27,
+      "residual": 6.47437466953324e-7,
+      "warnings": []
+    },
+    {
+      "name": "tendon opp_opponens 138 N (home)",
+      "note": "tendon or cable at peak force",
+      "max_von_mises": 35.53750179646002,
+      "max_von_mises_raw": 65.33291902053713,
+      "von_mises_at": [
+        121.75178995901615,
+        105.68802250616271,
+        3.902856894771041
+      ],
+      "max_interlayer": 0.5729253911893831,
+      "utilisation": 0.789722262143556,
+      "safety_factor": 1.2662679627210758,
+      "mode": "in_layer",
+      "critical_at": [
+        121.75178995901615,
+        105.68802250616271,
+        3.902856894771041
+      ],
+      "max_displacement": 0.38122839451347607,
+      "displacement_at": [
+        129.3716534202358,
+        159.77046804799,
+        7.434013132897221
+      ],
+      "applied": [
+        -39.654008208155645,
+        -132.1800273605191,
+        9.769962616701365e-15
+      ],
+      "requested": [
+        -39.654008208155645,
+        -132.18002736051892,
+        9.769962616701378e-15
+      ],
+      "iterations": 26,
+      "residual": 7.488069433271898e-7,
+      "warnings": []
+    },
+    {
+      "name": "tendon opp_reposition 138 N (home)",
+      "note": "tendon or cable at peak force",
+      "max_von_mises": 33.1720336456908,
+      "max_von_mises_raw": 44.66562634057838,
+      "von_mises_at": [
+        131.41600703178253,
+        112.00693366912535,
+        3.902856894771041
+      ],
+      "max_interlayer": 0.5849535813288209,
+      "utilisation": 0.7633746641587664,
+      "safety_factor": 1.3099727394044351,
+      "mode": "in_layer",
+      "critical_at": [
+        128.44240177862363,
+        109.03332841596645,
+        2.044353611546736
+      ],
+      "max_displacement": 0.38509599353920715,
+      "displacement_at": [
+        126.39804816707691,
+        159.77046804799,
+        7.434013132897221
+      ],
+      "applied": [
+        39.654008208155716,
+        -132.1800273605188,
+        -1.7763568394002536e-15
+      ],
+      "requested": [
+        39.65400820815565,
+        -132.1800273605189,
+        -1.7763568394002473e-15
+      ],
+      "iterations": 27,
+      "residual": 7.748793627819083e-7,
+      "warnings": []
+    },
+    {
+      "name": "tendon fpl 138 N (power_grasp)",
+      "note": "tendon or cable at peak force",
+      "max_von_mises": 40.92229239357333,
+      "max_von_mises_raw": 52.98529580162245,
+      "von_mises_at": [
+        125.84049718210962,
+        106.8031244760973,
+        19.142583817210344
+      ],
+      "max_interlayer": 0.744710195471999,
+      "utilisation": 1.6350074971879853,
+      "safety_factor": 0.6116179905718345,
+      "mode": "in_layer",
+      "critical_at": [
+        130.6726057184928,
+        106.43142381945243,
+        21.00108710043465
+      ],
+      "max_displacement": 2.0280613372740466,
+      "displacement_at": [
+        126.76974882372177,
+        159.77046804799,
+        15.611427579084165
+      ],
+      "applied": [
+        -94.66765269303293,
+        -7.622247288513928,
+        1.5987211554602252e-13
+      ],
+      "requested": [
+        -94.66765269303326,
+        -7.622247288513909,
+        1.5987211554602254e-13
+      ],
+      "iterations": 30,
+      "residual": 9.540423308680183e-7,
+      "warnings": []
+    },
+    {
+      "name": "tendon epl 138 N (power_grasp)",
+      "note": "tendon or cable at peak force",
+      "max_von_mises": 97.659404441188,
+      "max_von_mises_raw": 148.37967733615082,
+      "von_mises_at": [
+        135.13301359823114,
+        149.17699933361146,
+        11.336870027668262
+      ],
+      "max_interlayer": 1.5224142403103944,
+      "utilisation": 3.173125994974412,
+      "safety_factor": 0.31514664138259785,
+      "mode": "in_layer",
+      "critical_at": [
+        134.76131294158628,
+        148.43359802032174,
+        11.336870027668262
+      ],
+      "max_displacement": 1.6101784390763003,
+      "displacement_at": [
+        136.43396589648816,
+        149.73455031857873,
+        11.522720355990693
+      ],
+      "applied": [
+        -38.73783594358554,
+        -4.205568177252722,
+        19.205887932489087
+      ],
+      "requested": [
+        -38.737835943585566,
+        -4.205568177252722,
+        19.205887932489066
+      ],
+      "iterations": 28,
+      "residual": 7.787574691620793e-7,
+      "warnings": []
+    },
+    {
+      "name": "tendon opp_opponens 138 N (power_grasp)",
+      "note": "tendon or cable at peak force",
+      "max_von_mises": 47.20380091988351,
+      "max_von_mises_raw": 73.67461706815344,
+      "von_mises_at": [
+        121.75178995901615,
+        105.68802250616271,
+        3.902856894771041
+      ],
+      "max_interlayer": 0.5581602726809081,
+      "utilisation": 1.048973353775189,
+      "safety_factor": 0.9533130621488743,
+      "mode": "in_layer",
+      "critical_at": [
+        121.75178995901615,
+        105.68802250616271,
+        3.902856894771041
+      ],
+      "max_displacement": 0.38449773002145565,
+      "displacement_at": [
+        129.3716534202358,
+        159.77046804799,
+        7.434013132897221
+      ],
+      "applied": [
+        -35.96420543827666,
+        -132.06134752905047,
+        17.617503114937627
+      ],
+      "requested": [
+        -35.96420543827662,
+        -132.0613475290503,
+        17.61750311493762
+      ],
+      "iterations": 26,
+      "residual": 7.607551555120001e-7,
+      "warnings": []
+    },
+    {
+      "name": "tendon opp_reposition 138 N (power_grasp)",
+      "note": "tendon or cable at peak force",
+      "max_von_mises": 34.19389427933605,
+      "max_von_mises_raw": 44.534440449998804,
+      "von_mises_at": [
+        131.41600703178253,
+        112.00693366912535,
+        3.902856894771041
+      ],
+      "max_interlayer": 0.5651793630664853,
+      "utilisation": 0.7945674739350944,
+      "safety_factor": 1.258546357362832,
+      "mode": "in_layer",
+      "critical_at": [
+        130.6726057184928,
+        105.31632184951785,
+        2.416054268191597
+      ],
+      "max_displacement": 0.3884124591923608,
+      "displacement_at": [
+        126.39804816707691,
+        159.77046804799,
+        7.434013132897221
+      ],
+      "applied": [
+        35.964205438276615,
+        -132.06134752905024,
+        17.617503114937563
+      ],
+      "requested": [
+        35.9642054382766,
+        -132.0613475290503,
+        17.61750311493759
+      ],
+      "iterations": 27,
+      "residual": 6.735568954971869e-7,
+      "warnings": []
+    },
+    {
+      "name": "press 20 N",
+      "note": "press",
+      "max_von_mises": 20.041649464940093,
+      "max_von_mises_raw": 22.959453701822525,
+      "von_mises_at": [
+        134.01791162829656,
+        116.09564089221882,
+        2.416054268191597
+      ],
+      "max_interlayer": 0.3232699658329918,
+      "utilisation": 0.7059261875043328,
+      "safety_factor": 1.4165786985963915,
+      "mode": "in_layer",
+      "critical_at": [
+        130.6726057184928,
+        106.43142381945243,
+        21.00108710043465
+      ],
+      "max_displacement": 0.9389371133426584,
+      "displacement_at": [
+        129.3716534202358,
+        159.77046804799,
+        15.611427579084165
+      ],
+      "applied": [
+        -19.99331387807751,
+        0.5171075059150647,
+        1.1959675691909749e-15
+      ],
+      "requested": [
+        -19.993313878077497,
+        0.5171075059150647,
+        1.195967569190975e-15
+      ],
+      "iterations": 30,
+      "residual": 9.247589994770364e-7,
+      "warnings": []
+    },
+    {
+      "name": "ball 150 g 9 m/s",
+      "note": "impact, quasi-static peak force 551 N",
+      "max_von_mises": 532.5436567687557,
+      "max_von_mises_raw": 616.5231537324454,
+      "von_mises_at": [
+        134.01791162829656,
+        116.09564089221882,
+        2.416054268191597
+      ],
+      "max_interlayer": 8.824837330334274,
+      "utilisation": 18.97727064883591,
+      "safety_factor": 0.052694616549685,
+      "mode": "in_layer",
+      "critical_at": [
+        130.6726057184928,
+        106.43142381945243,
+        21.00108710043465
+      ],
+      "max_displacement": 24.997248863425337,
+      "displacement_at": [
+        129.3716534202358,
+        159.77046804799,
+        15.611427579084165
+      ],
+      "applied": [
+        -551.1651912024907,
+        14.25534851840805,
+        3.296980670462499e-14
+      ],
+      "requested": [
+        -551.1651912024845,
+        14.255348518407917,
+        3.296980670462513e-14
+      ],
+      "iterations": 33,
+      "residual": 6.125683756801875e-7,
+      "warnings": []
+    }
+  ],
+  "min_safety_factor": 0.052694616549685,
+  "governing_case": "ball 150 g 9 m/s",
+  "safety_target": 2.0,
+  "passed": false,
+  "seconds": 6.704558542,
+  "warnings": [],
+  "infill_fraction": 0.6374056426787594
+}

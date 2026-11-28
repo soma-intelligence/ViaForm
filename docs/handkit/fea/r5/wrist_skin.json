@@ -1,0 +1,84 @@
+{
+  "name": "",
+  "material": "TPU 95A",
+  "build": [
+    0.0,
+    0.0,
+    1.0
+  ],
+  "voxel": 0.7050778206856785,
+  "grid": [
+    102,
+    67,
+    56
+  ],
+  "elements": 250594,
+  "fill": 1.0023760000000002,
+  "mesh_mm3": 87629.66857198358,
+  "open_columns": 0,
+  "pieces": 1,
+  "floating_mm3": 0.0,
+  "bores": [],
+  "inferred": [
+    {
+      "case": "all",
+      "kind": "fixture",
+      "what": "surface within 0.6 mm of forearm_frame, forearm_sleeve held (280010 points sampled on it)",
+      "rule": "rule 1c (no pin: the part is held where it rests on its link's stiffer parts)"
+    },
+    {
+      "case": "press 20 N",
+      "kind": "load",
+      "what": "20 N on a 2 mm patch at (93.0, 123.5, 38.1) toward (0.7, 0.0, -0.7)",
+      "rule": "rule 4 (farthest surface point from the support, across the part)"
+    }
+  ],
+  "cases": [
+    {
+      "name": "press 20 N",
+      "note": "press",
+      "max_von_mises": 2.628942745545157,
+      "max_von_mises_raw": 5.954947012873001,
+      "von_mises_at": [
+        94.03024246345039,
+        125.30612078260825,
+        36.31150776531244
+      ],
+      "max_interlayer": 0.2601130977063298,
+      "utilisation": 0.32861784319314463,
+      "safety_factor": 3.0430483940954223,
+      "mode": "in_layer",
+      "critical_at": [
+        94.03024246345039,
+        125.30612078260825,
+        36.31150776531244
+      ],
+      "max_displacement": 1.779667637473082,
+      "displacement_at": [
+        92.97262573242188,
+        123.54342623089406,
+        37.36912449634096
+      ],
+      "applied": [
+        14.181848852576136,
+        0.11300586411914686,
+        -14.101857778227657
+      ],
+      "requested": [
+        14.181848852576127,
+        0.11300586411914693,
+        -14.101857778227657
+      ],
+      "iterations": 35,
+      "residual": 8.081185989255153e-7,
+      "warnings": []
+    }
+  ],
+  "min_safety_factor": 3.0430483940954223,
+  "governing_case": "press 20 N",
+  "safety_target": 2.0,
+  "passed": true,
+  "seconds": 0.926920334,
+  "warnings": [],
+  "infill_fraction": 0.8288905560388516
+}

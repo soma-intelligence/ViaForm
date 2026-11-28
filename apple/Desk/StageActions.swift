@@ -31,7 +31,7 @@ struct StageActions {
         case "generate.run": !generate.running
         case "generate.cancel": generate.running
         case "generate.use_as_frame": generate.candidate != nil && !generate.building
-        case "generate.stress_here", "simulate.record": false
+        case "simulate.record": false
         case "train.start": !sim.training.running
         case "train.stop": sim.training.running
         case "train.fly_policy": sim.training.brainJSON != nil
@@ -57,7 +57,7 @@ struct StageActions {
         case "generate.cancel": return String(localized: "No study is running.")
         case "generate.use_as_frame":
             return generate.building ? String(localized: "The frame is being built.") : String(localized: "Pick a candidate in Generate first.")
-        case "generate.stress_here", "simulate.record": return String(localized: "Not available yet.")
+        case "simulate.record": return String(localized: "Not available yet.")
         case "train.start": return String(localized: "Training is already running.")
         case "train.stop": return String(localized: "No training is running.")
         case "train.fly_policy": return String(localized: "Train a policy first.")
@@ -85,6 +85,7 @@ struct StageActions {
         switch id {
         case "generate.run": open(.generate); generate.run()
         case "generate.cancel": open(.generate); generate.requestStop()
+        case "generate.stress_here": generate.openStressTest(design: model); open(.generate)
         case "generate.use_as_frame":
             generate.build(into: model)
             open(.design)

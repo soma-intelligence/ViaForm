@@ -17,6 +17,7 @@ pub mod link;
 pub mod migrate;
 pub mod project;
 pub mod scene;
+pub mod stress;
 
 pub use solidcraft_engine;
 pub use viaform_pcb;

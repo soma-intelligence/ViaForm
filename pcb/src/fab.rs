@@ -183,11 +183,64 @@ fn pads_layer(p: &Project, g: &mut Gerber, layer: &str, grow: Nm, smd_only: bool
     }
 }
 
-/// One Gerber file per layer, keyed by file name.
+/// File name base: the project name with Gerber-unsafe characters replaced.
+pub fn file_base(p: &Project) -> String {
+    sanitize(&p.name).replace(' ', "_")
+}
+
+/// Copper layers as Gerber files, top to bottom: (layer, file key, X2 file function). File keys
+/// follow KiCad (`F_Cu`, `In1_Cu`, `B_Cu`), which fabs such as JLCPCB recognise. A two-layer
+/// board keeps the plain functions (`Copper,L1,Top`); a multilayer board adds the layer type
+/// (`Copper,L2,Inr,Plane`).
+pub fn copper_files(p: &Project) -> Vec<(String, String, String)> {
+    let st = &p.board.stackup;
+    let n = st.count();
+    st.copper
+        .iter()
+        .enumerate()
+        .map(|(i, c)| {
+            let pos = if i == 0 { "Top" } else if i + 1 == n { "Bot" } else { "Inr" };
+            let mut function = format!("Copper,L{},{pos}", i + 1);
+            if n > 2 {
+                function.push_str(match c.role {
+                    LayerRole::Signal => ",Signal",
+                    LayerRole::Plane => ",Plane",
+                    LayerRole::Mixed => ",Mixed",
+                });
+            }
+            (c.name.clone(), c.name.replace('.', "_"), function)
+        })
+        .collect()
+}
+
+/// Protel style extension for a Gerber file key, the other naming fabs accept: GTL and GBL
+/// for the outer copper, G1.. G4 for the inner layers, GTS, GBS, GTP, GBP, GTO, GBO, GKO.
+pub fn protel_ext(key: &str) -> Option<&'static str> {
+    Some(match key {
+        "F_Cu" => "GTL",
+        "B_Cu" => "GBL",
+        "In1_Cu" => "G1",
+        "In2_Cu" => "G2",
+        "In3_Cu" => "G3",
+        "In4_Cu" => "G4",
+        "F_Mask" => "GTS",
+        "B_Mask" => "GBS",
+        "F_Paste" => "GTP",
+        "B_Paste" => "GBP",
+        "F_SilkS" => "GTO",
+        "B_SilkS" => "GBO",
+        "Edge_Cuts" => "GKO",
+        _ => return None,
+    })
+}
+
+/// One Gerber file per layer, keyed by file name: every copper layer of the stackup, then
+/// mask, paste, silkscreen and the board profile.
 pub fn gerbers(p: &Project) -> BTreeMap<String, String> {
     let mut out = BTreeMap::new();
-    let base = sanitize(&p.name).replace(' ', "_");
-    for (layer, file, function) in [("F.Cu", "F_Cu", "Copper,L1,Top"), ("B.Cu", "B_Cu", "Copper,L2,Bot")] {
+    let base = file_base(p);
+    for (layer, file, function) in copper_files(p) {
+        let layer = layer.as_str();
         let mut g = Gerber::new();
         // Zone fills first, as hole-free regions.
         for z in p.board.zones.iter().filter(|z| z.layer == layer) {
@@ -212,7 +265,7 @@ pub fn gerbers(p: &Project) -> BTreeMap<String, String> {
             g.flash(d, v.at);
             g.attr("TD");
         }
-        out.insert(format!("{base}-{file}.gbr"), g.finish(&p.name, function, "Positive"));
+        out.insert(format!("{base}-{file}.gbr"), g.finish(&p.name, &function, "Positive"));
     }
     for (layer, file, function) in [("F.Mask", "F_Mask", "Soldermask,Top"), ("B.Mask", "B_Mask", "Soldermask,Bot")] {
         let mut g = Gerber::new();
@@ -263,7 +316,7 @@ fn silk_layer(p: &Project, g: &mut Gerber, side: Side) {
     }
 }
 
-fn drill_file(holes: &[(Nm, Pt)], plated: bool) -> String {
+fn drill_file(holes: &[(Nm, Pt)], plated: bool, layers: usize) -> String {
     let mut tools: BTreeMap<Nm, Vec<Pt>> = BTreeMap::new();
     for (d, at) in holes {
         tools.entry(*d).or_default().push(*at);
@@ -272,7 +325,7 @@ fn drill_file(holes: &[(Nm, Pt)], plated: bool) -> String {
     let _ = writeln!(o, "M48");
     let _ = writeln!(o, "; DRILL file {{ViaForm viaform-pcb {}}}", env!("CARGO_PKG_VERSION"));
     let _ = writeln!(o, "; FORMAT={{-:-/ absolute / metric / decimal}}");
-    let _ = writeln!(o, "; #@! TF.FileFunction,{},1,2,{}", if plated { "Plated" } else { "NonPlated" }, if plated { "PTH" } else { "NPTH" });
+    let _ = writeln!(o, "; #@! TF.FileFunction,{},1,{layers},{}", if plated { "Plated" } else { "NonPlated" }, if plated { "PTH" } else { "NPTH" });
     let _ = writeln!(o, "FMAT,2");
     let _ = writeln!(o, "METRIC");
     for (i, d) in tools.keys().enumerate() {
@@ -294,8 +347,8 @@ fn drill_file(holes: &[(Nm, Pt)], plated: bool) -> String {
     o
 }
 
-/// Excellon drill files: plated (pads and vias) and non plated.
-pub fn drills(p: &Project) -> BTreeMap<String, String> {
+/// Plated and non plated holes: (diameter, position).
+pub fn holes(p: &Project) -> (Vec<(Nm, Pt)>, Vec<(Nm, Pt)>) {
     let (mut pth, mut npth) = (vec![], vec![]);
     for f in &p.board.footprints {
         for pad in &f.pads {
@@ -308,11 +361,153 @@ pub fn drills(p: &Project) -> BTreeMap<String, String> {
     for v in &p.board.vias {
         pth.push((v.drill, v.at));
     }
-    let base = sanitize(&p.name).replace(' ', "_");
+    (pth, npth)
+}
+
+/// Excellon drill files: plated (pads and vias) and non plated. Every hole goes through the
+/// whole board (layers 1 to N); blind and buried vias do not exist in this engine.
+pub fn drills(p: &Project) -> BTreeMap<String, String> {
+    let (pth, npth) = holes(p);
+    let n = p.board.stackup.count();
+    let base = file_base(p);
     let mut out = BTreeMap::new();
-    out.insert(format!("{base}-PTH.drl"), drill_file(&pth, true));
-    out.insert(format!("{base}-NPTH.drl"), drill_file(&npth, false));
+    out.insert(format!("{base}-PTH.drl"), drill_file(&pth, true, n));
+    out.insert(format!("{base}-NPTH.drl"), drill_file(&npth, false, n));
     out
+}
+
+/// Every Gerber file with its X2 function and polarity, in stackup order (for the job file and
+/// the notes): silk, paste, mask and copper of the top, then down to the bottom, then profile.
+fn file_table(p: &Project) -> Vec<(String, String, String)> {
+    let base = file_base(p);
+    let f = |key: &str, function: &str, pol: &str| (format!("{base}-{key}.gbr"), function.to_string(), pol.to_string());
+    let mut v = vec![f("F_SilkS", "Legend,Top", "Positive"), f("F_Paste", "Paste,Top", "Positive"), f("F_Mask", "Soldermask,Top", "Negative")];
+    for (_, key, function) in copper_files(p) {
+        v.push(f(&key, &function, "Positive"));
+    }
+    v.extend([f("B_Mask", "Soldermask,Bot", "Negative"), f("B_Paste", "Paste,Bot", "Positive"), f("B_SilkS", "Legend,Bot", "Positive"), f("Edge_Cuts", "Profile,NP", "Positive")]);
+    v
+}
+
+fn mm3(v: Nm) -> String {
+    format!("{:.4}", v as f64 / 1e6).trim_end_matches('0').trim_end_matches('.').to_string()
+}
+
+/// Fabrication notes: `<base>-fab-readme.txt` (stackup table, layer files with their Protel
+/// extensions, drill table, via notes) and `<base>-job.gbrjob`, the Gerber X2 job file that
+/// carries the same stackup in machine readable form.
+pub fn fab_notes(p: &Project) -> BTreeMap<String, String> {
+    let st = &p.board.stackup;
+    let base = file_base(p);
+    let n = st.count();
+    let r = &p.rules;
+    let (pth, npth) = holes(p);
+    let mut o = String::new();
+    let _ = writeln!(o, "{} fabrication notes", p.name);
+    let _ = writeln!(o, "Made by ViaForm viaform-pcb {}", env!("CARGO_PKG_VERSION"));
+    let _ = writeln!(o);
+    let _ = writeln!(o, "Board: {} x {} mm, {n} copper layers, {} mm thick (copper and dielectric), finish {}.", mm3(p.board.width), mm3(p.board.height), mm3(st.thickness()), st.finish);
+    let _ = writeln!(o, "Vias: through vias only (F.Cu to B.Cu); no blind, buried or micro vias. Via {} mm on a {} mm drill.", mm3(r.via_diameter), mm3(r.via_drill));
+    let _ = writeln!(o, "Rules: clearance {} mm, track {} mm minimum, drill {} mm minimum, annular ring {} mm, plane antipad {} mm.", mm3(r.clearance), mm3(r.min_track_width), mm3(r.min_drill), mm3(r.min_annular_ring), mm3(r.antipad));
+    for (l, c) in &r.layer_clearance {
+        let _ = writeln!(o, "Clearance on {l}: {} mm.", mm3(*c));
+    }
+    let _ = writeln!(o);
+    let _ = writeln!(o, "Stackup, top to bottom");
+    let _ = writeln!(o, "| # | Layer | Type | Material | Thickness (mm) | Copper | Use |");
+    let _ = writeln!(o, "|---|---|---|---|---|---|---|");
+    let mut row = 0;
+    let mut line = |o: &mut String, name: &str, kind: &str, material: &str, t: Nm, cu: &str, usage: &str| {
+        row += 1;
+        let _ = writeln!(o, "| {row} | {name} | {kind} | {material} | {} | {cu} | {usage} |", mm3(t));
+    };
+    line(&mut o, "F.Mask", "solder mask", "", st.mask_thickness, "", "");
+    for (i, c) in st.copper.iter().enumerate() {
+        let mut nets: Vec<String> = p.board.zones.iter().filter(|z| z.layer == c.name).map(|z| p.net_name(z.net)).collect();
+        nets.sort();
+        nets.dedup();
+        let usage = if nets.is_empty() { c.role.name().to_string() } else { format!("{} ({})", c.role.name(), nets.join(", ")) };
+        line(&mut o, &c.name, "copper", "", c.thickness, &format!("{} oz", (c.thickness as f64 / OZ as f64 * 100.0).round() / 100.0), &usage);
+        if let Some(d) = st.dielectrics.get(i) {
+            line(&mut o, &format!("dielectric {}", i + 1), d.kind.name(), &format!("{} er {}", d.material, d.epsilon_r), d.thickness, "", "");
+        }
+    }
+    line(&mut o, "B.Mask", "solder mask", "", st.mask_thickness, "", "");
+    let _ = writeln!(o);
+    let _ = writeln!(o, "Layer files");
+    let _ = writeln!(o, "| File | Gerber function | Polarity | Protel extension |");
+    let _ = writeln!(o, "|---|---|---|---|");
+    for (file, function, pol) in file_table(p) {
+        let key = file.trim_start_matches(&format!("{base}-")).trim_end_matches(".gbr").to_string();
+        let _ = writeln!(o, "| {file} | {function} | {pol} | {} |", protel_ext(&key).unwrap_or(""));
+    }
+    let _ = writeln!(o);
+    let _ = writeln!(o, "Drill files (Excellon, metric, all holes through layers 1 to {n})");
+    let _ = writeln!(o, "| File | Plating | Holes | Sizes (mm) |");
+    let _ = writeln!(o, "|---|---|---|---|");
+    for (file, plating, h) in [(format!("{base}-PTH.drl"), "plated", &pth), (format!("{base}-NPTH.drl"), "non plated", &npth)] {
+        let mut sizes: Vec<Nm> = h.iter().map(|x| x.0).collect();
+        sizes.sort();
+        sizes.dedup();
+        let _ = writeln!(o, "| {file} | {plating} | {} | {} |", h.len(), sizes.iter().map(|d| mm3(*d)).collect::<Vec<_>>().join(" "));
+    }
+    let _ = writeln!(o);
+    let _ = writeln!(o, "Notes");
+    let _ = writeln!(o, "- Gerber RS-274X with X2 attributes, millimetres, format 4.6. Copper layer order is the table order (L1 is F.Cu).");
+    let _ = writeln!(o, "- The job file {base}-job.gbrjob carries the same stackup and file list.");
+    let _ = writeln!(o, "- Plane layers are drawn positive (copper is drawn); antipads and thermal reliefs are already in the copper.");
+    if n > 2 {
+        let _ = writeln!(o, "- Order as a {n}-layer board; keep this layer order and the dielectric thicknesses above (or the fab's nearest standard {n}-layer build of the same total thickness).");
+    }
+    let mut out = BTreeMap::new();
+    out.insert(format!("{base}-fab-readme.txt"), o);
+    out.insert(format!("{base}-job.gbrjob"), job_file(p));
+    out
+}
+
+/// The Gerber X2 job file (JSON): general specs, design rules, the file list and the material
+/// stackup, written from the public Ucamco job file description. No creation date, so the same
+/// board always gives the same file.
+pub fn job_file(p: &Project) -> String {
+    use serde_json::json;
+    let st = &p.board.stackup;
+    let r = &p.rules;
+    let mmf = |v: Nm| v as f64 / 1e6;
+    let files: Vec<serde_json::Value> = file_table(p).into_iter().map(|(path, f, pol)| json!({"Path": path, "FileFunction": f, "FilePolarity": pol})).collect();
+    let mut stack = vec![json!({"Type": "Legend", "Name": "Top Silk Screen"}), json!({"Type": "SolderPaste", "Name": "Top Solder Paste"}),
+                         json!({"Type": "SolderMask", "Name": "Top Solder Mask", "Thickness": mmf(st.mask_thickness)})];
+    for (i, c) in st.copper.iter().enumerate() {
+        stack.push(json!({"Type": "Copper", "Name": c.name, "Thickness": mmf(c.thickness)}));
+        if let Some(d) = st.dielectrics.get(i) {
+            let name = format!("{}/{}", c.name, st.copper[i + 1].name);
+            stack.push(json!({"Type": "Dielectric", "Name": name, "Material": d.material, "DielectricConstant": d.epsilon_r, "LossTangent": d.loss_tangent,
+                              "Thickness": mmf(d.thickness), "Notes": d.kind.name()}));
+        }
+    }
+    stack.extend([json!({"Type": "SolderMask", "Name": "Bottom Solder Mask", "Thickness": mmf(st.mask_thickness)}),
+                  json!({"Type": "SolderPaste", "Name": "Bottom Solder Paste"}), json!({"Type": "Legend", "Name": "Bottom Silk Screen"})]);
+    let inner_clear = st.copper.iter().skip(1).take(st.count().saturating_sub(2)).map(|c| p.layer_clearance(&c.name)).max().unwrap_or(r.clearance);
+    let outer_clear = p.layer_clearance(FRONT_CU).max(p.layer_clearance(BACK_CU));
+    let mut rules = vec![json!({"Layers": "Outer", "PadToPad": mmf(outer_clear), "PadToTrack": mmf(outer_clear), "TrackToTrack": mmf(outer_clear), "MinLineWidth": mmf(r.min_track_width)})];
+    if st.count() > 2 {
+        rules.push(json!({"Layers": "Inner", "PadToPad": mmf(inner_clear), "PadToTrack": mmf(inner_clear), "TrackToTrack": mmf(inner_clear), "MinLineWidth": mmf(r.min_track_width)}));
+    }
+    let job = json!({
+        "Header": {"GenerationSoftware": {"Vendor": "ViaForm", "Application": "viaform-pcb", "Version": env!("CARGO_PKG_VERSION")}},
+        "GeneralSpecs": {
+            "ProjectId": {"Name": sanitize(&p.name), "GUID": "00000000-0000-4000-8000-000000000000", "Revision": "1"},
+            "Size": {"X": mmf(p.board.width), "Y": mmf(p.board.height)},
+            "LayerNumber": st.count(),
+            "BoardThickness": mmf(st.thickness()),
+            "Finish": st.finish,
+        },
+        "DesignRules": rules,
+        "FilesAttributes": files,
+        "MaterialStackup": stack,
+    });
+    let mut s = serde_json::to_string_pretty(&job).expect("job file serialises");
+    s.push('\n');
+    s
 }
 
 fn csv(s: &str) -> String {

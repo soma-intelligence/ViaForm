@@ -134,9 +134,11 @@ struct TouchShell: View {
             .projectFilesContext(design: model, pcb: pcb, bom: bom, flow: flow, generate: generate, assemble: assemble)
             .modifier(AssembleSync(design: model, assemble: assemble, flow: flow))
             .overlay(alignment: .bottom) {
-                StageIntro(workspace: stage)
-                    .padding(.horizontal, VFSpace.l)
-                    .padding(.bottom, compact ? 140 : 120)
+                if !StageIntro.hostedByStage(stage) {
+                    StageIntro(workspace: stage)
+                        .padding(.horizontal, VFSpace.l)
+                        .padding(.bottom, compact ? 140 : 120)
+                }
             }
             .sheet(isPresented: $showBrowser) {
                 TouchBrowserSheet(flow: flow, model: model, stage: stage, open: open, importFile: { importing = true },
@@ -297,10 +299,10 @@ struct TouchShell: View {
                            share: AnyView(TouchShareMenu(prominent: true, export: { exporting = $0 }, showBom: { showBom = true },
                                                          showLibrary: { showLibrary = true })))
             if model.tool != .select { TouchToolModePill(model: model) }
+            if JointSession.handles(model.genericCommand?.id ?? "") { TouchJointPromptPill(model: model) }
             NormalToSketchPill(model: model)
             Spacer(minLength: 0)
             bottomCentre
-            if JointSession.handles(model.genericCommand?.id ?? "") { TouchJointPromptPill(model: model) }
         }
         .padding(.top, TouchRail.top)
         .padding(.bottom, TouchRail.bottom)
@@ -512,7 +514,7 @@ struct TouchShell: View {
     private var crossStageVerbs: [ContextAction] {
         guard !model.bodiesInSelection.isEmpty else { return [] }
         return [
-            ContextAction(id: "stress", title: String(localized: "Stress Here"), symbol: "scope") { open(.generate) },
+            ContextAction(id: "stress", title: String(localized: "Stress Here"), symbol: "scope") { verb("generate.stress_here") },
             ContextAction(id: "fly", title: String(localized: "Fly It"), symbol: "wind") { open(.simulation) },
             TouchDrawingHost.createDrawing(model),
         ]
@@ -723,7 +725,7 @@ struct TouchShell: View {
         switch id {
         case "generate.run": open(.generate); generate.run()
         case "generate.use_as_frame": generate.build(into: model)
-        case "generate.stress_here": open(.generate)
+        case "generate.stress_here": generate.openStressTest(design: model); open(.generate)
         case "generate.cancel": stage = .generate; generate.requestStop()
         case "simulate.fly": open(.simulation); sim.play()
         case "simulate.rerun": open(.simulation); sim.reset(); sim.play()
@@ -790,13 +792,13 @@ struct TouchShell: View {
     private func applyLaunchFlags() {
         let args = ProcessInfo.processInfo.arguments
         if args.contains("--board") { pcb.sheet = .board }
-        if args.contains("--hand") {
-            loadHand()
-            if GenerateProject.launchSample == nil, generate.project?.name != "hand" { generate.openSample("hand") }
-        }
         if let sample = AssembleLaunch.sample(args), sample != .hand || !args.contains("--hand") {
             let ctx = ProjectFiles.Context(design: model, pcb: pcb, bom: bom, flow: flow, generate: generate, assemble: assemble)
             Task { if await SampleProjects.open(sample, in: ctx), AssembleLaunch.value(args, "asm-sample") != nil { stage = .assemble } }
+        }
+        if args.contains("--hand") {
+            loadHand()
+            if GenerateProject.launchSample == nil, generate.project?.name != "hand" { generate.openSample("hand") }
         }
         if args.contains("--drone") {
             // The same 3 inch racer as the Mac's --drone: the sample board on its frame.

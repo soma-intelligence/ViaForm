@@ -203,7 +203,7 @@ struct ProjectWindow: View {
                     }
                     .vfAnimation(.easeOut(duration: VFMotion.standard), value: showData)
                     .overlay(alignment: .bottomLeading) {
-                        StageIntro(workspace: workspace).padding(VFSpace.l)
+                        if !StageIntro.hostedByStage(workspace) { StageIntro(workspace: workspace).padding(VFSpace.l) }
                     }
                     .overlay(alignment: .topTrailing) { confirmationCorner }
                     .overlay(alignment: .bottom) {

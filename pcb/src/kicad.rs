@@ -118,10 +118,139 @@ fn uuid(kind: u32, id: u64) -> String {
     format!("{kind:08x}-0000-4000-8000-{:012x}", id & 0xffff_ffff_ffff)
 }
 
-const LAYERS: &str = r#"  (layers
-    (0 "F.Cu" signal)
-    (31 "B.Cu" signal)
-    (32 "B.Adhes" user "B.Adhesive")
+/// KiCad 8 copper layer ordinals: F.Cu 0, In1.Cu 1.. In30.Cu 30, B.Cu 31.
+fn copper_ordinal(name: &str) -> Option<u32> {
+    match name {
+        "F.Cu" => Some(0),
+        "B.Cu" => Some(31),
+        _ => name.strip_prefix("In").and_then(|r| r.strip_suffix(".Cu")).and_then(|k| k.parse().ok()).filter(|k| (1..=30).contains(k)),
+    }
+}
+
+/// The `(layers ...)` list: the stackup's copper layers, then the fixed technical layers.
+fn layers_block(st: &Stackup) -> String {
+    let mut o = String::from("  (layers\n");
+    for c in &st.copper {
+        let kind = match c.role {
+            LayerRole::Signal => "signal",
+            LayerRole::Plane => "power",
+            LayerRole::Mixed => "mixed",
+        };
+        let _ = writeln!(o, "    ({} {} {kind})", copper_ordinal(&c.name).unwrap_or(0), q(&c.name));
+    }
+    o.push_str(TECH_LAYERS);
+    o
+}
+
+/// The `(stackup ...)` block of `(setup ...)`, KiCad's physical stackup, top to bottom.
+fn stackup_block(st: &Stackup) -> String {
+    let mut o = String::from("    (stackup\n");
+    let _ = writeln!(o, "      (layer \"F.SilkS\" (type \"Top Silk Screen\"))");
+    let _ = writeln!(o, "      (layer \"F.Paste\" (type \"Top Solder Paste\"))");
+    let _ = writeln!(o, "      (layer \"F.Mask\" (type \"Top Solder Mask\") (thickness {}))", n(st.mask_thickness));
+    for (i, c) in st.copper.iter().enumerate() {
+        let _ = writeln!(o, "      (layer {} (type \"copper\") (thickness {}))", q(&c.name), n(c.thickness));
+        if let Some(d) = st.dielectrics.get(i) {
+            let _ = writeln!(
+                o,
+                "      (layer \"dielectric {}\" (type {}) (thickness {}) (material {}) (epsilon_r {}) (loss_tangent {}))",
+                i + 1,
+                q(d.kind.name()),
+                n(d.thickness),
+                q(&d.material),
+                d.epsilon_r,
+                d.loss_tangent
+            );
+        }
+    }
+    let _ = writeln!(o, "      (layer \"B.Mask\" (type \"Bottom Solder Mask\") (thickness {}))", n(st.mask_thickness));
+    let _ = writeln!(o, "      (layer \"B.Paste\" (type \"Bottom Solder Paste\"))");
+    let _ = writeln!(o, "      (layer \"B.SilkS\" (type \"Bottom Silk Screen\"))");
+    let _ = writeln!(o, "      (copper_finish {})", q(&st.finish));
+    let _ = writeln!(o, "      (dielectric_constraints no)");
+    o.push_str("    )\n");
+    o
+}
+
+/// Reads the copper layers (names and roles) and the physical stackup of a board file. Missing
+/// pieces fall back to the built-in build for the layer count found.
+fn read_stackup(s: &Sx) -> Result<Stackup> {
+    let mut roles: Vec<(u32, String, LayerRole)> = vec![];
+    if let Some(ls) = s.child("layers") {
+        for l in ls.items().iter().skip(1) {
+            let Some(name) = l.str_at(1) else { continue };
+            if !name.ends_with(".Cu") {
+                continue;
+            }
+            let role = match l.str_at(2) {
+                Some("power") => LayerRole::Plane,
+                Some("mixed") => LayerRole::Mixed,
+                _ => LayerRole::Signal,
+            };
+            roles.push((copper_ordinal(name).unwrap_or(99), name.to_string(), role));
+        }
+    }
+    roles.sort_by_key(|r| r.0);
+    let count = if roles.is_empty() { 2 } else { roles.len() };
+    if !LAYER_COUNTS.contains(&count) {
+        return Err(EngineError::new("unsupported", format!("A {count}-layer board is not supported: 2, 4 or 6 copper layers")));
+    }
+    let thickness = s.child("general").and_then(|g| g.child("thickness")).and_then(|t| t.num(1)).map(mm).unwrap_or(mm(1.6));
+    let mut st = Stackup::preset(count, thickness, OZ, OZ / 2).or_else(|_| Stackup::preset(count, mm(1.6), OZ, OZ / 2)).map_err(|e| EngineError::new("format", e))?;
+    let names = st.names();
+    if !roles.is_empty() && roles.iter().map(|r| r.1.clone()).collect::<Vec<_>>() != names {
+        return Err(EngineError::new("unsupported", format!("Copper layers {} are not supported: they must be {}", roles.iter().map(|r| r.1.clone()).collect::<Vec<_>>().join(", "), names.join(", "))));
+    }
+    for (c, r) in st.copper.iter_mut().zip(&roles) {
+        c.role = r.2;
+    }
+    if count == 2 {
+        // Two-layer roles are always signal here, as in the default build.
+        for c in &mut st.copper {
+            c.role = LayerRole::Signal;
+        }
+    }
+    if let Some(sk) = s.child("setup").and_then(|x| x.child("stackup")) {
+        let mut di = 0;
+        for l in sk.children("layer") {
+            let name = l.str_at(1).unwrap_or("");
+            let t = l.child("thickness").and_then(|t| t.num(1)).map(mm);
+            let kind = l.child("type").and_then(|t| t.str_at(1)).unwrap_or("");
+            if let Some(c) = st.copper.iter_mut().find(|c| c.name == name) {
+                if let Some(t) = t.filter(|t| *t > 0) {
+                    c.thickness = t;
+                }
+            } else if kind == "core" || kind == "prepreg" {
+                if let Some(d) = st.dielectrics.get_mut(di) {
+                    d.kind = if kind == "core" { DielectricKind::Core } else { DielectricKind::Prepreg };
+                    if let Some(t) = t.filter(|t| *t > 0) {
+                        d.thickness = t;
+                    }
+                    if let Some(m) = l.child("material").and_then(|m| m.str_at(1)) {
+                        d.material = m.to_string();
+                    }
+                    if let Some(e) = l.child("epsilon_r").and_then(|m| m.num(1)) {
+                        d.epsilon_r = e;
+                    }
+                    if let Some(e) = l.child("loss_tangent").and_then(|m| m.num(1)) {
+                        d.loss_tangent = e;
+                    }
+                }
+                di += 1;
+            } else if name == "F.Mask" {
+                if let Some(t) = t {
+                    st.mask_thickness = t;
+                }
+            }
+        }
+        if let Some(f) = sk.child("copper_finish").and_then(|f| f.str_at(1)) {
+            st.finish = f.to_string();
+        }
+    }
+    Ok(st)
+}
+
+const TECH_LAYERS: &str = r#"    (32 "B.Adhes" user "B.Adhesive")
     (33 "F.Adhes" user "F.Adhesive")
     (34 "B.Paste" user)
     (35 "F.Paste" user)
@@ -148,7 +277,9 @@ fn ang(a: i64) -> String {
 }
 
 /// Writes the board as a KiCad 8 `.kicad_pcb`. Net ordinals follow net ids; zones are written
-/// with their outline only (KiCad refills them).
+/// with their outline only (KiCad refills them). Multilayer boards carry their copper layers
+/// (plane layers as KiCad `power` layers) and the physical stackup; every via is a through
+/// via, written `(layers "F.Cu" "B.Cu")` as KiCad does for any layer count.
 pub fn export_pcb(p: &Project) -> String {
     let mut o = String::new();
     let ordinal: BTreeMap<Id, usize> = p.nets.iter().enumerate().map(|(i, n)| (n.id, i + 1)).collect();
@@ -165,8 +296,16 @@ pub fn export_pcb(p: &Project) -> String {
     let _ = writeln!(o, "  (general\n    (thickness {})\n    (legacy_teardrops no)\n  )", n(p.board.thickness));
     let _ = writeln!(o, "  (paper \"A4\")");
     let _ = writeln!(o, "  (title_block\n    (title {})\n  )", q(&p.name));
-    o.push_str(LAYERS);
-    let _ = writeln!(o, "  (setup\n    (pad_to_mask_clearance 0)\n    (allow_soldermask_bridges_in_footprints no)\n  )");
+    let st = &p.board.stackup;
+    if st.is_default() {
+        // Two-layer boards keep the exact output of earlier versions.
+        o.push_str("  (layers\n    (0 \"F.Cu\" signal)\n    (31 \"B.Cu\" signal)\n");
+        o.push_str(TECH_LAYERS);
+        let _ = writeln!(o, "  (setup\n    (pad_to_mask_clearance 0)\n    (allow_soldermask_bridges_in_footprints no)\n  )");
+    } else {
+        o.push_str(&layers_block(st));
+        let _ = writeln!(o, "  (setup\n{}    (pad_to_mask_clearance 0)\n    (allow_soldermask_bridges_in_footprints no)\n  )", stackup_block(st));
+    }
     let _ = writeln!(o, "  (net 0 \"\")");
     for (i, net) in p.nets.iter().enumerate() {
         let _ = writeln!(o, "  (net {} {})", i + 1, q(&net.name));
@@ -288,6 +427,10 @@ pub fn import_pcb(src: &str) -> Result<Project> {
         return Err(EngineError::new("format", "not a KiCad board"));
     }
     let mut p = Project::default();
+    p.board.stackup = read_stackup(&s)?;
+    p.board.thickness = if p.board.stackup.is_default() { p.board.thickness } else { p.board.stackup.thickness() };
+    p.version = p.file_version();
+    let copper = p.board.stackup.names();
     if let Some(t) = s.child("title_block").and_then(|t| t.child("title")).and_then(|t| t.str_at(1)) {
         p.name = t.to_string();
     }
@@ -378,12 +521,22 @@ pub fn import_pcb(src: &str) -> Result<Project> {
             }
             (Some("segment"), _) => {
                 if let (Some(a), Some(b), Some(net)) = (xy("start"), xy("end"), net_in(g)) {
+                    if let Some(l) = layer.filter(|l| !copper.iter().any(|c| c == l)) {
+                        return Err(EngineError::new("format", format!("A track is on {l}, which is not a copper layer of this board")));
+                    }
                     let id = p.alloc();
                     let width = g.child("width").and_then(|w| w.num(1)).map(mm).unwrap_or(p.rules.track_width);
                     p.board.tracks.push(Track { id, net, start: a, end: b, width, layer: layer.unwrap_or("F.Cu").to_string(), auto: false });
                 }
             }
             (Some("via"), _) => {
+                // Only through vias: a blind, buried or micro via is refused, not misread.
+                let span: Vec<&str> = g.child("layers").map(|l| l.items()[1..].iter().filter_map(|x| x.text()).collect()).unwrap_or_default();
+                let kind = g.items().iter().skip(1).filter_map(|x| x.text()).find(|t| matches!(*t, "blind" | "micro" | "buried"));
+                let through = span.is_empty() || (span.contains(&"F.Cu") && span.contains(&"B.Cu"));
+                if kind.is_some() || !through {
+                    return Err(EngineError::new("unsupported", format!("The board has a {} via ({}): only through vias are supported", kind.unwrap_or("blind or buried"), span.join(" to "))));
+                }
                 if let (Some(a), Some(net)) = (xy("at"), net_in(g)) {
                     let id = p.alloc();
                     let d = g.child("size").and_then(|w| w.num(1)).map(mm).unwrap_or(p.rules.via_diameter);

@@ -56,13 +56,14 @@ pub fn pad_prim(shape: PadShape, at: Pt, size: Pt, rot: MilliDeg) -> Prim {
     }
 }
 
-/// All copper on the board, in a fixed order: pads, tracks, vias, zone fills.
+/// All copper on the board, in a fixed order: pads, tracks, vias, zone fills. Through hole
+/// pads and vias sit on every copper layer of the stackup.
 pub fn collect(p: &Project) -> Vec<Item> {
     let b = &p.board;
     let mut v = vec![];
     for (fi, f) in b.footprints.iter().enumerate() {
         for (pi, pad) in f.pads.iter().enumerate() {
-            let layers: Vec<String> = f.pad_layers(pad).iter().map(|s| s.to_string()).collect();
+            let layers: Vec<String> = f.pad_copper(pad, &b.stackup);
             if layers.is_empty() {
                 continue;
             }
@@ -83,7 +84,8 @@ pub fn collect(p: &Project) -> Vec<Item> {
             what: ItemRef::Via(i),
             object: via.id,
             net: Some(via.net),
-            layers: COPPER.iter().map(|s| s.to_string()).collect(),
+            // Through vias: every copper layer of the stackup.
+            layers: b.stackup.names(),
             prim: Prim::circle(via.at, via.diameter / 2),
         });
     }

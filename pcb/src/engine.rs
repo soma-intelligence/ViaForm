@@ -145,7 +145,13 @@ fn write(path: &str, s: &str) -> Result<()> {
 
 /// The native `.vfpcb` file: the project as JSON, lengths in nanometres.
 pub fn to_vfpcb(p: &Project) -> String {
-    let mut s = serde_json::to_string_pretty(p).expect("project serialises");
+    // The version follows the content: 1 for two layers, 2 with a multilayer stackup.
+    let need = p.file_version();
+    let mut s = if p.version == need {
+        serde_json::to_string_pretty(p).expect("project serialises")
+    } else {
+        serde_json::to_string_pretty(&Project { version: need, ..p.clone() }).expect("project serialises")
+    };
     s.push('\n');
     s
 }
@@ -159,8 +165,34 @@ pub fn from_vfpcb(s: &str) -> Result<Project> {
     if version == 0 || version > FORMAT_VERSION {
         return Err(EngineError::new("format", format!("Board file version {version} is not supported (this engine reads up to {FORMAT_VERSION})")));
     }
-    // Version migrations go here as the format grows.
-    serde_json::from_value(v).map_err(|e| EngineError::new("format", format!("Damaged board file: {e}")))
+    // Version migrations go here as the format grows. Version 1 files have no stackup and
+    // load with the default two-layer build.
+    let mut p: Project = serde_json::from_value(v).map_err(|e| EngineError::new("format", format!("Damaged board file: {e}")))?;
+    validate_stackup(&p.board.stackup).map_err(|e| EngineError::new("format", format!("Damaged board file: {}", e.message)))?;
+    p.version = p.file_version();
+    Ok(p)
+}
+
+/// A stackup is 2, 4 or 6 copper layers named F.Cu, In1.Cu.., B.Cu in order, one dielectric
+/// between each pair, every thickness positive.
+pub fn validate_stackup(st: &Stackup) -> Result<()> {
+    let n = st.count();
+    if !LAYER_COUNTS.contains(&n) {
+        return Err(EngineError::invalid(format!("A board has 2, 4 or 6 copper layers, not {n}")));
+    }
+    let mut want = vec![FRONT_CU.to_string()];
+    want.extend(INNER_CU[..n - 2].iter().map(|s| s.to_string()));
+    want.push(BACK_CU.to_string());
+    if st.names() != want {
+        return Err(EngineError::invalid(format!("Copper layers must be {}", want.join(", "))));
+    }
+    if st.dielectrics.len() != n - 1 {
+        return Err(EngineError::invalid(format!("{n} copper layers need {} dielectric layers", n - 1)));
+    }
+    if st.copper.iter().any(|c| c.thickness <= 0) || st.dielectrics.iter().any(|d| d.thickness <= 0) || st.mask_thickness < 0 {
+        return Err(EngineError::invalid("Stackup thicknesses must be positive"));
+    }
+    Ok(())
 }
 
 // ---------- the session ----------
@@ -168,6 +200,7 @@ pub fn from_vfpcb(s: &str) -> Result<Project> {
 /// Commands that never change the project (no undo step, no revision).
 const READ_ONLY: &[&str] = &[
     "rules.get",
+    "board.stackup.get",
     "check.erc",
     "check.drc",
     "check.all",
@@ -271,6 +304,7 @@ impl Session {
         let pr = &self.project;
         Ok(match op {
             "rules.get" => json!({"result": rules_json(&pr.rules)}),
+            "board.stackup.get" => json!({"result": stackup_json(pr)}),
             "check.erc" => json!({"result": checks::erc(pr)}),
             "check.drc" => json!({"result": checks::drc(pr)}),
             "check.all" => json!({"result": checks::checks_json(pr)}),
@@ -305,6 +339,10 @@ impl Session {
                 }
                 if op != "export.gerber" {
                     files.extend(fab::drills(pr));
+                }
+                if op != "export.drill" {
+                    // Stackup, layer files and drill notes for the fab, and the Gerber job file.
+                    files.extend(fab::fab_notes(pr));
                 }
                 if op == "export.fab" {
                     let base = pr.name.replace([' ', ',', '*', '/'], "_");
@@ -385,10 +423,92 @@ impl Session {
 
     fn layer(&self, p: &Value) -> Result<String> {
         let l = opt_text(p, "layer").unwrap_or(FRONT_CU);
-        if !COPPER.contains(&l) {
-            return Err(EngineError::invalid(format!("Layer {l} is not a copper layer (F.Cu or B.Cu)")));
+        let st = &self.project.board.stackup;
+        if !st.contains(l) {
+            return Err(EngineError::invalid(format!("Layer {l} is not a copper layer of this board ({})", st.names().join(", "))));
         }
         Ok(l.to_string())
+    }
+
+    /// `board.stackup.set`: layer count, thickness, copper weights, roles, dielectrics.
+    fn set_stackup(&mut self, p: &Value) -> Result<Value> {
+        let cur = self.project.board.stackup.clone();
+        let rebuild = ["layers", "thickness", "outer_oz", "inner_oz"].iter().any(|k| p.get(*k).is_some());
+        let mut st = if rebuild {
+            let layers = match p.get("layers") {
+                Some(v) => v.as_u64().ok_or_else(|| EngineError::invalid("`layers` must be 2, 4 or 6"))? as usize,
+                None => cur.count(),
+            };
+            let total = opt_len(p, "thickness").unwrap_or(self.project.board.thickness);
+            let oz = |k: &str, d: f64| -> Result<Nm> {
+                let v = opt_num(p, k).unwrap_or(d);
+                if !(v.is_finite() && v > 0.0 && v <= 6.0) {
+                    return Err(EngineError::invalid(format!("`{k}` must be between 0 and 6 ounces")));
+                }
+                Ok((v * OZ as f64).round() as Nm)
+            };
+            Stackup::preset(layers, total, oz("outer_oz", 1.0)?, oz("inner_oz", 0.5)?).map_err(EngineError::invalid)?
+        } else {
+            cur.clone()
+        };
+        if let Some(a) = p.get("dielectrics") {
+            let a = a.as_array().ok_or_else(|| EngineError::invalid("`dielectrics` must be a list"))?;
+            if a.len() != st.dielectrics.len() {
+                return Err(EngineError::invalid(format!("{} copper layers need {} dielectric layers", st.count(), st.dielectrics.len())));
+            }
+            for (d, v) in st.dielectrics.iter_mut().zip(a) {
+                if let Some(k) = opt_text(v, "kind") {
+                    d.kind = match k {
+                        "core" => DielectricKind::Core,
+                        "prepreg" => DielectricKind::Prepreg,
+                        _ => return Err(EngineError::invalid("a dielectric kind is core or prepreg")),
+                    };
+                }
+                if let Some(t) = opt_len(v, "thickness") {
+                    d.thickness = t;
+                }
+                if let Some(m) = opt_text(v, "material") {
+                    d.material = m.to_string();
+                }
+                if let Some(e) = opt_num(v, "epsilon_r") {
+                    d.epsilon_r = e;
+                }
+                if let Some(e) = opt_num(v, "loss_tangent") {
+                    d.loss_tangent = e;
+                }
+            }
+        }
+        if let Some(roles) = p.get("roles") {
+            let roles = roles.as_object().ok_or_else(|| EngineError::invalid("`roles` maps a layer name to signal, plane or mixed"))?;
+            for (name, r) in roles {
+                let role = r.as_str().and_then(LayerRole::parse).ok_or_else(|| EngineError::invalid(format!("Role of {name} must be signal, plane or mixed")))?;
+                let c = st.copper.iter_mut().find(|c| &c.name == name).ok_or_else(|| EngineError::invalid(format!("Layer {name} is not a copper layer of this stackup")))?;
+                c.role = role;
+            }
+        }
+        if let Some(f) = opt_text(p, "finish") {
+            st.finish = f.to_string();
+        }
+        if let Some(m) = opt_len(p, "mask_thickness") {
+            st.mask_thickness = m;
+        }
+        validate_stackup(&st)?;
+        // Layers that go away must be empty.
+        let b = &self.project.board;
+        for gone in cur.names().iter().filter(|n| !st.contains(n)) {
+            let used = b.tracks.iter().any(|t| &t.layer == gone) || b.zones.iter().any(|z| &z.layer == gone) || b.keepouts.iter().any(|k| k.layers.contains(gone));
+            if used {
+                return Err(EngineError::new("layer_in_use", format!("{gone} still holds copper or keep-outs: delete them before removing the layer")));
+            }
+        }
+        self.project.rules.layer_clearance.retain(|k, _| st.contains(k));
+        self.project.board.thickness = st.thickness();
+        self.project.board.stackup = st;
+        self.project.version = self.project.file_version();
+        if !self.project.board.zones.is_empty() {
+            zones::fill_all(&mut self.project);
+        }
+        Ok(json!({"result": stackup_json(&self.project)}))
     }
 
     fn pad_ref(&self, v: &Value) -> Result<(Id, Pt, Option<Id>)> {
@@ -668,6 +788,7 @@ impl Session {
                     ("hole_to_hole", &mut r.hole_to_hole),
                     ("edge_clearance", &mut r.edge_clearance),
                     ("route_grid", &mut r.route_grid),
+                    ("antipad", &mut r.antipad),
                 ] {
                     if let Some(v) = opt_len(p, k) {
                         if v < 0 {
@@ -678,6 +799,24 @@ impl Session {
                 }
                 if r.route_grid < mm(0.025) {
                     return Err(EngineError::invalid("route_grid must be at least 0.025 mm"));
+                }
+                if let Some(lc) = p.get("layer_clearance") {
+                    let lc = lc.as_object().ok_or_else(|| EngineError::invalid("`layer_clearance` maps a copper layer to mm (null removes it)"))?;
+                    for (name, v) in lc {
+                        if !self.project.board.stackup.contains(name) {
+                            return Err(EngineError::invalid(format!("Layer {name} is not a copper layer of this board")));
+                        }
+                        let r = &mut self.project.rules;
+                        match v.as_f64() {
+                            None if v.is_null() => {
+                                r.layer_clearance.remove(name);
+                            }
+                            Some(x) if x.is_finite() && x >= 0.0 => {
+                                r.layer_clearance.insert(name.clone(), mm(x));
+                            }
+                            _ => return Err(EngineError::invalid(format!("Clearance for {name} must be a non negative number"))),
+                        }
+                    }
                 }
                 Ok(json!({"result": rules_json(&self.project.rules)}))
             }
@@ -746,6 +885,23 @@ impl Session {
             "via.add" => {
                 let net = id(p, "net")?;
                 self.net_exists(net)?;
+                // Through vias only: a via that does not span F.Cu to B.Cu is refused.
+                if let Some(kind) = opt_text(p, "type").or_else(|| opt_text(p, "kind")) {
+                    if kind != "through" {
+                        return Err(EngineError::new("unsupported", format!("{kind} vias are not supported: this engine makes through vias (F.Cu to B.Cu) only")));
+                    }
+                }
+                if let Some(l) = p.get("layers") {
+                    let names: Vec<&str> = l.as_array().map(|a| a.iter().filter_map(Value::as_str).collect()).unwrap_or_default();
+                    let st = &self.project.board.stackup;
+                    let ends: Vec<usize> = names.iter().filter_map(|n| st.index(n)).collect();
+                    if ends.len() != names.len() || ends.len() != 2 {
+                        return Err(EngineError::invalid("`layers` names the two copper layers a via spans"));
+                    }
+                    if ends.iter().min() != Some(&0) || ends.iter().max() != Some(&(st.count() - 1)) {
+                        return Err(EngineError::new("unsupported", "Blind and buried vias are not supported: a via spans F.Cu to B.Cu"));
+                    }
+                }
                 let d = opt_len(p, "diameter").unwrap_or(self.project.rules.via_diameter);
                 let dr = opt_len(p, "drill").unwrap_or(self.project.rules.via_drill);
                 if dr <= 0 || d <= dr {
@@ -776,6 +932,35 @@ impl Session {
                 zones::fill_all(&mut self.project);
                 Ok(created(id))
             }
+            "plane.add" => {
+                let net = id(p, "net")?;
+                self.net_exists(net)?;
+                let layer = self.layer(p)?;
+                if !self.project.board.stackup.is_plane(&layer) {
+                    return Err(EngineError::new("not_a_plane", format!("{layer} is not a plane layer: set its role with board.stackup.set first")));
+                }
+                let outline = match p.get("points") {
+                    Some(_) => points(p, "points")?,
+                    None => self.project.board.outline.clone(),
+                };
+                let r = &self.project.rules;
+                let z = Zone {
+                    id: 0,
+                    net,
+                    clearance: opt_len(p, "clearance").unwrap_or(self.project.layer_clearance(&layer)),
+                    layer,
+                    outline,
+                    thermal_gap: opt_len(p, "thermal_gap").unwrap_or(mm(0.3)),
+                    spoke_width: opt_len(p, "spoke_width").unwrap_or(mm(0.4)),
+                    min_width: opt_len(p, "min_width").unwrap_or(r.min_track_width),
+                    filled: vec![],
+                };
+                let id = self.project.alloc();
+                self.project.board.zones.push(Zone { id, ..z });
+                zones::fill_all(&mut self.project);
+                Ok(created(id))
+            }
+            "board.stackup.set" => self.set_stackup(p),
             "zone.fill" => {
                 zones::fill_all(&mut self.project);
                 Ok(done())
@@ -934,7 +1119,11 @@ impl Session {
             .collect();
         let tracks: Vec<Value> =
             b.tracks.iter().map(|t| json!({"id": t.id, "net": t.net, "start": ptv(t.start), "end": ptv(t.end), "width": to_mm(t.width), "layer": t.layer})).collect();
-        let vias: Vec<Value> = b.vias.iter().map(|v| json!({"id": v.id, "net": v.net, "at": ptv(v.at), "diameter": to_mm(v.diameter), "drill": to_mm(v.drill)})).collect();
+        let vias: Vec<Value> = b
+            .vias
+            .iter()
+            .map(|v| json!({"id": v.id, "net": v.net, "at": ptv(v.at), "diameter": to_mm(v.diameter), "drill": to_mm(v.drill), "layers": [FRONT_CU, BACK_CU], "type": "through"}))
+            .collect();
         let zones: Vec<Value> = b
             .zones
             .iter()
@@ -963,6 +1152,7 @@ impl Session {
                     "cutouts": b.cutouts.iter().map(|c| json!({"id": c.id, "center": ptv(c.center), "radius": to_mm(c.radius)})).collect::<Vec<_>>(),
                     "footprints": fps, "tracks": tracks, "vias": vias, "zones": zones,
                     "keepouts": b.keepouts.iter().map(|k| json!({"id": k.id, "outline": k.outline.iter().map(|p| ptv(*p)).collect::<Vec<_>>(), "layers": k.layers})).collect::<Vec<_>>(),
+                    "stackup": stackup_json(pr),
                 },
             },
         })
@@ -995,7 +1185,8 @@ pub fn link_geometry(p: &Project) -> Value {
     }
     let items = crate::copper::collect(p);
     let mut copper = serde_json::Map::new();
-    for layer in COPPER {
+    for layer in p.copper_layers() {
+        let layer = layer.as_str();
         let shapes: Vec<Value> = items
             .iter()
             .filter(|it| it.on(layer))
@@ -1014,18 +1205,22 @@ pub fn link_geometry(p: &Project) -> Value {
                    "min": ptv(b.min), "max": ptv(b.max), "height": 3.0})
         })
         .collect();
-    json!({"outline": poly(&p.board.outline), "thickness": to_mm(p.board.thickness), "holes": holes, "copper": copper, "bodies": bodies})
+    json!({"outline": poly(&p.board.outline), "thickness": to_mm(p.board.thickness), "holes": holes, "copper": copper, "bodies": bodies,
+           "copper_layers": p.copper_layers()})
 }
 
 /// Autorouter options from `route.auto` parameters: `layers` (copper layer names, default
-/// both), `width` (mm, default the rules' track width), `vias` and `ripup` (default true).
+/// every layer whose role is not plane, so both on a two-layer board), `width` (mm, default
+/// the rules' track width), `vias` and `ripup` (default true). Nets with a plane on a plane
+/// layer outside `layers` reach it through a via next to each pad (fanout).
 pub fn route_options(p: &Project, params: &Value) -> Result<router::Options> {
+    let st = &p.board.stackup;
     let layers: Vec<String> = match params.get("layers").and_then(Value::as_array) {
         Some(a) => a.iter().filter_map(|x| x.as_str().map(String::from)).collect(),
-        None => COPPER.iter().map(|s| s.to_string()).collect(),
+        None => st.copper.iter().filter(|c| c.role != LayerRole::Plane).map(|c| c.name.clone()).collect(),
     };
     for l in &layers {
-        if !COPPER.contains(&l.as_str()) {
+        if !st.contains(l) {
             return Err(EngineError::invalid(format!("Layer {l} is not a copper layer")));
         }
     }
@@ -1045,7 +1240,30 @@ fn rules_json(r: &Rules) -> Value {
     json!({"clearance": mmv(r.clearance), "min_track_width": mmv(r.min_track_width), "track_width": mmv(r.track_width),
            "via_diameter": mmv(r.via_diameter), "via_drill": mmv(r.via_drill), "min_annular_ring": mmv(r.min_annular_ring),
            "min_drill": mmv(r.min_drill), "hole_to_hole": mmv(r.hole_to_hole), "edge_clearance": mmv(r.edge_clearance),
-           "route_grid": mmv(r.route_grid)})
+           "route_grid": mmv(r.route_grid), "antipad": mmv(r.antipad),
+           "layer_clearance": r.layer_clearance.iter().map(|(k, v)| (k.clone(), mmv(*v))).collect::<serde_json::Map<String, Value>>()})
+}
+
+/// The stackup in millimetres, top to bottom, with the plane nets of each layer.
+pub fn stackup_json(p: &Project) -> Value {
+    let st = &p.board.stackup;
+    let mut layers = vec![];
+    for (i, c) in st.copper.iter().enumerate() {
+        let mut planes: Vec<Value> = p
+            .board
+            .zones
+            .iter()
+            .filter(|z| z.layer == c.name)
+            .map(|z| json!({"zone": z.id, "net": z.net, "net_name": p.net_name(z.net)}))
+            .collect();
+        planes.dedup();
+        layers.push(json!({"type": "copper", "name": c.name, "role": c.role.name(), "thickness": to_mm(c.thickness), "oz": c.thickness as f64 / OZ as f64, "zones": planes}));
+        if let Some(d) = st.dielectrics.get(i) {
+            layers.push(json!({"type": d.kind.name(), "thickness": to_mm(d.thickness), "material": d.material, "epsilon_r": d.epsilon_r, "loss_tangent": d.loss_tangent}));
+        }
+    }
+    json!({"copper_layers": st.count(), "names": st.names(), "thickness": to_mm(st.thickness()), "mask_thickness": to_mm(st.mask_thickness),
+           "finish": st.finish, "layers": layers, "via_types": ["through"]})
 }
 
 /// The `pcb_commands` listing: id, group, parameters and whether the command changes the
@@ -1082,7 +1300,7 @@ pub fn commands() -> Value {
         c("net.set_class", "RULES", "Set a net's class", json!({"net": "id", "class": "string?"})),
         c("netclass.set", "RULES", "Define a net class", json!({"name": "string", "clearance": "mm", "track_width": "mm"})),
         c("rules.get", "RULES", "Design rules", json!({})),
-        c("rules.set", "RULES", "Set design rules", json!({"clearance": "mm?", "min_track_width": "mm?", "track_width": "mm?", "via_diameter": "mm?", "via_drill": "mm?", "min_annular_ring": "mm?", "min_drill": "mm?", "hole_to_hole": "mm?", "edge_clearance": "mm?", "route_grid": "mm?"})),
+        c("rules.set", "RULES", "Set design rules", json!({"clearance": "mm?", "min_track_width": "mm?", "track_width": "mm?", "via_diameter": "mm?", "via_drill": "mm?", "min_annular_ring": "mm?", "min_drill": "mm?", "hole_to_hole": "mm?", "edge_clearance": "mm?", "route_grid": "mm?", "antipad": "mm?", "layer_clearance": {"layer": "mm|null"}})),
         c("footprint.assign", "BOARD", "Assign a KiCad footprint", json!({"id": "component id", "path": ".kicad_mod"})),
         c("footprint.assign_custom", "BOARD", "Assign a library footprint", json!({"id": "component id", "name": "string"})),
         c("board.resize", "BOARD", "Board size", json!({"width": "mm", "height": "mm"})),
@@ -1092,13 +1310,18 @@ pub fn commands() -> Value {
         c("footprint.move", "BOARD", "Move a footprint", json!({"id": "id", "position": pos})),
         c("footprint.rotate", "BOARD", "Rotate a footprint", json!({"id": "id", "degrees": "number"})),
         c("footprint.flip", "BOARD", "Flip to the other side", json!({"id": "id"})),
-        c("track.add", "TRACK", "Add a track segment", json!({"net": "id", "start": pos, "end": pos, "width": "mm?", "layer": "F.Cu|B.Cu"})),
-        c("track.route", "TRACK", "Route track", json!({"from": pad, "to": pad, "width": "mm?", "layer": "F.Cu|B.Cu"})),
-        c("via.add", "TRACK", "Add a via", json!({"net": "id", "at": pos, "diameter": "mm?", "drill": "mm?"})),
-        c("zone.add", "TRACK", "Add a copper zone", json!({"net": "id", "layer": "F.Cu|B.Cu", "points": [pos], "clearance": "mm?", "thermal_gap": "mm?", "spoke_width": "mm?", "min_width": "mm?"})),
+        c("board.stackup.get", "BOARD", "Layer stackup", json!({})),
+        c("board.stackup.set", "BOARD", "Set the layer stackup", json!({"layers": "2|4|6?", "thickness": "mm?", "outer_oz": "number?", "inner_oz": "number?",
+            "roles": {"layer": "signal|plane|mixed"}, "dielectrics": [{"kind": "core|prepreg", "thickness": "mm", "material": "string?", "epsilon_r": "number?", "loss_tangent": "number?"}],
+            "finish": "string?", "mask_thickness": "mm?"})),
+        c("track.add", "TRACK", "Add a track segment", json!({"net": "id", "start": pos, "end": pos, "width": "mm?", "layer": "F.Cu|In1.Cu..In4.Cu|B.Cu"})),
+        c("track.route", "TRACK", "Route track", json!({"from": pad, "to": pad, "width": "mm?", "layer": "F.Cu|In1.Cu..In4.Cu|B.Cu"})),
+        c("via.add", "TRACK", "Add a through via", json!({"net": "id", "at": pos, "diameter": "mm?", "drill": "mm?", "type": "through?", "layers": ["F.Cu", "B.Cu"]})),
+        c("zone.add", "TRACK", "Add a copper zone", json!({"net": "id", "layer": "F.Cu|In1.Cu..In4.Cu|B.Cu", "points": [pos], "clearance": "mm?", "thermal_gap": "mm?", "spoke_width": "mm?", "min_width": "mm?"})),
+        c("plane.add", "TRACK", "Add a plane on a plane layer", json!({"net": "id", "layer": "In1.Cu..In4.Cu", "points": "[point]? (default: board outline)", "clearance": "mm?", "thermal_gap": "mm?", "spoke_width": "mm?", "min_width": "mm?"})),
         c("zone.fill", "TRACK", "Refill zones", json!({})),
         c("keepout.add", "TRACK", "Add a keep-out", json!({"points": [pos], "layers": ["string"], "tracks": "bool?", "vias": "bool?"})),
-        c("route.auto", "TRACK", "Autoroute", json!({"layers": ["F.Cu", "B.Cu"], "width": "mm?", "vias": "bool?", "ripup": "bool?"})),
+        c("route.auto", "TRACK", "Autoroute", json!({"layers": "[copper layer]? (default: every non plane layer)", "width": "mm?", "vias": "bool?", "ripup": "bool?"})),
         c("route.apply", "TRACK", "Apply a routing plan", json!({"plan": "object", "base_revision": "number", "session": "number"})),
         c("route.clear", "TRACK", "Remove autorouted copper", json!({})),
         c("check.erc", "CHECK", "Electrical rules", json!({})),

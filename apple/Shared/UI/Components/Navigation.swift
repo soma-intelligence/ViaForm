@@ -125,28 +125,38 @@ struct NavigationSettings: View {
 struct StageIntro: View {
     @Environment(\.viaFormTheme) private var theme
     let workspace: Workspace
+    /// The Stress test inside Generate: its own words and its own "seen" flag.
+    var stress = false
     @State private var dismissed = true
 
-    private static func key(_ w: Workspace) -> String { "viaform.intro.\(w.stage)" }
+    private static func key(_ w: Workspace, stress: Bool = false) -> String { stress ? "viaform.intro.\(w.stage).stress" : "viaform.intro.\(w.stage)" }
+    private var key: String { Self.key(workspace, stress: stress) }
+
+    /// Generate shows its introduction inside its own stage column, above its run bar, so the
+    /// card never covers the run bar or the side panel; the window and touch roots skip it there.
+    static func hostedByStage(_ w: Workspace) -> Bool { w == .generate }
 
     static func resetAll() {
         for w in Workspace.allCases { UserDefaults.standard.removeObject(forKey: key(w)) }
+        UserDefaults.standard.removeObject(forKey: key(.generate, stress: true))
     }
 
     /// Screenshots and tests launch with `--no-intro`.
     private static var suppressed: Bool { ProcessInfo.processInfo.arguments.contains { $0 == "--no-intro" || $0.hasPrefix("--window-size") } }
 
     var body: some View {
-        Group {
+        // A ZStack, not a Group: inside a stack an empty Group is no view, so it would never
+        // appear and the card would stay hidden.
+        ZStack {
             if !dismissed {
                 VStack(alignment: .leading, spacing: VFSpace.m) {
                     HStack(spacing: VFSpace.s) {
-                        Image(systemName: workspace.symbol).foregroundStyle(theme.accentText).accessibilityHidden(true)
-                        Text(workspace.title).font(VFFont.title).foregroundStyle(theme.ink)
+                        Image(systemName: stress ? "waveform.path.ecg" : workspace.symbol).foregroundStyle(theme.accentText).accessibilityHidden(true)
+                        Text(stress ? String(localized: "Stress test") : workspace.title).font(VFFont.title).foregroundStyle(theme.ink)
                         Spacer()
                         VFIconButton("xmark", label: String(localized: "Dismiss introduction"), size: 10) { dismiss() }
                     }
-                    Text(Self.text(workspace)).font(VFFont.row).foregroundStyle(theme.inkSecondary)
+                    Text(stress ? Self.stressText : Self.text(workspace)).font(VFFont.row).foregroundStyle(theme.inkSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                     Button("Got It") { dismiss() }.buttonStyle(.vfSecondary)
                 }
@@ -156,13 +166,18 @@ struct StageIntro: View {
                 .vfTransition(.opacity)
             }
         }
-        .onAppear { dismissed = Self.suppressed || UserDefaults.standard.bool(forKey: Self.key(workspace)) }
-        .onChange(of: workspace) { _, w in dismissed = Self.suppressed || UserDefaults.standard.bool(forKey: Self.key(w)) }
+        .onAppear { dismissed = Self.suppressed || UserDefaults.standard.bool(forKey: key) }
+        .onChange(of: workspace) { _, w in dismissed = Self.suppressed || UserDefaults.standard.bool(forKey: Self.key(w, stress: stress)) }
+        .onChange(of: stress) { _, s in dismissed = Self.suppressed || UserDefaults.standard.bool(forKey: Self.key(workspace, stress: s)) }
     }
 
     private func dismiss() {
-        UserDefaults.standard.set(true, forKey: Self.key(workspace))
+        UserDefaults.standard.set(true, forKey: key)
         dismissed = true
+    }
+
+    static var stressText: String {
+        String(localized: "Check a finished part. Add a fixture and a load, tap the face each acts on, then Run to see its safety factor.")
     }
 
     static func text(_ w: Workspace) -> String {

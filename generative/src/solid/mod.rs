@@ -32,8 +32,13 @@ pub mod maps;
 pub mod mg;
 pub mod mma;
 pub mod optimize;
+pub mod render;
 pub mod sim_loads;
+pub mod stress;
+pub mod stress_assembly;
+pub mod stress_auto;
 pub mod thermal;
+pub mod voxelize;
 
 pub use grid::Grid;
 

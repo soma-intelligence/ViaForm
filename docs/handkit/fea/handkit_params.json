@@ -1,0 +1,178 @@
+{
+ "params": {
+  "actuator_force": 90.9,
+  "press_force": 20.0,
+  "fastener_preload": 300.0,
+  "detect_bores": true,
+  "max_pins": 3,
+  "end_depth": 5.0,
+  "hits": [],
+  "torques": []
+ },
+ "pin_force": 128.6,
+ "cad_studies": true,
+ "options": {
+  "target_elements": 250000,
+  "min_voxel": 0.3,
+  "build": [
+   0,
+   0,
+   1
+  ],
+  "safety_target": 2.0,
+  "exclude_layers": 1,
+  "tolerance": 1e-06,
+  "infill": {
+   "skin": 1.2,
+   "density": 0.15,
+   "stiffness_exponent": 1.5,
+   "strength_exponent": 1.5
+  },
+  "min_contact_mm2": 4.0
+ },
+ "rules": [
+  {
+   "matches": [
+    "pad",
+    "wrist_skin",
+    "ligament"
+   ],
+   "infill": {
+    "skin": 1.2,
+    "density": 0.2,
+    "stiffness_exponent": 1.5,
+    "strength_exponent": 1.5
+   }
+  },
+  {
+   "matches": [
+    "spool"
+   ],
+   "infill": {
+    "skin": 1.2,
+    "density": 1.0,
+    "stiffness_exponent": 1.5,
+    "strength_exponent": 1.5
+   }
+  },
+  {
+   "matches": [
+    "_middle",
+    "_distal",
+    "tip_pad"
+   ],
+   "hits": [
+    {
+     "name": "ball tennis 58 g 9 m/s",
+     "mass_kg": 0.058,
+     "contact_ms": 6.0,
+     "restitution": 0.3,
+     "contact_radius": 6.0,
+     "speed": 9.0
+    }
+   ]
+  },
+  {
+   "matches": [
+    "_distal",
+    "tip_pad"
+   ],
+   "hits": [
+    {
+     "name": "fall 1 m on the fingertips",
+     "mass_kg": 0.1,
+     "contact_ms": 6.0,
+     "restitution": 0.2,
+     "contact_radius": 4.0,
+     "height_m": 1.0
+    }
+   ]
+  },
+  {
+   "matches": [
+    "_proximal",
+    "palm",
+    "thumb_metacarpal",
+    "thenar",
+    "mcp_ligament"
+   ],
+   "hits": [
+    {
+     "name": "ball 150 g 9 m/s",
+     "mass_kg": 0.15,
+     "contact_ms": 5.0,
+     "restitution": 0.3,
+     "contact_radius": 5.0,
+     "speed": 9.0
+    }
+   ]
+  },
+  {
+   "matches": [
+    "elbow_cap"
+   ],
+   "hits": [
+    {
+     "name": "drop 1 m on the elbow cap",
+     "mass_kg": 2.33,
+     "contact_ms": 5.0,
+     "restitution": 0.2,
+     "contact_radius": 8.0,
+     "height_m": 1.0
+    }
+   ],
+   "press_force": 0.0
+  },
+  {
+   "matches": [
+    "fit_coupon"
+   ],
+   "skip": "print test coupon, carries no load"
+  },
+  {
+   "matches": [
+    "spool_pro_coupler"
+   ],
+   "torques": [
+    {
+     "joint": "forearm_pro",
+     "moment": 1800.0,
+     "name": "pronation torque at stall 1.8 N m"
+    }
+   ]
+  },
+  {
+   "matches": [
+    "mcp_ligament"
+   ],
+   "skip": "flexible TPU strap (assembly: flexible): a linear solid model with a guessed bed-face hold does not apply; it works in tension along its length"
+  }
+ ],
+ "contacts": true,
+ "tendon_poses": [],
+ "tendon_forces": [
+  {
+   "matches": [
+    "FDP",
+    "EDC",
+    "FPL",
+    "EPL",
+    "OPP"
+   ],
+   "force": 138.0
+  },
+  {
+   "matches": [
+    "WFX",
+    "WDV"
+   ],
+   "force": 128.6
+  },
+  {
+   "matches": [
+    "orl_"
+   ],
+   "force": 69.0
+  }
+ ]
+}

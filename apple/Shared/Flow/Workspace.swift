@@ -65,7 +65,8 @@ enum Workspace: String, CaseIterable, Identifiable, Codable {
 
     /// The workspace a launch flag opens (`--design`, `--generate`, ... `--simulation`).
     static func fromLaunchArguments(_ args: [String] = ProcessInfo.processInfo.arguments) -> Workspace? {
-        allCases.last { w in args.contains("--\(w.rawValue)") || args.contains("--stage=\(w.stage)") }
+        if args.contains("--stress-test") { return .generate }
+        return allCases.last { w in args.contains("--\(w.rawValue)") || args.contains("--stage=\(w.stage)") }
     }
 }
 

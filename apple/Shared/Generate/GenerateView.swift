@@ -22,7 +22,10 @@ struct GenerateView: View {
     /// study panel back.
     var sidePanel: AnyView? = nil
     @State private var scene: GenerateScene?
+    @State private var stressScene: StressScene?
     @State private var showSheet = false
+    /// `--stress-sheet`: the Stress test's setup sheet open at launch on iPhone (screenshots).
+    @State private var showStressSheet = ProcessInfo.processInfo.arguments.contains("--stress-sheet")
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var hSize
     #endif
@@ -38,7 +41,13 @@ struct GenerateView: View {
 
     var body: some View {
         Group {
-            if let scene {
+            if model.mode == .stress {
+                if let stressScene {
+                    if sideBySide { stressWide(stressScene) } else { stressNarrow(stressScene) }
+                } else {
+                    Color.clear.onAppear { stressScene = StressScene(theme: theme) }
+                }
+            } else if let scene {
                 if sideBySide { wide(scene) } else { narrow(scene) }
             } else {
                 Color.clear.onAppear {
@@ -123,6 +132,39 @@ struct GenerateView: View {
             }
     }
 
+    // MARK: Stress test
+
+    private func stressWide(_ scene: StressScene) -> some View {
+        HStack(spacing: 0) {
+            StressStage(generate: model, model: model.stress, scene: scene, sideBySide: true)
+            Divider()
+            Group {
+                if let sidePanel { sidePanel } else { StressPanel(model: model.stress, design: design) }
+            }
+            .frame(width: VFSize.sidePanel)
+            .clipped()
+        }
+    }
+
+    private func stressNarrow(_ scene: StressScene) -> some View {
+        StressStage(generate: model, model: model.stress, scene: scene, sideBySide: false, showSetup: $showStressSheet)
+            .sheet(isPresented: $showStressSheet) {
+                NavigationStack {
+                    StressPanel(model: model.stress, design: design)
+                        .navigationTitle(String(localized: "Stress test"))
+                        #if os(iOS)
+                        .navigationBarTitleDisplayMode(.inline)
+                        #endif
+                        .toolbar {
+                            ToolbarItem(placement: .confirmationAction) { Button("Done") { showStressSheet = false } }
+                        }
+                }
+                // The half sheet leaves the part above it tappable, to place fixtures and loads.
+                .presentationDetents([.fraction(0.45), .large])
+                .presentationBackgroundInteraction(.enabled(upThrough: .fraction(0.45)))
+            }
+    }
+
     /// The preview with its floating controls.
     private func stage(_ scene: GenerateScene) -> some View {
         ZStack {
@@ -136,6 +178,11 @@ struct GenerateView: View {
             }
             .ignoresSafeArea(edges: sideBySide ? [] : .all)
             VStack(spacing: VFSpace.m) {
+                // Generate or Stress test, on a row of its own.
+                HStack(spacing: 0) {
+                    GenerateModeSwitch(model: model)
+                    Spacer(minLength: 0)
+                }
                 HStack(alignment: .top, spacing: VFSpace.m) {
                     if model.running && model.display != .assembly {
                         LiveRunPanel(model: model, compact: !sideBySide)
@@ -180,6 +227,9 @@ struct GenerateView: View {
                         .padding(.vertical, VFSpace.m)
                         .vfSurface(.floating)
                 }
+                // The stage's introduction sits above its run bar, inside the stage column.
+                StageIntro(workspace: .generate)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 GenerateRunBar(model: model, design: design, showSetup: sideBySide ? nil : $showSheet)
             }
             .padding(VFSpace.panelPadding)

@@ -10,6 +10,8 @@ publish = false
 serde.workspace = true
 serde_json.workspace = true
 rayon = "1.12"
+# PNG stress maps (render.rs): deflate, as the drawing crate already does.
+miniz_oxide = "0.9"
 
 [dev-dependencies]
 solidcraft-engine.workspace = true
@@ -20,3 +22,7 @@ viaform-phys.workspace = true
 [[bin]]
 name = "viaform-gen"
 path = "src/main.rs"
+
+[[bin]]
+name = "viaform-fea"
+path = "src/bin/fea.rs"

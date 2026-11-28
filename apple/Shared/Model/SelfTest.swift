@@ -214,6 +214,7 @@ enum SelfTest {
         for (ok, what) in MainActor.assumeIsolated({ GenerateSelfTest.checks() }) { check(ok, what) }
         for (ok, what) in MainActor.assumeIsolated({ MapsSelfTest.checks() }) { check(ok, what) } // P1-33 canvas maps
         for (ok, what) in MainActor.assumeIsolated({ MakeSelfTest.checks() }) { check(ok, what) } // A5 Make bundle
+        for (ok, what) in MainActor.assumeIsolated({ StressSelfTest.checks() }) { check(ok, what) } // Stress test study
 
         // UI-UX-AUDIT P0-11: project save and open, BOM part import and the joint list off the main actor.
         for (ok, what) in MainActor.assumeIsolated({ BomSelfTest.checks() }) { check(ok, what) }

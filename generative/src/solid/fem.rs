@@ -70,7 +70,12 @@ fn strain_matrix(p: [f64; 3], h: f64) -> [[f64; 24]; 6] {
 
 /// The element stiffness in lexicographic corner order.
 fn stiffness_lex(nu: f64, h: f64) -> [[f64; 24]; 24] {
-    let d = elasticity(poisson(nu));
+    stiffness_lex_d(&elasticity(poisson(nu)), h)
+}
+
+/// The element stiffness in lexicographic corner order for any elasticity `d` (Voigt order xx yy
+/// zz xy yz zx, engineering shears).
+fn stiffness_lex_d(d: &[[f64; 6]; 6], h: f64) -> [[f64; 24]; 24] {
     let g = 1.0 / 3f64.sqrt();
     let w = (h / 2.0).powi(3);
     let mut k = [[0.0; 24]; 24];
@@ -105,7 +110,32 @@ fn stiffness_lex(nu: f64, h: f64) -> [[f64; 24]; 24] {
 /// x y z. Exact for the trilinear field (2×2×2 Gauss); scales with `h`. `nu` is clamped to
 /// -0.99..0.499 (and taken as 0 when not finite).
 pub fn element_stiffness(nu: f64, h: f64) -> Box<[[f64; 24]; 24]> {
-    let lex = stiffness_lex(nu, h);
+    standard_order(&stiffness_lex(nu, h))
+}
+
+/// The 24×24 stiffness of a cube of edge `h` for the elasticity `d` (MPa, or scaled: an element's
+/// modulus multiplies it), Voigt order xx yy zz xy yz zx with engineering shears. `d` must be
+/// symmetric positive definite (an anisotropic material, [`crate::solid::stress::Orthotropic`]).
+/// Same corner order as [`element_stiffness`].
+pub fn element_stiffness_d(d: &[[f64; 6]; 6], h: f64) -> Box<[[f64; 24]; 24]> {
+    standard_order(&stiffness_lex_d(d, h))
+}
+
+/// The stress at an element's centre for the elasticity `d`, `σ = S u_e`, rows in Voigt order,
+/// columns in lexicographic corner order ([`lex_dofs`]).
+pub fn stress_matrix_d(d: &[[f64; 6]; 6], h: f64) -> [[f64; 24]; 6] {
+    let b = strain_matrix([0.0; 3], h);
+    let mut s = [[0.0; 24]; 6];
+    for i in 0..6 {
+        for j in 0..24 {
+            s[i][j] = (0..6).map(|m| d[i][m] * b[m][j]).sum::<f64>();
+        }
+    }
+    s
+}
+
+/// Lexicographic corner order to the grid's standard one.
+fn standard_order(lex: &[[f64; 24]; 24]) -> Box<[[f64; 24]; 24]> {
     let mut k = Box::new([[0.0; 24]; 24]);
     for a in 0..8 {
         for b in 0..8 {
@@ -393,6 +423,14 @@ impl Operator {
         Self { grid, nu, fixed, ke }
     }
 
+    /// An operator on an anisotropic material: the element matrix of the elasticity `d`
+    /// ([`element_stiffness_d`]); element moduli then scale it (1 solid, 0 void). `nu` is only
+    /// checked for range (the in-plane Poisson's ratio of the material).
+    pub fn with_elasticity(grid: Grid, d: &[[f64; 6]; 6], nu: f64, fixed: Vec<bool>) -> Self {
+        let ke = element_stiffness_d(d, grid.h);
+        Self { grid, nu, fixed, ke }
+    }
+
     /// Why the operator cannot be used with `young`, if it cannot.
     pub(super) fn check(&self, young: &[f64]) -> Result<(), String> {
         let g = &self.grid;
@@ -657,7 +695,7 @@ pub fn thermal_stress_unit(nu: f64) -> f64 {
 
 /// The 24 degrees of freedom of element `e` in lexicographic corner order (x fastest), the order
 /// of [`stress_matrix`]'s columns.
-pub(super) fn lex_dofs(grid: &Grid, e: usize) -> [usize; 24] {
+pub fn lex_dofs(grid: &Grid, e: usize) -> [usize; 24] {
     let [i, j, k] = grid.element_ijk(e);
     std::array::from_fn(|d| {
         let c = d / 3;
@@ -666,7 +704,7 @@ pub(super) fn lex_dofs(grid: &Grid, e: usize) -> [usize; 24] {
 }
 
 /// Von Mises of a Voigt stress, and its gradient with respect to the six components.
-pub(super) fn von_mises_grad(s: &[f64; 6]) -> (f64, [f64; 6]) {
+pub fn von_mises_grad(s: &[f64; 6]) -> (f64, [f64; 6]) {
     let normal = (s[0] - s[1]).powi(2) + (s[1] - s[2]).powi(2) + (s[2] - s[0]).powi(2);
     let vm = (0.5 * normal + 3.0 * (s[3] * s[3] + s[4] * s[4] + s[5] * s[5])).sqrt();
     if vm <= 0.0 {

@@ -153,7 +153,7 @@ struct MeshBox {
     _mesh: viaform_core::viaform_generative::solid::Mesh,
 }
 
-fn mesh_out(mesh: viaform_core::viaform_generative::solid::Mesh, version: u64, variant: usize, iteration: usize) -> *mut VfGenMesh {
+pub(crate) fn mesh_out(mesh: viaform_core::viaform_generative::solid::Mesh, version: u64, variant: usize, iteration: usize) -> *mut VfGenMesh {
     let stress = if mesh.stress.len() * 3 == mesh.positions.len() && !mesh.stress.is_empty() { mesh.stress.as_ptr() } else { std::ptr::null() };
     let head = VfGenMesh {
         positions: mesh.positions.as_ptr(),
@@ -236,7 +236,7 @@ pub unsafe extern "C" fn vf_generate_variant(base: *const c_char, variant: *cons
 ///
 /// # Safety
 /// `positions` holds `3 * vertex_count` floats and `indices` `index_count` indices, or is null.
-unsafe fn mesh_in(positions: *const f32, vertex_count: u64, indices: *const u32, index_count: u64) -> viaform_core::viaform_generative::solid::Mesh {
+pub(crate) unsafe fn mesh_in(positions: *const f32, vertex_count: u64, indices: *const u32, index_count: u64) -> viaform_core::viaform_generative::solid::Mesh {
     let mut m = viaform_core::viaform_generative::solid::Mesh::default();
     if !positions.is_null() && vertex_count > 0 {
         // SAFETY: the caller passes 3 * vertex_count floats.

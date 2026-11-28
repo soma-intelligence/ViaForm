@@ -32,6 +32,8 @@ final class GenerateModel {
     }
 
     enum Display: String, CaseIterable { case setup = "Setup", result = "Result", assembly = "Assembly" }
+    /// The two studies of the workspace: generative design, or a stress test of a finished part.
+    enum Mode: String, CaseIterable { case generate, stress }
     enum Pane: String, CaseIterable { case project = "Project", study = "Study", regions = "Regions", results = "Results", variants = "Variants" }
 
     /// A region of the study, by what it is and its identity.
@@ -60,6 +62,10 @@ final class GenerateModel {
             }
         }
     }
+
+    /// Generate or Stress test; the stress test keeps its own model beside the study.
+    var mode = Mode.generate
+    let stress = StressModel()
 
     var study = GenerateModel.study(.cantilever) {
         didSet { if study != oldValue { recordEdit(from: oldValue) } }
@@ -250,6 +256,12 @@ final class GenerateModel {
         return Route.allCases.first { label.hasPrefix($0.rawValue) }
     }
 
+    /// "Stress Here": the Stress test on the design's selected body (or the part already open).
+    func openStressTest(design: DesignModel) {
+        mode = .stress
+        if let body = design.bodiesInSelection.first { stress.useBody(body, scene: design.scene) }
+    }
+
     init() {
         let args = ProcessInfo.processInfo.arguments
         if let name = GenerateProject.launchSample { openSample(name) }
@@ -263,6 +275,13 @@ final class GenerateModel {
             undoStack = []
         }
         if args.contains("--generate-run") { run() }
+        // `--stress-test`: the Stress test with the sample bracket set up and run (screenshots).
+        if args.contains("--stress-test") {
+            mode = .stress
+            stress.loadSampleSetup()
+            // `--stress-setup`: the setup as placed, not run.
+            if !args.contains("--stress-setup") { stress.run() }
+        }
         // `--generate-explore`: run the default variants at once, then push the lightest
         // feasible one (else the first) to the results.
         if args.contains("--generate-explore") {

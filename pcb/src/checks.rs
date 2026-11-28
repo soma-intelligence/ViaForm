@@ -229,7 +229,8 @@ pub fn drc(p: &Project) -> Vec<Finding> {
     let items = collect(p);
     let r = &p.rules;
     let mut out = vec![];
-    let max_clear = p.net_classes.iter().map(|c| c.clearance).max().unwrap_or(0).max(r.clearance);
+    let max_clear = p.net_classes.iter().map(|c| c.clearance).max().unwrap_or(0).max(p.max_layer_clearance()).max(r.antipad);
+    let st = &p.board.stackup;
 
     for (i, j) in near_pairs(&items, max_clear) {
         let (a, b) = (&items[i], &items[j]);
@@ -242,7 +243,15 @@ pub fn drc(p: &Project) -> Vec<Finding> {
                 continue;
             }
         }
-        let need = p.net_rules(a.net).0.max(p.net_rules(b.net).0);
+        // Clearance per layer: the largest rule of the layers the two items share.
+        let shared = a.layers.iter().filter(|l| b.on(l));
+        let mut need = p.net_rules(a.net).0.max(p.net_rules(b.net).0).max(shared.clone().map(|l| p.layer_clearance(l)).max().unwrap_or(0));
+        // A plane against another net's via or through hole pad keeps the antipad gap.
+        let plane_zone = |it: &Item| matches!(it.what, ItemRef::Zone(..)) && it.layers.iter().any(|l| st.is_plane(l));
+        let antipad = (plane_zone(a) && crate::zones::drilled(p, b)) || (plane_zone(b) && crate::zones::drilled(p, a));
+        if antipad {
+            need = need.max(r.antipad);
+        }
         let g = a.prim.signed_gap(&b.prim);
         if g <= 0.0 {
             out.push(finding(
@@ -252,7 +261,12 @@ pub fn drc(p: &Project) -> Vec<Finding> {
                 vec![a.object, b.object],
             ));
         } else if g < need as f64 {
-            out.push(finding("clearance", "error", format!("Clearance {} is under {}", mmf(g), mmf(need as f64)), vec![a.object, b.object]));
+            let layer = shared.cloned().collect::<Vec<_>>().join(", ");
+            if antipad {
+                out.push(finding("antipad", "error", format!("Antipad on {layer}: plane {} from a hole of another net, under {}", mmf(g), mmf(need as f64)), vec![a.object, b.object]));
+            } else {
+                out.push(finding("clearance", "error", format!("Clearance {} is under {} on {layer}", mmf(g), mmf(need as f64)), vec![a.object, b.object]));
+            }
         }
     }
 
@@ -339,7 +353,10 @@ pub fn drc(p: &Project) -> Vec<Finding> {
         }
     }
 
-    // Unrouted.
+    out.extend(plane_checks(p, &items));
+    out.extend(isolated_copper(p, &items));
+
+    // Unrouted (across layers: vias and through hole pads join every layer).
     let air = ratsnest_with(p, &items);
     let mut per: BTreeMap<Id, (usize, BTreeSet<Id>)> = BTreeMap::new();
     for a in &air {
@@ -359,6 +376,80 @@ pub fn drc(p: &Project) -> Vec<Finding> {
     for c in &p.components {
         if c.footprint.is_some() && !p.board.footprints.iter().any(|f| f.component == c.id) {
             out.push(finding("footprint_not_on_board", "warning", format!("{} is not on the board: update the board", c.reference), vec![c.id]));
+        }
+    }
+    out
+}
+
+/// Plane checks, per plane layer: a plane layer without a plane, a plane with no fill, a plane
+/// split into several islands, two planes of different nets overlapping on one layer, and a
+/// via or through hole pad of the plane's net inside the plane outline that the fill misses.
+pub fn plane_checks(p: &Project, items: &[Item]) -> Vec<Finding> {
+    let st = &p.board.stackup;
+    let mut out = vec![];
+    for c in st.copper.iter().filter(|c| c.role == LayerRole::Plane) {
+        let zones: Vec<(usize, &Zone)> = p.board.zones.iter().enumerate().filter(|(_, z)| z.layer == c.name).collect();
+        if zones.is_empty() {
+            out.push(finding("plane_missing", "warning", format!("{} is a plane layer with no plane: add one (plane.add) or make it a signal layer", c.name), vec![]));
+            continue;
+        }
+        for (zi, z) in &zones {
+            let net = p.net_name(z.net);
+            let pieces = z.filled.iter().filter(|s| !s.is_empty()).count();
+            if pieces == 0 {
+                out.push(finding("plane_empty", "warning", format!("Plane {net} on {} has no copper after the fill", c.name), vec![z.id]));
+                continue;
+            }
+            if pieces > 1 {
+                out.push(finding("plane_split", "warning", format!("Plane {net} on {} is split into {pieces} islands", c.name), vec![z.id]));
+            }
+            // Same-net holes inside the plane outline that the fill does not reach.
+            let fills: Vec<&Item> = items.iter().filter(|it| matches!(it.what, ItemRef::Zone(k, _) if k == *zi)).collect();
+            for it in items.iter().filter(|it| it.net == Some(z.net) && crate::zones::drilled(p, it) && it.on(&c.name)) {
+                let at = match &it.prim {
+                    Prim::Seg { a, .. } => *a,
+                    Prim::Poly { outer, .. } => outer[0],
+                };
+                if crate::geom::point_in_ring(at, &z.outline) && !fills.iter().any(|f| f.prim.signed_gap(&it.prim) <= 0.0) {
+                    out.push(finding("plane_unconnected", "warning", format!("A {net} hole inside the {net} plane on {} is not joined to it", c.name), vec![it.object, z.id]));
+                }
+            }
+        }
+        for (i, (_, a)) in zones.iter().enumerate() {
+            for (_, b) in &zones[i + 1..] {
+                if a.net != b.net && !crate::geom::intersection(&[vec![a.outline.clone()]], &[vec![b.outline.clone()]]).iter().all(|s| crate::geom::shape_area(s) <= 0.0) {
+                    out.push(finding(
+                        "plane_overlap",
+                        "warning",
+                        format!("Planes {} and {} overlap on {}: the older one wins, split them instead", p.net_name(a.net), p.net_name(b.net), c.name),
+                        vec![a.id, b.id],
+                    ));
+                }
+            }
+        }
+    }
+    out
+}
+
+/// Copper that reaches no pad: tracks and vias whose island holds neither a pad nor a zone
+/// fill, on any layer (a dangling via, a stub left after deleting a part).
+pub fn isolated_copper(p: &Project, items: &[Item]) -> Vec<Finding> {
+    let mut out = vec![];
+    for (net, groups) in islands(items) {
+        for g in groups {
+            if g.iter().any(|i| matches!(items[*i].what, ItemRef::Pad(..) | ItemRef::Zone(..))) {
+                continue;
+            }
+            let mut objs: Vec<Id> = g.iter().map(|i| items[*i].object).collect();
+            objs.sort();
+            objs.dedup();
+            let vias = g.iter().filter(|i| matches!(items[**i].what, ItemRef::Via(_))).count();
+            out.push(finding(
+                "isolated_copper",
+                "warning",
+                format!("{} piece{} of {} copper ({vias} via{}) reach no pad", objs.len(), if objs.len() == 1 { "" } else { "s" }, p.net_name(net), if vias == 1 { "" } else { "s" }),
+                objs,
+            ));
         }
     }
     out
