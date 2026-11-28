@@ -2,6 +2,7 @@
 //! canonical fingerprints every later stage (extractors, comparators, timelines) builds on.
 
 pub mod canon;
+pub mod compare;
 pub mod entries;
 pub mod model;
 
