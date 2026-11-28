@@ -23,7 +23,7 @@
 - VF-31 P2 Routeur push-and-shove viaform-router `since:2026-11-27`
   Reste : crate committé (e0eee16), résultat de l'agent non relu. Relire le résultat et relancer les tests du crate.
 - VF-37 P2 Clôture piste A (A6) : IMPROVEMENTS, README, PARITY `since:2026-11-27`
-  Reste : IMPROVEMENTS, README et pcb/PARITY.md réécrits et committés (d503c9e). Reste l'étape 3 d'A6 : captures Mac et iPad des ateliers Assemble, Render et Make (make-mac.png, make-ipad.png), bloquées par l'accès au dossier Bureau que Quentin doit autoriser. Revue finale de la piste A : 18 défauts corrigés et committés (commits VF-37 de df9b9f1 à 2250cd1), à vérifier par les autotests. Piste A pas encore close.
+  Reste : IMPROVEMENTS, README et pcb/PARITY.md committés (d503c9e). Captures make-mac.png et make-ipad.png prises et committées (dcfb629) : l'app ne lit plus le dépôt sur le Bureau, les fichiers docs/generative et docs/components sont copiés dans le bundle (scripts/bundle-source-data.sh). Autotests ALL PASS : Mac 565 + dessin 42 + Assemble 33, iPad 541. Reste pour clore la piste A : portes gerbv/tracespace/kicad-cli à installer par Quentin, rendu 4K à remesurer au repos, vérifs à la main (spec section 7), traductions françaises de Make.
 - VF-39 P2 HandKit électronique : timing RS-485 par interruptions et option B HK-CAP `since:2026-11-27`
   Reste : option B non finie : 132 connexions sur 142 routées, 6 couches au lieu de 4, bloquée autour du MCU. Option A retenue (3 cartes, capot 85 mm). Rien commité sur option B.
 
