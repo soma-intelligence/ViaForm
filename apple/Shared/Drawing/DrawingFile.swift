@@ -29,6 +29,17 @@ enum DrawingFile {
         return nil
     }
 
+    /// The project entries the drawings are (`drawings/<id>.json`).
+    static let folder = "drawings/"
+
+    /// The design's drawing model holds every drawing of its project (none when it holds
+    /// none), so a save drops the project's other drawing entries rather than carry them. A
+    /// model whose project drawings could not be read does not: they come along untouched.
+    static func ownsEntries(of design: DesignModel) -> Bool {
+        guard let m = DrawingModel.existing(design) else { return false }
+        return m.unreadable == nil
+    }
+
     /// Why the project may not be written at `url`, checked before anything is written: its
     /// drawings could not be read when it was opened, so writing over it would remove them.
     static func refusal(saving url: URL, design: DesignModel) -> String? {
@@ -63,8 +74,12 @@ enum DrawingFile {
             return nil
         case let .success(ids):
             let m = existing ?? DrawingModel.of(design)
+            // Each drawing's file is read and parsed off the main actor; the model takes them.
+            let opened: Result<DrawingModel.Opened?, Error> = await Task.detached(priority: .userInitiated) {
+                Result { try DrawingModel.openEngines(from: url, ids: ids) }
+            }.value
             do {
-                try m.open(from: url, ids: ids)
+                if let engines = try opened.get() { m.adopt(engines) }
                 return nil
             } catch {
                 m.reset()

@@ -625,17 +625,35 @@ final class DrawingModel {
     @discardableResult
     func open(from url: URL, ids: [String]? = nil) throws -> Bool {
         let all = try ids ?? (engine.callAny("list", ["path": url.path], design: nil) as? [[String: Any]] ?? []).compactMap { $0["id"] as? String }
-        guard let first = all.first else { return false }
+        guard let engines = try Self.openEngines(from: url, ids: all) else { return false }
+        adopt(engines)
+        return true
+    }
+
+    /// The drawings `ids` of the project at `url`, each in an engine of its own (the first is
+    /// the one shown); nil when `ids` is empty. Reads files only, so it runs on any thread.
+    struct Opened: @unchecked Sendable {
+        let shown: DrawingEngine
+        let others: [DrawingEngine]
+    }
+
+    nonisolated static func openEngines(from url: URL, ids: [String]) throws -> Opened? {
+        guard let first = ids.first else { return nil }
         let shown = DrawingEngine()
         try shown.call("open", ["path": url.path, "id": first], design: nil)
         var rest: [DrawingEngine] = []
-        for id in all.dropFirst() {
+        for id in ids.dropFirst() {
             let e = DrawingEngine()
             try e.call("open", ["path": url.path, "id": id], design: nil)
             rest.append(e)
         }
-        engine = shown
-        others = rest
+        return Opened(shown: shown, others: rest)
+    }
+
+    /// Shows the drawings `openEngines` read.
+    func adopt(_ opened: Opened) {
+        engine = opened.shown
+        others = opened.others
         unreadable = nil
         hasDocument = true
         sheetID = nil
@@ -644,6 +662,5 @@ final class DrawingModel {
         redoDepth = 0
         editRevision += 1
         reload()
-        return true
     }
 }

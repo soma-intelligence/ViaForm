@@ -254,6 +254,49 @@ final class AssembleModel: @unchecked Sendable {
         }
     }
 
+    /// `saveInto` off the main actor: the project being saved (`ProjectFiles.save`).
+    func saveProject(into url: URL) async -> String? {
+        let engine = self.engine
+        return await Task.detached(priority: .userInitiated) { () -> String? in
+            do {
+                try engine.call("save", ["path": url.path])
+                return nil
+            } catch {
+                return error.localizedDescription
+            }
+        }.value
+    }
+
+    /// `openFrom` with the file read and the design mated off the main actor (the design's
+    /// session is held for the mate, as a BOM job holds it): the window's project open.
+    func openProject(_ url: URL) async {
+        cancelStudy()
+        cancelChecks()
+        projectReads += 1
+        let engine = self.engine
+        let cad = design?.engine
+        struct Mated: @unchecked Sendable { let reply: [String: Any]? }
+        let result: Result<Mated, Error> = await Task.detached(priority: .userInitiated) {
+            Result {
+                try engine.call("open", ["path": url.path])
+                guard let cad else { return Mated(reply: nil) }
+                return Mated(reply: try engine.call("mate_cad", ["if_changed": false], design: cad))
+            }
+        }.value
+        do {
+            let mated = try result.get()
+            undoNames = []
+            redoNames = []
+            product = .design
+            guard let r = mated.reply else { return }
+            mateWarnings = (r["warnings"] as? [Any] ?? []).map { "\($0)" }
+            try reloadDocument()
+            commit()
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+
     /// Reads the assembly of the project at `url` and mates it to the design (opened with it),
     /// so motors, poses and studies typed in Assemble come back; a project without
     /// `assembly.json` derives its assembly from its design joints.

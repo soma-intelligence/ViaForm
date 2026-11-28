@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import ViaFormFFI
 
 /// The `.viaform` project as one document: the design, the board and the bill of materials
 /// (written by the BOM engine) and the pipeline (`flow.json`, written by the flow core). Every
@@ -121,41 +122,104 @@ enum ProjectFiles {
 
     static let projectExtension = "viaform"
 
+    /// The self tests' record of each save and open as it begins and ends ("save.begin", ...).
+    static var trace: [String]?
+
     static func isProject(_ url: URL) -> Bool { url.pathExtension.lowercased() == projectExtension }
 
-    /// Writes the project at `url`, then the pipeline into it, off the main actor. False when
-    /// the file was not written (the BOM model holds the engine's reason in its message).
+    /// Writes the project at `url` with its pipeline, drawings, Make settings and assembly, off
+    /// the main actor. False when the file was not written (the BOM model holds the reason in
+    /// its message). The window's saves and opens run one at a time (`serialized`), and the
+    /// whole file is built in a staging sibling that one rename moves onto `url`: a failure or
+    /// a kill on the way leaves the file as it was. Entries the save does not write (a newer
+    /// ViaForm's, a sidecar this window has no model for or could not read) come along from the
+    /// project the window came from.
     @discardableResult
     static func save(_ url: URL, in c: Context) async -> Bool {
+        await serialized(c.design) { await write(url, in: c) }
+    }
+
+    /// One save; what it writes is taken when its turn comes, so a save asked for while another
+    /// ran writes the newer design.
+    private static func write(_ url: URL, in c: Context) async -> Bool {
         let activity = activity(for: c.design)
         let marks = marks(c)
         let from = c.flow.documentKey
-        // The pipeline as it is now, in memory; written into the file on a worker.
+        // The project the window came from (`url` itself for a plain Save).
+        let source = from.map { URL(fileURLWithPath: $0) }.flatMap { isProject($0) ? $0 : nil }
+        // The pipeline as it is now, in memory; written into the file on a worker. nil keeps
+        // the project's own flow.json.
         let flowDoc = c.flow.exportDocument()
+        // nil keeps the project's own make.json (no Make model of this project, or unreadable).
+        let make = MakeFile.settings(before: url, previous: from, design: c.design)
         let ok = await ActionTiming.measure("project.save", {
             activity?.begin(String(localized: "Saving \(url.lastPathComponent)"))
-        }) {
+        }) { @MainActor () -> Bool in
+            trace?.append("save.begin")
+            defer { trace?.append("save.end") }
             if let refused = DrawingFile.refusal(saving: url, design: c.design) { c.bom.say(refused, error: true); return false }
-            // make.json is taken before the BOM engine rewrites the file without it.
-            let make = await MakeFile.settings(before: url, previous: from, design: c.design)
-            guard await c.bom.saveProject(url, design: c.design, pcb: c.pcb) else { return false }
-            if let flowDoc, let e = await FlowFile.write(flowDoc, into: url) {
-                c.bom.say(e, error: true)
-                return false
-            }
-            // The project was just written without its drawings: a drawing that is not written
-            // back now is lost, so its failure fails the save (the save alert offers Try Again).
-            if let e = await DrawingFile.writeAll(into: url, design: c.design) { c.bom.say(e, error: true); return false }
-            if let e = await MakeFile.write(make, into: url, design: c.design) { c.bom.say(e, error: true); return false }
-            if let e = c.assemble?.saveInto(url) { c.bom.say(e, error: true); return false }
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            let staging = stagingURL(for: url)
+            defer { try? FileManager.default.removeItem(at: staging) }
+            @MainActor func failed(_ e: String) -> Bool { c.bom.say(e, error: true); return false }
+            guard await c.bom.saveProject(staging, design: c.design, pcb: c.pcb, shownAs: url) else { return false }
+            if let flowDoc, let e = await FlowFile.write(flowDoc, into: staging) { return failed(e) }
+            if let e = await DrawingFile.writeAll(into: staging, design: c.design) { return failed(e) }
+            if let e = await MakeFile.write(make, into: staging) { return failed(e) }
+            if let a = c.assemble, let e = await a.saveProject(into: staging) { return failed(e) }
+            // The drawing model holds every drawing of the project: one it removed stays removed.
+            let drop = DrawingFile.ownsEntries(of: c.design) ? [DrawingFile.folder] : []
+            if let e = await finish(staging: staging, source: source, dest: url, drop: drop) { return failed(e) }
             return true
         }
         activity?.end()
         guard ok else { return false }
+        MakeFile.saved(make, to: url, previous: from, design: c.design)
         c.flow.adoptSavedProject(url)
         markSaved(c, at: marks)
         pathChanged(c.design, from: from, to: url.path, kind: from == nil || from == url.path ? "save" : "saveAs")
         return true
+    }
+
+    /// The hidden sibling a save builds the project in.
+    static func stagingURL(for url: URL) -> URL {
+        url.deletingLastPathComponent().appendingPathComponent(".\(url.lastPathComponent).\(UUID().uuidString.prefix(8)).saving")
+    }
+
+    /// Moves the project built at `staging` onto `dest`, carrying what it did not write from
+    /// `source` (`vf_project_finish_save`), off the main actor. nil when moved, else why not.
+    static func finish(staging: URL, source: URL?, dest: URL, drop: [String]) async -> String? {
+        await Task.detached(priority: .userInitiated) { () -> String? in
+            let dropJSON = (try? JSONSerialization.data(withJSONObject: drop)).map { String(decoding: $0, as: UTF8.self) } ?? "[]"
+            let reply: String
+            if let source {
+                reply = RustFlow.take(vf_project_finish_save(staging.path, source.path, dest.path, dropJSON))
+            } else {
+                reply = RustFlow.take(vf_project_finish_save(staging.path, nil, dest.path, dropJSON))
+            }
+            let obj = (try? JSONSerialization.jsonObject(with: Data(reply.utf8))) as? [String: Any]
+            if obj?["ok"] != nil { return nil }
+            return obj?["error"] as? String ?? String(localized: "The project could not be moved into place")
+        }.value
+    }
+
+    /// The last save or open each window asked for: the next one waits for it.
+    private static var tails: [ObjectIdentifier: Task<Void, Never>] = [:]
+
+    /// Runs `work` after every save and open of `design`'s window asked for before it.
+    static func serialized(_ design: DesignModel, _ work: @escaping @MainActor () async -> Bool) async -> Bool {
+        let key = ObjectIdentifier(design)
+        let previous = tails[key]
+        let task = Task { @MainActor () -> Bool in
+            await previous?.value
+            return await work()
+        }
+        let tail = Task { @MainActor in _ = await task.value }
+        tails[key] = tail
+        let result = await task.value
+        if tails[key] == tail { tails[key] = nil }
+        return result
     }
 
     /// The render store's hook (`Shared/RenderStage/RenderStore.swift`): after a save, Save As,
@@ -172,9 +236,14 @@ enum ProjectFiles {
     }
 
     /// Opens the project at `url`, off the main actor: design, board and BOM, then its
-    /// pipeline. A failure shows over the window with Try Again.
+    /// pipeline, drawings and assembly. It waits for a save of the window still running. A
+    /// failure shows over the window with Try Again.
     @discardableResult
     static func open(_ url: URL, in c: Context) async -> Bool {
+        await serialized(c.design) { await read(url, in: c) }
+    }
+
+    private static func read(_ url: URL, in c: Context) async -> Bool {
         let activity = activity(for: c.design)
         let autosave = c.flow.autosaveURL(for: url.path)
         let from = c.flow.documentKey
@@ -182,13 +251,17 @@ enum ProjectFiles {
         let ok = await ActionTiming.measure("project.open", {
             activity?.begin(String(localized: "Opening \(url.lastPathComponent)"))
         }) { () -> Bool in
+            trace?.append("open.begin")
+            defer { trace?.append("open.end") }
             guard await c.bom.openProject(url, design: c.design, pcb: c.pcb) else { return false }
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
             let doc = await FlowFile.read(from: url, autosave: autosave)
             drawingProblem = await DrawingFile.readAll(from: url, design: c.design)
             c.flow.adoptOpenedProject(url, doc: doc)
-            await MainActor.run { c.assemble?.openFrom(url) }
+            await c.assemble?.openProject(url)
+            // The Make settings, report, zip and job of the last project go.
+            MakeFile.model(for: c.design)?.load(project: url, force: true)
             markSaved(c)
             return true
         }
@@ -232,6 +305,7 @@ enum ProjectFiles {
             // A design file has no drawing and no assembly of its own: the last project's go.
             DrawingModel.existing(design)?.reset()
             c?.assemble?.close()
+            MakeFile.model(for: design)?.load(project: nil, force: true)
             c?.flow.openDocument(url.path)
             if let c { markSaved(c) }
             pathChanged(design, from: from, to: url.path, kind: "open")
@@ -249,6 +323,7 @@ enum ProjectFiles {
         // Nothing of the last project stays: its drawing and its assembly go too.
         DrawingModel.existing(design)?.reset()
         c?.assemble?.close()
+        MakeFile.model(for: design)?.load(project: nil, force: true)
         c?.flow.newDocument()
         if let c { markSaved(c) }
         pathChanged(design, from: from, to: nil, kind: "new")

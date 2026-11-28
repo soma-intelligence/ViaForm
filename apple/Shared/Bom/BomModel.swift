@@ -988,15 +988,18 @@ final class BomModel {
     /// sessions while the engine writes the file. The BOM panel's own Save then posts
     /// `.viaformProjectSaved`, so the pipeline writes its `flow.json` into the file too
     /// (`ProjectFiles.save` does that itself). Runs after the BOM work asked for before it.
+    /// `shownAs` is the file the user saves when `url` is the staging file a whole-project save
+    /// builds (`ProjectFiles.save`).
     @discardableResult
-    func saveProject(_ url: URL, design: DesignModel, pcb: PCBModel) async -> Bool {
+    func saveProject(_ url: URL, design: DesignModel, pcb: PCBModel, shownAs: URL? = nil) async -> Bool {
         let (cad, board) = (design.engine, pcb.engine)
-        return await queued(String(localized: "Saving \(url.lastPathComponent)")) { [self] in
+        let shown = shownAs ?? url
+        return await queued(String(localized: "Saving \(shown.lastPathComponent)")) { [self] in
             say(nil)
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
             guard await applyAsync("save_project", ["path": url.path], design: cad, pcb: board) else { return false }
-            notify(String(localized: "Saved \(url.lastPathComponent) with its bill of materials"), reveal: url)
+            notify(String(localized: "Saved \(shown.lastPathComponent) with its bill of materials"), reveal: shown)
             return true
         }
     }
