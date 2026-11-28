@@ -26,6 +26,20 @@ enum CompatEdgeState: String, Sendable {
     }
 }
 
+/// One check run on one version (interference, DRC, fea.stress, firmware tests) and how it ended.
+struct CompatCheck: Hashable {
+    let check: String
+    let passed: Bool
+    let date: Date
+
+    init?(_ d: [String: Any]) {
+        guard let check = d["check"] as? String else { return nil }
+        self.check = check
+        passed = (d["result"] as? String) == "pass"
+        date = Date(timeIntervalSince1970: (d["date"] as? NSNumber)?.doubleValue ?? 0)
+    }
+}
+
 struct CompatVersion: Identifiable, Hashable {
     let vref: String
     let label: String
@@ -33,6 +47,9 @@ struct CompatVersion: Identifiable, Hashable {
     let commit: String
     let date: Date
     let tags: [String]
+    /// The message of the save that first held this version.
+    let message: String
+    let checks: [CompatCheck]
     var id: String { vref }
 
     init?(_ d: [String: Any]) {
@@ -43,6 +60,8 @@ struct CompatVersion: Identifiable, Hashable {
         commit = d["commit"] as? String ?? ""
         date = Date(timeIntervalSince1970: (d["date"] as? NSNumber)?.doubleValue ?? 0)
         tags = d["tags"] as? [String] ?? []
+        message = d["message"] as? String ?? ""
+        checks = (d["checks"] as? [[String: Any]] ?? []).compactMap(CompatCheck.init)
     }
 }
 
@@ -188,7 +207,6 @@ final class CompatModel {
     func refresh(project: URL?) async {
         guard let project else { items = []; return }
         let history = Self.historyURL(for: project)
-        historyPath = history.path
         var p: [String: Any] = ["history": history.path]
         if FileManager.default.fileExists(atPath: project.path) { p["project"] = project.path }
         guard let list = await run("compat.items", p) else { return }
@@ -204,6 +222,7 @@ final class CompatModel {
 
     /// Adds every item `discover` found, then refreshes.
     func addSuggested(project: URL) async {
+        error = nil
         guard let r = await run("compat.discover", ["project": project.path]) as? [String: Any] else { return }
         for item in Self.dicts(r["items"]) {
             guard await run("compat.item.add", ["item": item]) != nil else { return }
@@ -212,40 +231,61 @@ final class CompatModel {
     }
 
     func add(_ item: [String: Any]) async {
+        error = nil
         _ = await run("compat.item.add", ["item": item])
     }
 
     func remove(_ id: String) async {
+        error = nil
         guard await run("compat.item.remove", ["id": id]) != nil else { return }
         items.removeAll { $0.id == id }
         if selected == id { selected = nil }
     }
 
     func importFirmware(item: String, folder: URL) async {
+        error = nil
         let scoped = folder.startAccessingSecurityScopedResource()
         defer { if scoped { folder.stopAccessingSecurityScopedResource() } }
         _ = await run("compat.firmware.import", ["item": item, "folder": folder.path])
     }
 
     func cableFrom(connector: String, board: String, project: URL) async {
+        error = nil
         let id = Self.slug("cable-\(board)-\(connector)")
         _ = await run("compat.cable.from_connector", ["id": id, "name": "\(connector) cable", "board": board, "connector": connector, "project": project.path])
         await refresh(project: project)
     }
 
     func accept(item: String, use: String) async {
+        error = nil
         _ = await run("compat.accept", ["item": item, "use": use])
     }
 
-    func tag(item: String, label: String, vref: String?) async {
-        var p: [String: Any] = ["item": item, "label": label]
-        p["history"] = historyPath
+    /// Accepts what every broken requirement of `item` now points at (the Data Panel's Accept
+    /// Changes). The change reaches the history with the next save.
+    func acceptBroken(item: String, project: URL) async {
+        await loadDetail(item: item, project: project)
+        guard error == nil else { return }
+        for e in edges where e.requirer == item && e.state == .broken {
+            await accept(item: item, use: e.interface)
+            if error != nil { return }
+        }
+        await refresh(project: project)
+    }
+
+    /// Names a version of `item`: `vref` or, without one, its current version.
+    func tag(item: String, label: String, vref: String?, project: URL) async {
+        error = nil
+        var p: [String: Any] = ["item": item, "label": label, "history": Self.historyURL(for: project).path]
         if let vref { p["vref"] = vref }
         _ = await run("compat.tag", p)
     }
 
     /// Timeline, where used, graph (depth 2) and edges of one item.
     func loadDetail(item: String, project: URL) async {
+        // A failure must not leave the previous item's timeline or graph on screen.
+        error = nil
+        timeline = []; usedBy = []; graph = nil; edges = []; latestGood = nil
         let history = Self.historyURL(for: project).path
         if let t = await run("compat.timeline", ["history": history, "item": item]) as? [String: Any] {
             timeline = Self.dicts(t["versions"]).compactMap(CompatVersion.init)
@@ -271,6 +311,7 @@ final class CompatModel {
 
     /// Records assembly interference as evidence between the items' components.
     func verify(project: URL, design: DesignModel) async {
+        error = nil
         let history = Self.historyURL(for: project).path
         guard let r = await run("compat.verify", ["project": project.path, "history": history], design: design) as? [String: Any] else { return }
         edges = Self.dicts(r["edges"]).compactMap(CompatEdge.init)
@@ -306,7 +347,6 @@ final class CompatModel {
     /// save causes, or nil when the stage failed (`error` set; the save carries the old entries).
     func stage(staging: URL, project: URL, design: DesignModel) async -> [CompatBreak]? {
         let history = Self.historyURL(for: project).path
-        historyPath = history
         if Self.failStageForTests { error = "compat.stage failed (self test)"; return nil }
         guard let r = await run("compat.stage", ["staging": staging.path, "history": history], design: design) as? [String: Any] else { return nil }
         return Self.dicts(r["breaks"]).compactMap(CompatBreak.init)
@@ -315,15 +355,11 @@ final class CompatModel {
     /// After a save: one history commit of the saved project, none when nothing changed.
     func record(project: URL, message: String) async {
         let history = Self.historyURL(for: project)
-        historyPath = history.path
         try? FileManager.default.createDirectory(at: history.deletingLastPathComponent(), withIntermediateDirectories: true)
         _ = await run("compat.record", ["project": project.path, "history": history.path, "message": message])
     }
 
     // MARK: Helpers
-
-    /// The history folder of the project the model last worked on (set by `refresh`).
-    private var historyPath = ""
 
     /// A ref safe id: lowercase letters, digits, `.`, `-`, `_`.
     nonisolated static func slug(_ s: String) -> String {

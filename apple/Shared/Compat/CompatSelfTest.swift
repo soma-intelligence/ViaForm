@@ -69,8 +69,95 @@ enum CompatSelfTest {
 
         out += versionsChecks(project: url)
         out += saveHookChecks(dir: dir, ctx: ctx, model: model)
+        #if os(macOS)
+        out += dataPanelChecks(dir: dir, ctx: ctx, model: model)
+        #endif
         return out
     }
+
+    #if os(macOS)
+    /// The Data Panel's items, the item sheet, the graph and Add Tag, driven without a window.
+    @MainActor private static func dataPanelChecks(dir: URL, ctx: ProjectFiles.Context, model: CompatModel) -> [(Bool, String)] {
+        var out: [(Bool, String)] = []
+        let fm = FileManager.default
+        let a = dir.appendingPathComponent("Hook.viaform")
+        AssembleSelfTest.wait { await model.refresh(project: a) }
+        guard let board = model.firstItem(kind: "board") else {
+            out.append((false, "VF-42 the Data Panel checks need a board item (none)"))
+            return out
+        }
+
+        // Rows: one per item, each badge is the item's label.
+        let rows = DataPanelActions.rows(model.items)
+        out.append((!rows.isEmpty && rows.count == model.items.count && zip(rows, model.items).allSatisfy { $0.badge == $1.label && $0.id == $1.id },
+                    "VF-42 Data Panel lists items with version badges (\(rows.count) rows, \(model.items.count) items, first badge \(rows.first?.badge ?? "none"))"))
+
+        // A firmware item that needs the board's pinout, its crate imported without the open panel.
+        let boardInterfaces = zipText(a, "compat/interfaces/\(board).json")
+        let provided = ((try? JSONSerialization.jsonObject(with: Data(boardInterfaces.utf8))) as? [String: Any])?["interfaces"] as? [[String: Any]] ?? []
+        let pins = provided.filter { ($0["role"] as? String) == "provides" }.compactMap { $0["name"] as? String }
+        let pinout = pins.first { $0.hasPrefix("pinout.") } ?? pins.first ?? "pinout.U1"
+        let crate = dir.appendingPathComponent("fwcrate", isDirectory: true)
+        try? fm.createDirectory(at: crate.appendingPathComponent("src"), withIntermediateDirectories: true)
+        try? "pub const FW_VERSION: u32 = 3;\n".write(to: crate.appendingPathComponent("src/main.rs"), atomically: true, encoding: .utf8)
+        AssembleSelfTest.wait { await model.add(["id": "fw-selftest", "name": "Selftest firmware", "kind": "firmware", "sources": [], "uses": [["item": board, "interface": pinout]]]) }
+        AssembleSelfTest.wait { await DataPanelActions.importFirmware(folder: crate, into: "fw-selftest", compat: model, project: a) }
+        AssembleSelfTest.wait { await DataPanelActions.importFirmware(folder: crate, into: nil, compat: model, project: a) }
+        let importedNew = model.items.contains { $0.kind == "firmware" && $0.id == "fw-fwcrate" }
+        out.append((model.error == nil && importedNew, "VF-42 a firmware folder imports without the open panel (\(model.error ?? "no error"), new item \(importedNew))"))
+        _ = AssembleSelfTest.wait { await model.stage(staging: a, project: a, design: ctx.design) }
+        AssembleSelfTest.wait { await model.record(project: a, message: "Selftest firmware") }
+        AssembleSelfTest.wait { await model.refresh(project: a) }
+
+        // The item sheet: the timeline and the Compatibility tab of the board.
+        let state = ItemDetailState(item: board, compat: model, project: a)
+        AssembleSelfTest.wait { await state.load() }
+        state.tab = .compatibility
+        let newestFirst = ItemTimeline.ordered(model.timeline).map(\.number)
+        out.append((!model.timeline.isEmpty && newestFirst == newestFirst.sorted(by: >) && state.tab == .compatibility && model.graph != nil && !state.reasons.isEmpty
+                    && state.reasons.allSatisfy { !CompatGraphLayout.sentence($0, in: model.graph!).isEmpty },
+                    "VF-42 an item opens its timeline and Compatibility tab (\(model.timeline.count) versions, \(state.reasons.count) reasons, \(state.latestGoodLine))"))
+
+        // The graph: firmware needs the board, so the board sits to its right.
+        let fwState = ItemDetailState(item: "fw-selftest", compat: model, project: a)
+        AssembleSelfTest.wait { await fwState.load() }
+        let columns = model.graph.map { CompatGraphLayout.columns($0, root: "fw-selftest") } ?? [:]
+        out.append(((columns[board] ?? -9) > (columns["fw-selftest"] ?? 9),
+                    "VF-42 the graph puts the board to the right of the firmware (board column \(columns[board].map(String.init) ?? "none"), firmware \(columns["fw-selftest"].map(String.init) ?? "none"), \(model.graph?.edges.count ?? 0) edges)"))
+
+        // Add Tag names the version.
+        AssembleSelfTest.wait { await state.addTag("rev-a", to: nil) }
+        let tagged = DataPanelActions.rows(model.items).first { $0.id == board }?.badge
+        out.append((model.error == nil && tagged == "rev-a", "VF-42 Add Tag names the version (badge \(tagged ?? "none"), \(model.error ?? "no error"))"))
+        AssembleSelfTest.wait { await state.addTag("rev b", to: nil) }
+        out.append((model.error != nil, "VF-42 a tag with a space is refused with a reason (\(model.error ?? "no error"))"))
+
+        // A failed detail load leaves nothing of the previous item.
+        AssembleSelfTest.wait { await model.loadDetail(item: "no-such-item", project: a) }
+        // The engine does not fail for an unknown item (empty answers), so this checks the reset, not an error path.
+        out.append((model.timeline.isEmpty && model.edges.isEmpty && (model.graph?.nodes.isEmpty ?? true) && model.usedBy.isEmpty,
+                    "VF-42 loading another item shows nothing of the previous item's timeline and graph (\(model.timeline.count) versions, \(model.edges.count) edges, \(model.graph?.nodes.count ?? -1) nodes, good \(model.latestGood.map { "\($0)" } ?? "nil"), error \(model.error ?? "none"))"))
+        // An action clears the error of the one before.
+        model.error = "old"
+        AssembleSelfTest.wait { await model.loadDetail(item: board, project: a) }
+        out.append((model.error == nil, "VF-42 a new action clears the previous error (\(model.error ?? "none"))"))
+        return out
+    }
+
+    /// One zip entry as text.
+    private static func zipText(_ url: URL, _ entry: String) -> String {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/bin/unzip")
+        p.arguments = ["-p", url.path, entry]
+        let pipe = Pipe()
+        p.standardOutput = pipe
+        p.standardError = FileHandle.nullDevice
+        guard (try? p.run()) != nil else { return "" }
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        p.waitUntilExit()
+        return String(decoding: data, as: UTF8.self)
+    }
+    #endif
 
     /// The Save hook, the impact sheet and the evidence hooks, through the app's own save path.
     @MainActor private static func saveHookChecks(dir: URL, ctx: ProjectFiles.Context, model: CompatModel) -> [(Bool, String)] {
@@ -201,6 +288,13 @@ enum CompatSelfTest {
         AssembleSelfTest.wait { await v.refresh() }
         out.append((v.opened && !again && v.revisions.count == commits && commits == 1,
                     "VF-42 a read only commit makes no revision (\(commits) before, \(v.revisions.count) after)"))
+        // A project that was never saved has no history: read only mode shows an empty state and creates nothing.
+        let none = VersionsModel()
+        let missing = FileManager.default.temporaryDirectory.appendingPathComponent("viaform-no-history-\(getpid())/Never.viaform-data/history", isDirectory: true)
+        none.projectHistory = missing
+        AssembleSelfTest.wait { await none.open() }
+        out.append((!none.opened && none.hasNoHistory && none.error == nil && !FileManager.default.fileExists(atPath: missing.path),
+                    "VF-42 a read only Versions screen on a project without history shows an empty state and creates nothing"))
         let app = VersionsModel()
         out.append((!app.isReadOnly && app.path == VersionsModel.repositoryURL, "VF-42 without a project the Versions screen keeps the app repository"))
         return out

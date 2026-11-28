@@ -43,6 +43,8 @@ final class VersionsModel {
     static let session = "versions"
 
     private(set) var opened = false
+    /// A read only project history that does not exist yet: nothing was saved, nothing to show.
+    private(set) var hasNoHistory = false
     private(set) var created = false
     private(set) var headLabel = ""
     private(set) var headCommit: String?
@@ -112,6 +114,14 @@ final class VersionsModel {
     }
 
     func open() async {
+        // A project history is read only: opening must not create one (a project never saved has none).
+        if isReadOnly {
+            guard FileManager.default.fileExists(atPath: path.path) else {
+                opened = false; hasNoHistory = true
+                return
+            }
+        }
+        hasNoHistory = false
         do {
             try FileManager.default.createDirectory(at: path, withIntermediateDirectories: true)
         } catch {

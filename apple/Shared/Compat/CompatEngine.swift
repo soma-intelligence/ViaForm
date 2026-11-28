@@ -25,9 +25,16 @@ final class CompatEngine: @unchecked Sendable {
         defer { lock.unlock() }
         guard let handle else { return #"{"error":"the compat engine did not start"}"# }
         if let design {
-            return design.withSession { RustFlow.take(vf_compat_call(handle, $0, op, json)) }
+            return design.withSession { Self.take(vf_compat_call(handle, $0, op, json)) }
         }
-        return RustFlow.take(vf_compat_call(handle, nil, op, json))
+        return Self.take(vf_compat_call(handle, nil, op, json))
+    }
+
+    /// The reply text, freed. A nil reply is an error, not an empty success (`RustFlow.take` reads nil as `{}`).
+    private static func take(_ p: UnsafeMutablePointer<CChar>?) -> String {
+        guard let p else { return #"{"error":"the compat engine gave no reply"}"# }
+        defer { sc_string_free(p) }
+        return String(cString: p)
     }
 
     static func encode(_ params: [String: Any]) -> String {

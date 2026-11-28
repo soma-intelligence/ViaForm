@@ -233,6 +233,7 @@ struct DataPanel: View {
                     }
                 }
             }
+            DataPanelItems(model: model)
             Spacer()
         }
         .frame(width: 260)

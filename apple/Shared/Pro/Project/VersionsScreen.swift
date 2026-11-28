@@ -42,6 +42,12 @@ struct VersionsScreen: View {
                 timelineSection
                 compareSection
                 if !model.isReadOnly { branchesSection }
+            } else if model.hasNoHistory {
+                Section {
+                    Label("Project history (read only): \(projectName)", systemImage: "lock")
+                    Text("No versions yet. Save the project to make the first one.")
+                        .foregroundStyle(.secondary)
+                }
             } else {
                 Section {
                     HStack(spacing: 8) {

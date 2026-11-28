@@ -1,0 +1,403 @@
+#if os(macOS)
+import AppKit
+import SwiftUI
+
+/// What the Data Panel's Items section and the item sheet do, without a window: the self test
+/// calls these, the views call the same.
+@MainActor
+enum DataPanelActions {
+    struct Row: Identifiable, Equatable {
+        let id: String
+        let name: String
+        let symbol: String
+        let badge: String
+        let dirty: Bool
+        let status: VFStatus
+        let reason: String
+    }
+
+    /// One row per item: kind symbol, name, version badge (its label), worst edge state.
+    static func rows(_ items: [CompatItem]) -> [Row] {
+        items.map { i in
+            Row(id: i.id, name: i.name, symbol: symbol(for: i.kind), badge: i.label, dirty: i.dirty,
+                status: i.worst.vfStatus, reason: i.worst.title)
+        }
+    }
+
+    static func symbol(for kind: String) -> String {
+        switch kind {
+        case "board": "cpu"
+        case "firmware": "memorychip"
+        case "cable": "cable.connector"
+        case "assembly": "square.stack.3d.up"
+        case "bought": "shippingbox"
+        default: "cube"
+        }
+    }
+
+    /// The project file the window works on, nil for a plain design.
+    static func project(for design: DesignModel) -> URL? {
+        guard let c = ProjectFiles.context(for: design), c.flow.isProjectFile, let key = c.flow.documentKey else { return nil }
+        return URL(fileURLWithPath: key)
+    }
+
+    /// Imports a firmware folder into the firmware item `item` (the selected one), else into a new
+    /// item named after the folder. Folders only: the picker is `pickFirmwareFolder`.
+    static func importFirmware(folder: URL, into item: String?, compat: CompatModel, project: URL) async {
+        compat.error = nil
+        var id = item
+        if id == nil {
+            let name = folder.lastPathComponent
+            let new = CompatModel.slug("fw-\(name)")
+            await compat.add(["id": new, "name": name, "kind": "firmware", "sources": [], "uses": []])
+            guard compat.error == nil else { return }
+            id = new
+        }
+        if let id { await compat.importFirmware(item: id, folder: folder) }
+        if compat.error == nil { await compat.refresh(project: project) }
+    }
+
+    static func pickFirmwareFolder() -> URL? {
+        let p = NSOpenPanel()
+        p.canChooseDirectories = true
+        p.canChooseFiles = false
+        p.allowsMultipleSelection = false
+        p.prompt = String(localized: "Import")
+        p.message = String(localized: "Pick the firmware crate folder.")
+        return p.runModal() == .OK ? p.url : nil
+    }
+
+    /// Connector references (J1, P2, CN3) of the open board.
+    static func connectors(of design: DesignModel) -> [String] {
+        guard let pcb = ProjectFiles.context(for: design)?.pcb.project else { return [] }
+        return pcb.components.map(\.reference).filter { r in ["J", "P", "CN"].contains { r.hasPrefix($0) } }.sorted()
+    }
+}
+
+/// What the item sheet shows and does. The sheet and the self test both drive this.
+@MainActor @Observable
+final class ItemDetailState {
+    enum Tab: String, CaseIterable, Identifiable {
+        case versions, compatibility
+        var id: String { rawValue }
+        var title: String { self == .versions ? String(localized: "Versions") : String(localized: "Compatibility") }
+    }
+
+    let item: String
+    let compat: CompatModel
+    let project: URL
+    var tab: Tab = .versions
+    var verifying = false
+
+    init(item: String, compat: CompatModel, project: URL) {
+        self.item = item; self.compat = compat; self.project = project
+    }
+
+    var current: CompatItem? { compat.items.first { $0.id == item } }
+
+    func load() async { await compat.loadDetail(item: item, project: project) }
+
+    func addTag(_ label: String, to version: CompatVersion?) async {
+        await compat.tag(item: item, label: label, vref: version?.vref, project: project)
+        guard compat.error == nil else { return }
+        await compat.refresh(project: project)
+        await load()
+    }
+
+    func verify(design: DesignModel) async {
+        verifying = true
+        await compat.verify(project: project, design: design)
+        verifying = false
+        await load()
+    }
+
+    /// One row per edge of the graph: the requirer, what it needs and from whom.
+    var reasons: [CompatEdge] { compat.edges }
+
+    func label(of id: String?) -> String {
+        guard let id else { return String(localized: "nothing") }
+        return compat.graph?.nodes.first { $0.item == id }?.label ?? compat.items.first { $0.id == id }?.name ?? id
+    }
+
+    var latestGoodLine: String {
+        guard let good = compat.latestGood, !good.isEmpty else { return String(localized: "No verified set yet.") }
+        return String(localized: "Latest good set: ") + good.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: ", ")
+    }
+}
+
+// MARK: - Items section
+
+/// The Data Panel's Items section for an open project (Fusion's Data Panel lists the files of a
+/// project with their version badges): one row per item, a menu per row, the add buttons below.
+struct DataPanelItems: View {
+    @Environment(\.viaFormTheme) private var theme
+    let model: DesignModel
+
+    private struct DetailRequest: Identifiable { let id: String }
+    private struct TagRequest: Identifiable { let id = UUID(); let item: String }
+
+    @State private var detail: DetailRequest?
+    @State private var tagging: TagRequest?
+
+    private var compat: CompatModel { CompatModel.of(model) }
+    private var project: URL? { DataPanelActions.project(for: model) }
+
+    var body: some View {
+        if let project {
+            VStack(alignment: .leading, spacing: 0) {
+                VFCaption(String(localized: "Items")).padding(.horizontal, VFSpace.l).padding(.top, VFSpace.m)
+                list
+                if let e = compat.error {
+                    Text(e).font(VFFont.small).foregroundStyle(theme.danger)
+                        .padding(.horizontal, VFSpace.l).padding(.top, VFSpace.xs)
+                }
+                footer(project)
+            }
+            .task(id: project) { await compat.refresh(project: project) }
+            .sheet(item: $detail) { r in
+                ItemDetailSheet(item: r.id, design: model, project: project)
+            }
+            .sheet(item: $tagging) { r in
+                TagSheet(title: String(localized: "Add Tag")) { label in
+                    await compat.tag(item: r.item, label: label, vref: nil, project: project)
+                    if compat.error == nil { await compat.refresh(project: project) }
+                    return compat.error
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var list: some View {
+        let rows = DataPanelActions.rows(compat.items)
+        if rows.isEmpty {
+            Text("No items yet. Add the suggested ones below.")
+                .font(VFFont.small).foregroundStyle(theme.inkSecondary)
+                .padding(.horizontal, VFSpace.l).padding(.top, VFSpace.xs)
+        } else {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(rows) { r in row(r) }
+                }
+            }
+            .frame(maxHeight: 220)
+        }
+    }
+
+    private func row(_ r: DataPanelActions.Row) -> some View {
+        Button { detail = DetailRequest(id: r.id) } label: {
+            HStack(spacing: VFSpace.m) {
+                Image(systemName: r.symbol)
+                    .font(VFFont.glyph(14)).foregroundStyle(theme.inkSecondary)
+                    .frame(width: 28, height: 24)
+                    .background(theme.well, in: RoundedRectangle(cornerRadius: VFRadius.control, style: .continuous))
+                Text(r.name).font(VFFont.row).foregroundStyle(theme.ink).lineLimit(1)
+                Spacer(minLength: VFSpace.s)
+                HStack(spacing: VFSpace.xs) {
+                    if r.dirty { Circle().fill(theme.accent).frame(width: VFSize.dot, height: VFSize.dot).help(Text("Changed since the last save")) }
+                    Text(r.badge).font(VFFont.micro).foregroundStyle(theme.ink)
+                }
+                .padding(.horizontal, VFSpace.s).padding(.vertical, VFSpace.xxs)
+                .background(theme.well, in: RoundedRectangle(cornerRadius: VFRadius.mark, style: .continuous))
+                VFStatusDot(status: r.status, reason: r.reason)
+            }
+            .padding(.horizontal, VFSpace.l).padding(.vertical, VFSpace.xs).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("\(r.name), version \(r.badge), \(r.reason)"))
+        .accessibilityAddTraits(.isButton)
+        .contextMenu {
+            Button("Add Tag") { tagging = TagRequest(item: r.id) }
+            if r.status == .failed, let project {
+                Button("Accept Changes") { Task { await compat.acceptBroken(item: r.id, project: project) } }
+            }
+            Divider()
+            Button("Remove Item", role: .destructive) { Task { await compat.remove(r.id) } }
+        }
+    }
+
+    private func footer(_ project: URL) -> some View {
+        VStack(alignment: .leading, spacing: VFSpace.s) {
+            Button("Add Suggested Items") { Task { await compat.addSuggested(project: project) } }
+            Button("Import Firmware…") {
+                guard let folder = DataPanelActions.pickFirmwareFolder() else { return }
+                let into = compat.items.first { $0.id == compat.selected && $0.kind == "firmware" }?.id
+                Task { await DataPanelActions.importFirmware(folder: folder, into: into, compat: compat, project: project) }
+            }
+            let connectors = DataPanelActions.connectors(of: model)
+            let board = compat.firstItem(kind: "board")
+            Menu("New Cable from Connector…") {
+                ForEach(connectors, id: \.self) { c in
+                    Button(c) { if let board { Task { await compat.cableFrom(connector: c, board: board, project: project) } } }
+                }
+            }
+            .disabled(board == nil || connectors.isEmpty)
+        }
+        .buttonStyle(.vfSecondary)
+        .padding(VFSpace.l)
+    }
+}
+
+// MARK: - Tag sheet
+
+/// A version name: lowercase text without spaces. The engine refuses anything else with its
+/// reason, shown under the field.
+struct TagSheet: View {
+    @Environment(\.viaFormTheme) private var theme
+    @Environment(\.dismiss) private var dismiss
+    let title: String
+    /// Adds the tag; returns the engine's refusal, nil when it worked.
+    let add: (String) async -> String?
+    @State private var label = ""
+    @State private var problem: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: VFSpace.m) {
+            Text(title).font(VFFont.title).foregroundStyle(theme.ink)
+            TextField("Label, for example rev-a", text: $label)
+                .textFieldStyle(.roundedBorder)
+                .onSubmit(submit)
+            if let problem { Text(problem).font(VFFont.small).foregroundStyle(theme.danger) }
+            HStack {
+                Button("Cancel", role: .cancel) { dismiss() }.buttonStyle(.vfSecondary)
+                Spacer()
+                Button("Add Tag", action: submit)
+                    .buttonStyle(.vfPrimary)
+                    .disabled(label.trimmingCharacters(in: .whitespaces).isEmpty)
+                    .keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(VFSpace.xl)
+        .frame(width: 340)
+        .background(theme.panel)
+    }
+
+    private func submit() {
+        let text = label.trimmingCharacters(in: .whitespaces)
+        guard !text.isEmpty else { return }
+        Task {
+            problem = await add(text)
+            if problem == nil { dismiss() }
+        }
+    }
+}
+
+// MARK: - Item sheet
+
+/// One item: its versions (the timeline) and its compatibility (the graph and the reasons).
+struct ItemDetailSheet: View {
+    @Environment(\.viaFormTheme) private var theme
+    @Environment(\.dismiss) private var dismiss
+    let design: DesignModel
+    @State private var state: ItemDetailState
+    @State private var tagging: CompatVersion?
+
+    init(item: String, design: DesignModel, project: URL) {
+        self.design = design
+        _state = State(initialValue: ItemDetailState(item: item, compat: CompatModel.of(design), project: project))
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            header
+            VFHairline()
+            switch state.tab {
+            case .versions:
+                ItemTimeline(versions: state.compat.timeline) { tagging = $0 }
+            case .compatibility:
+                compatibility
+            }
+            if let e = state.compat.error {
+                Text(e).font(VFFont.small).foregroundStyle(theme.danger)
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(VFSpace.l)
+            }
+        }
+        .frame(width: 720, height: 520)
+        .background(theme.panel)
+        .task { await state.load() }
+        .sheet(item: $tagging) { v in
+            TagSheet(title: String(localized: "Add Tag to \(v.label)")) { label in
+                await state.addTag(label, to: v)
+                return state.compat.error
+            }
+        }
+        #if os(macOS)
+        .onExitCommand { dismiss() }
+        #endif
+    }
+
+    private var header: some View {
+        HStack(spacing: VFSpace.m) {
+            if let cur = state.current {
+                Image(systemName: DataPanelActions.symbol(for: cur.kind)).font(VFFont.glyph(16)).foregroundStyle(theme.inkSecondary)
+                Text(cur.name).font(VFFont.title).foregroundStyle(theme.ink)
+                Text(cur.kind).font(VFFont.small).foregroundStyle(theme.inkSecondary)
+                Text(cur.label).font(VFFont.micro).foregroundStyle(theme.ink)
+                    .padding(.horizontal, VFSpace.s).padding(.vertical, VFSpace.xxs)
+                    .background(theme.well, in: RoundedRectangle(cornerRadius: VFRadius.mark, style: .continuous))
+            } else {
+                Text(state.item).font(VFFont.title).foregroundStyle(theme.ink)
+            }
+            Spacer()
+            VFSegmented(String(localized: "Item view"), selection: $state.tab, title: { $0.title })
+                .fixedSize()
+            VFIconButton("xmark", label: String(localized: "Close")) { dismiss() }
+        }
+        .padding(VFSpace.l)
+    }
+
+    private var compatibility: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 0) {
+                Group {
+                    if let g = state.compat.graph, !g.nodes.isEmpty {
+                        CompatGraphView(graph: g, root: state.item)
+                    } else {
+                        Text("Nothing is linked to this item yet.")
+                            .font(VFFont.small).foregroundStyle(theme.inkSecondary)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                VFHairline(vertical: true)
+                reasons.frame(width: 280)
+            }
+            VFHairline()
+            HStack(spacing: VFSpace.m) {
+                Text(state.latestGoodLine).font(VFFont.small).foregroundStyle(theme.inkSecondary).lineLimit(2)
+                Spacer()
+                Button("Verify") { Task { await state.verify(design: design) } }
+                    .buttonStyle(.vfSecondary)
+                    .disabled(state.verifying)
+            }
+            .padding(VFSpace.l)
+        }
+    }
+
+    private var reasons: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: VFSpace.m) {
+                ForEach(state.reasons) { e in
+                    HStack(alignment: .top, spacing: VFSpace.s) {
+                        VFStatusDot(status: e.state.vfStatus, reason: e.state.title)
+                        VStack(alignment: .leading, spacing: VFSpace.xxs) {
+                            Text(e.interface).font(VFFont.rowEmphasis).foregroundStyle(theme.ink)
+                            Text("\(state.label(of: e.requirer)) needs \(state.label(of: e.provider))")
+                                .font(VFFont.small).foregroundStyle(theme.inkSecondary)
+                            if let r = e.reason, !r.isEmpty {
+                                Text(r).font(VFFont.small).foregroundStyle(e.state == .broken ? theme.danger : theme.inkSecondary)
+                            }
+                        }
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+                if state.reasons.isEmpty {
+                    Text("No requirements to check.").font(VFFont.small).foregroundStyle(theme.inkSecondary)
+                }
+            }
+            .padding(VFSpace.l)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+#endif
