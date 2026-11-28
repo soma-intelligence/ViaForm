@@ -292,7 +292,7 @@ impl Default for Study {
             dynamics: Dynamics::default(),
             variants: 1,
             seed: 1,
-            smoothing: 12,
+            smoothing: 30,
             robust: None,
             frequency_modes: 3,
             mass_target_g: None,

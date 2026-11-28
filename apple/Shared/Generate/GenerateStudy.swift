@@ -361,7 +361,7 @@ struct Study: Encodable, Hashable, Sendable {
     var dynamics = StudyDynamics()
     var variants = 1
     var seed: UInt64 = 1
-    var smoothing = 12
+    var smoothing = 30
     /// Robust formulation (eroded, nominal, dilated projections): the threshold shift, or nil.
     var robustDelta: Double?
     /// Lowest modes the frequency floor holds together (at least 1).

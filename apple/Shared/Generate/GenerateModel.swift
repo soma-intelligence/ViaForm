@@ -12,6 +12,7 @@ import simd
 final class GenerateModel {
     enum Template: String, CaseIterable, Identifiable {
         case bracket = "Wall bracket", cantilever = "Cantilever", motorMount = "Motor mount", bridge = "Bridge"
+        case crank = "Crank arm", droneArm = "Drone arm", hook = "Lifting hook", aArm = "Suspension arm"
         var id: String { rawValue }
         var title: String {
             switch self {
@@ -19,6 +20,10 @@ final class GenerateModel {
             case .cantilever: String(localized: "Cantilever")
             case .motorMount: String(localized: "Motor mount")
             case .bridge: String(localized: "Bridge")
+            case .crank: String(localized: "Crank arm")
+            case .droneArm: String(localized: "Drone arm")
+            case .hook: String(localized: "Lifting hook")
+            case .aArm: String(localized: "Suspension arm")
             }
         }
         var symbol: String {
@@ -27,6 +32,10 @@ final class GenerateModel {
             case .cantilever: "arrow.down.right"
             case .motorMount: "fanblades"
             case .bridge: "road.lanes"
+            case .crank: "bicycle"
+            case .droneArm: "airplane"
+            case .hook: "link"
+            case .aArm: "car.side"
             }
         }
     }
@@ -1233,6 +1242,87 @@ final class GenerateModel {
             s.volumeFraction = 0.15
             s.dynamics = StudyDynamics(modes: 3, impacts: [StudyImpact(caseIndex: 0, duration: 0.004, window: 0.02, steps: 200, damping: 0.02)])
             s.variants = 2
+        case .crank:
+            // A bicycle crank, level: the spindle holds, the rider stands on the pedal.
+            s.name = "Crank arm"
+            s.min = Vec3(0, 0, 0)
+            s.max = Vec3(170, 16, 40)
+            s.voxel = 2
+            let spindle = StudyRegion.cylinder(base: Vec3(16, 0, 20), axis: Vec3(0, 1, 0), radius: 9, length: 16)
+            let pedal = StudyRegion.cylinder(base: Vec3(154, 0, 20), axis: Vec3(0, 1, 0), radius: 6, length: 16)
+            s.supports = [StudySupport(region: spindle)]
+            s.cases = [
+                StudyLoadCase(name: "Rider stands", loads: [.force(pedal, Vec3(0, 0, -1200))]),
+                StudyLoadCase(name: "Sprint pull", loads: [.force(pedal, Vec3(0, 0, 900))], weight: 0.5),
+                StudyLoadCase(name: "Side kick", loads: [.force(pedal, Vec3(0, -250, 0))], weight: 0.3),
+            ]
+            s.keepIn = [
+                Study.Keyed(.cylinder(base: Vec3(16, 0, 20), axis: Vec3(0, 1, 0), radius: 14, length: 16)),
+                Study.Keyed(.cylinder(base: Vec3(154, 0, 20), axis: Vec3(0, 1, 0), radius: 10, length: 16)),
+            ]
+            s.volumeFraction = 0.3
+            s.variants = 4
+        case .droneArm:
+            // A printed quadcopter arm: two screws at the frame, the motor pad at the tip.
+            s.name = "Drone arm"
+            s.min = Vec3(0, 0, 0)
+            s.max = Vec3(120, 24, 14)
+            s.voxel = 1.5
+            s.material = StudyMaterial.presets[3]
+            s.supports = [6.0, 18.0].map { y in
+                StudySupport(region: .cylinder(base: Vec3(6, y, 0), axis: Vec3(0, 0, 1), radius: 2.5, length: 14))
+            }
+            let pad = StudyRegion.cylinder(base: Vec3(108, 12, 0), axis: Vec3(0, 0, 1), radius: 10, length: 6)
+            s.cases = [
+                StudyLoadCase(name: "Full thrust", loads: [.force(pad, Vec3(0, 0, 60)), .torque(pad, center: Vec3(108, 12, 3), axis: Vec3(0, 0, 1), moment: 120)]),
+                StudyLoadCase(name: "Hard landing", loads: [.force(pad, Vec3(0, 0, -180))], weight: 0.6),
+                StudyLoadCase(name: "Side hit", loads: [.force(pad, Vec3(0, 80, 0))], weight: 0.4),
+            ]
+            s.keepIn = [Study.Keyed(pad)]
+            s.manufacturing = StudyManufacturing(process: .additive, direction: Vec3(0, 0, 1))
+            s.symmetry = [false, true, false]
+            s.volumeFraction = 0.2
+            s.variants = 4
+        case .hook:
+            // A forged lifting hook: the eye hangs on its pin, the sling pulls in the throat.
+            s.name = "Lifting hook"
+            s.min = Vec3(0, 0, 0)
+            s.max = Vec3(64, 20, 112)
+            s.voxel = 2
+            s.material = StudyMaterial.presets[2]
+            s.supports = [StudySupport(region: .cylinder(base: Vec3(30, 0, 100), axis: Vec3(0, 1, 0), radius: 6, length: 20))]
+            let seat = StudyRegion.box(Vec3(14, 0, 14), Vec3(34, 20, 20))
+            s.cases = [
+                StudyLoadCase(name: "Lift", loads: [.force(seat, Vec3(0, 0, -5000))]),
+                StudyLoadCase(name: "Swing", loads: [.force(seat, Vec3(1500, 0, -4000))], weight: 0.4),
+            ]
+            s.keepOut = [
+                Study.Keyed(.cylinder(base: Vec3(24, 0, 34), axis: Vec3(0, 1, 0), radius: 13, length: 20)),
+                Study.Keyed(.box(Vec3(24, 0, 21), Vec3(64, 20, 50))),
+                Study.Keyed(.cylinder(base: Vec3(30, 0, 100), axis: Vec3(0, 1, 0), radius: 3, length: 20)),
+            ]
+            s.keepIn = [Study.Keyed(seat), Study.Keyed(.cylinder(base: Vec3(30, 0, 100), axis: Vec3(0, 1, 0), radius: 10, length: 20))]
+            s.symmetry = [false, true, false]
+            s.volumeFraction = 0.25
+            s.variants = 4
+        case .aArm:
+            // A wishbone: two chassis pivots, the ball joint at the wheel, bump, braking and cornering.
+            s.name = "Suspension arm"
+            s.min = Vec3(0, 0, 0)
+            s.max = Vec3(140, 100, 20)
+            s.voxel = 2
+            s.supports = [15.0, 85.0].map { y in
+                StudySupport(region: .cylinder(base: Vec3(0, y, 10), axis: Vec3(1, 0, 0), radius: 6, length: 12))
+            }
+            let ball = StudyRegion.sphere(Vec3(128, 50, 10), radius: 9)
+            s.cases = [
+                StudyLoadCase(name: "Bump", loads: [.force(ball, Vec3(0, 0, 2500))]),
+                StudyLoadCase(name: "Braking", loads: [.force(ball, Vec3(0, -1800, 0))], weight: 0.7),
+                StudyLoadCase(name: "Cornering", loads: [.force(ball, Vec3(-2000, 0, 0))], weight: 0.7),
+            ]
+            s.keepIn = [Study.Keyed(ball)] + [15.0, 85.0].map { Study.Keyed(.cylinder(base: Vec3(0, $0, 10), axis: Vec3(1, 0, 0), radius: 10, length: 16)) }
+            s.volumeFraction = 0.12
+            s.variants = 4
         }
         return s
     }

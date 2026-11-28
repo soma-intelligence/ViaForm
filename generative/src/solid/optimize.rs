@@ -756,7 +756,8 @@ pub fn generate_observed(study: &Study, report: &mut dyn FnMut(&Progress) -> boo
                     }
                     true
                 };
-                let (layout, trace) = optimize_run(study, variant_fraction(study.volume_fraction, k, n), live, &mut each)?;
+                let varied = variant_study(study, k, n);
+                let (layout, trace) = optimize_run(&varied, variant_fraction(study.volume_fraction, k, n), live, &mut each)?;
                 (layout, trace.stopped)
             }
             Method::Frame => (frame3d::optimize(study, study.seed.wrapping_add(k as u64 * 0x9E37_79B9))?, None),
@@ -985,6 +986,31 @@ pub fn as_built(study: &Study, grid: &Grid, density: &[f32]) -> (Vec<bool>, usiz
         })
         .collect();
     (kept, holds.iter().filter(|&&h| h).count(), dropped as f64 * grid.h.powi(3))
+}
+
+/// Member scales the variants cycle through, in filter radii of the finest one (1.5 voxels).
+/// Thicker members give fewer, chunkier branches; the order mixes them with the volume spread so
+/// neighbouring candidates differ in both.
+const MEMBER_SCALES: [f64; 6] = [1.0, 2.2, 1.5, 3.0, 1.0, 1.8];
+
+/// The study variant `k` of `n` optimises: the narrowest member scaled by [`MEMBER_SCALES`]
+/// (never under the asked one, and its filter radius at most a sixth of the design space's
+/// middle side), so the candidates differ in layout, not only in mass. Variant 0 is the study
+/// as asked; one variant alone is never changed.
+fn variant_study(study: &Study, k: usize, n: usize) -> Study {
+    let mut s = study.clone();
+    if n <= 1 {
+        return s;
+    }
+    let scale = MEMBER_SCALES[k % MEMBER_SCALES.len()];
+    // The middle side: a flat part (a plate, an arm) still varies across its plane.
+    let mut sides: Vec<f64> = (0..3).map(|a| (study.max[a] - study.min[a]).abs()).collect();
+    sides.sort_by(f64::total_cmp);
+    let side = sides[1];
+    // Filter radius = max(1.5 h, 0.6 min_member): a member of 2.5 h·scale gives radius 1.5 h·scale.
+    let member = (2.5 * study.voxel * scale).min(side / 6.0 / 0.6);
+    s.min_member = study.min_member.max(member);
+    s
 }
 
 /// The volume fraction variant `k` of `n` aims for: spread ±30 % around the asked fraction.

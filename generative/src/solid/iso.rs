@@ -69,9 +69,9 @@ pub fn surface_report(grid: &Grid, density: &[f32], level: f32, smoothing: usize
 
 /// How far smoothing may move a vertex of a built surface, in voxel edges: inward (it would
 /// thin a one-voxel member) and in all.
-const BUILT_INWARD: f64 = 0.25;
-const BUILT_OUTWARD: f64 = 0.25;
-const BUILT_MOVE: f64 = 0.5;
+const BUILT_INWARD: f64 = 0.45;
+const BUILT_OUTWARD: f64 = 0.7;
+const BUILT_MOVE: f64 = 1.1;
 const BUILT_OFFSET: f64 = 0.3;
 
 /// The surface of the solid voxels (`solid[e]`), as built and as analysed: the mean-density
@@ -83,7 +83,9 @@ const BUILT_OFFSET: f64 = 0.3;
 pub fn surface_solid(grid: &Grid, solid: &[bool], smoothing: usize) -> (Mesh, Surfacing) {
     let Some(d) = Dims::new(grid, solid.len()) else { return Default::default() };
     let density: Vec<f32> = solid.iter().map(|&s| if s { 1.0 } else { 0.0 }).collect();
-    let mut values = node_values(&d, &density);
+    // The corner mean, blurred twice more over the nodes: the level set then rounds the voxel
+    // steps itself (a 45° staircase reads as a slope, not as teeth the smoother has to file).
+    let mut values = blur_nodes(&d, &blur_nodes(&d, &node_values(&d, &density)));
     // A solid voxel whose corners average under the level would thin away or vanish (a strut or
     // a wall's edge one voxel across): its corners are raised to the level so it stays. Thick
     // material is left on the plain mean, which cuts convex edges and fills concave ones evenly.
@@ -519,6 +521,35 @@ fn node_values(d: &Dims, density: &[f32]) -> Vec<f32> {
                     }
                 }
                 layer[i + d.m[0] * j] = sum / count as f32;
+            }
+        }
+    });
+    out
+}
+
+/// One pass of `v ← (v + mean of the six face neighbours) / 2` over the nodes (a missing
+/// neighbour past a wall counts as the node itself, so walls keep their values).
+fn blur_nodes(d: &Dims, values: &[f32]) -> Vec<f32> {
+    let mut out = vec![0.0f32; d.nodes];
+    out.par_chunks_mut(d.layer).enumerate().for_each(|(k, layer)| {
+        for j in 0..d.m[1] {
+            for i in 0..d.m[0] {
+                let v = values[d.node([i, j, k])];
+                let mut sum = 0.0f32;
+                let ijk = [i, j, k];
+                for a in 0..3 {
+                    for up in [false, true] {
+                        let mut q = ijk;
+                        let ok = if up { q[a] + 1 < d.m[a] } else { q[a] > 0 };
+                        if ok {
+                            q[a] = if up { q[a] + 1 } else { q[a] - 1 };
+                            sum += values[d.node(q)];
+                        } else {
+                            sum += v;
+                        }
+                    }
+                }
+                layer[i + d.m[0] * j] = 0.5 * v + sum / 12.0;
             }
         }
     });
