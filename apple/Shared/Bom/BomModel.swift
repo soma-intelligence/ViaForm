@@ -706,11 +706,11 @@ final class BomModel {
 
     /// The component files of the repository (docs/components), else the BOM's test fixtures.
     nonisolated static var componentsFolder: URL? {
-        let repo = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let fm = FileManager.default
         if let a = ProcessInfo.processInfo.arguments.first(where: { $0.hasPrefix("--components=") }) {
             return URL(fileURLWithPath: String(a.dropFirst(13)))
         }
+        guard let repo = SourceTree.root else { return nil }
         for dir in ["docs/components", "bom/tests/fixtures"] {
             let u = repo.appendingPathComponent(dir, isDirectory: true)
             if fm.fileExists(atPath: u.path) { return u }

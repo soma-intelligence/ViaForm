@@ -46,9 +46,7 @@ struct GenerateProject: Sendable, Equatable {
     /// this app was built from.
     static var docsRoot: URL? {
         let fm = FileManager.default
-        var roots: [URL] = []
-        if let r = ProcessInfo.processInfo.environment["VIAFORM_REPO"] { roots.append(URL(fileURLWithPath: r)) }
-        roots.append(URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent())
+        let roots = [SourceTree.root].compactMap { $0 }
         return roots.map { $0.appendingPathComponent("docs/generative", isDirectory: true) }.first { fm.fileExists(atPath: $0.path) }
     }
 

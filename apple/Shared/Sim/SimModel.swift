@@ -233,9 +233,7 @@ final class SimModel {
         if let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first {
             urls.append(docs.appendingPathComponent(fileName))
         }
-        let repo = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .deletingLastPathComponent().deletingLastPathComponent()
-        urls.append(repo.appendingPathComponent(relative))
+        if let repo = SourceTree.root { urls.append(repo.appendingPathComponent(relative)) }
         return urls
     }
 
@@ -250,10 +248,7 @@ final class SimModel {
         if let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first {
             urls.append(docs.appendingPathComponent("drone-frame.json"))
         }
-        // apple/Shared/Sim/SimModel.swift -> the repo root.
-        let repo = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .deletingLastPathComponent().deletingLastPathComponent()
-        urls.append(repo.appendingPathComponent("docs/generative/drone-frame.json"))
+        if let repo = SourceTree.root { urls.append(repo.appendingPathComponent("docs/generative/drone-frame.json")) }
         return urls
     }
 
@@ -394,5 +389,26 @@ final class SimTraining {
         start()
         poll?.cancel()
         while refresh() { Thread.sleep(forTimeInterval: 0.05) }
+    }
+}
+
+/// The repository this app was built from, for the sample files under docs/.
+///
+/// `VIAFORM_REPO` wins when set. Otherwise the Mac uses the source tree next to this file. iOS
+/// never guesses it: on a device the path does not exist, and in the Simulator it points into the
+/// host's Desktop, where the privacy prompt blocks the read and leaves the app on a white screen.
+/// Launch the Simulator app with `SIMCTL_CHILD_VIAFORM_REPO=<repo>` to read the repo from there.
+enum SourceTree {
+    static var root: URL? {
+        if let r = ProcessInfo.processInfo.environment["VIAFORM_REPO"], !r.isEmpty {
+            return URL(fileURLWithPath: r, isDirectory: true)
+        }
+        #if os(macOS)
+        // apple/Shared/Sim/SimModel.swift -> the repo root.
+        return URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+        #else
+        return nil
+        #endif
     }
 }
