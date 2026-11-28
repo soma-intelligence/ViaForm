@@ -34,6 +34,9 @@ struct ProLabView: View {
                 NavigationStack {
                     tool.screen
                         .navigationTitle(tool.title)
+                        #if os(iOS)
+                        .navigationBarTitleDisplayMode(.inline)
+                        #endif
                 }
                 .id(tool)
             } else {

@@ -76,7 +76,7 @@ private struct ElecProjectTab: View {
                                 .foregroundStyle(Color.accentColor)
                             Text(b.str("name") ?? "").font(.headline)
                             Spacer()
-                            Text("\(b.elecObjs("connectors").count) connectors, \(b.elecObjs("nets").count) nets")
+                            Text("^[\(b.elecObjs("connectors").count) connector](inflect: true), ^[\(b.elecObjs("nets").count) net](inflect: true)")
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                         Text(b.elecObjs("connectors").map { "\($0.str("refdes") ?? "") \($0.str("part") ?? "")" }.joined(separator: ", "))
