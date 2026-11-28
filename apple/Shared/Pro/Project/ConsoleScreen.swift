@@ -177,8 +177,9 @@ struct ConsoleRunner: View {
                     #endif
                 HStack {
                     if let example = command.example {
-                        Button("Reset to Example", systemImage: "arrow.counterclockwise") { params = example }
+                        Button("Example", systemImage: "arrow.counterclockwise") { params = example }
                             .disabled(params == example)
+                            .help("Reset to the tested example")
                     }
                     Button("Clear", systemImage: "xmark") { params = "{}" }
                     Spacer()
@@ -190,6 +191,7 @@ struct ConsoleRunner: View {
                     .keyboardShortcut(.return, modifiers: .command)
                 }
                 .buttonStyle(.bordered)
+                .lineLimit(1)
             } header: {
                 Text("Params")
             } footer: {

@@ -107,7 +107,10 @@ struct GMHeatmap: View {
 enum GMFormat {
     static func n(_ v: Double?, _ digits: Int = 2) -> String {
         guard let v, v.isFinite else { return "–" }
-        return v.formatted(.number.precision(.fractionLength(digits)))
+        // A tiny negative value would print as "-0.000".
+        let scale = pow(10, Double(digits))
+        let shown = (v * scale).rounded() == 0 ? 0 : v
+        return shown.formatted(.number.precision(.fractionLength(digits)))
     }
 
     static func sig(_ v: Double?, _ digits: Int = 3) -> String {
@@ -121,7 +124,10 @@ enum GMFormat {
 
     static func pct(_ v: Double?, _ digits: Int = 1) -> String {
         guard let v, v.isFinite else { return "–" }
-        return v.formatted(.number.precision(.fractionLength(digits))) + " %"
+        // A tiny negative value would print as "-0.000".
+        let scale = pow(10, Double(digits))
+        let shown = (v * scale).rounded() == 0 ? 0 : v
+        return shown.formatted(.number.precision(.fractionLength(digits))) + " %"
     }
 
     static func duration(_ seconds: Double?) -> String {

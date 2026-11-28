@@ -106,11 +106,12 @@ struct ProNumberField: View {
                     #if os(iOS)
                     .keyboardType(.decimalPad)
                     #endif
-                    .frame(maxWidth: 120)
-                if !unit.isEmpty { Text(unit).foregroundStyle(.secondary) }
+                    .frame(minWidth: 56, maxWidth: 120)
+                if !unit.isEmpty { Text(unit).foregroundStyle(.secondary).fixedSize() }
             }
         } label: {
-            Text(label)
+            // Wrap a long label rather than truncate it on a phone.
+            Text(label).fixedSize(horizontal: false, vertical: true)
         }
     }
 }

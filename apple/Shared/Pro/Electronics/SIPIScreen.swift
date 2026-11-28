@@ -115,9 +115,8 @@ private struct ElecTDRTab: View {
         Form {
             Section("Chain") {
                 ForEach(segments.indices, id: \.self) { i in
-                    HStack {
-                        Text("Line \(i + 1)").foregroundStyle(.secondary)
-                        Spacer()
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Line \(i + 1)").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
                         ProNumberField(label: "Z0", value: $segments[i].z0, unit: "Ω")
                         ProNumberField(label: "Length", value: $segments[i].mm, unit: "mm")
                     }
@@ -458,16 +457,19 @@ private struct ElecDCDropTab: View {
                         ElecStat(title: "Max current density", value: ElecFormat.num(r.num("max_current_density"), 0), unit: "A/m")
                         ElecStat(title: "Iterations", value: "\(Int(r.num("iterations") ?? 0))")
                     }
-                    ElecHeatmapCanvas(values: r.elecNums("voltage"), nx: nx, ny: ny,
+                    // Void cells come back as null: keep them as NaN so the grid stays nx * ny.
+                    let volts = (r["voltage"] as? [Any])?.map { ($0 as? NSNumber)?.doubleValue ?? .nan } ?? []
+                    let finite = volts.filter(\.isFinite)
+                    ElecHeatmapCanvas(values: volts, nx: nx, ny: ny,
                                       sources: [(0, ny / 2)], loads: [(nx - 1, ny / 2)],
                                       voids: void ? [voidRect] : [])
                         .aspectRatio(CGFloat(nx) / CGFloat(ny), contentMode: .fit)
                         .clipShape(RoundedRectangle(cornerRadius: 6))
                     HStack {
-                        Text(ElecFormat.num(r.elecNums("voltage").min(), 4) + " V")
+                        Text(ElecFormat.num(finite.min(), 4) + " V")
                         LinearGradient(colors: ElecHeatmapCanvas.ramp, startPoint: .leading, endPoint: .trailing)
                             .frame(height: 8).clipShape(Capsule())
-                        Text(ElecFormat.num(r.elecNums("voltage").max(), 4) + " V")
+                        Text(ElecFormat.num(finite.max(), 4) + " V")
                     }
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(.secondary)
@@ -506,7 +508,8 @@ struct ElecHeatmapCanvas: View {
 
     var body: some View {
         Canvas { ctx, size in
-            guard values.count >= nx * ny, let lo = values.min(), let hi = values.max() else { return }
+            let finite = values.filter(\.isFinite)
+            guard values.count >= nx * ny, let lo = finite.min(), let hi = finite.max() else { return }
             let cw = size.width / CGFloat(nx), ch = size.height / CGFloat(ny)
             func inVoid(_ x: Int, _ y: Int) -> Bool {
                 voids.contains { x >= $0.0 && x <= $0.1 && y >= $0.2 && y <= $0.3 }
@@ -514,7 +517,7 @@ struct ElecHeatmapCanvas: View {
             for y in 0..<ny {
                 for x in 0..<nx {
                     let rect = CGRect(x: CGFloat(x) * cw, y: CGFloat(y) * ch, width: cw + 0.5, height: ch + 0.5)
-                    if inVoid(x, y) {
+                    if inVoid(x, y) || !values[y * nx + x].isFinite {
                         ctx.fill(Path(rect), with: .color(Color.gray.opacity(0.35)))
                         continue
                     }

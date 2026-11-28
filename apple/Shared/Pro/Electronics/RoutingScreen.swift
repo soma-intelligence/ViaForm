@@ -22,23 +22,54 @@ struct ElecRoutingScreen: View {
     private var layers: [String] { (board["layers"] as? [String]) ?? ["F.Cu", "B.Cu"] }
     private var netNames: [String] { board.elecObjs("nets").compactMap { $0.str("name") } }
 
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    private var compact: Bool { sizeClass == .compact }
+    #else
+    private var compact: Bool { false }
+    #endif
+
     var body: some View {
         VStack(spacing: 0) {
-            toolbar
-                .padding(.horizontal)
-                .padding(.vertical, 8)
+            if compact {
+                // On a phone the toolbar is wider than the screen: let it scroll sideways.
+                ScrollView(.horizontal, showsIndicators: false) {
+                    toolbar
+                        .padding(.horizontal)
+                        .padding(.vertical, 8)
+                }
+            } else {
+                toolbar
+                    .padding(.horizontal)
+                    .padding(.vertical, 8)
+            }
             Divider()
-            HStack(spacing: 0) {
-                ElecBoardView(board: board, activeLayer: layer, head: head, marker: lastTap) { p in
-                    Task { await tap(p) }
-                } hover: { cursor = $0 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                Divider()
-                sidePanel
-                    .frame(width: 280)
+            if compact {
+                // Board on top, panel below: a 280 pt side panel does not fit beside the board.
+                VStack(spacing: 0) {
+                    boardView
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 300)
+                    Divider()
+                    sidePanel
+                }
+            } else {
+                HStack(spacing: 0) {
+                    boardView
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    Divider()
+                    sidePanel
+                        .frame(width: 280)
+                }
             }
         }
         .task { await load() }
+    }
+
+    private var boardView: some View {
+        ElecBoardView(board: board, activeLayer: layer, head: head, marker: lastTap) { p in
+            Task { await tap(p) }
+        } hover: { cursor = $0 }
     }
 
     // MARK: Toolbar

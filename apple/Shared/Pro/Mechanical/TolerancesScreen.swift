@@ -165,28 +165,22 @@ private struct GdtModelPage: View {
                         let label = d.str("label") ?? ""
                         row(label, (d.obj("target")?.str("persistent_name") ?? ""), id: label)
                     }
-                    HStack {
-                        TextField("Label", text: $datumLabel).frame(maxWidth: 50)
-                        TextField("Target", text: $datumTarget)
-                        Picker("", selection: $datumEntity) { ForEach(Self.entities, id: \.self) { Text($0) } }.labelsHidden()
-                        Button("Add", systemImage: "plus") { Task { await addDatum() } }
-                    }
+                    textRow("Label", $datumLabel)
+                    textRow("Target", $datumTarget)
+                    Picker("Entity", selection: $datumEntity) { ForEach(Self.entities, id: \.self) { Text($0) } }
+                    addButton("Add Datum") { await addDatum() }
                 }
                 Section("Dimensions") {
                     ForEach(Array(GMJSON.dicts(m["dimensions"]).enumerated()), id: \.offset) { _, d in
                         let id = d.str("id") ?? ""
                         row(id, "\(d.str("kind") ?? "") \(GMFormat.n(d.num("nominal"), 3)) \(d.obj("tolerance")?.str("class") ?? "")", id: id)
                     }
-                    HStack {
-                        TextField("Id", text: $dimId).frame(maxWidth: 50)
-                        TextField("Target", text: $dimTarget)
-                        Picker("", selection: $dimKind) { ForEach(Self.kinds, id: \.self) { Text($0) } }.labelsHidden()
-                    }
-                    HStack {
-                        ProNumberField(label: "Nominal", value: $dimNominal, unit: "mm")
-                        TextField("ISO class", text: $dimClass).frame(maxWidth: 60)
-                        Button("Add", systemImage: "plus") { Task { await addDimension() } }
-                    }
+                    textRow("Id", $dimId)
+                    textRow("Target", $dimTarget)
+                    Picker("Kind", selection: $dimKind) { ForEach(Self.kinds, id: \.self) { Text($0) } }
+                    ProNumberField(label: "Nominal", value: $dimNominal, unit: "mm")
+                    textRow("ISO class", $dimClass)
+                    addButton("Add Dimension") { await addDimension() }
                 }
                 Section("Feature control frames") {
                     ForEach(Array(GMJSON.dicts(m["frames"]).enumerated()), id: \.offset) { _, f in
@@ -194,19 +188,15 @@ private struct GdtModelPage: View {
                         let datums = GMJSON.dicts(f["datums"]).map { GMJSON.strings($0["labels"]).joined(separator: "-") }
                         row(id, "\(f.str("symbol") ?? "") \(GMFormat.n(f.num("tolerance_mm"), 3)) mm \(datums.joined(separator: "|"))", id: id)
                     }
-                    HStack {
-                        TextField("Id", text: $frameId).frame(maxWidth: 50)
-                        TextField("Target", text: $frameTarget)
-                        Picker("", selection: $frameEntity) { ForEach(Self.entities, id: \.self) { Text($0) } }.labelsHidden()
-                    }
+                    textRow("Id", $frameId)
+                    textRow("Target", $frameTarget)
+                    Picker("Entity", selection: $frameEntity) { ForEach(Self.entities, id: \.self) { Text($0) } }
                     Picker("Symbol", selection: $frameSymbol) {
                         ForEach(Self.symbols, id: \.self) { Text($0.replacingOccurrences(of: "_", with: " ")) }
                     }
-                    HStack {
-                        ProNumberField(label: "Zone", value: $frameTol, unit: "mm")
-                        TextField("Datums (A B C)", text: $frameDatums).frame(maxWidth: 120)
-                        Button("Add", systemImage: "plus") { Task { await addFrame() } }
-                    }
+                    ProNumberField(label: "Zone", value: $frameTol, unit: "mm")
+                    textRow("Datums", $frameDatums, prompt: "A B C")
+                    addButton("Add Frame") { await addFrame() }
                 }
                 Section {
                     TextEditor(text: $pointsText)
@@ -225,7 +215,25 @@ private struct GdtModelPage: View {
             GMRawJSON(value: call.raw)
         }
         .formStyle(.grouped)
+        .scrollDismissesKeyboard(.interactively)
         .task { await refresh() }
+    }
+
+    /// One labelled text field per row: several controls in one Form row all fire on a tap.
+    private func textRow(_ label: LocalizedStringKey, _ text: Binding<String>, prompt: String? = nil) -> some View {
+        LabeledContent(label) {
+            TextField(label, text: text, prompt: prompt.map { Text($0) })
+                .multilineTextAlignment(.trailing)
+                #if os(iOS)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                #endif
+        }
+    }
+
+    private func addButton(_ title: LocalizedStringKey, action: @escaping @MainActor () async -> Void) -> some View {
+        Button(title, systemImage: "plus.circle") { Task { await action() } }
+            .buttonStyle(.borderless)
     }
 
     private func row(_ title: String, _ detail: String, id: String) -> some View {
@@ -385,7 +393,7 @@ private struct StackupPage: View {
 
     private func field(_ label: LocalizedStringKey, _ v: Binding<Double>) -> some View {
         HStack(spacing: 4) {
-            Text(label).foregroundStyle(.secondary)
+            Text(label).foregroundStyle(.secondary).lineLimit(1).fixedSize()
             TextField("", value: v, format: .number)
                 .multilineTextAlignment(.trailing)
                 #if os(iOS)

@@ -84,6 +84,16 @@ private struct FatiguePage: View {
                             .symbolSize(20)
                     }
                     .chartXScale(type: .log)
+                    .chartXAxis {
+                        // Full numbers like 10,000,000 truncate on a phone: show 1e7.
+                        AxisMarks(values: Self.decades(points.map(\.cycles))) { v in
+                            AxisGridLine()
+                            AxisTick()
+                            AxisValueLabel {
+                                if let c = v.as(Double.self), c > 0 { Text("1e\(Int(log10(c).rounded()))") }
+                            }
+                        }
+                    }
                     .chartXAxisLabel("Cycles")
                     .chartYAxisLabel("Amplitude (MPa)")
                     .frame(height: 220)
@@ -186,6 +196,14 @@ private struct FatiguePage: View {
     private func runLife() async {
         life = await call.run("fatigue.life", ["material": material,
                                                "history": ["kind": "uniaxial", "s": GMJSON.parseList(historyText)]])
+    }
+
+    /// Powers of ten spanning the cycle range, for the log axis marks.
+    static func decades(_ cycles: [Double]) -> [Double] {
+        let positive = cycles.filter { $0 > 0 }
+        guard let lo = positive.min(), let hi = positive.max() else { return [] }
+        let a = Int(log10(lo).rounded(.down)), b = Int(log10(hi).rounded(.up))
+        return (a...max(a, b)).map { pow(10, Double($0)) }
     }
 }
 

@@ -158,7 +158,6 @@ struct ElecStackupScreen: View {
             }
             ElecReplyFooter(reply: calc)
 
-            Divider()
             ProNumberField(label: kind == "diff" ? "Target Zdiff" : "Target Z0", value: $target, unit: "Ω")
             if kind != "single" {
                 Picker("Solve for", selection: $solveFor) {

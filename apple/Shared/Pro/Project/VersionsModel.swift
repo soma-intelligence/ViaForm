@@ -141,6 +141,8 @@ final class VersionsModel {
         }
         headCommit = revisions.first?.id
         if current == nil, let head = headCommit { headLabel = "detached at \(head.prefix(8))" }
+        // A new history has HEAD on main but no commit yet, so no branch is listed.
+        if current == nil, headCommit == nil, branches.isEmpty { headLabel = "main" }
         headFiles = headCommit == nil ? [:] : await files(at: "HEAD").reduce(into: [:]) { $0[$1.path] = $1.content }
         if resetWorking { working = headFiles }
     }

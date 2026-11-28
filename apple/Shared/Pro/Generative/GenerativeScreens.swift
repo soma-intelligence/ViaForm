@@ -278,9 +278,9 @@ struct SurrogateScreen: View {
                 GMMetric(label: "Max stress", value: GMFormat.n(scalars.obj("max_stress_mpa")?.num("value"), 0), unit: "MPa")
                 GMMetric(label: "Time", value: GMFormat.n((predictSeconds ?? 0) * 1000, 0), unit: "ms")
             }
-            ForEach(["mass_g", "compliance_nmm", "max_stress_mpa"], id: \.self) { k in
+            ForEach([("mass_g", "Mass", "g"), ("compliance_nmm", "Compliance", "N·mm"), ("max_stress_mpa", "Max stress", "MPa")], id: \.0) { k, title, unit in
                 if let e = scalars.obj(k) {
-                    LabeledContent(k, value: "\(GMFormat.sig(e.num("low"))) to \(GMFormat.sig(e.num("high"))) (2σ)")
+                    LabeledContent(title, value: "\(GMFormat.sig(e.num("low"))) to \(GMFormat.sig(e.num("high"))) \(unit) (2σ)")
                         .monospacedDigit()
                 }
             }

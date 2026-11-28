@@ -131,12 +131,10 @@ struct RealSensorsScreen: View {
                 }
             }
             .onChange(of: channel) { _, _ in samples = []; latest = nil }
-            HStack {
-                ProRunButton("Stream 2 s") { await streamOnce(seconds: 2) }
-                Toggle("Live", isOn: $live)
-                    .toggleStyle(.switch)
-                    .onChange(of: live) { _, on in on ? startLive() : stopLive() }
-            }
+            ProRunButton("Stream 2 s") { await streamOnce(seconds: 2) }
+            Toggle("Live", isOn: $live)
+                .toggleStyle(.switch)
+                .onChange(of: live) { _, on in on ? startLive() : stopLive() }
             if let failure { RealFailureLabel(failure: failure) }
             if let latest, let channel {
                 RealStat(label: "Latest", value: RealFormat.sig(latest, 4), unit: channel.unit)

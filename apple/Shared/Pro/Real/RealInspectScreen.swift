@@ -65,18 +65,29 @@ struct RealInspectScreen: View {
 
     private var setupSection: some View {
         Section {
-            TextField("Machine vendor", text: $vendor)
-            TextField("Machine model", text: $model)
-            TextField("Material", text: $material)
+            LabeledContent("Vendor") {
+                TextField("Machine vendor", text: $vendor).multilineTextAlignment(.trailing)
+            }
+            LabeledContent("Model") {
+                TextField("Machine model", text: $model).multilineTextAlignment(.trailing)
+            }
+            LabeledContent("Material") {
+                TextField("Material", text: $material).multilineTextAlignment(.trailing)
+            }
             LabeledContent("Scan") {
-                HStack {
-                    Text(scanFile?.lastPathComponent ?? "The witness mesh").foregroundStyle(.secondary)
-                    Button("Choose...") { importing = true }
-                    if scanFile != nil {
-                        Button("Use witness") { scanFile = nil }
-                    }
+                Text(scanFile?.lastPathComponent ?? "The witness mesh")
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+            }
+            HStack {
+                Button("Choose Scan...", systemImage: "folder") { importing = true }
+                Spacer()
+                if scanFile != nil {
+                    Button("Use Witness", systemImage: "arrow.uturn.backward") { scanFile = nil }
                 }
             }
+            .buttonStyle(.borderless)
         } header: {
             Text("Setup")
         } footer: {
@@ -152,9 +163,11 @@ struct RealInspectScreen: View {
                 Button("Start over") { Task { await startOver() } }
                     .disabled(runningAll || flow.running != nil)
                     .textCase(nil)
+                    .buttonStyle(.borderless)
                 Button(runningAll ? "Running..." : "Run all") { Task { await runAll() } }
                     .disabled(runningAll || flow.running != nil)
                     .textCase(nil)
+                    .buttonStyle(.borderless)
             }
         }
     }

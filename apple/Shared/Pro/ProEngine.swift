@@ -101,10 +101,25 @@ enum ProEngine {
         if value is NSNull { return "null" }
         if JSONSerialization.isValidJSONObject(value),
            let d = try? JSONSerialization.data(withJSONObject: value, options: [.prettyPrinted, .sortedKeys]),
-           let s = String(data: d, encoding: .utf8) { return s }
+           let s = String(data: d, encoding: .utf8) { return trimFloatNoise(s) }
         if let d = try? JSONSerialization.data(withJSONObject: [value], options: []),
            let s = String(data: d, encoding: .utf8) { return String(s.dropFirst().dropLast()) }
         return "\(value)"
+    }
+
+    private static let noisyNumber = try! NSRegularExpression(pattern: #"-?\d+\.\d{10,}(?:[eE][-+]?\d+)?"#)
+
+    /// JSONSerialization prints 0.1 as 0.10000000000000001: re-print such numbers with the
+    /// shortest description that reads back to the same Double.
+    static func trimFloatNoise(_ json: String) -> String {
+        let ns = json as NSString
+        var out = json
+        for m in noisyNumber.matches(in: json, range: NSRange(location: 0, length: ns.length)).reversed() {
+            let text = ns.substring(with: m.range)
+            guard let d = Double(text), let r = Range(m.range, in: out) else { continue }
+            out.replaceSubrange(r, with: "\(d)")
+        }
+        return out
     }
 }
 

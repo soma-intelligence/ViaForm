@@ -121,13 +121,24 @@ struct ElecSpiceScreen: View {
         }
     }
 
+    /// First crossing of `level` after the peak, interpolated on log frequency between the two
+    /// samples that bracket it (the sweep grid alone snaps an RC corner of 159 Hz to 200 Hz).
+    private static func corner(_ s: [BodeSample], below level: Double, after peakF: Double) -> BodeSample? {
+        guard let i = s.firstIndex(where: { $0.db <= level && $0.f > peakF }) else { return nil }
+        guard i > 0, s[i - 1].db > level, s[i - 1].f > 0, s[i].f > 0 else { return s[i] }
+        let a = s[i - 1], b = s[i]
+        let t = (a.db - level) / (a.db - b.db)
+        let f = pow(10, log10(a.f) + t * (log10(b.f) - log10(a.f)))
+        return BodeSample(id: b.id, f: f, db: level, phase: a.phase + t * (b.phase - a.phase))
+    }
+
     @ViewBuilder
     private func bode(_ ds: [String: Any]) -> some View {
         let names = ds.elecObjs("traces").compactMap { $0.str("name") }.filter { $0.hasPrefix("v(") }
         let s = bodeSamples(ds)
         let peak = s.max { $0.db < $1.db }
         let ref = s.first?.db ?? 0
-        let corner = s.first { $0.db <= (peak?.db ?? ref) - 3 && $0.f > (peak?.f ?? 0) }
+        let corner = Self.corner(s, below: (peak?.db ?? ref) - 3, after: peak?.f ?? 0)
         Section {
             Picker("Trace", selection: $trace) {
                 ForEach(names, id: \.self) { Text($0).tag($0) }
@@ -136,7 +147,7 @@ struct ElecSpiceScreen: View {
                 ElecStat(title: "Low-frequency gain", value: ElecFormat.num(ref, 2), unit: "dB")
                 ElecStat(title: "Peak", value: ElecFormat.num(peak?.db, 2), unit: "dB")
                 ElecStat(title: "At", value: ElecFormat.si(peak?.f, "Hz").0, unit: ElecFormat.si(peak?.f, "Hz").1)
-                ElecStat(title: "-3 dB above peak", value: ElecFormat.si(corner?.f, "Hz").0,
+                ElecStat(title: "-3 dB corner", value: ElecFormat.si(corner?.f, "Hz").0,
                          unit: ElecFormat.si(corner?.f, "Hz").1, tint: .accentColor)
             }
             Chart(s) {

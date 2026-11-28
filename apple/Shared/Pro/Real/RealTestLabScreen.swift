@@ -29,26 +29,35 @@ struct RealTestLabScreen: View {
 
     // MARK: Source
 
+    @ViewBuilder
+    private var sourceButtons: some View {
+        Button {
+            Task { await recordTap() }
+        } label: {
+            Label(busy == "record" ? "Listening..." : "Record tap (2 s)", systemImage: "mic.fill")
+                .lineLimit(1)
+        }
+        .buttonStyle(.borderedProminent)
+        .disabled(busy != nil)
+
+        Button {
+            Task { await synthesize() }
+        } label: {
+            Label("Synthetic bar", systemImage: "waveform")
+                .lineLimit(1)
+        }
+        .buttonStyle(.bordered)
+        .disabled(busy != nil)
+
+        if busy != nil { ProgressView().controlSize(.small) }
+    }
+
     private var sourceSection: some View {
         Section {
-            HStack(spacing: 12) {
-                Button {
-                    Task { await recordTap() }
-                } label: {
-                    Label(busy == "record" ? "Listening..." : "Record tap (2 s)", systemImage: "mic.fill")
-                }
-                .buttonStyle(.borderedProminent)
-                .disabled(busy != nil)
-
-                Button {
-                    Task { await synthesize() }
-                } label: {
-                    Label("Synthetic bar", systemImage: "waveform")
-                }
-                .buttonStyle(.bordered)
-                .disabled(busy != nil)
-
-                if busy != nil { ProgressView().controlSize(.small) }
+            // Side by side when they fit, stacked on a phone so the labels never wrap.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 12) { sourceButtons }
+                VStack(alignment: .leading, spacing: 10) { sourceButtons }
             }
             if let sourceNote {
                 Label(sourceNote, systemImage: "waveform.circle").foregroundStyle(.secondary)

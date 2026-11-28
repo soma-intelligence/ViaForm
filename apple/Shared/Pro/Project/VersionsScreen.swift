@@ -88,8 +88,8 @@ struct VersionsScreen: View {
                     Button("New Branch...", systemImage: "plus") { newBranch = NewBranchRequest(at: nil) }
                 } label: {
                     Label(model.headLabel, systemImage: "arrow.triangle.branch")
+                        .lineLimit(1)
                 }
-                .fixedSize()
             }
             LabeledContent("Revisions", value: "\(model.revisions.count)")
             LabeledContent("Folder") {

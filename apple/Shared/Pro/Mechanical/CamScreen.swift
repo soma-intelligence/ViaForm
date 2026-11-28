@@ -101,16 +101,17 @@ struct CamScreen: View {
                     }
                     .font(.caption)
                     ForEach(GMJSON.strings(tp["warnings"]), id: \.self) { Text($0).font(.caption).foregroundStyle(.orange) }
+                    Picker("Post processor", selection: $post) {
+                        Text("GRBL").tag("grbl")
+                        Text("Fanuc").tag("fanuc")
+                    }
                     HStack {
                         ProRunButton("Simulate") { await simulate() }
-                        Picker("Post", selection: $post) {
-                            Text("GRBL").tag("grbl")
-                            Text("Fanuc").tag("fanuc")
-                        }
-                        .fixedSize()
+                        Spacer()
                         Button("Post G-code") { Task { await postProcess() } }
                             .buttonStyle(.bordered)
                     }
+                    .lineLimit(1)
                 }
             }
 
@@ -132,6 +133,7 @@ struct CamScreen: View {
                         Text("\(gcode.split(separator: "\n").count) lines").foregroundStyle(.secondary)
                     }
                     .buttonStyle(.bordered)
+                    .labelStyle(.iconOnly)
                 } header: {
                     Text("G-code (\(post))")
                 }
