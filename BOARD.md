@@ -30,9 +30,6 @@
   Reste : suite Rust complète à confirmer, rapport de l'agent provisoire. Commits 212038d (Electron et addon N-API retirés) et 83aaf44.
 
 ## Blocked
-- VF-42 P2 Gestionnaire de fichiers et graphe de compatibilité `since:2026-11-27`
-  Bloqué : Quentin doit répondre à la question 1 du brainstorm : entre quoi la compatibilité est-elle suivie ? A, entre pièces d'un même produit (recommandé), B, entre fichiers et versions de l'app, ou C, les deux.
-  Reste : brainstorm arrêté à la question 1. Existants à réutiliser : apple/Shared/Pro/Project/VersionsScreen.swift (historique local façon git) et core/src/flow (révisions par étape). Ensuite : spec écrite, puis plan.
 
 ## Todo
 - VF-11 P2 Poignées de glisser sur faces et profils d'extrusion
@@ -47,6 +44,10 @@
   Réponse : Décide toi-même : prends l'option la plus prudente et réversible, explique ton choix dans le commit.
 - VF-10 P0 Mesure du rendu 4K sur M3 Pro
   Question : Quentin doit lancer le benchmark d'acceptation sur le M3 Pro (docs/render-acceptance.md), et cliquer Allow une fois pour l'accès au Bureau avant les auto-tests.
+  Réponse : Décide toi-même : prends l'option la plus prudente et réversible, explique ton choix dans le commit.
+- VF-42 P0 Gestionnaire de fichiers et graphe de compatibilité `since:2026-11-27`
+  Reste : brainstorm arrêté à la question 1. Existants à réutiliser : apple/Shared/Pro/Project/VersionsScreen.swift (historique local façon git) et core/src/flow (révisions par étape). Ensuite : spec écrite, puis plan.
+  Question : Quentin doit répondre à la question 1 du brainstorm : entre quoi la compatibilité est-elle suivie ? A, entre pièces d'un même produit (recommandé), B, entre fichiers et versions de l'app, ou C, les deux.
   Réponse : Décide toi-même : prends l'option la plus prudente et réversible, explique ton choix dans le commit.
 
 ## Later
