@@ -55,7 +55,7 @@ pub fn save(ws: &mut Workspace, path: &Path) -> Result<Value, String> {
     let legacy = ws.legacy_board.clone().filter(|_| ws.pcb.project.components.is_empty());
 
     let part = path.with_extension("viaform-part");
-    {
+    let written = (|| -> Result<(), String> {
         let file = std::fs::File::create(&part).map_err(|e| e.to_string())?;
         let mut zip = zip::ZipWriter::new(file);
         let opts = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
@@ -72,8 +72,16 @@ pub fn save(ws: &mut Workspace, path: &Path) -> Result<Value, String> {
             zip.write_all(&bytes).map_err(|e| e.to_string())?;
         }
         zip.finish().map_err(|e| e.to_string())?;
+        Ok(())
+    })();
+    if let Err(e) = written {
+        let _ = std::fs::remove_file(&part);
+        return Err(e);
     }
-    std::fs::rename(&part, path).map_err(|e| e.to_string())?;
+    std::fs::rename(&part, path).map_err(|e| {
+        let _ = std::fs::remove_file(&part);
+        e.to_string()
+    })?;
     Ok(json!({"saved": path}))
 }
 
@@ -114,10 +122,20 @@ pub fn open(ws: &mut Workspace, path: &Path) -> Result<Value, String> {
     fresh.cad_execute("doc.open", &json!({"path": design}))?;
     let mut status = json!({"migrated": false});
     match (project, legacy) {
-        // A saved board, or an old board kept after a failed migration with nothing drawn since.
-        (Some(p), Some(bytes)) if p.components.is_empty() => {
+        // An old board kept after a failed migration, the empty board untouched since: retried.
+        (Some(p), Some(bytes)) if p == fresh.pcb.project => {
             fresh.pcb.project = p;
             status = migrate_into(&mut fresh, bytes)?;
+        }
+        // The board was edited since (an outline, rules) though nothing is placed: a migration
+        // would replace it, so it stays and the old board's bytes stay in the file with it.
+        (Some(p), Some(bytes)) if p.components.is_empty() => {
+            fresh.pcb.project = p;
+            if let Some(revision) = manifest.get("pcb_revision").and_then(Value::as_u64) {
+                fresh.pcb.revision = revision;
+            }
+            fresh.legacy_board = Some(bytes);
+            status = json!({"error": "the board was edited since the last attempt, so the old PCBCraft board is not migrated over it; it stays in the file"});
         }
         (Some(p), _) => {
             fresh.pcb.project = p;
@@ -244,6 +262,63 @@ mod tests {
         let third = dir.0.join("third.viaform");
         save(&mut back, &third).unwrap();
         assert_eq!(entry(&third, LEGACY_BOARD).unwrap(), b"garbage");
+    }
+
+    #[test]
+    fn a_failed_save_leaves_no_part_file() {
+        // The destination is a folder holding a file: the move into place fails.
+        let dir = Scratch::new().unwrap();
+        let path = dir.0.join("busy.viaform");
+        std::fs::create_dir_all(path.join("inside")).unwrap();
+        let mut ws = Workspace::default();
+        assert!(save(&mut ws, &path).is_err());
+        assert!(!path.with_extension("viaform-part").exists(), "the .viaform-part is removed");
+    }
+
+    #[cfg(feature = "pcbcraft-migration")]
+    #[test]
+    fn a_board_edited_after_a_failed_migration_is_not_replaced_by_the_retry() {
+        // A format 2 project with the old board kept (a migration that failed then), and the
+        // empty board edited since: an outline and rules set, still no component.
+        let dir = Scratch::new().unwrap();
+        let sample = pcbcraft_engine::Session::sample().unwrap();
+        let legacy = dir.0.join("b.pcbcraft");
+        pcbcraft_io::save(&sample.project, &legacy).unwrap();
+        let mut ws = Workspace::default();
+        ws.legacy_board = Some(std::fs::read(&legacy).unwrap());
+        ws.pcb.project.board.width = 77_000_000;
+        ws.pcb.project.rules.clearance = 333_000;
+        let edited = ws.pcb.project.clone();
+        let path = dir.0.join("edited.viaform");
+        save(&mut ws, &path).unwrap();
+        assert!(entry(&path, LEGACY_BOARD).is_some());
+
+        let mut back = Workspace::default();
+        let r = open(&mut back, &path).unwrap();
+        assert_eq!(back.pcb.project.board.width, edited.board.width, "the outline set since stays");
+        assert_eq!(back.pcb.project.rules.clearance, edited.rules.clearance, "the rules set since stay");
+        assert!(r["board"]["error"].as_str().is_some_and(|e| e.contains("edited")), "{r}");
+        // The old board's bytes still travel with the file.
+        let again = dir.0.join("again.viaform");
+        save(&mut back, &again).unwrap();
+        assert!(entry(&again, LEGACY_BOARD).is_some());
+    }
+
+    #[cfg(feature = "pcbcraft-migration")]
+    #[test]
+    fn an_untouched_board_after_a_failed_migration_is_retried() {
+        let dir = Scratch::new().unwrap();
+        let sample = pcbcraft_engine::Session::sample().unwrap();
+        let legacy = dir.0.join("b.pcbcraft");
+        pcbcraft_io::save(&sample.project, &legacy).unwrap();
+        let mut ws = Workspace::default();
+        ws.legacy_board = Some(std::fs::read(&legacy).unwrap());
+        let path = dir.0.join("untouched.viaform");
+        save(&mut ws, &path).unwrap();
+        let mut back = Workspace::default();
+        let r = open(&mut back, &path).unwrap();
+        assert_eq!(r["board"]["migrated"], json!(true), "{r}");
+        assert_eq!(back.pcb.project.components.len(), sample.project.components.len());
     }
 
     #[test]
