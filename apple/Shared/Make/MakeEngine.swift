@@ -228,10 +228,23 @@ enum MakeEngine {
 
     /// The project's `make.json`, the defaults when it has none or cannot be read.
     static func readSettings(_ project: URL) -> MakeSettings {
+        (try? loadSettings(project).get()) ?? MakeSettings()
+    }
+
+    /// The project's `make.json` (the defaults when it has none), or why it cannot be read: a
+    /// newer ViaForm wrote it, or it is broken.
+    static func loadSettings(_ project: URL) -> Result<MakeSettings, MakeError> {
         let text = RustFlow.take(vf_make_settings_read(project.path))
-        guard let obj = (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [String: Any], let ok = obj["ok"],
-              let data = try? JSONSerialization.data(withJSONObject: ok) else { return MakeSettings() }
-        return (try? JSONDecoder().decode(MakeSettings.self, from: data)) ?? MakeSettings()
+        guard let obj = (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [String: Any] else {
+            return .failure(MakeError(message: "unreadable reply from the Make engine", code: "failed"))
+        }
+        if let e = obj["error"] as? String { return .failure(MakeError(message: e, code: obj["code"] as? String ?? "io")) }
+        guard let ok = obj["ok"], let data = try? JSONSerialization.data(withJSONObject: ok) else {
+            return .failure(MakeError(message: "unreadable reply from the Make engine", code: "failed"))
+        }
+        do { return .success(try JSONDecoder().decode(MakeSettings.self, from: data)) } catch {
+            return .failure(MakeError(message: "make.json: \(error.localizedDescription)", code: "format"))
+        }
     }
 
     /// Writes `make.json` into the project, every other entry kept. nil when written, else why not.

@@ -21,36 +21,39 @@ enum MakeFile {
 
     static func model(for design: DesignModel) -> MakeModel? { registry[ObjectIdentifier(design)]?.model }
 
-    /// The settings a save of `design` to `url` writes back: the Make model's, else the ones
-    /// in the project being replaced (`url`, or the window's previous project path). nil when
-    /// there is no model and no earlier project had any settings but the defaults.
-    static func settings(before url: URL, previous: String?, design: DesignModel) async -> MakeSettings? {
-        if let m = model(for: design) { return m.settings }
-        var sources = [url]
-        if let previous, previous != url.path, ProjectFiles.isProject(URL(fileURLWithPath: previous)) {
-            sources.append(URL(fileURLWithPath: previous))
-        }
-        let found = await Task.detached { () -> MakeSettings? in
-            for s in sources where FileManager.default.fileExists(atPath: s.path) {
-                let read = MakeEngine.readSettings(s)
-                if read != MakeSettings() { return read }
-            }
-            return nil
-        }.value
-        return found
+    /// The project path a window's previous document key stands for (nil for a design file or
+    /// an untitled document).
+    private static func project(_ key: String?) -> String? {
+        guard let key, ProjectFiles.isProject(URL(fileURLWithPath: key)) else { return nil }
+        return key
     }
 
-    /// Writes `settings` into the project at `url`, off the main actor. nil when written or
-    /// when there was nothing to write, else why not.
-    static func write(_ settings: MakeSettings?, into url: URL, design: DesignModel) async -> String? {
+    /// The Make model of `design`'s window when it holds the settings of the project a save
+    /// from `previous` to `url` writes (read from either, or a new document's).
+    private static func model(for design: DesignModel, previous: String?, url: URL) -> MakeModel? {
+        guard let m = model(for: design), m.loadedFrom == project(previous) || m.loadedFrom == url.path else { return nil }
+        return m
+    }
+
+    /// The settings a save of `design` to `url` writes: the window's Make model's when they are
+    /// this project's. nil writes none, so the project's own `make.json` comes along untouched:
+    /// no Make model of this project (another project's settings never go in), or a `make.json`
+    /// that could not be read (a newer ViaForm's, a broken one), never replaced by defaults.
+    static func settings(before url: URL, previous: String?, design: DesignModel) -> MakeSettings? {
+        guard let m = model(for: design, previous: previous, url: url), m.readError == nil else { return nil }
+        return m.settings
+    }
+
+    /// Writes `settings` into the project being built at `url`, off the main actor. nil when
+    /// written or when there was nothing to write, else why not.
+    static func write(_ settings: MakeSettings?, into url: URL) async -> String? {
         guard let settings else { return nil }
-        let e = await Task.detached { MakeEngine.writeSettings(settings, into: url) }.value
-        if e == nil, let m = model(for: design), m.settings == settings { m.settingsSaved(to: url.path) }
-        return e
+        return await Task.detached { MakeEngine.writeSettings(settings, into: url) }.value
     }
 
-    /// The plan's one-call form: the window's settings (or the defaults) into `url`.
-    static func write(into url: URL, design: DesignModel) async -> String? {
-        await write(model(for: design)?.settings ?? MakeSettings(), into: url, design: design)
+    /// The save of `settings` (nil: the file's own kept) moved the project to `url`.
+    static func saved(_ settings: MakeSettings?, to url: URL, previous: String?, design: DesignModel) {
+        guard let m = model(for: design, previous: previous, url: url) else { return }
+        if let settings, m.settings == settings { m.settingsSaved(to: url.path) } else { m.moved(to: url.path) }
     }
 }

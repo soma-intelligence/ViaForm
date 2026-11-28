@@ -76,17 +76,38 @@ final class MakeModel {
         return nil
     }
 
-    /// Reads the project's `make.json` when the window's project changed since the last read.
-    func load(project: URL?) {
+    /// Why the project's `make.json` could not be read (a newer ViaForm's, a broken one). The
+    /// file keeps it as it is through every save until another project is loaded.
+    private(set) var readError: String?
+
+    /// Reads the project's `make.json` when the window's project changed since the last read
+    /// (`force`: read it again anyway, the project was reopened). What the last project had
+    /// goes: its report, bundle, zip and the job still running, which reports nothing.
+    func load(project: URL?, force: Bool = false) {
         let path = project?.path
-        guard path != loadedFrom else { return }
+        guard force || path != loadedFrom else { return }
+        stopJob()
         loadedFrom = path
         report = nil
         verify = nil
         bundle = nil
+        zipFile = nil
         outputFolder = nil
         reportStamp = nil
-        settings = project.map(MakeEngine.readSettings) ?? MakeSettings()
+        lastMode = nil
+        readError = nil
+        say(nil)
+        if let project, FileManager.default.fileExists(atPath: project.path) {
+            switch MakeEngine.loadSettings(project) {
+            case let .success(s): settings = s
+            case let .failure(e):
+                settings = MakeSettings()
+                readError = e.message
+                say(String(localized: "make.json could not be read (\(e.message)). It stays in the project as it is: settings changed here are not saved into it."), error: true)
+            }
+        } else {
+            settings = MakeSettings()
+        }
         settingsEdited = false
     }
 
@@ -94,6 +115,22 @@ final class MakeModel {
     func settingsSaved(to path: String) {
         loadedFrom = path
         settingsEdited = false
+    }
+
+    /// The project moved to `path` without these settings written (kept or edited meanwhile).
+    func moved(to path: String) { loadedFrom = path }
+
+    /// Stops the running job without a report: its handle is cancelled and freed off the main
+    /// actor (freeing waits for the job's thread).
+    private func stopJob() {
+        poller?.cancel()
+        poller = nil
+        running = nil
+        mode = nil
+        jobProject = nil
+        guard let old = job else { return }
+        job = nil
+        Task.detached { old.cancel() }
     }
 
     /// `<project folder>/<stem> make`.
@@ -123,8 +160,10 @@ final class MakeModel {
         (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date
     }
 
-    private static func renders(for project: URL) -> URL? {
-        let dir = project.deletingLastPathComponent().appendingPathComponent("\(project.deletingPathExtension().lastPathComponent) renders", isDirectory: true)
+    /// The renders a build takes: the render store's folder of the project
+    /// (`<project>-data/renders`, `RenderStore.projectFolder`), nil when there is none.
+    static func rendersFolder(for project: URL) -> URL? {
+        guard let dir = RenderStore.projectFolder(project.path) else { return nil }
         return FileManager.default.fileExists(atPath: dir.path) ? dir : nil
     }
 
@@ -133,7 +172,7 @@ final class MakeModel {
         if zip { s.outputs.zip = true }
         var p: [String: Any] = ["project": project.path, "built_on": Self.builtOn(), "settings": s.json,
                                 "out": output(for: project).path]
-        if let r = Self.renders(for: project) { p["renders"] = r.path }
+        if let r = Self.rendersFolder(for: project) { p["renders"] = r.path }
         return p
     }
 
