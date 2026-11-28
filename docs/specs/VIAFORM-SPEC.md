@@ -16,7 +16,7 @@ Related documents (read, do not duplicate):
 - `README.md`: build, test and release instructions.
 - `IMPROVEMENTS.md`: front end and upstream engine ideas.
 - `docs/research/cad-ui/`: desktop and touch layout reference (replaces `docs/ui-reference.md`, removed 2026-11).
-- `docs/design-proposals/SYNTHESIS.md` and `docs/design-proposals/v2/SYNTHESIS.md`: the two design rounds.
+- `docs/design-proposals/SYNTHESIS.md` and `docs/design-proposals/v2/SYNTHESIS.md`: the two design rounds (removed 2026-11, see git history).
   The v2 recommendation (Hybrid Pipeline with Pro Ribbon chrome) is the chosen direction.
 - `~/Desktop/Notes/notes/projects/viaform/`: direction notes (`README.md`, `parts-library.md`, `robots.md`).
 
@@ -376,7 +376,7 @@ Icons: SF Symbols plus ViaForm's own ribbon icon set. All UI text passes WCAG AA
 Each stage below lists: purpose, inputs, outputs, screen, commands, states and acceptance criteria (AC).
 Existing screens (Design, Generate, Electronics, Simulate) are documented in the v2 concept images
 (`docs/design-proposals/v2/hybrid-pipeline/concepts/`) and implementation screenshots
-(`docs/design-proposals/v2/impl/`). New screens have mockups in `docs/specs/visuals/`.
+(`docs/design-proposals/v2/impl/`), both removed 2026-11 (see git history). New screens have mockups in `docs/specs/visuals/`.
 
 ### 7.0 Project start
 
