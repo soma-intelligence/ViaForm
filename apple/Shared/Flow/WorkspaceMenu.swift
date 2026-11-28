@@ -312,6 +312,8 @@ struct WorkspaceBadgeView: View {
     @Environment(\.viaFormTheme) private var theme
     let badge: WorkspaceBadge
     var size: CGFloat = 16
+    /// The glyph and the count alone ("▲2"), for a button with no room for the words.
+    var countOnly = false
 
     var body: some View {
         if badge.count > 0 {
@@ -326,13 +328,13 @@ struct WorkspaceBadgeView: View {
                     }
                 }
                 .foregroundStyle(ink)
-                Text(WorkspaceMenu.badgeText(badge))
+                Text(countOnly ? badge.count.formatted() : WorkspaceMenu.badgeText(badge))
                     .font(VFFont.micro.weight(.semibold))
                     .foregroundStyle(ink)
                     .lineLimit(1)
                     .fixedSize()
             }
-            .padding(.horizontal, VFSpace.s)
+            .padding(.horizontal, countOnly ? VFSpace.xs : VFSpace.s)
             .frame(minHeight: size)
             .background(Capsule().fill(theme.status(status)))
             .overlay {

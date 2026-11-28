@@ -326,12 +326,17 @@ struct TouchWorkspaceButton: View {
                     Text(stage.title.uppercased()).font(VFFont.caps).tracking(VFTypeScale.capsTracking)
                         .foregroundStyle(theme.ink).fixedSize()
                 }
+                // The iPhone's button has no room above its icon: the badge sits inside the
+                // capsule, before the chevron, as the glyph and the count alone ("▲2").
+                if compact { WorkspaceBadgeView(badge: badge, size: 15, countOnly: true) }
                 Image(systemName: "chevron.down").font(VFFont.glyph(10, weight: .bold)).foregroundStyle(theme.inkSecondary)
             }
-            .padding(.horizontal, VFSpace.l)
+            .padding(.horizontal, compact ? VFSpace.m : VFSpace.l)
             .frame(minWidth: VFSize.touchTarget, minHeight: VFSize.touchTarget)
             .background(Capsule().fill(theme.well))
-            .overlay(alignment: .topTrailing) { WorkspaceBadgeView(badge: badge, size: 17).offset(x: 4, y: -2) }
+            .overlay(alignment: .topTrailing) {
+                if !compact { WorkspaceBadgeView(badge: badge, size: 17).offset(x: 4, y: -2) }
+            }
             .contentShape(Capsule())
     }
 

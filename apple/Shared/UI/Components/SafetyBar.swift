@@ -2,8 +2,8 @@ import SwiftUI
 
 // The Robot stage's safety bar (FRONTEND-SPEC 5 `SafetyBar`, 7.9, R-8), shared by the Mac and
 // the iPad: a real e-stop button, the speed cap, the torque limit, the fence and the link state.
-// Limits read from `RobotSafety`; with no robot they read "Not applied, no robot". With a link
-// they are the caps the gate sends with every command.
+// Limits read from `RobotSafety`; with no robot one line says they apply once a robot connects.
+// With a link they are the caps the gate sends with every command.
 
 /// Always in view wherever motion can start.
 struct SafetyBar: View {
@@ -34,7 +34,22 @@ struct SafetyBar: View {
         .accessibilityLabel(Text("Safety"))
     }
 
-    private var limits: some View {
+    /// With a robot: the three caps. Without one they would each read "Not applied, no robot",
+    /// so one line says it once (the set values stay in the help and VoiceOver).
+    @ViewBuilder private var limits: some View {
+        if safety.connected { caps } else {
+            let set = String(localized: "Speed cap \(VFFormat.value(safety.speedCap, .percent)), torque limit \(VFFormat.value(safety.torqueLimit, .percent)), fence \(safety.fenceEnabled ? String(localized: "On") : String(localized: "Off"))")
+            Text("Limits apply once a robot connects")
+                .font(VFFont.row)
+                .foregroundStyle(theme.inkSecondary)
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
+                .help(set)
+                .accessibilityValue(Text(set))
+        }
+    }
+
+    private var caps: some View {
         HStack(alignment: .top, spacing: VFSpace.xl) {
             item(String(localized: "Speed cap"), safety.speedCapText,
                  set: VFFormat.value(safety.speedCap, .percent))

@@ -1,8 +1,8 @@
 #if os(iOS)
 import SwiftUI
 
-/// The Robot stage on the iPad and the iPhone (VIAFORM-SPEC 7.9). The iPad has no USB serial: it
-/// reaches a robot only through the ViaForm bridge over Wi-Fi (task P7-7). Until then the
+/// The Robot stage on the iPad and the iPhone (VIAFORM-SPEC 7.9). Neither has USB serial: they
+/// reach a robot only through the ViaForm bridge over Wi-Fi (task P7-7). Until then the
 /// simulated robot runs the whole flow through the same safety gate, with the shared safety bar
 /// always in view.
 struct TouchRobotStage: View {
@@ -40,7 +40,7 @@ struct TouchRobotStage: View {
                             .accessibilityHidden(true)
                         Text("No robot connected")
                             .font(VFFont.heading).foregroundStyle(theme.ink)
-                        Text("On iPad the robot connects through the ViaForm bridge over Wi-Fi. The twin, the camera and the telemetry show here once it does.")
+                        Text(Self.bridgeNote)
                             .font(VFFont.row).foregroundStyle(theme.inkSecondary).multilineTextAlignment(.center)
                             .lineLimit(4)
                             .fixedSize(horizontal: false, vertical: true)
@@ -64,6 +64,13 @@ struct TouchRobotStage: View {
         .onKeyPress(.escape) { safety.escape() ? .handled : .ignored }
         .background(theme.viewportGradient.ignoresSafeArea())
         .confirmSheet($confirm)
+    }
+
+    /// How a robot reaches this device, named for the device in hand.
+    static var bridgeNote: String {
+        UIDevice.current.userInterfaceIdiom == .phone
+            ? String(localized: "On iPhone the robot connects through the ViaForm bridge over Wi-Fi. The twin, the camera and the telemetry show here once it does.")
+            : String(localized: "On iPad the robot connects through the ViaForm bridge over Wi-Fi. The twin, the camera and the telemetry show here once it does.")
     }
 
     private var controls: some View {
