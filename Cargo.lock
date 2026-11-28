@@ -2937,6 +2937,7 @@ dependencies = [
  "serde",
  "serde_json",
  "solidcraft-engine",
+ "viaform-compat",
  "viaform-generative",
  "viaform-pcb",
  "zip",

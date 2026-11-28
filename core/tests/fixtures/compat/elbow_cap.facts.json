@@ -1,0 +1,21 @@
+{
+  "bodies": {
+    "elbow_cap": {
+      "min": [-47.5, -37.5, -80.0],
+      "max": [47.5, 37.5, 20.0],
+      "volume_mm3": 710000.0
+    }
+  },
+  "joints": [
+    {
+      "name": "Slot1",
+      "a": ["elbow_cap"],
+      "b": ["PCB Board"],
+      "origin": [-13.0, -16.5, 12.5],
+      "axis": [0.0, 0.0, 1.0],
+      "d_mm": null,
+      "fit": null
+    }
+  ],
+  "pcb_components": ["PCB Board"]
+}

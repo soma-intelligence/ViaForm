@@ -38,6 +38,7 @@
 //! - `undo`, `redo`
 
 pub mod cad;
+pub mod compat;
 pub mod collide;
 pub mod export;
 pub mod geom;
