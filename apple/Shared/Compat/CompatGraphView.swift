@@ -22,7 +22,9 @@ enum CompatGraphLayout {
     static func sentence(_ e: CompatEdge, in graph: CompatGraph) -> String {
         let name = { (id: String) in graph.nodes.first { $0.item == id }?.label ?? id }
         let to = e.provider.map(name) ?? String(localized: "nothing")
-        return "\(name(e.requirer)) to \(to), \(e.interface): \(e.state.title), \(e.reason ?? "")"
+        let base = "\(name(e.requirer)) to \(to), \(e.interface): \(e.state.title)"
+        guard let reason = e.reason, !reason.isEmpty else { return base }
+        return base + ", " + reason
     }
 }
 
@@ -33,7 +35,18 @@ struct CompatGraphView: View {
     let graph: CompatGraph
     let root: String
 
-    private let nodeSize = CGSize(width: 128, height: 30)
+    private enum Metrics {
+        static let nodeWidth: CGFloat = 128
+        static let nodeHeight: CGFloat = 30
+        static let labelInset: CGFloat = 6
+        static let labelChars = 16
+        static let arrow: CGFloat = 7
+        static let arrowSpread = 0.45
+        static let thin: CGFloat = 1.5
+        static let thick: CGFloat = 2.5
+        static let dash: [CGFloat] = [4, 3]
+    }
+    private let nodeSize = CGSize(width: Metrics.nodeWidth, height: Metrics.nodeHeight)
 
     var body: some View {
         let columns = CompatGraphLayout.columns(graph, root: root)
@@ -49,8 +62,12 @@ struct CompatGraphView: View {
                 let shape = Path(roundedRect: box, cornerRadius: VFRadius.control)
                 context.fill(shape, with: .color(n.item == root ? theme.selection : theme.well))
                 context.stroke(shape, with: .color(theme.hairline), lineWidth: VFSize.hairline)
-                let text = context.resolve(Text(n.label).font(VFFont.small).foregroundStyle(theme.ink))
-                context.draw(text, at: at, anchor: .center)
+                let text = context.resolve(Text(Self.fit(n.label)).font(VFFont.small).foregroundStyle(theme.ink))
+                // The label stays inside the box: clipped to it, with room at both ends.
+                context.drawLayer { layer in
+                    layer.clip(to: Path(box.insetBy(dx: Metrics.labelInset, dy: 0)))
+                    layer.draw(text, in: box.insetBy(dx: Metrics.labelInset, dy: 0))
+                }
             }
         }
         .accessibilityChildren {
@@ -58,6 +75,11 @@ struct CompatGraphView: View {
                 Text(CompatGraphLayout.sentence(e, in: graph))
             }
         }
+    }
+
+    /// A label cut with an ellipsis so it fits inside the node.
+    private static func fit(_ label: String) -> String {
+        label.count <= Metrics.labelChars ? label : String(label.prefix(Metrics.labelChars - 1)) + "…"
     }
 
     /// Node centres: a column per step, the nodes of a column spread over the height.
@@ -85,15 +107,15 @@ struct CompatGraphView: View {
         line.move(to: start)
         line.addLine(to: end)
         let color = theme.status(e.state.vfStatus)
-        let style = StrokeStyle(lineWidth: e.state == .broken ? 2.5 : 1.5, lineCap: .round,
-                                dash: e.state == .unknown ? [4, 3] : [])
+        let style = StrokeStyle(lineWidth: e.state == .broken ? Metrics.thick : Metrics.thin, lineCap: .round,
+                                dash: e.state == .unknown ? Metrics.dash : [])
         context.stroke(line, with: .color(color), style: style)
         // Arrow head at the provider.
         let angle = atan2(end.y - start.y, end.x - start.x)
         var head = Path()
         head.move(to: end)
-        head.addLine(to: CGPoint(x: end.x - 7 * cos(angle - 0.45), y: end.y - 7 * sin(angle - 0.45)))
-        head.addLine(to: CGPoint(x: end.x - 7 * cos(angle + 0.45), y: end.y - 7 * sin(angle + 0.45)))
+        head.addLine(to: CGPoint(x: end.x - Metrics.arrow * cos(angle - Metrics.arrowSpread), y: end.y - Metrics.arrow * sin(angle - Metrics.arrowSpread)))
+        head.addLine(to: CGPoint(x: end.x - Metrics.arrow * cos(angle + Metrics.arrowSpread), y: end.y - Metrics.arrow * sin(angle + Metrics.arrowSpread)))
         head.closeSubpath()
         context.fill(head, with: .color(color))
         let mid = CGPoint(x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 - VFSpace.s)

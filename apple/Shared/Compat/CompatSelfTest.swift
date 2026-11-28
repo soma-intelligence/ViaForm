@@ -137,10 +137,71 @@ enum CompatSelfTest {
         // The engine does not fail for an unknown item (empty answers), so this checks the reset, not an error path.
         out.append((model.timeline.isEmpty && model.edges.isEmpty && (model.graph?.nodes.isEmpty ?? true) && model.usedBy.isEmpty,
                     "VF-42 loading another item shows nothing of the previous item's timeline and graph (\(model.timeline.count) versions, \(model.edges.count) edges, \(model.graph?.nodes.count ?? -1) nodes, good \(model.latestGood.map { "\($0)" } ?? "nil"), error \(model.error ?? "none"))"))
+        // Overlapping loads: A then B leave B's timeline and graph.
+        AssembleSelfTest.wait { await model.loadDetail(item: "fw-selftest", project: a) }
+        let wantTimeline = model.timeline.map(\.vref), wantNodes = Set(model.graph?.nodes.map(\.item) ?? [])
+        AssembleSelfTest.wait { await model.loadDetail(item: board, project: a) }
+        let otherTimeline = model.timeline.map(\.vref)
+        AssembleSelfTest.wait {
+            async let first: Void = model.loadDetail(item: board, project: a)
+            async let second: Void = model.loadDetail(item: "fw-selftest", project: a)
+            _ = await (first, second)
+        }
+        out.append((model.timeline.map(\.vref) == wantTimeline && Set(model.graph?.nodes.map(\.item) ?? []) == wantNodes && wantTimeline != otherTimeline,
+                    "VF-42 two overlapping loads for A then B leave B's timeline and graph (\(model.timeline.count) versions, \(wantNodes.count) nodes)"))
+
+        // A folder imported again goes into its item, not into a second one.
+        AssembleSelfTest.wait { await DataPanelActions.importFirmware(folder: crate, into: nil, compat: model, project: a) }
+        out.append((model.error == nil && model.items.filter { $0.id == "fw-fwcrate" }.count == 1, "VF-42 importing the same firmware folder twice makes one item (\(model.error ?? "no error"))"))
+        out.append((DataPanelActions.sortedConnectors(["J10", "J2", "P1", "CN3", "JP1", "J", "R5"]) == ["CN3", "J2", "J10", "P1"], "VF-42 connectors are J, P and CN references in numeric order"))
+
+        out += acceptChecks(a: a, ctx: ctx, model: model, board: board)
         // An action clears the error of the one before.
         model.error = "old"
         AssembleSelfTest.wait { await model.loadDetail(item: board, project: a) }
         out.append((model.error == nil, "VF-42 a new action clears the previous error (\(model.error ?? "none"))"))
+        return out
+    }
+
+    /// Two broken links on one board, one accepted: the other stays broken.
+    @MainActor private static func acceptChecks(a: URL, ctx: ProjectFiles.Context, model: CompatModel, board: String) -> [(Bool, String)] {
+        let key = ObjectIdentifier(ctx.design)
+        let connectors = (ctx.pcb.project?.components ?? []).filter { DataPanelActions.sortedConnectors([$0.reference]).count == 1 && $0.pins.contains { $0.net != nil } }
+        let used = model.items.first { $0.kind == "cable" }?.name ?? ""
+        guard let second = connectors.first(where: { !used.contains($0.reference) && $0.reference != connectors.first?.reference }) ?? (connectors.count > 1 ? connectors[1] : nil),
+              let net = second.pins.compactMap(\.net).first else {
+            return [(false, "VF-42 accepting one broken edge needs a second connector with a net (connectors \(connectors.map(\.reference)))")]
+        }
+        AssembleSelfTest.wait { await model.cableFrom(connector: second.reference, board: board, project: a) }
+        ctx.pcb.run("net.rename", ["id": net, "name": "SELFTEST_RENAMED_2"])
+        ProjectFiles.confirmImpact[key] = { _ in true }
+        let saved = AssembleSelfTest.wait { await ProjectFiles.save(a, in: ctx) }
+        ProjectFiles.confirmImpact[key] = nil
+        AssembleSelfTest.wait { await model.refresh(project: a) }
+        AssembleSelfTest.wait { await model.loadBroken(project: a) }
+        let counts = model.brokenRequirements.mapValues(\.count)
+        let state = ItemDetailState(item: board, compat: model, project: a)
+        AssembleSelfTest.wait { await state.load() }
+        let broken = state.reasons.filter { $0.state == .broken && $0.provider == board }
+        var out: [(Bool, String)] = [(saved && broken.count >= 2 && counts.values.filter { $0 >= 1 }.count >= 2,
+                                      "VF-42 two cables are broken after the board changed (\(broken.count) broken edges, per item \(counts))")]
+        guard let one = broken.first, let other = broken.last, one.id != other.id else { return out }
+        func accepted(_ item: String, _ use: String) -> String? {
+            let d = (try? JSONSerialization.jsonObject(with: Data(zipText(a, "items/\(item).json").utf8))) as? [String: Any]
+            return (d?["accepted"] as? [String: String])?[use]
+        }
+        let oneBefore = accepted(one.requirer, one.interface), otherBefore = accepted(other.requirer, other.interface)
+        AssembleSelfTest.wait { await state.accept(one) }
+        // The acceptance is a pending change of the requirer: it reaches the project with the next save.
+        ProjectFiles.confirmImpact[key] = { _ in true }
+        let resaved = AssembleSelfTest.wait { await ProjectFiles.save(a, in: ctx) }
+        ProjectFiles.confirmImpact[key] = nil
+        AssembleSelfTest.wait { await model.refresh(project: a) }
+        AssembleSelfTest.wait { await state.load() }
+        let otherNow = state.reasons.first { $0.requirer == other.requirer && $0.interface == other.interface }?.state
+        let oneAfter = accepted(one.requirer, one.interface), otherAfter = accepted(other.requirer, other.interface)
+        out.append((resaved && model.error == nil && state.acceptedPending == 1 && oneBefore != nil && oneAfter != oneBefore && otherAfter == otherBefore && otherNow == .broken,
+                    "VF-42 accepting one broken edge leaves the other broken (\(one.requirer) accepted contract changed: \(oneAfter != oneBefore), \(other.requirer) unchanged: \(otherAfter == otherBefore), now \(otherNow?.title ?? "none"), \(model.error ?? "no error"))"))
         return out
     }
 

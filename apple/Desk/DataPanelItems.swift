@@ -2,6 +2,19 @@
 import AppKit
 import SwiftUI
 
+/// Sizes of the Data Panel items and the item sheet that have no token.
+private enum ItemMetrics {
+    static let listMaxHeight: CGFloat = 220
+    static let kindIconWidth: CGFloat = 28
+    static let kindIconHeight: CGFloat = 24
+    static let kindIconSize: CGFloat = 14
+    static let headerIconSize: CGFloat = 16
+    static let tagSheetWidth: CGFloat = 340
+    static let sheetWidth: CGFloat = 720
+    static let sheetHeight: CGFloat = 520
+    static let reasonsWidth: CGFloat = 280
+}
+
 /// What the Data Panel's Items section and the item sheet do, without a window: the self test
 /// calls these, the views call the same.
 @MainActor
@@ -9,6 +22,7 @@ enum DataPanelActions {
     struct Row: Identifiable, Equatable {
         let id: String
         let name: String
+        let kind: String
         let symbol: String
         let badge: String
         let dirty: Bool
@@ -19,7 +33,7 @@ enum DataPanelActions {
     /// One row per item: kind symbol, name, version badge (its label), worst edge state.
     static func rows(_ items: [CompatItem]) -> [Row] {
         items.map { i in
-            Row(id: i.id, name: i.name, symbol: symbol(for: i.kind), badge: i.label, dirty: i.dirty,
+            Row(id: i.id, name: i.name, kind: i.kind, symbol: symbol(for: i.kind), badge: i.label, dirty: i.dirty,
                 status: i.worst.vfStatus, reason: i.worst.title)
         }
     }
@@ -49,6 +63,12 @@ enum DataPanelActions {
         if id == nil {
             let name = folder.lastPathComponent
             let new = CompatModel.slug("fw-\(name)")
+            // A folder imported before goes into its item again (the files are replaced), not into a second one.
+            if compat.items.contains(where: { $0.id == new }) { id = new }
+        }
+        if id == nil {
+            let name = folder.lastPathComponent
+            let new = CompatModel.slug("fw-\(name)")
             await compat.add(["id": new, "name": name, "kind": "firmware", "sources": [], "uses": []])
             guard compat.error == nil else { return }
             id = new
@@ -70,7 +90,16 @@ enum DataPanelActions {
     /// Connector references (J1, P2, CN3) of the open board.
     static func connectors(of design: DesignModel) -> [String] {
         guard let pcb = ProjectFiles.context(for: design)?.pcb.project else { return [] }
-        return pcb.components.map(\.reference).filter { r in ["J", "P", "CN"].contains { r.hasPrefix($0) } }.sorted()
+        return sortedConnectors(pcb.components.map(\.reference))
+    }
+
+    /// The references that are connectors (`^(J|P|CN)\d+$`), by prefix and then by number: J2 before J10.
+    static func sortedConnectors(_ refs: [String]) -> [String] {
+        func key(_ r: String) -> (String, Int) {
+            let digits = r.drop { !$0.isNumber }
+            return (String(r.prefix(r.count - digits.count)), Int(digits) ?? 0)
+        }
+        return refs.filter { $0.wholeMatch(of: /(J|P|CN)\d+/) != nil }.sorted { key($0) < key($1) }
     }
 }
 
@@ -88,6 +117,8 @@ final class ItemDetailState {
     let project: URL
     var tab: Tab = .versions
     var verifying = false
+    /// Edges accepted in this sheet; they take effect with the next save.
+    private(set) var acceptedPending = 0
 
     init(item: String, compat: CompatModel, project: URL) {
         self.item = item; self.compat = compat; self.project = project
@@ -101,6 +132,15 @@ final class ItemDetailState {
         await compat.tag(item: item, label: label, vref: version?.vref, project: project)
         guard compat.error == nil else { return }
         await compat.refresh(project: project)
+        await load()
+    }
+
+    /// Accepts what one broken requirement now points at, for its requirer only.
+    func accept(_ edge: CompatEdge) async {
+        await compat.accept(item: edge.requirer, use: edge.interface)
+        guard compat.error == nil else { return }
+        acceptedPending += 1
+        await compat.loadBroken(project: project)
         await load()
     }
 
@@ -121,7 +161,12 @@ final class ItemDetailState {
 
     var latestGoodLine: String {
         guard let good = compat.latestGood, !good.isEmpty else { return String(localized: "No verified set yet.") }
-        return String(localized: "Latest good set: ") + good.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: ", ")
+        let parts = good.sorted { $0.key < $1.key }.map { id, vref -> String in
+            let it = compat.items.first { $0.id == id }
+            let label = it?.versions.first { $0.vref == vref }?.label ?? vref
+            return "\(it?.name ?? id) \(label)"
+        }
+        return String(localized: "Latest good set: \(parts.joined(separator: ", "))")
     }
 }
 
@@ -153,7 +198,10 @@ struct DataPanelItems: View {
                 }
                 footer(project)
             }
-            .task(id: project) { await compat.refresh(project: project) }
+            .task(id: project) {
+                await compat.refresh(project: project)
+                await compat.loadBroken(project: project)
+            }
             .sheet(item: $detail) { r in
                 ItemDetailSheet(item: r.id, design: model, project: project)
             }
@@ -179,7 +227,7 @@ struct DataPanelItems: View {
                     ForEach(rows) { r in row(r) }
                 }
             }
-            .frame(maxHeight: 220)
+            .frame(maxHeight: ItemMetrics.listMaxHeight)
         }
     }
 
@@ -187,8 +235,8 @@ struct DataPanelItems: View {
         Button { detail = DetailRequest(id: r.id) } label: {
             HStack(spacing: VFSpace.m) {
                 Image(systemName: r.symbol)
-                    .font(VFFont.glyph(14)).foregroundStyle(theme.inkSecondary)
-                    .frame(width: 28, height: 24)
+                    .font(VFFont.glyph(ItemMetrics.kindIconSize)).foregroundStyle(theme.inkSecondary)
+                    .frame(width: ItemMetrics.kindIconWidth, height: ItemMetrics.kindIconHeight)
                     .background(theme.well, in: RoundedRectangle(cornerRadius: VFRadius.control, style: .continuous))
                 Text(r.name).font(VFFont.row).foregroundStyle(theme.ink).lineLimit(1)
                 Spacer(minLength: VFSpace.s)
@@ -208,8 +256,17 @@ struct DataPanelItems: View {
         .accessibilityAddTraits(.isButton)
         .contextMenu {
             Button("Add Tag") { tagging = TagRequest(item: r.id) }
-            if r.status == .failed, let project {
-                Button("Accept Changes") { Task { await compat.acceptBroken(item: r.id, project: project) } }
+            if r.kind == "firmware", let project {
+                Button("Import Firmware…") {
+                    guard let folder = DataPanelActions.pickFirmwareFolder() else { return }
+                    Task { await DataPanelActions.importFirmware(folder: folder, into: r.id, compat: compat, project: project) }
+                }
+            }
+            let broken = compat.brokenRequirements[r.id]?.count ?? 0
+            if broken > 0, let project {
+                Button(broken == 1 ? String(localized: "Accept 1 Change") : String(localized: "Accept \(broken) Changes")) {
+                    Task { await compat.acceptBroken(item: r.id, project: project) }
+                }
             }
             Divider()
             Button("Remove Item", role: .destructive) { Task { await compat.remove(r.id) } }
@@ -221,8 +278,7 @@ struct DataPanelItems: View {
             Button("Add Suggested Items") { Task { await compat.addSuggested(project: project) } }
             Button("Import Firmware…") {
                 guard let folder = DataPanelActions.pickFirmwareFolder() else { return }
-                let into = compat.items.first { $0.id == compat.selected && $0.kind == "firmware" }?.id
-                Task { await DataPanelActions.importFirmware(folder: folder, into: into, compat: compat, project: project) }
+                Task { await DataPanelActions.importFirmware(folder: folder, into: nil, compat: compat, project: project) }
             }
             let connectors = DataPanelActions.connectors(of: model)
             let board = compat.firstItem(kind: "board")
@@ -268,7 +324,7 @@ struct TagSheet: View {
             }
         }
         .padding(VFSpace.xl)
-        .frame(width: 340)
+        .frame(width: ItemMetrics.tagSheetWidth)
         .background(theme.panel)
     }
 
@@ -307,12 +363,8 @@ struct ItemDetailSheet: View {
             case .compatibility:
                 compatibility
             }
-            if let e = state.compat.error {
-                Text(e).font(VFFont.small).foregroundStyle(theme.danger)
-                    .frame(maxWidth: .infinity, alignment: .leading).padding(VFSpace.l)
-            }
         }
-        .frame(width: 720, height: 520)
+        .frame(width: ItemMetrics.sheetWidth, height: ItemMetrics.sheetHeight)
         .background(theme.panel)
         .task { await state.load() }
         .sheet(item: $tagging) { v in
@@ -321,15 +373,13 @@ struct ItemDetailSheet: View {
                 return state.compat.error
             }
         }
-        #if os(macOS)
         .onExitCommand { dismiss() }
-        #endif
     }
 
     private var header: some View {
         HStack(spacing: VFSpace.m) {
             if let cur = state.current {
-                Image(systemName: DataPanelActions.symbol(for: cur.kind)).font(VFFont.glyph(16)).foregroundStyle(theme.inkSecondary)
+                Image(systemName: DataPanelActions.symbol(for: cur.kind)).font(VFFont.glyph(ItemMetrics.headerIconSize)).foregroundStyle(theme.inkSecondary)
                 Text(cur.name).font(VFFont.title).foregroundStyle(theme.ink)
                 Text(cur.kind).font(VFFont.small).foregroundStyle(theme.inkSecondary)
                 Text(cur.label).font(VFFont.micro).foregroundStyle(theme.ink)
@@ -360,7 +410,7 @@ struct ItemDetailSheet: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 VFHairline(vertical: true)
-                reasons.frame(width: 280)
+                reasons.frame(width: ItemMetrics.reasonsWidth)
             }
             VFHairline()
             HStack(spacing: VFSpace.m) {
@@ -390,6 +440,14 @@ struct ItemDetailSheet: View {
                         }
                     }
                     .accessibilityElement(children: .combine)
+                    if e.state == .broken, e.provider != nil {
+                        Button("Accept") { Task { await state.accept(e) } }
+                            .buttonStyle(.vfSecondary)
+                            .accessibilityLabel(Text("Accept the change to \(e.interface)"))
+                    }
+                }
+                if state.acceptedPending > 0 {
+                    Text("Accepted. Save the project to apply it.").font(VFFont.small).foregroundStyle(theme.inkSecondary)
                 }
                 if state.reasons.isEmpty {
                     Text("No requirements to check.").font(VFFont.small).foregroundStyle(theme.inkSecondary)

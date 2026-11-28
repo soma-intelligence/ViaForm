@@ -261,16 +261,37 @@ final class CompatModel {
         _ = await run("compat.accept", ["item": item, "use": use])
     }
 
+    /// The broken requirements of `item`, per item, for the items whose worst edge is broken.
+    /// The Data Panel's Accept Changes title counts them.
+    private(set) var brokenRequirements: [String: [String]] = [:]
+
+    /// Reads the broken requirement names of every broken item (one depth-1 graph each).
+    func loadBroken(project: URL) async {
+        var found: [String: [String]] = [:]
+        for item in items where item.worst == .broken {
+            if let names = await brokenNames(of: item.id, project: project) { found[item.id] = names }
+        }
+        brokenRequirements = found
+    }
+
+    private func brokenNames(of item: String, project: URL) async -> [String]? {
+        let history = Self.historyURL(for: project).path
+        guard let g = await run("compat.graph", ["history": history, "root": item, "depth": 1], quiet: true) as? [String: Any] else { return nil }
+        return Self.dicts(g["edges"]).compactMap(CompatEdge.init)
+            .filter { $0.requirer == item && $0.state == .broken }.map(\.interface)
+    }
+
     /// Accepts what every broken requirement of `item` now points at (the Data Panel's Accept
-    /// Changes). The change reaches the history with the next save.
+    /// N Changes). The change reaches the history with the next save.
     func acceptBroken(item: String, project: URL) async {
-        await loadDetail(item: item, project: project)
-        guard error == nil else { return }
-        for e in edges where e.requirer == item && e.state == .broken {
-            await accept(item: item, use: e.interface)
+        error = nil
+        guard let names = await brokenNames(of: item, project: project) else { return }
+        for name in names {
+            await accept(item: item, use: name)
             if error != nil { return }
         }
         await refresh(project: project)
+        await loadBroken(project: project)
     }
 
     /// Names a version of `item`: `vref` or, without one, its current version.
@@ -281,32 +302,41 @@ final class CompatModel {
         _ = await run("compat.tag", p)
     }
 
+    /// Each `loadDetail` takes a number; a load that finds a newer one started drops what it read.
+    private var detailGeneration = 0
+
     /// Timeline, where used, graph (depth 2) and edges of one item.
     func loadDetail(item: String, project: URL) async {
         // A failure must not leave the previous item's timeline or graph on screen.
         error = nil
         timeline = []; usedBy = []; graph = nil; edges = []; latestGood = nil
+        detailGeneration += 1
+        let mine = detailGeneration
         let history = Self.historyURL(for: project).path
+        var versions: [CompatVersion] = [], used: [(item: String, interface: String, vrefs: [String])] = []
+        var newGraph: CompatGraph?, good: [String: String]?
         if let t = await run("compat.timeline", ["history": history, "item": item]) as? [String: Any] {
-            timeline = Self.dicts(t["versions"]).compactMap(CompatVersion.init)
+            versions = Self.dicts(t["versions"]).compactMap(CompatVersion.init)
         }
+        guard mine == detailGeneration else { return }
         if let cur = items.first(where: { $0.id == item })?.current,
            let w = await run("compat.where_used", ["history": history, "item": item, "vref": cur]) as? [String: Any] {
-            usedBy = Self.dicts(w["used_by"]).map { ($0["item"] as? String ?? "", $0["interface"] as? String ?? "", $0["vrefs"] as? [String] ?? []) }
-        } else {
-            usedBy = []
+            used = Self.dicts(w["used_by"]).map { ($0["item"] as? String ?? "", $0["interface"] as? String ?? "", $0["vrefs"] as? [String] ?? []) }
         }
+        guard mine == detailGeneration else { return }
         if let g = await run("compat.graph", ["history": history, "root": item, "depth": 2]) as? [String: Any] {
             let nodes = Self.dicts(g["nodes"]).compactMap { d -> CompatGraph.Node? in
                 guard let id = d["id"] as? String, let it = d["item"] as? String else { return nil }
                 return CompatGraph.Node(id: id, item: it, kind: d["kind"] as? String ?? "part", label: d["label"] as? String ?? it)
             }
-            let es = Self.dicts(g["edges"]).compactMap(CompatEdge.init)
-            graph = CompatGraph(nodes: nodes, edges: es)
-            edges = es
+            newGraph = CompatGraph(nodes: nodes, edges: Self.dicts(g["edges"]).compactMap(CompatEdge.init))
         }
-        let good = await run("compat.latest_good", ["history": history, "root": item])
-        latestGood = (good as? [String: Any])?["versions"] as? [String: String]
+        guard mine == detailGeneration else { return }
+        let reply = await run("compat.latest_good", ["history": history, "root": item])
+        good = (reply as? [String: Any])?["versions"] as? [String: String]
+        guard mine == detailGeneration else { return }
+        // One assignment at the end: the screen never shows half of one item and half of another.
+        timeline = versions; usedBy = used; graph = newGraph; edges = newGraph?.edges ?? []; latestGood = good
     }
 
     /// Records assembly interference as evidence between the items' components.
