@@ -85,6 +85,67 @@ pub fn save(ws: &mut Workspace, path: &Path) -> Result<Value, String> {
     Ok(json!({"saved": path}))
 }
 
+/// The last step of a whole-project save. The front end writes the project into `staging` (a
+/// sibling of `dest`: the core's entries, then each sidecar the window holds) and this moves it
+/// into place with one rename, so `dest` is either the file it was or the new one. Every entry
+/// of `source` (the project the window came from, `dest` itself for a plain Save) that the
+/// save did not write comes along as it was: entries a newer ViaForm added, and sidecars the
+/// window has no model for or could not read. `drop` names entries (a trailing `/` names a
+/// folder) the window owns in full, so one it removed is not brought back; the old
+/// `board.pcbcraft` is the core's to keep or drop and never comes along. `staging` is gone
+/// afterwards, written or not. Answers `{"saved": dest, "carried": [names]}`.
+pub fn finish_save(staging: &Path, source: Option<&Path>, dest: &Path, drop: &[&str]) -> Result<Value, String> {
+    let r = finish_save_inner(staging, source, dest, drop);
+    let _ = std::fs::remove_file(staging);
+    r
+}
+
+fn finish_save_inner(staging: &Path, source: Option<&Path>, dest: &Path, drop: &[&str]) -> Result<Value, String> {
+    let open = |p: &Path| -> Result<zip::ZipArchive<std::fs::File>, String> {
+        let file = std::fs::File::open(p).map_err(|e| format!("{}: {e}", p.display()))?;
+        zip::ZipArchive::new(file).map_err(|e| format!("not a ViaForm project: {e}"))
+    };
+    let mut written = open(staging)?;
+    if written.by_name(MANIFEST).is_err() {
+        return Err(format!("not a ViaForm project (no {MANIFEST})"));
+    }
+    let dropped = |name: &str| name == LEGACY_BOARD || drop.iter().any(|d| if d.ends_with('/') { name.starts_with(d) } else { name == *d });
+    let mut carry: Vec<String> = Vec::new();
+    let mut from = None;
+    if let Some(source) = source.filter(|s| s.exists()) {
+        let src = open(source)?;
+        let have: std::collections::HashSet<String> = written.file_names().filter_map(|n| n.ok().map(|n| n.into_owned())).collect();
+        carry = src.file_names().filter_map(|n| n.ok().map(|n| n.into_owned())).filter(|n| !have.contains(n) && !dropped(n)).collect();
+        carry.sort();
+        from = Some(src);
+    }
+    let Some(mut src) = from.filter(|_| !carry.is_empty()) else {
+        std::mem::drop(written);
+        std::fs::rename(staging, dest).map_err(|e| e.to_string())?;
+        return Ok(json!({"saved": dest, "carried": carry}));
+    };
+    let part = staging.with_extension("viaform-carry-part");
+    let built = (|| -> Result<(), String> {
+        let out = std::fs::File::create(&part).map_err(|e| e.to_string())?;
+        let mut w = zip::ZipWriter::new(out);
+        for i in 0..written.len() {
+            w.raw_copy_file(written.by_index_raw(i).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+        }
+        for name in &carry {
+            let i = src.index_for_name(name).ok_or_else(|| format!("{name} is missing from the project"))?;
+            w.raw_copy_file(src.by_index_raw(i).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+        }
+        w.finish().map_err(|e| e.to_string())?;
+        Ok(())
+    })();
+    let moved = built.and_then(|()| std::fs::rename(&part, dest).map_err(|e| e.to_string()));
+    if moved.is_err() {
+        let _ = std::fs::remove_file(&part);
+    }
+    moved?;
+    Ok(json!({"saved": dest, "carried": carry}))
+}
+
 /// Replaces the workspace with the project at `path`. A file from a newer ViaForm is refused
 /// rather than half read. The reply's `board` says how the board came in: `{"migrated": false}`
 /// from `board.vfpcb`, `{"migrated": true, "warnings": [..]}` from an old `board.pcbcraft`, or
@@ -319,6 +380,76 @@ mod tests {
         let r = open(&mut back, &path).unwrap();
         assert_eq!(r["board"]["migrated"], json!(true), "{r}");
         assert_eq!(back.pcb.project.components.len(), sample.project.components.len());
+    }
+
+    fn zip_with(path: &Path, entries: &[(&str, &[u8])]) {
+        let mut zip = zip::ZipWriter::new(std::fs::File::create(path).unwrap());
+        for (n, b) in entries {
+            zip.start_file(*n, zip::write::SimpleFileOptions::default()).unwrap();
+            zip.write_all(b).unwrap();
+        }
+        zip.finish().unwrap();
+    }
+
+    fn names(path: &Path) -> Vec<String> {
+        let zip = zip::ZipArchive::new(std::fs::File::open(path).unwrap()).unwrap();
+        let mut v: Vec<String> = zip.file_names().filter_map(|n| n.ok().map(|n| n.into_owned())).collect();
+        v.sort();
+        v
+    }
+
+    #[test]
+    fn finishing_a_save_carries_what_was_not_written_and_moves_it_into_place() {
+        let dir = Scratch::new().unwrap();
+        let source = dir.0.join("a.viaform");
+        zip_with(&source, &[
+            (MANIFEST, br#"{"format":"viaform","version":2}"#),
+            (DESIGN, b"old design"),
+            (BOARD, b"old board"),
+            (LEGACY_BOARD, b"old legacy"),
+            ("flow.json", b"old flow"),
+            ("make.json", b"old make"),
+            ("drawings/d1.json", b"old drawing"),
+            ("future/thing.bin", b"unknown"),
+        ]);
+        let staging = dir.0.join("b.viaform.123.saving");
+        zip_with(&staging, &[(MANIFEST, br#"{"format":"viaform","version":2}"#), (DESIGN, b"new design"), (BOARD, b"new board"), ("flow.json", b"new flow")]);
+        let dest = dir.0.join("b.viaform");
+        std::fs::write(&dest, b"the file before").unwrap();
+        let r = finish_save(&staging, Some(&source), &dest, &["drawings/"]).unwrap();
+        assert_eq!(r["carried"], json!(["future/thing.bin", "make.json"]), "{r}");
+        assert!(!staging.exists(), "the staging file is moved, not copied");
+        assert_eq!(names(&dest), vec![BOARD, DESIGN, "flow.json", "future/thing.bin", "make.json", MANIFEST]);
+        assert_eq!(entry(&dest, DESIGN).unwrap(), b"new design");
+        assert_eq!(entry(&dest, "flow.json").unwrap(), b"new flow", "what the save wrote wins");
+        assert_eq!(entry(&dest, "make.json").unwrap(), b"old make", "what it did not write comes along");
+        assert!(entry(&dest, LEGACY_BOARD).is_none(), "the old board is the core's to keep or drop");
+        // No source (an untitled design): the staging file moves into place as it is.
+        let staging = dir.0.join("c.viaform.1.saving");
+        zip_with(&staging, &[(MANIFEST, b"{}"), (DESIGN, b"d"), (BOARD, b"b")]);
+        let fresh = dir.0.join("c.viaform");
+        finish_save(&staging, None, &fresh, &[]).unwrap();
+        assert_eq!(names(&fresh), vec![BOARD, DESIGN, MANIFEST]);
+    }
+
+    #[test]
+    fn a_failed_finish_leaves_the_project_as_it_was() {
+        let dir = Scratch::new().unwrap();
+        let dest = dir.0.join("p.viaform");
+        std::fs::write(&dest, b"the file before").unwrap();
+        let staging = dir.0.join("p.viaform.9.saving");
+        std::fs::write(&staging, b"not a zip").unwrap();
+        assert!(finish_save(&staging, None, &dest, &[]).is_err());
+        assert_eq!(std::fs::read(&dest).unwrap(), b"the file before");
+        assert!(!staging.exists(), "the staging file is removed");
+        // A source that cannot be read fails too, before anything moves.
+        let staging = dir.0.join("p.viaform.10.saving");
+        zip_with(&staging, &[(MANIFEST, b"{}"), (DESIGN, b"d"), (BOARD, b"b")]);
+        let bad = dir.0.join("bad.viaform");
+        std::fs::write(&bad, b"garbage").unwrap();
+        assert!(finish_save(&staging, Some(&bad), &dest, &[]).is_err());
+        assert_eq!(std::fs::read(&dest).unwrap(), b"the file before");
+        assert!(!staging.exists() && !staging.with_extension("viaform-carry-part").exists());
     }
 
     #[test]

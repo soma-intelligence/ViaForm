@@ -32,6 +32,11 @@ void vf_make_free(VfMakeJob *job);
 
 // {"ok": settings} from the project's make.json (the defaults when it has none).
 char *vf_make_settings_read(const char *project);
+// The last step of a whole-project save: moves the project written at staging onto dest with
+// one rename, carrying every entry of source (null for none) the save did not write, except the
+// names in drop_json (a JSON array; a trailing / names a folder). staging is removed either way.
+// {"ok": {"saved", "carried"}} or {"error", "code"}.
+char *vf_project_finish_save(const char *staging, const char *source, const char *dest, const char *drop_json);
 // Writes make.json into the project, every other entry kept: {"ok": true} or {"error", "code"}.
 char *vf_make_settings_write(const char *project, const char *settings_json);
 

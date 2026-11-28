@@ -155,6 +155,32 @@ pub unsafe extern "C" fn vf_make_settings_read(project: *const c_char) -> *mut c
     }))
 }
 
+/// The last step of a whole-project save (`viaform_core::project::finish_save`): moves the
+/// project written at `staging` onto `dest` with one rename, every entry of `source` (null for
+/// none) the save did not write carried along, except those `drop_json` (a JSON array of entry
+/// names, a trailing `/` naming a folder) names. `staging` is removed either way.
+/// `{"ok": {"saved", "carried"}}` or `{"error", "code"}`.
+///
+/// # Safety
+/// Every argument is null or a NUL-terminated string.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn vf_project_finish_save(staging: *const c_char, source: *const c_char, dest: *const c_char, drop_json: *const c_char) -> *mut c_char {
+    // SAFETY: per the contract above.
+    let (staging, source, dest, drop_json) = unsafe { (text(staging), text(source), text(dest), text(drop_json)) };
+    let (Some(staging), Some(dest)) = (staging, dest) else { return out(&json!({"error": "no staging or destination path", "code": "invalid_params"})) };
+    out(&guard(json!({"error": "the project could not be moved into place", "code": "internal"}), || {
+        let drop: Vec<String> = match drop_json.filter(|d| !d.trim().is_empty()).map(serde_json::from_str).transpose() {
+            Ok(d) => d.unwrap_or_default(),
+            Err(e) => return json!({"error": format!("drop: {e}"), "code": "invalid_params"}),
+        };
+        let drop: Vec<&str> = drop.iter().map(String::as_str).collect();
+        match viaform_core::project::finish_save(Path::new(staging), source.map(Path::new), Path::new(dest), &drop) {
+            Ok(v) => json!({"ok": v}),
+            Err(e) => json!({"error": e, "code": "io"}),
+        }
+    }))
+}
+
 /// Writes `settings_json` into the project as `make.json`, keeping every other entry.
 /// `{"ok": true}` or `{"error", "code"}`.
 ///
