@@ -2939,6 +2939,7 @@ dependencies = [
  "solidcraft-engine",
  "viaform-compat",
  "viaform-generative",
+ "viaform-history",
  "viaform-pcb",
  "zip",
 ]

@@ -10,6 +10,7 @@ publish = false
 solidcraft-engine.workspace = true
 viaform-pcb.workspace = true
 viaform-compat.workspace = true
+viaform-history = { path = "../history" }
 viaform-generative.workspace = true
 serde.workspace = true
 serde_json.workspace = true
