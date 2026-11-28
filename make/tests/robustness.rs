@@ -63,3 +63,23 @@ fn a_machined_or_bought_part_without_its_body_is_an_error_check_too() {
         assert_eq!(r.dir, None);
     }
 }
+
+#[test]
+fn the_bundle_copies_the_project_bytes_that_were_checked() {
+    let dir = tmp("rb-bytes");
+    let p = fixture::project(&dir, Fixture { bom: true, ..Fixture::default() });
+    let checked = std::fs::read(&p).unwrap();
+    let other = fixture::project(&tmp("rb-bytes-other"), Fixture::default());
+    let out = tmp("rb-bytes-out").join("bundle");
+    let path = p.clone();
+    // The file is saved again while the bundle is being written.
+    let r = viaform_make::build(&req(&p, &out), &mut |_, _, label: &str| {
+        if label.starts_with("Writing source/") {
+            std::fs::copy(&other, &path).unwrap();
+        }
+        true
+    })
+    .unwrap();
+    assert!(r.dir.is_some(), "{:#?}", r.checks);
+    assert_eq!(std::fs::read(out.join("source/Robot.viaform")).unwrap(), checked);
+}

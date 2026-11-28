@@ -62,6 +62,9 @@ pub struct Verify {
 
 /// The source opened and checked, ready to write.
 struct Prepared {
+    /// The project file as read before it was opened: the bundle copies these bytes, so the
+    /// copy is the project the checks ran on even when the file is saved again meanwhile.
+    bytes: Vec<u8>,
     src: Source,
     parts: Vec<Part>,
     checks: Vec<Check>,
@@ -80,6 +83,7 @@ fn prepare(req: &Request, tick: Progress) -> Result<Prepared, String> {
     if !tick(0, 2, "Opening the project") {
         return Err(CANCELLED.into());
     }
+    let bytes = std::fs::read(&req.project).map_err(|e| format!("{}: {e}", req.project.display()))?;
     let mut src = Source::open(&req.project, req.renders.as_deref())?;
     if let Some(s) = &req.settings {
         src.settings = s.clone();
@@ -137,7 +141,7 @@ fn prepare(req: &Request, tick: Progress) -> Result<Prepared, String> {
         checks.extend(guide::check_guide(&src)?);
     }
     sort_checks(&mut checks);
-    Ok(Prepared { src, parts: list, checks, sources, coverage })
+    Ok(Prepared { bytes, src, parts: list, checks, sources, coverage })
 }
 
 fn count(checks: &[Check], s: Severity) -> usize {
@@ -264,17 +268,8 @@ pub fn build(req: &Request, tick: Progress) -> Result<Report, String> {
         let _ = std::fs::remove_dir_all(&part);
         return Err(e);
     }
-    if out.exists() {
-        std::fs::remove_dir_all(&out).map_err(|e| {
-            let _ = std::fs::remove_dir_all(&part);
-            format!("Could not replace the earlier bundle {}: {e}", out.display())
-        })?;
-    }
-    std::fs::rename(&part, &out).map_err(|e| {
-        let _ = std::fs::remove_dir_all(&part);
-        format!("Could not move the bundle into place: {e}")
-    })?;
-    r.files = hash_tree(&out, &[])?;
+    swap_into_place(&part, &out)?;
+    r.files = hash_tree(&out, &[]).map_err(|e| format!("The bundle was written to {} but could not be read back: {e}", out.display()))?;
     r.manifest_sha256 = r.files.iter().find(|f| f.path == MANIFEST).map(|f| f.sha256.clone());
     r.dir = Some(out.to_string_lossy().into_owned());
     if p.src.settings.outputs.zip {
@@ -285,6 +280,47 @@ pub fn build(req: &Request, tick: Progress) -> Result<Report, String> {
     Ok(r)
 }
 
+/// Moves the finished `part` folder to `out`. An earlier bundle at `out` is set aside first and
+/// removed only once the new one is in place; if the move fails it is put back, so a failure
+/// never leaves neither.
+fn swap_into_place(part: &Path, out: &Path) -> Result<(), String> {
+    let drop_part = || {
+        let _ = std::fs::remove_dir_all(part);
+    };
+    if !out.exists() {
+        return std::fs::rename(part, out).map_err(|e| {
+            drop_part();
+            format!("Could not move the bundle into place: {e}")
+        });
+    }
+    let aside = with_suffix(out, ".old");
+    if aside.exists() {
+        // Left by an earlier build that stopped halfway; only a bundle or an empty folder goes.
+        let empty = aside.is_dir() && std::fs::read_dir(&aside).map(|mut d| d.next().is_none()).unwrap_or(false);
+        if !(empty || manifest::read_manifest(&aside).is_ok()) {
+            drop_part();
+            return Err(format!("{} is in the way and is not a bundle; move it, then build again", aside.display()));
+        }
+        std::fs::remove_dir_all(&aside).map_err(|e| {
+            drop_part();
+            format!("Could not remove the leftover {}: {e}", aside.display())
+        })?;
+    }
+    std::fs::rename(out, &aside).map_err(|e| {
+        drop_part();
+        format!("Could not replace the earlier bundle {}: {e}", out.display())
+    })?;
+    if let Err(e) = std::fs::rename(part, out) {
+        drop_part();
+        return Err(match std::fs::rename(&aside, out) {
+            Ok(()) => format!("Could not move the bundle into place: {e}; the earlier bundle is kept"),
+            Err(back) => format!("Could not move the bundle into place: {e}; the earlier bundle is in {} ({back})", aside.display()),
+        });
+    }
+    let _ = std::fs::remove_dir_all(&aside);
+    Ok(())
+}
+
 fn write_all(p: &mut Prepared, req: &Request, dir: &Path, tick: &mut Progress) -> Result<(), String> {
     let total = planned_files(p) + 2;
     let mut t = Ticker { done: 2, total, tick };
@@ -293,7 +329,11 @@ fn write_all(p: &mut Prepared, req: &Request, dir: &Path, tick: &mut Progress) -
     let src_rel = format!("source/{}.viaform", p.src.stem);
     t.file(&src_rel, 0)?;
     std::fs::create_dir_all(dir.join("source")).map_err(|e| e.to_string())?;
-    std::fs::copy(&req.project, dir.join(&src_rel)).map_err(|e| format!("Could not copy the project: {e}"))?;
+    std::fs::write(dir.join(&src_rel), &p.bytes).map_err(|e| format!("Could not copy the project: {e}"))?;
+    // The bytes read first must be the file the checks opened.
+    if entry_hashes(&dir.join(&src_rel))? != p.src.entries {
+        return Err("The project was saved while the build read it; build again".into());
+    }
 
     let parts = p.parts.clone();
     for part in &parts {
@@ -407,4 +447,59 @@ pub fn verify(bundle: &Path, tick: Progress) -> Result<Verify, String> {
     })();
     let _ = std::fs::remove_dir_all(&root);
     result
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn dir(tag: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("vf-make-swap-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    #[test]
+    fn a_failed_move_keeps_the_earlier_bundle() {
+        let d = dir("fail");
+        let out = d.join("bundle");
+        std::fs::create_dir_all(&out).unwrap();
+        std::fs::write(out.join("bom.csv"), "earlier").unwrap();
+        // No `.part` folder: the rename of the new bundle fails.
+        let e = swap_into_place(&d.join("bundle.part"), &out).unwrap_err();
+        assert!(e.contains("earlier bundle is kept"), "{e}");
+        assert_eq!(std::fs::read_to_string(out.join("bom.csv")).unwrap(), "earlier");
+        assert!(!d.join("bundle.old").exists());
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn a_new_bundle_replaces_the_earlier_one() {
+        let d = dir("ok");
+        let (out, part) = (d.join("bundle"), d.join("bundle.part"));
+        std::fs::create_dir_all(&out).unwrap();
+        std::fs::write(out.join("bom.csv"), "earlier").unwrap();
+        std::fs::create_dir_all(&part).unwrap();
+        std::fs::write(part.join("bom.csv"), "new").unwrap();
+        swap_into_place(&part, &out).unwrap();
+        assert_eq!(std::fs::read_to_string(out.join("bom.csv")).unwrap(), "new");
+        assert!(!part.exists() && !d.join("bundle.old").exists());
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn a_foreign_folder_in_the_way_is_left_alone() {
+        let d = dir("foreign");
+        let (out, part, aside) = (d.join("bundle"), d.join("bundle.part"), d.join("bundle.old"));
+        for f in [&out, &part, &aside] {
+            std::fs::create_dir_all(f).unwrap();
+        }
+        std::fs::write(aside.join("notes.txt"), "mine").unwrap();
+        std::fs::write(out.join("bom.csv"), "earlier").unwrap();
+        assert!(swap_into_place(&part, &out).is_err());
+        assert_eq!(std::fs::read_to_string(aside.join("notes.txt")).unwrap(), "mine");
+        assert_eq!(std::fs::read_to_string(out.join("bom.csv")).unwrap(), "earlier");
+        let _ = std::fs::remove_dir_all(&d);
+    }
 }
