@@ -59,11 +59,11 @@ fn hk_md_logic_provides_outline_holes_connectors_and_mcu_pinout() {
     }
     match get(&list, "pinout.U1") {
         Contract::Pinout { pins, .. } => {
-            // The RP2354A symbol repeats names (IOVDD, DVDD), so the pinout is keyed by pin
-            // number: GPIO6 is pin 9 and GPIO4 is pin 7.
-            assert_eq!(pins.get("9").map(String::as_str), Some("ENC_DO"));
-            assert_eq!(pins.get("7").map(String::as_str), Some("ENC_CS"));
-            assert_eq!(pins.get("GPIO6"), None);
+            // Unique names key by name; repeated names (IOVDD on pin 1) key by number.
+            assert_eq!(pins.get("GPIO6").map(String::as_str), Some("ENC_DO"));
+            assert_eq!(pins.get("GPIO4").map(String::as_str), Some("ENC_CS"));
+            assert_eq!(pins.get("1").map(String::as_str), Some("3V3"));
+            assert!(!pins.contains_key("IOVDD"));
         }
         c => panic!("{c:?}"),
     }

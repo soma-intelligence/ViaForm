@@ -7,7 +7,7 @@
 use crate::geom::to_mm;
 use crate::model::{Component, Project};
 use crate::netlist;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use viaform_compat::model::Hole;
 use viaform_compat::Contract;
 
@@ -84,13 +84,15 @@ pub fn board_interfaces(p: &Project) -> Vec<(String, Contract)> {
             if s.pins.len() < 8 {
                 continue;
             }
-            let names: BTreeSet<&str> = s.pins.iter().map(|q| q.name.as_str()).collect();
-            let unique = names.len() == s.pins.len();
+            let mut count: BTreeMap<&str, usize> = BTreeMap::new();
+            for q in &s.pins {
+                *count.entry(q.name.as_str()).or_default() += 1;
+            }
             let by_number = pin_nets(p, &nets, c);
             let mut pins = BTreeMap::new();
             for pin in &s.pins {
                 if let Some(net) = by_number.get(&pin.number) {
-                    let key = if unique { pin.name.clone() } else { pin.number.clone() };
+                    let key = if count[pin.name.as_str()] == 1 { pin.name.clone() } else { pin.number.clone() };
                     pins.insert(key, net.clone());
                 }
             }
