@@ -86,7 +86,6 @@ struct TouchBrowserSheet: View {
                     Button("Libraries", systemImage: "books.vertical") { dismiss(); showLibrary() }
                 }
                 Section("Appearance") { ThemeModePicker() }
-                TouchAppIconSection()
                 UnitSettingsStoredSection()
                 PrivacySettingsSections()
                 Section {
