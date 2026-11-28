@@ -191,8 +191,12 @@ pub struct Evidence {
 }
 
 impl Evidence {
+    /// The fingerprint of the record. The inputs are sorted first, so the same inputs in
+    /// another order give the same sha.
     pub fn sha(&self) -> String {
-        fingerprint(&serde_json::to_value(self).unwrap_or(serde_json::Value::Null))
+        let mut sorted = self.clone();
+        sorted.inputs.sort();
+        fingerprint(&serde_json::to_value(&sorted).unwrap_or(serde_json::Value::Null))
     }
 }
 
@@ -286,6 +290,20 @@ mod tests {
     #[test]
     fn version_ref_takes_twelve_hex() {
         assert_eq!(version_ref("arm", "0123456789abcdef0123"), "arm@0123456789ab");
+    }
+
+    #[test]
+    fn evidence_sha_does_not_depend_on_input_order() {
+        let mk = |inputs: Vec<&str>| Evidence {
+            check: "fit".into(),
+            inputs: inputs.into_iter().map(String::from).collect(),
+            result: Outcome::Pass,
+            numbers: BTreeMap::new(),
+            tool: "t".into(),
+            date: 1,
+        };
+        assert_eq!(mk(vec!["a@1", "b@2"]).sha(), mk(vec!["b@2", "a@1"]).sha());
+        assert_ne!(mk(vec!["a@1", "b@2"]).sha(), mk(vec!["a@1", "c@3"]).sha());
     }
 
     #[test]

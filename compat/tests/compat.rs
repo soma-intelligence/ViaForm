@@ -4,7 +4,9 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use viaform_compat::graph::{load_entries, tag_version, timeline};
-use viaform_compat::model::{ItemState, Item, ItemKind};
+use viaform_compat::edges::{edges_of, Edge, EdgeState, View};
+use viaform_compat::model::{version_ref, Contract, Evidence, Interface, Item, ItemKind, ItemState, Origin, Outcome, Role};
+use viaform_compat::query;
 use viaform_compat::Entries;
 use viaform_history::{NewCommit, ObjectId, Signature, Snapshot, Store};
 
@@ -191,4 +193,350 @@ fn load_entries_skips_non_compat_paths() {
     assert_eq!(e.items.len(), 1);
     assert_eq!(e.states["board"].source_hash, hash('a'));
     assert!(e.files.is_empty());
+}
+
+// ---- Task 7: edges, evidence and the queries ----
+
+fn pinout(pins: &[(&str, &str)]) -> Contract {
+    Contract::Pinout { part: "U1".into(), pins: pins.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect() }
+}
+
+/// Builds entries item by item. An interface is (name, role, contract, from).
+struct W {
+    e: Entries,
+}
+
+type Ifc<'a> = (&'a str, Role, Contract, Option<&'a str>);
+
+impl W {
+    fn new() -> W {
+        W { e: Entries::default() }
+    }
+    fn add(&mut self, id: &str, kind: ItemKind, h: char, ifs: Vec<Ifc>) -> &mut W {
+        let mut it = item(id);
+        it.kind = kind;
+        self.e.items.insert(id.to_string(), it);
+        let interfaces = ifs
+            .into_iter()
+            .map(|(name, role, c, from)| Interface {
+                item: id.to_string(),
+                name: name.to_string(),
+                role,
+                contract: self.e.put_contract(c),
+                from: from.map(String::from),
+                want: None,
+                origin: Origin::Extracted,
+            })
+            .collect();
+        self.e.states.insert(
+            id.to_string(),
+            ItemState { item: id.to_string(), source_hash: hash(h), interfaces, error: None, extractor: "t/1".into() },
+        );
+        self
+    }
+    fn view(&self) -> View {
+        View::from_entries(&self.e, &[])
+    }
+}
+
+fn vref(id: &str, h: char) -> String {
+    version_ref(id, &hash(h))
+}
+
+fn ev(check: &str, inputs: Vec<String>, result: Outcome, date: i64) -> Evidence {
+    Evidence { check: check.into(), inputs, result, numbers: BTreeMap::new(), tool: "t".into(), date }
+}
+
+fn fw_board(board_pin: &str, fw_pin: &str) -> W {
+    let mut w = W::new();
+    w.add("board", ItemKind::Board, 'a', vec![("pinout.U1", Role::Provides, pinout(&[("1", board_pin)]), None)]);
+    w.add("fw", ItemKind::Firmware, 'b', vec![("pinout.U1", Role::Requires, pinout(&[("1", fw_pin)]), Some("board"))]);
+    w
+}
+
+fn only(v: &View) -> Edge {
+    let mut e = edges_of(v);
+    assert_eq!(e.len(), 1, "{e:?}");
+    e.remove(0)
+}
+
+#[test]
+fn states_follow_contracts_and_evidence() {
+    let w = fw_board("GND", "GND");
+    let inputs = vec![vref("fw", 'b'), vref("board", 'a')];
+    let e = only(&w.view());
+    assert_eq!(e.state, EdgeState::Compatible);
+    assert_eq!((e.requirer.clone(), e.provider.clone()), (vref("fw", 'b'), Some(vref("board", 'a'))));
+    assert_eq!(e.evidence, None);
+
+    // Pass evidence, inputs in the opposite order to the vrefs of the edge.
+    let pass = ev("fit", inputs.clone(), Outcome::Pass, 100);
+    let v = View::from_entries(&w.e, &[pass.clone()]);
+    let e = only(&v);
+    assert_eq!(e.state, EdgeState::Verified);
+    assert_eq!(e.evidence, Some(pass.sha()));
+
+    // A newer failing record: broken.
+    let fail = ev("fit", inputs.clone(), Outcome::Fail, 200);
+    let v = View::from_entries(&w.e, &[pass.clone(), fail.clone()]);
+    let e = only(&v);
+    assert_eq!(e.state, EdgeState::Broken);
+    assert_eq!(e.evidence, Some(fail.sha()));
+    // An older failing one followed by a pass: verified.
+    let old_fail = ev("fit", inputs.clone(), Outcome::Fail, 50);
+    assert_eq!(only(&View::from_entries(&w.e, &[old_fail, pass.clone()])).state, EdgeState::Verified);
+
+    // The board pin changed: broken with the pin reason.
+    let w = fw_board("VCC", "GND");
+    let e = only(&View::from_entries(&w.e, &[pass]));
+    assert_eq!(e.state, EdgeState::Broken);
+    let reason = e.reason.unwrap();
+    assert!(reason.contains("pin 1") && reason.contains("board has VCC") && reason.contains("firmware expects GND"), "{reason}");
+
+    // A requirement whose contract cannot be resolved: unknown.
+    let mut w = fw_board("GND", "GND");
+    let sha = w.e.states["fw"].interfaces[0].contract.clone();
+    w.e.contracts.remove(&sha);
+    let e = only(&w.view());
+    assert_eq!(e.state, EdgeState::Unknown);
+    assert!(e.reason.unwrap().contains("not found"));
+}
+
+#[test]
+fn evidence_for_other_versions_does_not_verify() {
+    let old = fw_board("GND", "GND");
+    let evidence = ev("fit", vec![vref("board", 'a'), vref("fw", 'b')], Outcome::Pass, 100);
+    // Board is now version 'c'.
+    let mut w = fw_board("GND", "GND");
+    w.e.states.get_mut("board").unwrap().source_hash = hash('c');
+    assert_eq!(only(&View::from_entries(&old.e, &[evidence.clone()])).state, EdgeState::Verified);
+    let e = only(&View::from_entries(&w.e, &[evidence]));
+    assert_eq!(e.state, EdgeState::Compatible);
+    assert_eq!(e.evidence, None);
+}
+
+#[test]
+fn impact_lists_only_new_breaks_with_reasons() {
+    let board = |pin: &str| -> W {
+        let mut w = W::new();
+        w.add(
+            "board",
+            ItemKind::Board,
+            'a',
+            vec![
+                ("pinout.U1", Role::Provides, pinout(&[("1", pin)]), None),
+                ("pinout.U2", Role::Provides, pinout(&[("1", "TX")]), None),
+            ],
+        );
+        w.add("fw", ItemKind::Firmware, 'b', vec![("pinout.U1", Role::Requires, pinout(&[("1", "GND")]), Some("board"))]);
+        // Already broken at HEAD: the cable wants RX on U2 pin 1.
+        w.add("cable", ItemKind::Cable, 'c', vec![("pinout.U2", Role::Requires, pinout(&[("1", "RX")]), Some("board"))]);
+        w
+    };
+    let head = board("GND").view();
+    let working = board("VCC").view();
+    let b = query::impact(&head, &working, None);
+    assert_eq!(b.len(), 1, "{b:?}");
+    assert_eq!((b[0].requirer.as_str(), b[0].provider.as_str(), b[0].interface.as_str()), ("fw", "board", "pinout.U1"));
+    assert!(b[0].reason.contains("board has VCC"), "{}", b[0].reason);
+    assert!(query::impact(&head, &head, None).is_empty());
+    assert_eq!(query::impact(&head, &working, Some("fw")).len(), 1);
+    assert_eq!(query::impact(&head, &working, Some("board")).len(), 1);
+    assert!(query::impact(&head, &working, Some("cable")).is_empty());
+}
+
+#[test]
+fn renamed_interface_shows_as_removed() {
+    let conn = Contract::Count { what: "pins".into(), n: 4, at_least: None };
+    let mk = |name: &str| {
+        let mut w = W::new();
+        w.add("board", ItemKind::Board, 'a', vec![(name, Role::Provides, conn.clone(), None)]);
+        w.add("cable", ItemKind::Cable, 'b', vec![("connector.J9", Role::Requires, conn.clone(), Some("board"))]);
+        w
+    };
+    let head = mk("connector.J9").view();
+    let working = mk("connector.J10").view();
+    let b = query::impact(&head, &working, None);
+    assert_eq!(b.len(), 1);
+    assert_eq!(b[0].interface, "connector.J9");
+    assert_eq!(b[0].reason, "board has no connector.J9");
+}
+
+#[test]
+fn removed_item_breaks_its_requirers() {
+    let c = Contract::Count { what: "m3".into(), n: 4, at_least: None };
+    let mut head = W::new();
+    head.add("handkit.hk-md-l", ItemKind::Board, 'a', vec![("m3", Role::Provides, c.clone(), None)]);
+    head.add("fw", ItemKind::Firmware, 'b', vec![("m3", Role::Requires, c.clone(), Some("handkit.hk-md-l"))]);
+    let mut working = W::new();
+    working.add("fw", ItemKind::Firmware, 'b', vec![("m3", Role::Requires, c, Some("handkit.hk-md-l"))]);
+    let e = only(&working.view());
+    assert_eq!((e.state, e.provider.clone()), (EdgeState::Broken, None));
+    assert_eq!(e.provider_item.as_deref(), Some("handkit.hk-md-l"));
+    let b = query::impact(&head.view(), &working.view(), None);
+    assert_eq!(b.len(), 1);
+    assert_eq!(b[0].reason, "item handkit.hk-md-l was removed");
+}
+
+/// asm requires `a` from mid, mid requires `b` from leaf.
+fn chain(leaf_pin: &str) -> W {
+    let mut w = W::new();
+    w.add("leaf", ItemKind::Board, 'a', vec![("b", Role::Provides, pinout(&[("1", leaf_pin)]), None)]);
+    w.add(
+        "mid",
+        ItemKind::Part,
+        'b',
+        vec![("a", Role::Provides, pinout(&[("1", "X")]), None), ("b", Role::Requires, pinout(&[("1", "GND")]), Some("leaf"))],
+    );
+    w.add("asm", ItemKind::Assembly, 'c', vec![("a", Role::Requires, pinout(&[("1", "X")]), Some("mid"))]);
+    w.add("other", ItemKind::Part, 'd', vec![("z", Role::Requires, pinout(&[("1", "Q")]), Some("leaf"))]);
+    w
+}
+
+#[test]
+fn config_is_whole_only_when_every_reached_interface_matches() {
+    let ok = query::config(&chain("GND").view(), "asm");
+    assert_eq!(ok["root"], "asm");
+    assert_eq!(ok["whole"], true);
+    // Two edges reached: asm->mid and mid->leaf. `other` is not reached.
+    assert_eq!(ok["interfaces"].as_array().unwrap().len(), 2);
+    let bad = query::config(&chain("VCC").view(), "asm");
+    assert_eq!(bad["whole"], false);
+    let states: Vec<&str> = bad["interfaces"].as_array().unwrap().iter().map(|e| e["state"].as_str().unwrap()).collect();
+    assert!(states.contains(&"broken") && states.contains(&"compatible"), "{states:?}");
+    // A root that does not exist is not whole.
+    assert_eq!(query::config(&chain("GND").view(), "nope")["whole"], false);
+}
+
+/// One commit holding `w` plus the evidence in `evidence`.
+fn commit_w(store: &Store, w: &W, evidence: &[Evidence], msg: &str, time: i64) -> ObjectId {
+    let mut e = w.e.clone();
+    for x in evidence {
+        e.add_evidence(x.clone());
+    }
+    let mut files = Snapshot::new();
+    e.write_files(&mut files);
+    files.insert("design.solidcraft".into(), format!("design {msg}").into_bytes());
+    let new = NewCommit {
+        author: Signature { name: "T".into(), email: "t@example.com".into(), time },
+        message: msg.into(),
+        engine_revision: "test".into(),
+    };
+    store.commit(&files, &new).unwrap()
+}
+
+fn view_at(store: &Store) -> impl Fn(&str) -> View + '_ {
+    move |id: &str| {
+        let oid: ObjectId = id.parse().unwrap();
+        View::from_entries(&load_entries(store, &oid).unwrap(), &[])
+    }
+}
+
+#[test]
+fn latest_good_picks_the_newest_fully_verified_commit() {
+    let dir = Scratch::new("good");
+    let store = Store::init(dir.path()).unwrap();
+    let pass = |h: char| ev("fit", vec![vref("fw", 'b'), vref("board", h)], Outcome::Pass, 100);
+    let all = [pass('a'), pass('c')];
+    let c1 = commit_w(&store, &fw_board("GND", "GND"), &all, "c1", 10);
+    let mut w2 = fw_board("GND", "GND");
+    w2.e.states.get_mut("board").unwrap().source_hash = hash('c');
+    let c2 = commit_w(&store, &w2, &all, "c2", 20);
+    // c3: the pin changed, broken.
+    let mut w3 = fw_board("VCC", "GND");
+    w3.e.states.get_mut("board").unwrap().source_hash = hash('e');
+    let c3 = commit_w(&store, &w3, &all, "c3", 30);
+    let _ = c1;
+    let tl = timeline(&store, "HEAD", None).unwrap();
+    let views = view_at(&store);
+    let good = query::latest_good(&tl, &views, "fw").unwrap();
+    assert_eq!(good["commit"], c2.to_hex());
+    assert_eq!(good["versions"]["fw"], vref("fw", 'b'));
+    assert_eq!(good["versions"]["board"], vref("board", 'c'));
+    assert_ne!(good["commit"], c3.to_hex());
+    // Without evidence nothing is verified.
+    let dir = Scratch::new("good-none");
+    let store = Store::init(dir.path()).unwrap();
+    commit_w(&store, &fw_board("GND", "GND"), &[], "c1", 10);
+    let tl = timeline(&store, "HEAD", None).unwrap();
+    assert!(query::latest_good(&tl, &view_at(&store), "fw").is_none());
+}
+
+#[test]
+fn where_used_names_requirers_and_tagged_configurations() {
+    let dir = Scratch::new("used");
+    let store = Store::init(dir.path()).unwrap();
+    let mut w = fw_board("GND", "GND");
+    w.add("cable", ItemKind::Cable, 'f', vec![("pinout.U1", Role::Requires, pinout(&[("1", "GND")]), Some("board"))]);
+    let c1 = commit_w(&store, &w, &[], "c1", 10);
+    // A later commit changes the board; the old version has other users no more.
+    let mut w2 = fw_board("GND", "GND");
+    w2.e.states.get_mut("board").unwrap().source_hash = hash('c');
+    commit_w(&store, &w2, &[], "c2", 20);
+    tag_version(&store, "fw", "rev-a", Some(&vref("fw", 'b'))).unwrap();
+    let tl = timeline(&store, "HEAD", None).unwrap();
+    let views = view_at(&store);
+    let r = query::where_used(&tl, &views, "board", &vref("board", 'a'));
+    let used = r["used_by"].as_array().unwrap();
+    let items: Vec<&str> = used.iter().map(|u| u["item"].as_str().unwrap()).collect();
+    assert_eq!(items, vec!["cable", "fw"]);
+    assert_eq!(used[1]["interface"], "pinout.U1");
+    assert_eq!(used[1]["vrefs"], serde_json::json!([vref("fw", 'b')]));
+    let cfg = r["configurations"].as_array().unwrap();
+    assert_eq!(cfg.len(), 1, "{cfg:?}");
+    assert_eq!((cfg[0]["root"].as_str(), cfg[0]["tag"].as_str()), (Some("fw"), Some("rev-a")));
+    assert_eq!(cfg[0]["commit"], c1.to_hex());
+    // The second board version is used by fw only.
+    let r2 = query::where_used(&tl, &views, "board", &vref("board", 'c'));
+    assert_eq!(r2["used_by"].as_array().unwrap().len(), 1);
+    assert!(r2["configurations"].as_array().unwrap().is_empty());
+}
+
+#[test]
+fn graph_depth_limits_the_nodes() {
+    let leaf = Contract::Count { what: "x".into(), n: 1, at_least: None };
+    let mut w = W::new();
+    w.add("d", ItemKind::Part, 'd', vec![("i", Role::Provides, leaf.clone(), None)]);
+    w.add("c", ItemKind::Part, 'c', vec![("i", Role::Provides, leaf.clone(), None), ("j", Role::Requires, leaf.clone(), Some("d"))]);
+    w.add("b", ItemKind::Part, 'b', vec![("i", Role::Provides, leaf.clone(), None), ("j", Role::Requires, leaf.clone(), Some("c"))]);
+    w.add("a", ItemKind::Part, 'a', vec![("j", Role::Requires, leaf.clone(), Some("b"))]);
+    let v = w.view();
+    let ids = |g: &serde_json::Value| -> Vec<String> {
+        let mut n: Vec<String> = g["nodes"].as_array().unwrap().iter().map(|n| n["item"].as_str().unwrap().to_string()).collect();
+        n.sort();
+        n
+    };
+    assert_eq!(ids(&query::graph(&v, "b", 0)), vec!["b"]);
+    let g1 = query::graph(&v, "b", 1);
+    assert_eq!(ids(&g1), vec!["a", "b", "c"]);
+    assert_eq!(g1["edges"].as_array().unwrap().len(), 2);
+    assert_eq!(ids(&query::graph(&v, "b", 2)), vec!["a", "b", "c", "d"]);
+    assert_eq!(g1["nodes"][0].as_object().unwrap().keys().cloned().collect::<Vec<_>>(), vec!["id", "item", "kind", "label"]);
+}
+
+#[test]
+fn items_lists_versions_current_and_dirty() {
+    let dir = Scratch::new("items");
+    let store = Store::init(dir.path()).unwrap();
+    commit_w(&store, &fw_board("GND", "GND"), &[], "c1", 10);
+    let mut w2 = fw_board("GND", "GND");
+    w2.e.states.get_mut("board").unwrap().source_hash = hash('c');
+    commit_w(&store, &w2, &[], "c2", 20);
+    let tl = timeline(&store, "HEAD", None).unwrap();
+    let clean = query::items(&tl, Some(&w2.view()));
+    let list = clean.as_array().unwrap();
+    let board = list.iter().find(|i| i["id"] == "board").unwrap();
+    assert_eq!(board["kind"], "board");
+    assert_eq!(board["current"], vref("board", 'c'));
+    assert_eq!(board["number"], 2);
+    assert_eq!(board["dirty"], false);
+    assert_eq!(board["versions"].as_array().unwrap().len(), 2);
+    assert_eq!(board["versions"][0]["commit"].as_str().unwrap().len(), 64);
+    let mut w3 = fw_board("GND", "GND");
+    w3.e.states.get_mut("board").unwrap().source_hash = hash('z');
+    let dirty = query::items(&tl, Some(&w3.view()));
+    let fw = dirty.as_array().unwrap().iter().find(|i| i["id"] == "fw").unwrap();
+    assert_eq!(fw["worst"], "compatible");
+    let board = dirty.as_array().unwrap().iter().find(|i| i["id"] == "board").unwrap();
+    assert_eq!(board["dirty"], true);
 }

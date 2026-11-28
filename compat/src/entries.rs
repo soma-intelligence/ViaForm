@@ -91,7 +91,8 @@ impl Entries {
     }
 
     /// Stores an evidence record under its sha and returns the sha.
-    pub fn add_evidence(&mut self, e: Evidence) -> String {
+    pub fn add_evidence(&mut self, mut e: Evidence) -> String {
+        e.inputs.sort();
         let sha = e.sha();
         self.evidence.insert(sha.clone(), e);
         sha

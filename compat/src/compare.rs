@@ -274,7 +274,8 @@ fn pinout(s: &Sides, provided: &BTreeMap<String, String>, required: &BTreeMap<St
     Verdict::Compatible
 }
 
-fn kind_word(k: ItemKind) -> &'static str {
+/// The word reasons use for an item kind.
+pub fn kind_word(k: ItemKind) -> &'static str {
     match k {
         ItemKind::Part => "part",
         ItemKind::Board => "board",

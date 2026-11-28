@@ -5,7 +5,7 @@
 //! `<item-id>/<label>`; a version without a tag shows `V<number>`.
 
 use crate::entries::{Entries, CONTRACTS, EVIDENCE, FIRMWARE, CABLES, INTERFACES, ITEMS};
-use crate::model::{version_ref, Item, ItemState};
+use crate::model::{version_ref, Item, ItemKind, ItemState};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -56,9 +56,27 @@ pub struct CommitView {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct ItemMeta {
+    pub kind: ItemKind,
+    pub name: String,
+}
+
+/// An item tag on a commit of the walk.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct TagAt {
+    pub item: String,
+    pub label: String,
+    pub commit: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Timeline {
     /// Oldest first.
     pub commits: Vec<CommitView>,
+    /// Kind and name of every item, as of the newest commit that held it.
+    pub meta: BTreeMap<String, ItemMeta>,
+    /// Every item tag on a commit of the walk, where the item exists, oldest commit first.
+    pub tagged: Vec<TagAt>,
     pub versions: BTreeMap<String, Vec<ItemVersion>>,
 }
 
@@ -114,11 +132,16 @@ pub fn timeline(store: &Store, rev: &str, cache: Option<&Path>) -> Result<Timeli
 
     let mut commits = Vec::new();
     let mut versions: BTreeMap<String, Vec<ItemVersion>> = BTreeMap::new();
+    let mut meta: BTreeMap<String, ItemMeta> = BTreeMap::new();
+    let mut tagged: Vec<TagAt> = Vec::new();
     for entry in &log {
         let hex = entry.id.to_hex();
         let c = cached(store, &entry.id, cache)?;
         let time = entry.commit.author.time;
         let mut view = BTreeMap::new();
+        for (id, it) in &c.items {
+            meta.insert(id.clone(), ItemMeta { kind: it.kind, name: it.name.clone() });
+        }
         for (item, state) in &c.states {
             let list = versions.entry(item.clone()).or_default();
             let at = match list.iter().position(|v| v.source_hash == state.source_hash) {
@@ -143,6 +166,9 @@ pub fn timeline(store: &Store, rev: &str, cache: Option<&Path>) -> Result<Timeli
             v.commits.push(hex.clone());
             if let Some(ts) = tags_at.get(&hex) {
                 for (ti, label) in ts {
+                    if ti == item && !tagged.iter().any(|t| t.item == *item && t.label == *label) {
+                        tagged.push(TagAt { item: item.clone(), label: label.clone(), commit: hex.clone() });
+                    }
                     if ti == item && !v.tags.contains(label) {
                         v.tags.push(label.clone());
                     }
@@ -161,7 +187,7 @@ pub fn timeline(store: &Store, rev: &str, cache: Option<&Path>) -> Result<Timeli
             }
         }
     }
-    Ok(Timeline { commits, versions })
+    Ok(Timeline { commits, meta, tagged, versions })
 }
 
 /// Tags a version of `item` as `<item>/<label>` at its first commit. Without `vref` the
