@@ -1,5 +1,5 @@
 # Board
-<!-- board v1 prefix:VF next:37 -->
+<!-- board v1 prefix:VF next:38 -->
 
 ## Roadmap
 
@@ -22,6 +22,8 @@
   Reste : dispatcher pro 3637ff0 (157 commandes), écrans Pro Lab committés, Mac et iOS compilent, autotest Mac ALL PASS, Pro Lab vérifié sur simulateur iPhone (Measure, Validate). Reste : installer sur l'iPhone 18 Pro Max (injoignable le 2026-11-27), essayer micro, LiDAR et Bluetooth sur appareil, valider chaque écran à l'oeil, commiter project.pbxproj une fois les fichiers Stress* des autres committés.
 - VF-31 P2 Routeur push-and-shove viaform-router `since:2026-11-27`
   Reste : crate committé (e0eee16), résultat de l'agent non relu. Relire le résultat et relancer les tests du crate.
+- VF-37 P2 Clôture piste A (A6) : IMPROVEMENTS, README, PARITY `since:2026-11-27`
+  Reste : IMPROVEMENTS, README et pcb/PARITY.md réécrits et committés. Reste l'étape 3 d'A6 : captures Mac et iPad des ateliers Assemble, Render et Make (make-mac.png, make-ipad.png), bloquées par l'accès au dossier Bureau que Quentin doit autoriser.
 
 ## Blocked
 - VF-7 P1 Mises à jour automatiques macOS signées

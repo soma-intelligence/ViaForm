@@ -1,7 +1,8 @@
-# Parity checklist (RUST-ENGINES 3B.3), status 2026-11-22
+# Parity checklist (RUST-ENGINES 3B.3), status 2026-11-27
 
-Gate for swapping PCBCraft out of the bridge. Tests: `cargo test --release -p viaform-pcb`
-(33 tests, all green). Sample: `crate::sample` rebuilds the drone flight controller from
+Gate for swapping PCBCraft out of the bridge; the swap is done (track A, lot A1). Tests:
+`cargo test --release -p viaform-pcb` (33 tests on 2026-11-22, 42 at commit 3907167 on
+2026-11-27). Sample: `crate::sample` rebuilds the drone flight controller from
 `electron/src/test/drone.ts` through the command facade.
 
 | Item | Status | Test |
@@ -31,6 +32,22 @@ External gates (2026-11-27): `pcb/scripts/parity-gates.sh <out-dir>` writes the 
 (`cargo run -p viaform-pcb --release --example drone_fab`) and runs gerbv, tracespace and
 `kicad-cli pcb drc` (KiCad 10) on it, one PASS, FAIL or SKIP line per gate. None of the three
 tools is installed on this Mac yet, so every gate reports SKIP and the rows above stay Open.
+`make/tests/samples.rs` (ignored by default, run with `cargo test -p viaform-make --test samples
+-- --ignored`) runs gerbv and `kicad-cli pcb drc` on the drone Make bundle's board files the
+same way, and skips them for the same reason.
+
+## Track A closure (2026-11-27)
+
+Closed by track A: silkscreen, Send to 3D from `link.geometry`, Mount on a Part, the bridge
+and BOM on viaform-pcb, the one-way `board.pcbcraft` migration, Swift pad rotation, the
+autoroute job with cancel and `route.apply`, and the board files inside the Make bundle.
+
+Still open, in this order: install gerbv, tracespace and `kicad-cli`, then rerun
+`pcb/scripts/parity-gates.sh` until the Gerber, drill and KiCad rows read Done (track A's end
+criterion); check the Electron UI command ids beyond `drone.ts`; finish the drone migration
+(U1, U2, U3 below); drop PCBCraft from the binary when Quentin confirms his projects are
+migrated. No format beyond Gerber, Excellon, pick and place and KiCad in track A: ODB++ is
+dropped and IPC-2581 deferred (decision A-D4, `CLEANROOM.md`).
 
 ## Known gaps and differences
 
