@@ -817,38 +817,15 @@ struct TrainingCurve: View {
 
 /// Manufacture: what the package gathers (frame, board, assembly, policy) and the exports.
 struct MakeStage: View {
-    @Environment(\.viaFormTheme) private var theme
     let flow: FlowModel
     let actions: StageActions
+    /// The workspace dropdown, at the left of the MAKE ribbon.
+    var ribbonLeading: AnyView?
 
+    /// Fusion's Manufacture layout (`MakeWorkspaceMac`): the old Export Design, Bill of
+    /// Materials and Export KiCad Board buttons are its EXPORT panel.
     var body: some View {
-        let noDesign = actions.model.snapshot.bodies.isEmpty
-        let noBoard = actions.pcb.project == nil
-        ZStack {
-            ViewportBackdrop()
-            if noDesign && noBoard {
-                // Nothing to export yet: say what to do, one action.
-                EmptyState(String(localized: "Nothing to make yet"), systemImage: "shippingbox",
-                           message: String(localized: "Model a part in Design or lay out a board in Electronics; its files and bill of materials are exported here."),
-                           actionTitle: String(localized: "Open Design")) { actions.open(.design) }
-                    .padding(VFSpace.xxl)
-                    .frame(maxWidth: 520)
-                    .vfSurface(.panel)
-            } else {
-                StageOverview(flow: flow, stage: "make",
-                              note: String(localized: "The package gathers the frame, the board, the assembly and the flight policy at the revisions in use. Exports available today:"),
-                              open: { s in if let w = Workspace(stage: s) { actions.open(w) } },
-                              update: { actions.update($0) }) {
-                    Button("Export Design…") { actions.run("make.export") }.buttonStyle(.vfPrimary)
-                        .vfDisabled(noDesign, reason: String(localized: "The design has no body yet. Model a part in Design first."))
-                    Button("Bill of Materials") { actions.run("make.bom") }.buttonStyle(.vfSecondary)
-                    Button("Export KiCad Board…") { actions.run("make.kicad") }.buttonStyle(.vfSecondary)
-                        .vfDisabled(!actions.canRun("make.kicad"), reason: actions.unavailableReason("make.kicad") ?? "")
-                }
-                .scrollContentBackground(.hidden)
-                .background(Color.clear)
-            }
-        }
+        MakeWorkspaceMac(flow: flow, actions: actions, ribbonLeading: ribbonLeading)
     }
 }
 #endif

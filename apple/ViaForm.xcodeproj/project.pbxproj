@@ -92,6 +92,7 @@
 		3A2DED55C29A274B2237011E /* RenderViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A136CA1CB59FFCC3E2F5A37B /* RenderViews.swift */; };
 		3D7BB2AEB2FA82723456D662 /* FlowSelfTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53C5402D0D3498EFB386796E /* FlowSelfTest.swift */; };
 		3E18A9A57F18EABED0DF33F0 /* StressScene.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A8ADE5ED6E8F122ACCEB0B5 /* StressScene.swift */; };
+		3FBF350675306877F253B490 /* MakeWorkspaceMac.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42D75D508F70A5AEA57DAC19 /* MakeWorkspaceMac.swift */; };
 		413477D88D68CD0A73CA1D8A /* SheetScene.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22F9F6082BF4F2A91809CAAD /* SheetScene.swift */; };
 		41D9885A228D29746933D829 /* Shaders.metal in Sources */ = {isa = PBXBuildFile; fileRef = D27D89BE87A01C0D5E2FDD5A /* Shaders.metal */; };
 		42BD4E4F4A31B489447A5D16 /* DeskSamples.swift in Sources */ = {isa = PBXBuildFile; fileRef = 158F7142E1B8372A403569DA /* DeskSamples.swift */; };
@@ -478,6 +479,7 @@
 		3E47F1ACDD894F23C4C24EB5 /* Viewport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Viewport.swift; sourceTree = "<group>"; };
 		3E8ECA550003B304AF3FB723 /* DesignJoints.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignJoints.swift; sourceTree = "<group>"; };
 		4143B3D1CFF69171214AFA1C /* RobotControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RobotControls.swift; sourceTree = "<group>"; };
+		42D75D508F70A5AEA57DAC19 /* MakeWorkspaceMac.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MakeWorkspaceMac.swift; sourceTree = "<group>"; };
 		43600E67195D3A2802C2E4F2 /* RenderWorkspaceMac.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RenderWorkspaceMac.swift; sourceTree = "<group>"; };
 		43D4EBBDE903BFD851647F34 /* GenerateOutcomes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GenerateOutcomes.swift; sourceTree = "<group>"; };
 		449F6407A04E701EC32C49EC /* ArmSimModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArmSimModel.swift; sourceTree = "<group>"; };
@@ -725,6 +727,7 @@
 				EFD05E9A021EEC2BC8AB1E92 /* MacAssembleSelfTest.swift */,
 				B06BD08121F45CDCEA291752 /* MacChromeSelfTest.swift */,
 				9C7E3769677D62A5CB3CD11E /* MacSketchUI.swift */,
+				42D75D508F70A5AEA57DAC19 /* MakeWorkspaceMac.swift */,
 				2BEB5EACADF845FCF856CC62 /* MarkingCompass.swift */,
 				FF48957FAEAE5E964FA29E6B /* NavigationModes.swift */,
 				0CCAA779364E45A7A3E82397 /* PipelineBar.swift */,
@@ -1510,6 +1513,7 @@
 				14C9966192D651327B7A3C19 /* MakeFile.swift in Sources */,
 				CA314E1F7532CD0DB76C7D9D /* MakeModel.swift in Sources */,
 				1D96B46AEB09059FC6DA241D /* MakeSelfTest.swift in Sources */,
+				3FBF350675306877F253B490 /* MakeWorkspaceMac.swift in Sources */,
 				FC4E3DB0F6AA718B2345B83D /* MarkingCompass.swift in Sources */,
 				28B4AD1D41BD18F50702B973 /* MassPropertiesView.swift in Sources */,
 				757A31B03775E6E3035CE714 /* MotionStudyPanel.swift in Sources */,

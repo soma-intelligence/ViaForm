@@ -79,8 +79,31 @@ enum MakeSelfTest {
 
         out.append((MakeModel.notice == String(localized: "Nothing is ordered automatically"),
                     "A5 the notice reads Nothing is ordered automatically"))
+
+        // A report with one error, as the engine writes it.
+        let blocked = MakeModel()
+        blocked.report = try? JSONDecoder().decode(MakeReport.self, from: Data(Self.oneError.utf8))
+        let boardCheck = blocked.report?.checks.first
+
+        #if os(macOS)
+        out.append((MakeWorkspaceMac.panels == ["SETUP", "CHECK", "PACKAGE", "ACTIONS", "EXPORT"],
+                    "A5 Mac Make ribbon lists SETUP, CHECK, PACKAGE, ACTIONS, EXPORT"))
+        out.append((!blocked.canExport && blocked.buildBlockedReason == String(localized: "Fix 1 error first"),
+                    "A5 Build is disabled with the reason while errors exist (\(blocked.buildBlockedReason ?? "enabled"))"))
+        out.append((MakeWorkspaceMac.footer == MakeModel.notice, "A5 the notice is shown on the Make workspace"))
+        var opened: Workspace?
+        let actions = StageActions(model: design, pcb: pcb, flow: flow, sim: SimModel(), generate: GenerateModel(), open: { opened = $0 })
+        if let boardCheck { blocked.open(boardCheck) { MakeWorkspaceMac.route($0, actions: actions, design: design) } }
+        out.append((opened == .electronics, "A5 Fix on a board check opens Electronics (\(opened?.rawValue ?? "nothing"))"))
+        #endif
+
         return out
     }
+
+    private static let oneError = """
+    {"checks":[{"id":"board.unrouted","area":"board","severity":"error","title":"Unrouted connections","detail":"2 connections are not routed","hint":"Route the board, then run Check","target":{"stage":"electronics","object":null}}],
+     "errors":1,"warnings":0,"coverage":null,"parts":[],"files":[],"dir":null,"zip":null,"manifest_sha256":null}
+    """
 
     @discardableResult
     static func wait<T>(_ work: @escaping @MainActor () async -> T) -> T {

@@ -255,7 +255,7 @@ struct ProjectWindow: View {
                     .frame(height: FusionTokens.ribbonHeight)
                     .background(theme.fusion.surface)
                     .overlay(alignment: .bottom) { Rectangle().fill(theme.fusion.lineSoft).frame(height: 1) }
-                } else if workspace != .electronics {
+                } else if workspace != .electronics && workspace != .make {
                     HStack(spacing: 0) {
                         dropdown(actions)
                         VFHairline(vertical: true)
@@ -894,7 +894,7 @@ struct ProjectWindow: View {
         case .simulation, .train:
             SimulationView(model: sim, compact: embeddedCompact)
         case .make:
-            MakeStage(flow: flow, actions: actions)
+            MakeStage(flow: flow, actions: actions, ribbonLeading: AnyView(dropdown(actions)))
         case .robot:
             RobotStage(flow: flow, actions: actions)
         }
