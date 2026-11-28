@@ -1,5 +1,7 @@
 # HandKit host protocol and control loop
 
+R5 note (2026-11-27): this page is the R3 protocol (frame VER 1, Feetech servos). The R5 host link (version 5) and the RS-485 driver bus are in `protocol-r5.md`.
+
 Version 1 (frame VER = 1), firmware 0x0003 (SPEC revision R3), 2026-11-26. Implemented by `handkit/fw-core` (`host` module and
 `Firmware`), run on the Pico 2 by `handkit/fw-pico` and in the simulator's software-in-the-loop
 harness. Anything here that differs from the code is a bug in one of the two.

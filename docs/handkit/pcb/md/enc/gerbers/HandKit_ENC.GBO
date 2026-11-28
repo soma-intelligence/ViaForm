@@ -1,0 +1,9 @@
+%TF.GenerationSoftware,ViaForm,handkit-pcb,0.2.0*%
+%TF.FileFunction,Legend,Bot*%
+%TF.FilePolarity,Positive*%
+%FSLAX46Y46*%
+%MOMM*%
+G04 HandKit silkscreen, ViaForm handkit-pcb*
+%LPD*%
+G01*
+M02*

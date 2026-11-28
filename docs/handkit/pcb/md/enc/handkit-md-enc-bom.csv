@@ -1,0 +1,4 @@
+Item,Quantity,References,Value,Footprint
+1,1,C36,100nF,HK_C0402
+2,1,J10,ENC CABLE,HK_PADS_ENC6
+3,1,U3,MT6701CT-STD-R,HK_SOP8_MT6701

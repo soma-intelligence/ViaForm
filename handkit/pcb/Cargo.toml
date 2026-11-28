@@ -13,3 +13,11 @@ viaform-pcb.workspace = true
 [[bin]]
 name = "handkit-pcb"
 path = "src/main.rs"
+
+[[bin]]
+name = "handkit-md"
+path = "src/bin/md.rs"
+
+[[bin]]
+name = "handkit-cap"
+path = "src/bin/cap.rs"

@@ -1,5 +1,70 @@
 # HandKit bill of materials
 
+## Revision R5 (current, 2026-11-27)
+
+Produced by `python3 handkit/pcb/tools/bom_r5.py` (rebuilds `bom.json` and `bom.csv` from the
+R3 list kept in `bom-r3.json`, dropping the servo and carrier lines) and
+`python3 handkit/pcb/tools/actuator.py` (writes `handkit/actuator.json`). Actuator choice and
+its numbers: `actuator-choice.md`. Elbow cap and power: `docs/handkit/pcb/power.md`.
+
+Totals (one hand, 12 muscle units since the second motorised thumb axis TAB was added on
+2026-11-27): **55 lines, 1,285.27 USD**, of which 214.08 USD verified on the vendor page (the
+12 motors). The HK-MD stack + HK-ENC parts are 6.51 USD per set at LCSC prices read on
+2026-11-27 (every code checked on its page), 16.12 USD per set with an estimated 125 USD of
+JLCPCB fees over 13 sets (12 plus one spare). With 11 units the total was 1,259.45 USD.
+
+### What changed after the second review (2026-11-27)
+
+| Finding | Change in the BOM |
+|---|---|
+| 2 Drivers back in the product | stacks, bank, chopper, fuses and hub in the elbow cap: 12-way fuse block replaced by PCB fuse clips (`fuse_clips`); new `xt60`, `wire_10` (10 AWG pair, 1.5 m to the supply box), `gland` (M20); phase leads at most 0.25 m and encoder ribbons at most 0.3 m (notes of `wire_18`, `ribbon_enc`); relay and ideal diode stay in the supply box |
+| 9 Local VM decoupling | new `vm_polymer`: one 220 uF 16 V polymer per stack at HK-MD-P J1/J2 (DigiKey search, not read) |
+| 10 NTC not on LCSC | C95939 ("Part not found" on lcsc.com) replaced by **C525371** (RESI TCTR0402F10K0F3950T, 10k B3950 0402, page live), second source **C49247682** (R+O HNTC0402-103F3950FB); price and stock did not show in the page text, so the line is marked not verified |
+
+### What changed after the first review (2026-11-27)
+
+| Finding | Change in the BOM |
+|---|---|
+| 3 Wrong LCSC codes | Every code re-read on its LCSC page. Wrong ones fixed: NTC C25768 (a 22k resistor) to **C95939** (Sunlord 10k B3950 0402); R27 C4184 (0603) to **C25765** (20k 0402). The published files with C2894658, C2681427, C2867264, C8678 are regenerated from the source (C3036056, C5127773, C2058943, C113958). Crystal changed to the 10 pF load part **C50430** (15 pF caps give about 10.5 pF). THVD1450DRBR (stock 0) replaced by **THVD1450DGKR C2860896** (VSSOP-8, new footprint); MT6701CT-STD (stock 0) by **MT6701CT-STD-R C3003196** (stock 182) |
+| 1, 2 Regeneration and supply | LRS-350-12 (29 A) replaced by **RSP-750-12** (62.5 A); new lines: bus bank 6 x 3300 uF 25 V, ideal diode (LM74700 + 40 V FET), brake chopper (comparator, FET, 1 ohm 50 W resistor) |
+| 8 Fusing | single 30 A fuse dropped; 12-way fuse block and one 10 A ATO fuse per unit (C142683) |
+| 4 Fit | driver stack moves off the unit (then to a driver bay, since the second review to the elbow cap); magnet 6 x 1.5 mm |
+| 14 E-stop text, shops | the `estop` line now says one thing (NC 1 in the relay coil, NC 2 to the hub input); the fruugo.ca heat shrink and RobotShop 22 AWG lines point to Amazon searches |
+
+### LCSC codes, verified 2026-11-27
+
+| Part | LCSC | Price (50 to 100) | JLC stock |
+|---|---|---|---|
+| RP2354A | C41378174 | 1.20 | 6,214 |
+| DRV8300DPWR | C3036056 | 0.38 to 0.44 | 5.8k |
+| DMN3008SFG-7 (x6) | C384563 | 0.246 | 24.4k |
+| MT6701CT-STD-R (HK-ENC) | C3003196 | 1.02 to 1.27 | 182 |
+| INA181A1IDBVR (x2) | C2058943 | 0.32 to 0.37 | 951 |
+| THVD1450DGKR | C2860896 | 0.60 | 5,493 |
+| ME6211C33M5G-N | C82942 | 0.043 | 202k |
+| SMAJ15A | C113958 | 0.0426 | 93.8k |
+| 2 mOhm 1 W 1206 shunt (x2) | C5127773 | 0.088 | 15.0k |
+| 12 MHz 3225 crystal, CL 10 pF | C50430 | 0.083 | 8.4k |
+| 3.3 uH 2016 inductor | C42411119 (alt C41405891) | 0.25 | 4,808 |
+| NTC 10k B3950 0402 | C525371 (second source C49247682) | not shown (0.0124 used) | not shown |
+| 100 nF 0402 16 V / 50 V | C1525 / C307331 | 0.003 / 0.008 | millions |
+| 1 uF 0402, 15 pF 0402, 4.7 uF 0603 | C52923, C1548, C19666 | under 0.02 | millions |
+| 10 uF 0805 25 V, 10 uF 1206 50 V | C15850, C13585 | 0.031, 0.091 | millions |
+| 0402 resistors 10k, 100k, 20k, 1k, 120R | C25744, C25741, C25765, C11702, C25079 | about 0.001 | millions |
+
+### Not verified (R5)
+
+- Every DigiKey, Amazon and Micro Center price (the readers were refused; numbers from search
+  snippets, marked `low`).
+- The motor in a SPEC shop: none found, exception asked (`actuator-choice.md`).
+- The NTC C525371 price and stock (the page text showed neither).
+- JLCPCB fees (not quoted), the shunt's short-time overload rating (not on the LCSC page; 34 A
+  gives 2.3 W in a 1 W part for up to 1.6 s).
+
+---
+
+## R3 (superseded)
+
 ## SPEC changes
 
 ### Revision R3 (lead ruling 2026-11-26, SPEC section 4S), BOM and electronics consequences

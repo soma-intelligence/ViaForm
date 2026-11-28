@@ -161,12 +161,33 @@ impl Msg {
 pub fn crc16(data: &[u8]) -> u16 {
     let mut crc: u16 = 0xFFFF;
     for &b in data {
-        crc ^= (b as u16) << 8;
-        for _ in 0..8 {
-            crc = if crc & 0x8000 != 0 { (crc << 1) ^ 0x1021 } else { crc << 1 };
-        }
+        crc = crc16_update(crc, b);
     }
     crc
+}
+
+/// CRC-16/CCITT-FALSE byte table (poly 0x1021), so one byte costs a lookup instead of eight
+/// shifts: the RS-485 receiver updates its CRC byte by byte inside the UART interrupt.
+const CRC16_TABLE: [u16; 256] = {
+    let mut t = [0u16; 256];
+    let mut i = 0;
+    while i < 256 {
+        let mut c = (i as u16) << 8;
+        let mut k = 0;
+        while k < 8 {
+            c = if c & 0x8000 != 0 { (c << 1) ^ 0x1021 } else { c << 1 };
+            k += 1;
+        }
+        t[i] = c;
+        i += 1;
+    }
+    t
+};
+
+/// Feeds one byte into a running CRC-16/CCITT-FALSE (start value 0xFFFF).
+#[inline(always)]
+pub const fn crc16_update(crc: u16, b: u8) -> u16 {
+    (crc << 8) ^ CRC16_TABLE[((crc >> 8) as u8 ^ b) as usize]
 }
 
 struct W<'a> {

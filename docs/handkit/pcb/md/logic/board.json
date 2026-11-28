@@ -1,0 +1,82 @@
+{
+  "encoder_chip_centre": null,
+  "frame": "board top view, origin at the bounding box corner, +x right, +y down; the circle centre is (15, 15)",
+  "mass_g_estimate": 3.0,
+  "max_part_height_bottom": 1.0,
+  "max_part_height_top": 3.0,
+  "mounting_holes": [
+    {
+      "drill": 3.2,
+      "screw": "M2.5 or M3 through both discs onto the cap's driver rail (stack of HK-MD-L and HK-MD-P, 12.5 mm)",
+      "standoff_on_top_mm": 0.0,
+      "x": 7.0,
+      "y": 7.0
+    },
+    {
+      "drill": 3.2,
+      "screw": "M2.5 or M3 through both discs onto the cap's driver rail (stack of HK-MD-L and HK-MD-P, 12.5 mm)",
+      "standoff_on_top_mm": 0.0,
+      "x": 23.0,
+      "y": 7.0
+    },
+    {
+      "drill": 3.2,
+      "screw": "M2.5 or M3 through both discs onto the cap's driver rail (stack of HK-MD-L and HK-MD-P, 12.5 mm)",
+      "standoff_on_top_mm": 0.0,
+      "x": 7.0,
+      "y": 23.0
+    },
+    {
+      "drill": 3.2,
+      "screw": "M2.5 or M3 through both discs onto the cap's driver rail (stack of HK-MD-L and HK-MD-P, 12.5 mm)",
+      "standoff_on_top_mm": 0.0,
+      "x": 23.0,
+      "y": 23.0
+    }
+  ],
+  "name": "HK-MD muscle driver stack half (12 stacks per hand, in the elbow cap)",
+  "outline": {
+    "diameter": 30.0,
+    "shape": "circle",
+    "thickness": 1.6
+  },
+  "solder_pads": [
+    {
+      "ref": "J9",
+      "side": "top",
+      "what": "ENC CABLE",
+      "x": 15.0,
+      "y": 15.0
+    },
+    {
+      "ref": "JP1",
+      "side": "top",
+      "what": "TERM",
+      "x": 6.6,
+      "y": 19.0
+    },
+    {
+      "ref": "J6",
+      "side": "top",
+      "what": "BUS IN",
+      "x": 15.0,
+      "y": 24.6
+    },
+    {
+      "ref": "J7",
+      "side": "top",
+      "what": "BUS OUT",
+      "x": 15.0,
+      "y": 27.0
+    },
+    {
+      "ref": "J8",
+      "side": "top",
+      "what": "B2B 1x13 1.27",
+      "x": 15.0,
+      "y": 3.5
+    }
+  ],
+  "stack_height_mm": 5.6,
+  "units": "mm"
+}

@@ -1,0 +1,148 @@
+{
+  "airwires_left": 0,
+  "date": "2026-11-27",
+  "drc": [],
+  "erc": [],
+  "gerbers": [
+    {
+      "check": {
+        "errors": [],
+        "hits": 0,
+        "ok": true,
+        "tools": 0
+      },
+      "file": "HandKit_MD_L-NPTH.drl"
+    },
+    {
+      "check": {
+        "errors": [],
+        "hits": 82,
+        "ok": true,
+        "tools": 2
+      },
+      "file": "HandKit_MD_L-PTH.drl"
+    },
+    {
+      "check": {
+        "apertures": 9,
+        "errors": [],
+        "flashes": 150,
+        "ok": true,
+        "operations": 3984,
+        "regions": 53
+      },
+      "file": "HandKit_MD_L.GBL"
+    },
+    {
+      "check": {
+        "apertures": 1,
+        "errors": [],
+        "flashes": 0,
+        "ok": true,
+        "operations": 168,
+        "regions": 0
+      },
+      "file": "HandKit_MD_L.GBO"
+    },
+    {
+      "check": {
+        "apertures": 5,
+        "errors": [],
+        "flashes": 68,
+        "ok": true,
+        "operations": 956,
+        "regions": 24
+      },
+      "file": "HandKit_MD_L.GBP"
+    },
+    {
+      "check": {
+        "apertures": 7,
+        "errors": [],
+        "flashes": 81,
+        "ok": true,
+        "operations": 969,
+        "regions": 24
+      },
+      "file": "HandKit_MD_L.GBS"
+    },
+    {
+      "check": {
+        "apertures": 1,
+        "errors": [],
+        "flashes": 0,
+        "ok": true,
+        "operations": 152,
+        "regions": 0
+      },
+      "file": "HandKit_MD_L.GKO"
+    },
+    {
+      "check": {
+        "apertures": 9,
+        "errors": [],
+        "flashes": 117,
+        "ok": true,
+        "operations": 4121,
+        "regions": 75
+      },
+      "file": "HandKit_MD_L.GTL"
+    },
+    {
+      "check": {
+        "apertures": 2,
+        "errors": [],
+        "flashes": 0,
+        "ok": true,
+        "operations": 212,
+        "regions": 0
+      },
+      "file": "HandKit_MD_L.GTO"
+    },
+    {
+      "check": {
+        "apertures": 5,
+        "errors": [],
+        "flashes": 35,
+        "ok": true,
+        "operations": 479,
+        "regions": 12
+      },
+      "file": "HandKit_MD_L.GTP"
+    },
+    {
+      "check": {
+        "apertures": 7,
+        "errors": [],
+        "flashes": 48,
+        "ok": true,
+        "operations": 492,
+        "regions": 12
+      },
+      "file": "HandKit_MD_L.GTS"
+    }
+  ],
+  "placement_problems": [
+    "Y1 is 2.80 mm from the screw at (7, 23)"
+  ],
+  "route": {
+    "connections": 72,
+    "failed": [],
+    "ripups": 13,
+    "routed": 72,
+    "vias": 72
+  },
+  "route_seconds": 4.4,
+  "stats": {
+    "assembled_parts_bottom": 14,
+    "assembled_parts_top": 8,
+    "board": "round 30 mm, 2 layers, 1.6 mm, 2 oz outer copper (order note)",
+    "components": 32,
+    "nets": 33,
+    "pads": 152,
+    "track_length_mm": 614.6,
+    "tracks": 528,
+    "vias": 69,
+    "zones": 2
+  }
+}

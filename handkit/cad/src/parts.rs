@@ -1,924 +1,1258 @@
-//! Every printed part of the hand, as shapes in its link's frame.
+//! Every printed part of HandKit R5 as a signed distance shape in its link frame: phalanges
+//! with pin forks and tongues, pads, palm, carpus, the forearm frame (the muscle bank), the
+//! one-piece forearm sleeve, the wrist skin, the elbow cap and the spools.
 //!
-//! A phalanx (or the thumb's metacarpal) is one envelope split three ways: a dorsal shell
-//! (PETG, dark, Voronoi lattice), a palmar pad (TPU 95A, grey) and the structural core inside
-//! (PETG, grown by the generative engine). The envelope tapers, its section a rounded
-//! rectangle, and ends in pin hinges ([`crate::hinge`]) so neighbours nest at every angle.
+//! Joints are made by rule: the fork side keeps cheeks round the pin, the tongue side keeps a
+//! disc, then each side is cut by the other's sweep over the joint range (0.5 mm gap), so
+//! the ROM is clear by construction and the check (checks.rs) measures what is left.
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use crate::geom::*;
-use crate::hinge::Hinge;
+use crate::layout::*;
 use crate::model::*;
 use crate::sdf::*;
-use crate::voronoi::Lattice;
+use crate::tendons::{Elem, Tendon};
 
-pub const SHELL_T: f64 = 2.0;
-pub const PAD_T: f64 = 2.0;
-pub const SKIN_GAP: f64 = 0.4;
-pub const INSET: f64 = SHELL_T + SKIN_GAP;
-pub const HINGE_GAP: f64 = 0.6;
-pub const TONGUE_HALF: f64 = 3.0;
-pub const SLOT_CLEAR: f64 = 0.4;
-/// Drum radius on a 5 mm pulley (abduction, thumb CMC).
-pub const DRUM_R: f64 = 5.9;
-/// The drum is the pulley groove radius plus this.
-pub const DRUM_OVER: f64 = 0.9;
-pub const STRUT: f64 = 1.8;
-
-/// FDM fit offsets (design-rules B1), from handkit/cad/fits.json when present: holes are
-/// modelled at 3.00 mm (press) and 3.30 mm (slip), printed, then drilled 2.9 and 3.1 mm (B2).
-static FITS: std::sync::LazyLock<(f64, f64)> = std::sync::LazyLock::new(|| {
-    let path = crate::root().join("handkit/cad/fits.json");
-    let v: Option<serde_json::Value> = std::fs::read(&path).ok().and_then(|b| serde_json::from_slice(&b).ok());
-    let get = |k: &str, d: f64| v.as_ref().and_then(|v| v[k].as_f64()).unwrap_or(d);
-    (get("press_offset", PRESS_CLEAR), get("slip_offset", SLIP_CLEAR))
-});
-/// Press and slip bores for the 3 mm pins.
-pub fn press_bore() -> f64 {
-    PIN_D + FITS.0
-}
-pub fn slip_bore() -> f64 {
-    PIN_D + FITS.1
-}
-/// Flanged bronze sleeve 3 x 5 x 4 mm at the MCP's running side (B6): pressed into 4.9 mm.
-pub const SLEEVE_BORE: f64 = 4.9;
-pub const SLEEVE_LEN: f64 = 4.0;
-/// ISO 4762 (DIN 912) M2: clearance 2.4 mm, thread-forming pilot 1.6 mm, counterbore head
-/// 3.8 + 0.5 mm (E1).
-pub const M2_CLEAR: f64 = 2.4;
-pub const M2_PILOT: f64 = 1.6;
-/// Shell retention magnets: N52 discs 4 x 2 mm, press fit (0.05 over), in a 3.2 mm boss.
-pub const MAG_D: f64 = 4.0;
-pub const MAG_T: f64 = 2.0;
-pub const MAG_BOSS_R: f64 = 3.2;
-pub const M2_HEAD: f64 = 4.3;
-/// ISO 4762 M3: clearance 3.4 mm, counterbore 5.5 + 0.5 mm, head 3.0 mm; ISO 4032 nut 5.5 AF.
-pub const M3_CLEAR: f64 = 3.4;
-pub const M3_HEAD: f64 = 6.0;
-pub const M3_NUT_AF: f64 = 5.5;
-/// Heat-set inserts (CNC Kitchen, E2): hole diameter, insert length; hole depth = length + 1.
-pub const M2_INSERT_D: f64 = 3.2;
-pub const M2_INSERT_L: f64 = 3.0;
-pub const M3_INSERT_D: f64 = 4.0;
-pub const M3_INSERT_L: f64 = 5.7;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 pub enum Look {
-    /// Dark matte PETG shell.
     Shell,
-    /// Structural PETG core (dark grey).
-    Core,
-    /// TPU 95A pad, soft grey.
     Pad,
-    /// Printed mechanism parts (spools, bars), dark.
     Mech,
+    Skin,
 }
 
-/// A tendon line through a link: points in the link frame, and whether it ends in this link
-/// (a knot pocket at its last point, opening to the side `pocket_side` along x).
-#[derive(Clone, Debug)]
-pub struct Line {
-    pub name: String,
-    pub pts: Vec<V3>,
-    pub knot: Option<f64>,
+#[derive(Clone, Debug, serde::Serialize)]
+pub struct Fastener {
+    pub kind: String,
+    /// Link-local position of the head (or the open end) and the insertion direction.
+    pub at: V3,
+    pub dir: V3,
+    pub length_mm: f64,
+    pub into: String,
 }
 
-/// A part before surfacing.
 #[derive(Clone)]
 pub struct PartDef {
     pub name: String,
     pub link: String,
-    pub look: Look,
     pub material: &'static str,
+    pub look: Look,
     pub shape: Shape,
-    /// Surfacing step, mm.
     pub res: f64,
-    /// Link frame to the print frame (build along +Z), before placing on the bed.
+    /// Link frame to the print frame (the part's bed face down at z = 0 after the export
+    /// moves it there).
     pub print: Pose,
-    /// Why the part is printed this way up.
     pub print_note: String,
-    /// The generative study that grows this part, if any.
-    pub grow: Option<crate::grow::GrowSpec>,
-    /// Pins pressed or turning in this part: (joint, length mm).
-    pub pins: Vec<(String, f64)>,
-    pub screws: Vec<String>,
-    pub qty: usize,
+    /// Copies in the link frame (most parts: one, at the identity).
+    pub places: Vec<Pose>,
+    pub fasteners: Vec<Fastener>,
+    /// Flexible (TPU skin): excluded from rigid ROM collisions, bent with the wrist.
+    pub flexible: bool,
+    /// Assembly order hint (lower first) and a group name.
+    pub order: u32,
+    pub group: &'static str,
+    /// Printed for the build but not assembled (the fit coupon).
+    pub assembled: bool,
 }
 
-/// One phalanx-like link.
-#[derive(Clone)]
-pub struct Seg {
-    pub name: String,
-    pub link: String,
-    pub len: f64,
-    pub w: [f64; 2],
-    pub h: [f64; 2],
-    pub prox: Option<Hinge>,
-    pub dist: Option<Hinge>,
-    pub tip: bool,
-    /// Grooves on the proximal drum: (x along the pin, radius).
-    pub grooves: Vec<(f64, f64)>,
-    pub lines: Vec<Line>,
-    /// Where the shell screw goes (x, z); its boss is under the shell's top.
-    pub screw: Option<[f64; 2]>,
-    /// Joint name at the proximal hinge, at the distal hinge.
-    pub joints: [Option<String>; 2],
-}
-
-pub fn standard_pin(core_width: f64) -> f64 {
-    let lens = [8.0, 10.0, 12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 24.0, 26.0, 28.0, 30.0];
-    lens.iter().copied().filter(|l| *l <= core_width - 0.4).fold(lens[0], f64::max)
-}
-
-impl Seg {
-    pub fn hx(&self, z: f64) -> f64 {
-        0.5 * lerp(self.w[0], self.w[1], clamp01(z / self.len))
-    }
-    pub fn hy(&self, z: f64) -> f64 {
-        0.5 * lerp(self.h[0], self.h[1], clamp01(z / self.len))
-    }
-    /// Section centre's y: the fingertip pad bulges palmar.
-    fn yc(&self, z: f64) -> f64 {
-        if self.tip { -0.12 * self.hy(z) * smoothstep(0.3 * self.len, self.len, z) } else { 0.0 }
-    }
-    /// The tapering body, before the hinges.
-    fn body(&self) -> Shape {
-        let s = self.clone();
-        let z0 = if self.prox.is_some() { -2.0 } else { -self.hy(0.0) };
-        let tip_c = if self.tip { 0.95 * self.hy(self.len) } else { 0.0 };
-        let z1 = if self.tip { self.len - tip_c } else { self.len };
-        let wmax = self.w[0].max(self.w[1]) * 0.5;
-        let hmax = self.h[0].max(self.h[1]) * 0.5;
-        let crown = self.crown();
-        let len = self.len;
-        let section = Shape::new(Aabb::new([-wmax, -hmax - 2.0, z0], [wmax, hmax + crown + 1.0, z1]), move |p| {
-            let (hx, hy) = (s.hx(p[2]), s.hy(p[2]));
-            let y = p[1] - s.yc(p[2]);
-            let d = superellipse(p[0], y, hx, hy, SECTION_N);
-            // Dorsal crown (look critique 1): an elliptical dome over the flat-sided section,
-            // highest mid-segment and gone at the hinge ends, so the outline only grows (every
-            // pin, line and core keep-in stays inside) and the joints' clearances are unchanged.
-            let c = crown * smoothstep(0.22 * len, 0.45 * len, p[2]) * (1.0 - smoothstep(0.55 * len, 0.8 * len, p[2]));
-            let dc = if y > 0.0 && c > 0.0 {
-                let (ax, ay) = (0.92 * hx, hy + c);
-                (((p[0] / ax).powi(2) + (y / ay).powi(2)).sqrt() - 1.0) * ax.min(ay)
-            } else {
-                f64::MAX
-            };
-            smin(d, dc, 2.0).max(z0 - p[2]).max(p[2] - z1)
-        });
-        if self.tip {
-            let (hx, hy) = (self.hx(self.len), self.hy(self.len));
-            let c = [0.0, self.yc(self.len), z1];
-            let dome = ellipsoid(c, [hx, hy, tip_c]);
-            section.smooth_union(&dome, 1.5)
-        } else {
-            section
-        }
-    }
-    /// Height of the dorsal crown over the section, mm: a fraction of the thickness, less on
-    /// the fingertip (its dome already rounds it).
-    pub fn crown(&self) -> f64 {
-        let h = 0.5 * (self.h[0] + self.h[1]);
-        if self.tip { 0.04 * h } else { 0.08 * h }
-    }
-    pub fn envelope(&self) -> Shape {
-        let mut e = self.body();
-        if let Some(d) = &self.dist {
-            e = e.union(&d.cap());
-            e = e.minus(&d.parent_cuts());
-        }
-        if let Some(p) = &self.prox {
-            e = e.smooth_minus(&p.child_cuts(), 0.6);
-        }
-        e
-    }
-    /// Shell above, pad below: negative on the shell's side.
-    pub fn split(&self) -> Shape {
-        let s = self.clone();
-        let b = self.envelope().b.pad(1.0);
-        Shape::new(b, move |p| {
-            let z = p[2];
-            let hy = s.hy(z);
-            let mean = 0.25 * (s.h[0] + s.h[1]);
-            let mut ys = -0.22 * mean;
-            if s.tip {
-                ys += 0.62 * hy * smoothstep(s.len - 1.4 * hy, s.len + 0.2, z);
-            }
-            ys - p[1]
-        })
-    }
-    pub fn core_space(&self) -> Shape {
-        self.envelope().offset(-INSET)
+impl PartDef {
+    fn new(name: &str, link: &str, material: &'static str, look: Look, shape: Shape, res: f64) -> PartDef {
+        PartDef { name: name.into(), link: link.into(), material, look, shape, res, print: Pose::ID, print_note: String::new(), places: vec![Pose::ID], fasteners: vec![], flexible: false, order: 50, group: "hand", assembled: true }
     }
 }
 
-/// What a segment becomes: core, shell, pad.
-pub struct SegParts {
-    pub core: PartDef,
-    pub shell: PartDef,
-    pub pad: PartDef,
-    pub lattice: Arc<Lattice>,
+pub const GAP: f64 = 0.5;
+/// The tongue side is cut by the already-slotted fork side with this small margin only.
+pub const SECOND_GAP: f64 = 0.15;
+pub const PTFE_R: f64 = 1.15;
+
+pub fn fits() -> (f64, f64) {
+    let p = crate::root().join("handkit/cad/fits.json");
+    let v: serde_json::Value = std::fs::read(&p).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+    (v["press_offset"].as_f64().unwrap_or(0.0), v["slip_offset"].as_f64().unwrap_or(0.3))
+}
+pub fn press_r() -> f64 {
+    0.5 * (PIN_D + fits().0)
+}
+pub fn slip_r() -> f64 {
+    0.5 * (PIN_D + fits().1)
 }
 
-/// The textured region of a shell (negative inside, in mm or close to it): the top and the
-/// upper sides, clear of the hinge edges (the proximal scoop and the distal slot) and the tip.
-pub fn texture_mask(seg: &Seg) -> Shape {
-    let s = seg.clone();
-    let b = seg.envelope().b;
+/// Pin hole along local x through `c`, from x0 to x1.
+fn pin_hole(c: V3, x0: f64, x1: f64, r: f64) -> Shape {
+    cylinder([x0, c[1], c[2]], [x1, c[1], c[2]], r)
+}
+
+/// A hole that lets the pin rock +-`deg` about local y through `c` (the MCP and CMC rocking
+/// pin): two cones meeting at the slip radius in the middle.
+fn rocking_hole(c: V3, half_t: f64, deg: f64) -> Shape {
+    let r0 = slip_r();
+    let k = deg.to_radians().tan();
+    let b = Aabb::new(sub(c, [half_t + 1.0, r0 + half_t * k + 1.0, r0 + half_t * k + 1.0]), add(c, [half_t + 1.0, r0 + half_t * k + 1.0, r0 + half_t * k + 1.0]));
     Shape::new(b, move |p| {
-        let z = p[2];
-        let hy = s.hy(z);
-        let mut d = (0.30 * hy) - p[1];
-        if s.tip {
-            d = d.max(z - (s.len - 0.9 * hy));
-        }
-        if let Some(h) = &s.prox {
-            let q = h.frame.inverse().point(p);
-            d = d.max(h.r_cap + h.gap + 2.4 - q[1].hypot(q[2]));
-        }
-        if let Some(h) = &s.dist {
-            let q = h.frame.inverse().point(p);
-            if q[2] > -2.0 {
-                // Polar angle about the distal pin: the slot opens from -9 deg; keep 25 deg of
-                // skin before it, as arc length.
-                let phi = (-q[1]).atan2(q[2]);
-                let r = q[1].hypot(q[2]);
-                d = d.max((phi + 34f64.to_radians()) * r);
-            }
-        }
-        d
+        let q = sub(p, c);
+        // Rocking about y: the pin sweeps in the x-z plane; at |x| the allowed z offset grows.
+        let rz = r0 + q[0].abs() * k;
+        let dz = (q[2].abs() - (rz - r0)).max(0.0);
+        let d = (q[1] * q[1] + dz * dz).sqrt() - r0;
+        d.max(q[0].abs() - half_t - 1.0)
     })
 }
 
-/// Two TPU pegs on the pad's inner face, pressed into holes in the core: (centre, axis end).
-pub fn pad_pegs(seg: &Seg) -> Vec<(V3, V3)> {
-    let zs: [f64; 2] = if seg.tip { [0.30, 0.58] } else { [0.32, 0.72] };
-    zs.iter()
-        .map(|t| {
-            let z = t * seg.len;
-            let x = -0.45 * seg.hx(z);
-            let y0 = -seg.hy(z) + PAD_T - 0.3;
-            ([x, y0, z], [x, y0 + 2.6, z])
+/// Distance field of a lofted segment along local z: superellipse sections from (a0, b0) at
+/// z0 to (a1, b1) at z1, centre y offset `yc`, ends rounded by `k`.
+fn loft(z0: f64, z1: f64, a0: f64, b0: f64, a1: f64, b1: f64, yc: f64, n: f64, k: f64) -> Shape {
+    let b = Aabb::new([-a0.max(a1) - 1.0, yc - b0.max(b1) - 1.0, z0 - 1.0], [a0.max(a1) + 1.0, yc + b0.max(b1) + 1.0, z1 + 1.0]);
+    Shape::new(b, move |p| {
+        let t = clamp01((p[2] - z0) / (z1 - z0));
+        let a = lerp(a0, a1, t);
+        let bb = lerp(b0, b1, t);
+        let ds = superellipse(p[0], p[1] - yc, a, bb, n);
+        let dz = (z0 - p[2]).max(p[2] - z1);
+        -smin(-ds, -dz, k)
+    })
+}
+
+/// The finger joint pair spec at a pin on local x.
+#[derive(Clone, Copy)]
+pub struct JointSpec {
+    pub t: f64,
+    pub rt: f64,
+    pub rc: f64,
+    pub rock_deg: f64,
+}
+
+pub fn spec_mcp(w: f64) -> JointSpec {
+    JointSpec { t: (0.40 * w).max(7.5), rt: 8.0, rc: 9.6, rock_deg: 16.0 }
+}
+pub fn spec_pip(w: f64) -> JointSpec {
+    JointSpec { t: (0.38 * w).max(6.8), rt: 5.9, rc: 7.6, rock_deg: 0.0 }
+}
+pub fn spec_dip(w: f64) -> JointSpec {
+    JointSpec { t: (0.36 * w).max(6.2), rt: 5.9, rc: 7.0, rock_deg: 0.0 }
+}
+
+/// Fork end of a segment at pin `c` (local, axis x): cheeks only, slot cut for the tongue.
+/// `toward`: +1 the segment lies on +z of the pin (a base), -1 on -z (a head).
+fn fork_end(body: &Shape, c: V3, j: JointSpec, toward: f64, w: f64) -> Shape {
+    let rc = j.rc;
+    // Beyond the pin, keep only the round cheeks.
+    let cyl = cylinder([-w, c[1], c[2]], [w, c[1], c[2]], rc);
+    let segment_side = half_space(c, [0.0, 0.0, -toward]); // inside: the segment's side of the pin plane
+    let keep = cyl.union(&segment_side);
+    let shaped = body.and(&keep);
+    // Slot for the tongue: the tongue's disc plus room to rock.
+    let extra = j.rock_deg.to_radians().sin() * j.rt;
+    let half = 0.5 * j.t + GAP + extra;
+    let slot_disc = cylinder([-half, c[1], c[2]], [half, c[1], c[2]], j.rt + GAP);
+    let slot_back = bx([-half, c[1] - 30.0, c[2] - 30.0], [half, c[1] + 30.0, c[2]]).at(Pose::trans([0.0, 0.0, 0.0]));
+    // slot_back: the half of the slot on the far side of the pin (where the tongue's neck runs).
+    let slot_back = if toward > 0.0 { slot_back } else { bx([-half, c[1] - 30.0, c[2]], [half, c[1] + 30.0, c[2] + 30.0]) };
+    shaped.minus(&slot_disc.union(&slot_back))
+}
+
+/// Tongue end: near the pin only the central |x| < t / 2 stays, ending in a disc.
+fn tongue_end(body: &Shape, c: V3, j: JointSpec, toward: f64) -> Shape {
+    let lateral = {
+        let h = 0.5 * j.t;
+        let reach = j.rc + GAP;
+        // |x| > h within reach of the pin's plane on the segment side, and everything beyond.
+        let zc = c[2];
+        let b = body.b;
+        Shape::new(b, move |p| {
+            let dz = toward * (zc - p[2]); // > 0 on the segment side
+            let inside_band = reach - dz; // > 0 when within `reach` of the pin plane
+            let lat = p[0].abs() - h; // > 0 outside the tongue
+            // Remove where lat > 0 and inside_band > 0; keep the rest.
+            lat.min(inside_band)
         })
-        .collect()
-}
-
-pub fn build_seg(seg: &Seg, grow: Option<crate::grow::GrowSpec>, stress_hint: Option<Arc<dyn Fn(V3) -> f64 + Send + Sync>>, seed: u64) -> SegParts {
-    let env = seg.envelope();
-    let split = seg.split();
-    let inner_shell = env.offset(-SHELL_T);
-    let inner_pad = env.offset(-PAD_T);
-    // Shell.
-    let mut shell = env.minus(&inner_shell).and(&split);
-    // Boss under the top for the screw from the palm side.
-    let mut core_extra_cuts: Vec<Shape> = seg_extra_cuts(seg);
-    if let Some([sx, sz]) = seg.screw {
-        let top = seg.hy(sz) + seg.h[0];
-        let boss_bottom = seg.hy(sz) - INSET - 3.0;
-        // G2, E3: no screw. The boss drops into a socket in the core (shear), and a pair of
-        // 4 x 2 mm N52 disc magnets, one in the boss's end and one in the socket's floor, holds
-        // the shell on (pull it off with a fingernail at the seam).
-        let boss = cylinder([sx, boss_bottom, sz], [sx, top, sz], MAG_BOSS_R).and(&env.offset(-0.6));
-        shell = shell.union(&boss.and(&split));
-        let pocket = cylinder([sx, boss_bottom - 1.0, sz], [sx, boss_bottom + MAG_T + 0.1, sz], 0.5 * MAG_D + 0.05);
-        shell = shell.minus(&pocket);
-    }
-    // Lattice: cell size graded by the core's stress (small cells where it works hard) and by
-    // the taper (smaller toward the tip).
-    let mask = texture_mask(seg);
-    let len = seg.len;
-    let _ = &mask;
-    let hint = stress_hint.clone();
-    let size = move |p: V3| {
-        let t = clamp01(p[2] / len);
-        let base = lerp(8.6, 7.0, t);
-        match &hint {
-            Some(h) => (base - 2.0 * h(p).clamp(0.0, 1.0)).clamp(6.0, 10.0),
-            None => base,
-        }
     };
-    let mut lattice = Lattice::new(&env, &split.and(&env.offset(1.0)), &size, seed);
-    // Cells near the edges and round the screw boss stay closed.
-    let m2 = mask.clone();
-    let screw = seg.screw;
-    lattice.close_where(&|p| m2.d(p) > -2.2 || screw.is_some_and(|[sx, sz]| (p[0] - sx).hypot(p[2] - sz) < 5.0));
-    let lattice = Arc::new(lattice);
-    let holes = lattice.holes(STRUT, mask.offset(-0.4));
-    shell = shell.smooth_minus(&holes.and(&env.offset(1.0)), 0.5);
-    // The tongue runs out of the core into the parent's slot, through this segment's own skin:
-    // the shell and the pad are cut clear of it.
-    if let Some(p) = &seg.prox {
-        let t = p.tongue(p.drum_r, p.r_cap + p.gap + 3.0).offset(0.3);
-        shell = shell.minus(&t);
-    }
-    // Pad: palmar, clear of the caps.
-    let mut pad = env.minus(&inner_pad).minus(&split);
-    if let Some(p) = &seg.prox {
-        pad = pad.minus(&p.tongue(p.drum_r, p.r_cap + p.gap + 3.0).offset(0.3));
-    }
-    if let Some(d) = &seg.dist {
-        pad = pad.minus(&cylinder(d.frame.point([-30.0, 0.0, 0.0]), d.frame.point([30.0, 0.0, 0.0]), d.r_cap + 0.6));
-    }
-    // The parent's cap turns inside the pad's proximal end: keep the pad out of its sweep.
-    if let Some(p) = &seg.prox {
-        pad = pad.minus(&cylinder(p.frame.point([-30.0, 0.0, 0.0]), p.frame.point([30.0, 0.0, 0.0]), p.r_cap + p.gap + 0.8));
-    }
-    for (a, e) in pad_pegs(seg) {
-        pad = pad.union(&cylinder(a, e, 1.2).and(&env));
-    }
-    // F1: a dome on the pad's inside presses the FSR's active area.
-    if let Some(f) = fsr_site(seg) {
-        pad = pad.union(&sphere(add(f, [0.0, 0.1 - 2.0, 0.0]), 2.0).and(&env));
-    }
-    // Core.
-    let core = seg_core_space(seg);
-    let core_cuts = seg_core_cuts(seg, &core_extra_cuts);
-    let core_shape = match &grow {
-        Some(g) => g.apply(core.clone(), &core_cuts),
-        None => core.minus(&core_cuts),
-    };
-    let w_core = seg.w[0].max(seg.w[1]) - 2.0 * INSET;
-    let mut pins = Vec::new();
-    if let (Some(d), Some(j)) = (&seg.dist, &seg.joints[1]) {
-        // 4 mm under the core's width: the pin ends stay clear of the shell's side walls.
-        pins.push((j.clone(), standard_pin(d.width - 2.0 * INSET - 4.0)));
-    }
-    let _ = w_core;
-    // Print on the side: pins vertical (round bores), layers across the bending plane.
-    let print = Pose::from_axes([0.0, 0.0, 1.0], [0.0, 1.0, 0.0], [-1.0, 0.0, 0.0], [0.0; 3]).inverse();
-    // Shell: open side down, the dorsal dome up (supports only inside, hidden). Pad: open side
-    // down too, its grip face up.
-    let shell_print = Pose::from_axes([1.0, 0.0, 0.0], [0.0, 0.0, -1.0], [0.0, 1.0, 0.0], [0.0; 3]).inverse();
-    let pad_print = Pose::from_axes([1.0, 0.0, 0.0], [0.0, 0.0, 1.0], [0.0, -1.0, 0.0], [0.0; 3]).inverse();
-    let n = &seg.name;
-    SegParts {
-        core: PartDef {
-            name: format!("{n}_core"),
-            link: seg.link.clone(),
-            look: Look::Core,
-            material: "PETG",
-            shape: core_shape,
-            res: 0.22,
-            print,
-            print_note: "on its side: pin bores vertical and round, layers parallel to the flexion plane so tendon and grip bending runs along the strands".into(),
-            grow,
-            pins,
-            screws: vec![],
-            qty: 1,
-        },
-        shell: PartDef {
-            name: format!("{n}_shell"),
-            link: seg.link.clone(),
-            look: Look::Shell,
-            material: "PETG",
-            shape: shell,
-            res: 0.2,
-            print: shell_print,
-            print_note: "open (palmar) side down, dorsal dome up: the outer face never touches a support; tree supports only under the inner ceiling (hidden); boss pilot vertical".into(),
-            grow: None,
-            pins: vec![],
-            screws: vec![],
-            qty: 1,
-        },
-        pad: PartDef {
-            name: format!("{n}_pad"),
-            link: seg.link.clone(),
-            look: Look::Pad,
-            material: "TPU 95A",
-            shape: pad,
-            res: 0.2,
-            print: pad_print,
-            print_note: "open side down, grip face up and clean; supports only inside (hidden)".into(),
-            grow: None,
-            pins: vec![],
-            screws: vec![],
-            qty: 1,
-        },
-        lattice,
-    }
+    let disc = cylinder([-30.0, c[1], c[2]], [30.0, c[1], c[2]], j.rt);
+    let keep = disc.union(&half_space(c, [0.0, 0.0, toward]));
+    body.and(&keep).and(&lateral)
 }
 
-/// The core's cuts besides the hinges and lines: the shell screw and the pad pegs' holes.
-pub fn seg_extra_cuts(seg: &Seg) -> Vec<Shape> {
-    let mut v = Vec::new();
-    if let Some([sx, sz]) = seg.screw {
-        let top = seg.hy(sz) + seg.h[0];
-        let boss_bottom = seg.hy(sz) - INSET - 3.0;
-        // The boss's socket (0.25 clear all round) and the core magnet's pocket under it.
-        v.push(cylinder([sx, boss_bottom - 0.25, sz], [sx, top, sz], MAG_BOSS_R + 0.25));
-        v.push(cylinder([sx, boss_bottom - 0.25 - MAG_T - 0.1, sz], [sx, boss_bottom, sz], 0.5 * MAG_D + 0.05));
-    }
-    for (a, e) in pad_pegs(seg) {
-        v.push(cylinder(sub(a, [0.0, 0.5, 0.0]), add(e, [0.0, 0.4, 0.0]), 1.1));
-    }
-    v
+// ---------------------------------------------------------------- fingers
+
+pub struct FingerParts {
+    pub proximal: PartDef,
+    pub middle: PartDef,
+    pub distal: PartDef,
+    pub pad: PartDef,
 }
 
-/// Tendon terminations (R3, C3): each knotted line wraps 3 turns round a 3 mm steel pin before
-/// its knot. The pin runs across the phalanx from just inboard of the line to the knot's side
-/// wall, tangent to the line on its inner side. Returns (pin end, pin end) in the seg frame.
-pub fn knot_pins(seg: &Seg) -> Vec<(V3, V3)> {
-    let mut v = Vec::new();
-    let lens = [6.0, 8.0, 10.0, 12.0];
-    for l in &seg.lines {
-        let Some(side) = l.knot else { continue };
-        let e = *l.pts.last().unwrap();
-        let z = e[2] + 2.6;
-        let yc = e[1] - e[1].signum() * (0.5 * PIN_D + 0.5 * TENDON_D);
-        let wall = seg.hx(z) - INSET - 0.6;
-        let start = e[0] - side * 2.0;
-        let room = (side * wall - start).abs();
-        let len = lens.iter().copied().filter(|l| *l <= room).fold(0.0, f64::max);
-        if len < 6.0 {
-            continue;
+fn finger_dims(d: &Digit) -> [[f64; 4]; 3] {
+    let w = d.w_pip;
+    // (half width base, half height base, half width head, half height head)
+    [[0.5 * w + 0.9, 0.42 * w, 0.5 * w, 0.40 * w], [0.5 * w * 0.97, 0.39 * w, 0.5 * w * 0.9, 0.36 * w], [0.5 * w * 0.9, 0.36 * w, 0.5 * w * 0.78, 0.30 * w]]
+}
+
+/// Phalanx shapes before the mutual sweep cuts (local frames).
+pub fn finger_raw(d: &Digit) -> (Shape, Shape, Shape) {
+    let w = d.w_pip;
+    let dm = finger_dims(d);
+    let (jm, jp, jd) = (spec_mcp(w + 1.5), spec_pip(w), spec_dip(w * 0.92));
+    // Proximal: MCP fork base at 0, PIP tongue head at pp.
+    let p0 = loft(-jm.rc, d.pp + jp.rt, dm[0][0], dm[0][1], dm[0][2], dm[0][3], 0.3, SECTION_N, 3.0);
+    let p1 = fork_end(&p0, [0.0; 3], jm, 1.0, w);
+    let prox = tongue_end(&p1, [0.0, 0.0, d.pp], jp, 1.0);
+    // Middle: PIP fork base, DIP fork head.
+    let m0 = loft(-jp.rc, d.mp + jd.rc, dm[1][0], dm[1][1], dm[1][2], dm[1][3], 0.3, SECTION_N, 3.0);
+    let m1 = fork_end(&m0, [0.0; 3], jp, 1.0, w);
+    let mid = fork_end(&m1, [0.0, 0.0, d.mp], jd, -1.0, w);
+    // Distal: DIP tongue base, rounded tip with the nail line.
+    let tip = d.dp;
+    let dl = loft(-jd.rt, tip, dm[2][0], dm[2][1], dm[2][2], dm[2][3], 0.0, SECTION_N, 0.5 * dm[2][2] + 1.0);
+    let dist = tongue_end(&dl, [0.0; 3], jd, -1.0);
+    (prox, mid, dist)
+}
+
+/// Fingertip pad region (TPU) of a distal phalanx: the palmar half and the tip, 3 mm.
+pub fn pad_region(dist_outer: &Shape, tip: f64, y_split: f64, z0: f64, t: f64) -> Shape {
+    let inner = dist_outer.offset(-t);
+    let o = dist_outer.clone();
+    let b = o.b;
+    Shape::new(b, move |p| {
+        let shell = o.d(p).max(-inner.d(p));
+        // Palmar of the split plane (rising toward the tip so the pad wraps the tip), distal
+        // of z0.
+        let rise = smoothstep(tip - 7.0, tip, p[2]) * 6.0;
+        let palmar = p[1] - (y_split + rise);
+        let prox = z0 - p[2];
+        shell.max(palmar).max(prox)
+    })
+}
+
+// ---------------------------------------------------------------- builders
+
+pub struct Hand {
+    pub model: Model,
+    pub act: Actuator,
+    pub parts: Vec<PartDef>,
+    pub tendons: Vec<Tendon>,
+    pub homes: BTreeMap<String, Pose>,
+}
+
+pub fn rel(m: &Model, base: &str, other: &str, a: &Angles) -> Pose {
+    let p = m.poses(a);
+    p[base].inverse().then(&p[other])
+}
+
+pub fn linspace(a: f64, b: f64, n: usize) -> Vec<f64> {
+    (0..n).map(|i| a + (b - a) * i as f64 / (n - 1).max(1) as f64).collect()
+}
+
+pub fn grid(axes: &[(&str, Vec<f64>)]) -> Vec<Angles> {
+    let mut out = vec![Angles::new()];
+    for (n, vals) in axes {
+        let mut next = Vec::new();
+        for a in &out {
+            for v in vals {
+                let mut b = a.clone();
+                b.insert(n.to_string(), *v);
+                next.push(b);
+            }
         }
-        let end = side * wall;
-        v.push(([end - side * len, yc, z], [end, yc, z]));
+        out = next;
     }
-    v
+    out
 }
 
-/// The core's design space: inside the skins, plus the tongue on the proximal pin.
-pub fn seg_core_space(seg: &Seg) -> Shape {
-    let mut core = seg.core_space();
-    if let Some(p) = &seg.prox {
-        let neck_to = p.r_cap + p.gap + 3.0;
-        core = core.smooth_union(&p.tongue(p.drum_r, neck_to), 1.0);
-    }
-    core
+/// The union of `s` (in link `other`) placed at every grid pose, in link `base`'s frame.
+pub fn sweep(m: &Model, s: &Shape, base: &str, other: &str, g: &[Angles], gap: f64) -> Shape {
+    union(g.iter().map(|a| s.at(rel(m, base, other, a)).offset(gap)).collect())
 }
 
-/// What the grown core must keep: the tongue, the rings round the pins, walls round the
-/// tendon channels, knots, the screw and the pegs, and a floor under the pad.
-pub fn seg_core_keep(seg: &Seg) -> Shape {
-    let mut k = Vec::new();
-    for (a, b) in knot_pins(seg) {
-        k.push(tube(a, b, 1.3, 3.3));
-    }
-    if let Some(p) = &seg.prox {
-        let neck_to = p.r_cap + p.gap + 3.0;
-        k.push(p.tongue(p.drum_r, neck_to));
-    }
-    if let Some(d) = &seg.dist {
-        let w = 0.5 * d.width;
-        k.push(tube(d.frame.point([-w, 0.0, 0.0]), d.frame.point([w, 0.0, 0.0]), 1.4, 3.9));
-    }
-    let half_w = 0.5 * seg.w[0].max(seg.w[1]);
-    for l in &seg.lines {
-        for w in l.pts.windows(2) {
-            k.push(capsule(w[0], w[1], 1.7));
-        }
-        if let Some(side) = l.knot {
-            let e = *l.pts.last().unwrap();
-            let x_out = side * (half_w + 2.0);
-            let (x0, x1) = if side > 0.0 { (e[0] - 1.0, x_out) } else { (x_out, e[0] + 1.0) };
-            k.push(rbox([0.5 * (x0 + x1), e[1], e[2] + 1.6], [0.5 * (x1 - x0), 2.6, 3.2], 0.8));
+/// Channel capsules for every pair of consecutive sites of a tendon in `link` (PTFE-lined).
+pub fn channels(tendons: &[Tendon], link: &str, r: f64) -> Shape {
+    let mut caps = Vec::new();
+    for t in tendons {
+        for b in &t.branches {
+            let mut prev: Option<(String, V3)> = None;
+            for e in &b.elems {
+                if let Elem::Site { link: l, p, .. } = e {
+                    if let Some((pl, pp)) = &prev {
+                        if pl == link && l == link {
+                            caps.push(capsule(*pp, *p, r));
+                        }
+                    }
+                    prev = Some((l.clone(), *p));
+                } else {
+                    // A wrap keeps the run in the same link going.
+                }
+            }
         }
     }
-    if let Some([sx, sz]) = seg.screw {
-        let top = seg.hy(sz) + seg.h[0];
-        k.push(cylinder([sx, -top, sz], [sx, top, sz], 3.9));
-    }
-    for (a, e) in pad_pegs(seg) {
-        k.push(cylinder(sub(a, [0.0, 0.5, 0.0]), add(e, [0.0, 0.8, 0.0]), 2.3));
-    }
-    let s2 = seg.clone();
-    let floor = Shape::new(seg.envelope().b, move |p| (-s2.hy(p[2]) + INSET + 1.6) - p[1]);
-    let space = seg_core_space(seg);
-    union(k).union(&floor.and(&space)).and(&space)
+    union(caps)
 }
 
-/// Interlink FSR 400 (Ø7.6 mm round, 0.35 mm thick; active Ø5.08) on a fingertip core, R3 F1:
-/// the centre of its seat on the core's palmar face (seg frame), or None off the tips.
-pub const FSR_R: f64 = 3.8;
-pub const FSR_T: f64 = 0.35;
-pub fn fsr_site(seg: &Seg) -> Option<V3> {
-    if !seg.tip {
-        return None;
-    }
-    let z = 0.55 * seg.len;
-    let core = seg.core_space();
-    let mut y = -seg.hy(z) - 2.0;
-    while y < 0.0 {
-        if core.d([0.0, y, z]) <= 0.0 {
-            return Some([0.0, y, z]);
-        }
-        y += 0.02;
-    }
-    None
+fn to_link(homes: &BTreeMap<String, Pose>, link: &str, s: &Shape) -> Shape {
+    s.at(homes[link].inverse())
 }
 
-/// Bores, grooves, tendon channels and knot pockets cut from a segment's core.
-pub fn seg_core_cuts(seg: &Seg, extra: &[Shape]) -> Shape {
-    let mut cuts: Vec<Shape> = extra.to_vec();
-    if let Some(f) = fsr_site(seg) {
-        // The FSR's pocket (0.45 deep, so the 0.35 sensor sits 0.1 proud of nothing) and its
-        // tail's channel (3.2 wide) running proximally, then up into the core to the lead.
-        cuts.push(cylinder(add(f, [0.0, -0.6, 0.0]), add(f, [0.0, 0.45, 0.0]), FSR_R + 0.25));
-        cuts.push(rbox([0.0, f[1], 0.5 * (f[2] + 2.0)], [1.6, 0.45, 0.5 * (f[2] - 2.0)], 0.2));
-        cuts.push(capsule([0.0, f[1], 2.5], [0.0, f[1] + 4.0, 2.5], 1.6));
-    }
-    if let Some(p) = &seg.prox {
-        cuts.push(p.bore(slip_bore()));
-        // MCP: the running side turns on a pressed bronze sleeve, not on bare PETG (B6).
-        if let Some(j) = seg.joints[0].as_deref().filter(|j| j.ends_with("_mcp")) {
-            // Fingers: the sleeve sits beside the PIP idler groove (x -2.2), under the MCP groove.
-            let c = if j.starts_with("thumb") { 0.0 } else { 0.7 };
-            let h = 0.5 * SLEEVE_LEN + 0.1;
-            cuts.push(cylinder(p.frame.point([c - h, 0.0, 0.0]), p.frame.point([c + h, 0.0, 0.0]), 0.5 * SLEEVE_BORE));
-        }
-        for &(x, r) in &seg.grooves {
-            cuts.push(p.groove(x, r, p.drum_r));
-        }
-    }
-    if let Some(d) = &seg.dist {
-        cuts.push(d.bore(press_bore()));
-    }
-    let half_w = 0.5 * seg.w[0].max(seg.w[1]);
-    for (a, b) in knot_pins(seg) {
-        cuts.push(cylinder(a, b, 0.5 * press_bore()));
-        // Room for the three wraps round the pin, beside the line.
-        let c = scale(add(a, b), 0.5);
-        let dir = unit(sub(b, a));
-        let _ = c;
-        cuts.push(cylinder(sub(a, scale(dir, 0.5)), add(a, scale(dir, 3.0)), 0.5 * PIN_D + 1.0));
-    }
-    for l in &seg.lines {
-        for w in l.pts.windows(2) {
-            cuts.push(capsule(w[0], w[1], 0.65));
-        }
-        if let Some(side) = l.knot {
-            let e = *l.pts.last().unwrap();
-            // A pocket from the line's end out to the side face: the knot sits in it.
-            let x_out = side * (half_w + 2.0);
-            let (x0, x1) = if side > 0.0 { (e[0] - 1.0, x_out) } else { (x_out, e[0] + 1.0) };
-            cuts.push(rbox([0.5 * (x0 + x1), e[1], e[2] + 1.6], [0.5 * (x1 - x0), 1.4, 2.0], 0.5));
-        }
-    }
-    union(cuts)
+/// Phalanx print: pin axes (local x) vertical, on its side.
+fn side_print() -> Pose {
+    // Link x (the pin axes) to bed z.
+    Pose::from_axes([0.0, 0.0, 1.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0; 3])
 }
 
-/// The four finger links of digit `fi`, in their link frames, with their tendon lines.
-pub fn finger_segs(fi: usize) -> (KnuckleSpec, Vec<Seg>) {
-    let d = FINGERS[fi];
-    let n = d.name;
-    let s = d.w_pip / 20.0;
-    // Outer sizes, mm: widths at the joints, heights (thickness).
-    let wpp = [21.0 * s, 20.0 * s];
-    let wmp = [20.0 * s, 19.0 * s];
-    let wdp = [19.0 * s, 16.2 * s];
-    let hs = 0.5 + 0.5 * s;
-    let hpp = [20.0 * hs, 18.6 * hs];
-    let hmp = [18.6 * hs, 17.2 * hs];
-    let hdp = [17.2 * hs, 12.6 * hs];
-    let knuckle_r = 0.5 * hpp[0] + 1.0;
-    let hinge = |z: f64, r: f64, width: f64, range: [f64; 2], pulley: f64| Hinge {
-        frame: Pose::trans([0.0, 0.0, z]),
-        r_cap: r,
-        width,
-        slot_half: TONGUE_HALF + SLOT_CLEAR,
-        tongue_half: TONGUE_HALF,
-        range,
-        gap: HINGE_GAP,
-        drum_r: pulley + DRUM_OVER,
-    };
-    let mcp = hinge(0.0, knuckle_r, wpp[0], MCP, MCP_PULLEY_R);
-    let pip = |z| hinge(z, 0.5 * hpp[1], wpp[1], PIP, PIP_PULLEY_R);
-    let dip = |z| hinge(z, 0.5 * hmp[1], wmp[1], DIP, DIP_PULLEY_R);
-    let (pp, mp) = (d.pp, d.mp);
-    // Groove positions (x on the drums) and the lines.
-    // The PIP pair crosses the MCP on equal 3.5 mm idler grooves, palmar and dorsal (C12).
-    let (x_mcp, x_pip, x_ca, x_cb) = (1.4, -2.2, 0.4, 1.6);
-    // Line radii: on the groove, plus a hair.
-    let (rm, rp, rd, rc) = (MCP_PULLEY_R + 0.2, PIP_PULLEY_R + 0.2, DIP_PULLEY_R + 0.2, DIP_COUPLING_PIP_R + 0.2);
-    let ri = MCP_IDLER_R + 0.25;
-    let proximal = Seg {
-        name: format!("{n}_proximal"),
-        link: format!("{n}_proximal"),
-        len: pp,
-        w: wpp,
-        h: hpp,
-        prox: Some(mcp),
-        dist: Some(pip(pp)),
-        tip: false,
-        grooves: vec![(x_mcp, MCP_PULLEY_R), (x_pip, MCP_IDLER_R)],
-        lines: vec![
-            Line { name: format!("{n}_mcp_flexor"), pts: vec![[x_mcp, -rm, 0.0], [x_mcp, -rm, 8.5]], knot: Some(1.0) },
-            Line { name: format!("{n}_mcp_extensor"), pts: vec![[x_mcp, rm, 0.0], [x_mcp, rm, 8.5]], knot: Some(1.0) },
-            Line { name: format!("{n}_pip_flexor"), pts: vec![[x_pip, -ri, 0.0], [x_pip, -rp, pp]], knot: None },
-            Line { name: format!("{n}_pip_extensor"), pts: vec![[x_pip, ri, 0.0], [x_pip, rp, pp]], knot: None },
-            Line { name: format!("{n}_dip_coupling_a"), pts: vec![[x_ca, rc, pp], [x_ca, rc, pp - 11.0]], knot: Some(1.0) },
-            Line { name: format!("{n}_dip_coupling_b"), pts: vec![[x_cb, -rc, pp], [x_cb, -rc, pp - 11.0]], knot: Some(1.0) },
-        ],
-        screw: Some([3.4, 0.55 * pp]),
-        joints: [Some(format!("{n}_mcp")), Some(format!("{n}_pip"))],
-    };
-    let middle = Seg {
-        name: format!("{n}_middle"),
-        link: format!("{n}_middle"),
-        len: mp,
-        w: wmp,
-        h: hmp,
-        prox: Some(Hinge { r_cap: 0.5 * hpp[1], width: wpp[1], ..pip(0.0) }),
-        dist: Some(dip(mp)),
-        tip: false,
-        grooves: vec![(x_pip, PIP_PULLEY_R), (x_ca, DIP_COUPLING_PIP_R), (x_cb, DIP_COUPLING_PIP_R)],
-        lines: vec![
-            Line { name: format!("{n}_pip_flexor"), pts: vec![[x_pip, -rp, 0.0], [x_pip, -rp, 7.5]], knot: Some(-1.0) },
-            Line { name: format!("{n}_pip_extensor"), pts: vec![[x_pip, rp, 0.0], [x_pip, rp, 7.5]], knot: Some(-1.0) },
-            Line { name: format!("{n}_dip_coupling_a"), pts: vec![[x_ca, rc, 0.0], [x_ca, -rd, mp]], knot: None },
-            Line { name: format!("{n}_dip_coupling_b"), pts: vec![[x_cb, -rc, 0.0], [x_cb, rd, mp]], knot: None },
-        ],
-        screw: Some([3.2, 0.62 * mp]),
-        joints: [Some(format!("{n}_pip")), Some(format!("{n}_dip"))],
-    };
-    let distal = Seg {
-        name: format!("{n}_distal"),
-        link: format!("{n}_distal"),
-        len: d.dp,
-        w: wdp,
-        h: hdp,
-        prox: Some(Hinge { r_cap: 0.5 * hmp[1], width: wmp[1], ..dip(0.0) }),
-        dist: None,
-        tip: true,
-        grooves: vec![(x_ca, DIP_PULLEY_R), (x_cb, DIP_PULLEY_R)],
-        lines: vec![
-            Line { name: format!("{n}_dip_coupling_a"), pts: vec![[x_ca, -rd, 0.0], [x_ca, -rd, 7.0]], knot: Some(-1.0) },
-            Line { name: format!("{n}_dip_coupling_b"), pts: vec![[x_cb, rd, 0.0], [x_cb, rd, 7.0]], knot: Some(-1.0) },
-        ],
-        screw: Some([2.6, 0.5 * d.dp]),
-        joints: [Some(format!("{n}_dip")), None],
-    };
-    let kh = 2.0 * knuckle_r;
-    let abd_range = if fi == 1 { ABD_MIDDLE } else { ABD };
-    let k = BlockSpec {
-        name: format!("{n}_knuckle"),
-        link: format!("{n}_knuckle"),
-        parent: abd_hinge(wpp[0], kh, abd_range),
-        child: Hinge { frame: Pose::trans([0.0, 0.0, ABD_OFFSET]), ..mcp },
-        w: wpp[0],
-        h: kh,
-        lines: knuckle_lines(n, x_mcp, x_pip),
-        grooves: vec![(0.0, PULLEY_R)],
-        print: Pose::from_axes([1.0, 0.0, 0.0], [0.0, 0.0, -1.0], [0.0, 1.0, 0.0], [0.0; 3]).inverse(),
-        print_note: "abduction pin vertical (round slip bore, tongue layers across the abduction load), knuckle dome up; the flexion press bore is horizontal (ream to 3.1 if tight)".into(),
-        joints: [format!("{n}_abd"), format!("{n}_mcp")],
-    };
-    (k, vec![proximal, middle, distal])
-}
-
-/// A block between two pins (finger knuckle, thumb CMC yoke): it turns on its parent about
-/// `parent` (a hinge frame in the block's frame; the block carries the tongue) and holds the
-/// child's pin in `child` (the block carries the cap and the slot).
-#[derive(Clone)]
-pub struct BlockSpec {
-    pub name: String,
-    pub link: String,
-    pub parent: Hinge,
-    pub child: Hinge,
-    pub w: f64,
-    pub h: f64,
-    pub lines: Vec<Line>,
-    /// Grooves on the tongue drum (x along the parent pin, radius).
-    pub grooves: Vec<(f64, f64)>,
-    pub print: Pose,
-    pub print_note: String,
-    /// Joint names at the parent pin and at the child pin.
-    pub joints: [String; 2],
-}
-
-pub type KnuckleSpec = BlockSpec;
-
-/// The palm's cap for a knuckle's abduction pin (frame x along the knuckle's y).
-pub fn abd_hinge(w: f64, h: f64, range: [f64; 2]) -> Hinge {
-    let _ = w;
-    Hinge {
-        frame: Pose::from_axes([0.0, 1.0, 0.0], [-1.0, 0.0, 0.0], [0.0, 0.0, 1.0], [0.0; 3]),
-        r_cap: 6.2,
-        width: h - 1.0,
-        slot_half: 3.4 + SLOT_CLEAR,
-        tongue_half: 3.4,
-        range,
-        gap: HINGE_GAP,
-        drum_r: DRUM_R,
-    }
-}
-
-/// Tendon lines through a knuckle: the finger's four lines pass beside the abduction pin and
-/// run to the proximal phalanx's drum; the abduction pair wraps the tongue drum.
-pub fn knuckle_lines(n: &str, x_mcp: f64, x_pip: f64) -> Vec<Line> {
-    let r5 = PULLEY_R + 0.2;
-    let rm = MCP_PULLEY_R + 0.2;
-    let ri = MCP_IDLER_R + 0.25;
-    let z = ABD_OFFSET;
-    vec![
-        Line { name: format!("{n}_mcp_flexor"), pts: vec![[2.4, -1.6, -9.0], [2.4, -1.6, 0.0], [x_mcp, -rm, z]], knot: None },
-        Line { name: format!("{n}_mcp_extensor"), pts: vec![[2.4, 1.6, -9.0], [2.4, 1.6, 0.0], [x_mcp, rm, z]], knot: None },
-        Line { name: format!("{n}_pip_flexor"), pts: vec![[-2.4, -1.6, -9.0], [-2.4, -1.6, 0.0], [x_pip, -ri, z]], knot: None },
-        Line { name: format!("{n}_pip_extensor"), pts: vec![[-2.4, 1.6, -9.0], [-2.4, 1.6, 0.0], [x_pip, ri, z]], knot: None },
-        Line { name: format!("{n}_abd_radial"), pts: vec![[r5, 0.0, 0.0], [r5, 0.0, 4.5]], knot: Some(1.0) },
-        Line { name: format!("{n}_abd_ulnar"), pts: vec![[-r5, 0.0, 0.0], [-r5, 0.0, 4.5]], knot: Some(-1.0) },
-    ]
-}
-
-/// The block's tongue on its parent pin: the drum and a plate out to the block's cheeks,
-/// kept short of the child's drum disk.
-pub fn block_tongue(b: &BlockSpec) -> Shape {
-    let t = b.parent.tongue_half;
-    let dist = norm(sub(b.child.frame.t, b.parent.frame.t));
-    let z_top = dist - b.child.clear_r() - 0.6;
-    let plate_half = 0.5 * b.w - 1.2;
-    let drum = cylinder([-t, 0.0, 0.0], [t, 0.0, 0.0], b.parent.drum_r);
-    let plate = rbox([0.0, 0.0, 0.5 * (1.0 + z_top)], [t, plate_half, 0.5 * (z_top - 1.0)], 0.8);
-    drum.smooth_union(&plate, 1.0).at(b.parent.frame)
-}
-
-pub fn block_envelope(b: &BlockSpec) -> Shape {
-    let c = b.child.frame.t;
-    let (hw, hh) = (0.5 * b.w, 0.5 * b.h);
-    let z0 = 2.5;
-    let body = rbox([0.0, 0.0, 0.5 * (z0 + c[2])], [hw - 0.3, hh - 0.6, 0.5 * (c[2] - z0)], 4.0);
-    let e = body.smooth_union(&b.child.cap(), 3.0).minus(&b.child.parent_cuts());
-    e.smooth_minus(&b.parent.child_cuts(), 0.6)
-}
-
-pub fn block_solid(b: &BlockSpec) -> Shape {
-    block_envelope(b).smooth_union(&block_tongue(b), 1.0)
-}
-
-/// A block's cuts: bores, the child's drum disk, the drum grooves, channels and knot pockets.
-pub fn block_cuts(b: &BlockSpec) -> Shape {
-    let mut cuts = vec![b.child.bore(press_bore()), b.parent.bore(slip_bore()), b.child.drum_clear()];
-    for &(x, r) in &b.grooves {
-        cuts.push(b.parent.groove(x, r, b.parent.drum_r));
-    }
-    for l in &b.lines {
-        for w in l.pts.windows(2) {
-            cuts.push(capsule(w[0], w[1], 0.65));
-        }
-        if let Some(side) = l.knot {
-            let e = *l.pts.last().unwrap();
-            cuts.push(rbox([e[0] + side * 2.5, e[1], e[2] + 1.5], [3.0, 1.4, 1.6], 0.5));
-        }
-    }
-    union(cuts)
-}
-
-/// What a grown block must keep: the tongue, the ring round the child's pin, channel and knot
-/// walls.
-pub fn block_keep(b: &BlockSpec) -> Shape {
-    let mut k = vec![block_tongue(b)];
-    let w = 0.5 * b.child.width;
-    k.push(tube(b.child.frame.point([-w, 0.0, 0.0]), b.child.frame.point([w, 0.0, 0.0]), 1.4, 3.9));
-    for l in &b.lines {
-        for s in l.pts.windows(2) {
-            k.push(capsule(s[0], s[1], 1.7));
-        }
-        if let Some(side) = l.knot {
-            let e = *l.pts.last().unwrap();
-            k.push(rbox([e[0] + side * 2.5, e[1], e[2] + 1.5], [4.2, 2.6, 2.8], 0.8));
-        }
-    }
-    union(k).and(&block_solid(b))
-}
-
-pub fn build_block(b: &BlockSpec, grow: Option<crate::grow::GrowSpec>) -> PartDef {
-    let solid = block_solid(b);
-    let cuts = block_cuts(b);
-    let shape = match &grow {
-        Some(g) => g.apply(solid, &cuts),
-        None => solid.minus(&cuts),
-    };
-    PartDef {
-        name: b.name.clone(),
-        link: b.link.clone(),
-        look: Look::Shell,
-        material: "PETG",
-        shape,
-        res: 0.2,
-        print: b.print,
-        print_note: b.print_note.clone(),
-        grow,
-        pins: vec![(b.joints[1].clone(), standard_pin(b.child.width - 0.6))],
-        screws: vec![],
-        qty: 1,
-    }
-}
-
-/// The thumb: CMC yoke, metacarpal, proximal and distal, in their link frames.
-pub fn thumb_parts() -> (BlockSpec, Vec<Seg>) {
+pub fn build() -> Hand {
     let m = model();
-    let jf = m.joint("thumb_cmc_flex");
-    let ja = m.joint("thumb_cmc_abd");
-    let zl = [0.0, 0.0, 1.0];
-    let frame_for = |x: V3, t: V3| {
-        let x = unit(x);
-        Pose::from_axes(x, cross(zl, x), zl, t)
+    let act = Actuator::load();
+    let homes = m.poses(&zero());
+    let tendons = tendons(&m, &act);
+    let mut parts: Vec<PartDef> = Vec::new();
+    let x = [1.0, 0.0, 0.0];
+    let (pr, sr) = (press_r(), slip_r());
+
+    // ---------------- fingers
+    let mut prox_raw: Vec<Shape> = Vec::new();
+    for (fi, d) in FINGERS.iter().enumerate() {
+        let n = d.name;
+        let w = d.w_pip;
+        let (jm, jp, jd) = (spec_mcp(w + 1.5), spec_pip(w), spec_dip(w * 0.92));
+        let (p_raw, m_raw, d_raw) = finger_raw(d);
+        let (lp, lm, ld) = (format!("{n}_proximal"), format!("{n}_middle"), format!("{n}_distal"));
+        // Mutual sweeps at PIP and DIP.
+        let near = |c: V3, r: f64| sphere(c, r);
+        let g_pip = grid(&[(&format!("{n}_pip"), linspace(PIP[0] - 2.0, PIP[1] + 2.0, 15))]);
+        let g_dip = grid(&[(&format!("{n}_pip"), linspace(PIP[0] - 2.0, PIP[1] + 2.0, 15))]);
+        // PIP: parent proximal (tongue) loses what the middle sweeps near the pin; then the
+        // middle loses what is left of the proximal there.
+        // Fork side first (cut by the tongue's sweep), then the tongue by what is left.
+        let p_raw = p_raw.minus(&sweep(&m, &palm_head(fi), &lp, "palm", &mcp_grid(fi), GAP));
+        let p_near = p_raw.and(&near([0.0, 0.0, d.pp], 13.0));
+        let m1 = m_raw.minus(&sweep(&m, &p_near, &lm, &lp, &g_pip, GAP));
+        let m_near = m1.and(&near([0.0; 3], 13.0));
+        let p1 = p_raw.minus(&sweep(&m, &cheeks(&m_near, 0.5 * jp.t), &lp, &lm, &g_pip, SECOND_GAP));
+        // DIP: parent middle (fork), child distal (tongue).
+        let d_near = d_raw.and(&near([0.0; 3], 12.0));
+        let m2 = m1.minus(&sweep(&m, &d_near, &lm, &ld, &g_dip, GAP));
+        let m_near2 = m2.and(&near([0.0, 0.0, d.mp], 12.0));
+        let d1 = d_raw.minus(&sweep(&m, &cheeks(&m_near2, 0.5 * jd.t), &ld, &lm, &g_dip, SECOND_GAP));
+        // Pins: PIP pressed in the middle's cheeks, running in the proximal tongue; DIP
+        // pressed in the middle's cheeks, running in the distal tongue.
+        let wp = 0.5 * w + 2.0;
+        let mut prox = p1.minus(&pin_hole([0.0, 0.0, d.pp], -wp, wp, sr));
+        let mut mid = m2.minus(&pin_hole([0.0; 3], -wp, wp, pr)).minus(&pin_hole([0.0, 0.0, d.mp], -wp, wp, pr));
+        let mut dist = d1.minus(&pin_hole([0.0; 3], -wp, wp, sr));
+        // MCP rocking pin pressed in the proximal's cheeks.
+        prox = prox.minus(&pin_hole([0.0; 3], -wp, wp, pr));
+        // ORL: a 0.6 mm groove in the proximal tongue (r 3.15) and the distal tongue (r 4.5),
+        // a 1.8 mm slot through the middle between its cheeks.
+        let groove = |c: V3, r: f64, rmax: f64| cylinder([-0.65, c[1], c[2]], [0.65, c[1], c[2]], rmax).minus(&cylinder([-1.0, c[1], c[2]], [1.0, c[1], c[2]], r - 0.35));
+        prox = prox.minus(&groove([0.0, 0.0, d.pp], 3.15, jp.rt + 1.0));
+        dist = dist.minus(&groove([0.0; 3], 4.5, jd.rt + 1.0));
+        mid = mid.minus(&bx([-0.9, -4.9, -2.0], [0.9, 4.9, d.mp + 2.0]));
+        // Tendon channels (PTFE 1 x 2 mm liners) and termination pin pockets.
+        prox = prox.minus(&channels(&tendons, &lp, PTFE_R));
+        mid = mid.minus(&channels(&tendons, &lm, PTFE_R));
+        dist = dist.minus(&channels(&tendons, &ld, PTFE_R));
+        // FDP insertion: a 3 mm steel pin across the distal base (C3 / NG2: drum wrap + loop
+        // on the pin, no glue), EDC central slip: same on the middle base.
+        dist = dist.minus(&pin_hole([0.0, -4.2, 5.5], -0.5 * w, 0.5 * w, pr));
+        mid = mid.minus(&pin_hole([0.0, 6.0, 3.5], -2.6, 2.6, pr));
+        // Fingertip pad: TPU over the palmar side and the tip; the core is recessed by 0.15.
+        let dm = finger_dims(d);
+        let pad = pad_region(&d1, d.dp, -0.6, (0.25 * d.dp).max(jd.rc + 2.5), 3.0);
+        let pegs = union(vec![cylinder([0.0, -1.5, 0.55 * d.dp], [0.0, -5.5, 0.55 * d.dp], 1.3), cylinder([0.0, 0.0, d.dp - 4.5], [0.0, 0.0, d.dp - 1.0], 1.3).at(Pose::ID)]);
+        let pad_shape = pad.union(&pegs.and(&d1.offset(-0.5))).minus(&channels(&tendons, &ld, PTFE_R));
+        dist = dist.minus(&pad.offset(0.15)).minus(&pegs.offset(0.2));
+        let _ = (jm, dm);
+        let mut pp = PartDef::new(&format!("{n}_proximal"), &lp, "PETG", Look::Shell, prox, 0.22);
+        pp.print = side_print();
+        pp.print_note = "on its side: MCP and PIP pin axes vertical (B3); drill press holes 2.9, running holes 3.1 (B2)".into();
+        pp.order = 30 + fi as u32;
+        pp.group = "finger";
+        let mut mp = PartDef::new(&format!("{n}_middle"), &lm, "PETG", Look::Shell, mid, 0.2);
+        mp.print = side_print();
+        mp.print_note = "on its side: PIP and DIP pin axes vertical".into();
+        mp.order = 30 + fi as u32;
+        mp.group = "finger";
+        let mut dp = PartDef::new(&format!("{n}_distal"), &ld, "PETG", Look::Shell, dist, 0.2);
+        dp.print = side_print();
+        dp.print_note = "on its side: DIP pin axis vertical; the pad face is hidden under the TPU pad".into();
+        dp.order = 30 + fi as u32;
+        dp.group = "finger";
+        let mut pd = PartDef::new(&format!("{n}_tip_pad"), &ld, "TPU 85A", Look::Pad, pad_shape, 0.2);
+        // Pad prints nail face down? It is a cup: print the open (dorsal) face down.
+        pd.print = Pose::rot([1.0, 0.0, 0.0], std::f64::consts::FRAC_PI_2);
+        pd.print_note = "open side down, 20 % gyroid so the pad stays soft".into();
+        pd.order = 36;
+        pd.group = "finger";
+        parts.extend([pp, mp, dp, pd]);
+        prox_raw.push(p1.clone());
+        let _ = x;
+        let _ = fi;
+    }
+
+    // ---------------- thumb
+    let tw = THUMB.w_pip;
+    let (jc, jtm, jti) = (CMC_SPEC, spec_pip(tw), spec_pip(tw * 0.95));
+    let mc_raw = {
+        let b = loft(-jc.rc, THUMB.mc + jtm.rt, 0.5 * tw + 0.5, 0.42 * tw, 0.5 * tw * 0.92, 0.38 * tw, 0.0, SECTION_N, 3.0);
+        let b = fork_end(&b, [0.0; 3], jc, 1.0, tw);
+        tongue_end(&b, [0.0, 0.0, THUMB.mc], jtm, 1.0)
     };
-    let flex_f = frame_for(jf.axis, [0.0; 3]);
-    let abd_f = frame_for(ja.axis, [0.0, 0.0, CMC_ABD_OFFSET]);
-    // Look critique 2: a thick metacarpal and a broad distal pad (human thumb: 25 mm across the
-    // IP, the pad about 20 mm wide).
-    let (wmc, hmc) = ([26.0, 24.0], [23.0, 20.5]);
-    let (wpp, hpp) = ([23.5, 22.0], [20.0, 18.0]);
-    let (wdp, hdp) = ([22.0, 19.5], [18.0, 13.6]);
-    let lmc = THUMB.mc - CMC_ABD_OFFSET;
-    let mk = |frame: Pose, r: f64, width: f64, range: [f64; 2], pulley: f64| Hinge { frame, r_cap: r, width, slot_half: TONGUE_HALF + SLOT_CLEAR, tongue_half: TONGUE_HALF, range, gap: HINGE_GAP, drum_r: pulley + DRUM_OVER };
-    let yoke_child = mk(abd_f, 0.5 * hmc[0] + 0.5, wmc[0], CMC_ABD, CMC_PULLEY_R);
-    let yoke_parent = Hinge { r_cap: 6.2, width: 19.0, slot_half: 3.4 + SLOT_CLEAR, tongue_half: 3.4, ..mk(flex_f, 6.2, 19.0, CMC_FLEX, CMC_PULLEY_R) };
-    // The IP pin is tilted (A7): both sides of the IP hinge use the tilted frame.
-    let ip_tilt = Pose::rot([0.0, 1.0, 0.0], THUMB_IP_TILT_DEG.to_radians());
-    // Lines past both CMC pins: on the bisectors of the two pin directions, 4.2 mm out.
-    let (u1, u2) = (unit(jf.axis), unit(ja.axis));
-    let b1 = unit(add(u1, u2));
-    let b2 = unit(sub(u1, u2));
-    let mut offs = vec![scale(b1, 4.2), scale(b1, -4.2), scale(b2, 4.2), scale(b2, -4.2)];
-    offs.sort_by(|a, b| a[1].partial_cmp(&b[1]).unwrap());
-    // offs[0], offs[1] palmar (flexors); offs[2], offs[3] dorsal (extensors).
-    let (x_mcp, x_ip) = (1.4, -1.0);
-    let r5 = CMC_PULLEY_R + 0.2;
-    let (rm, rp) = (MCP_PULLEY_R + 0.2, PIP_PULLEY_R + 0.2);
-    let o = |v: V3, z: f64| [v[0], v[1], z];
-    let yoke_lines = vec![
-        Line { name: "thumb_mcp_flexor".into(), pts: vec![o(offs[0], -10.0), o(offs[0], CMC_ABD_OFFSET)], knot: None },
-        Line { name: "thumb_ip_flexor".into(), pts: vec![o(offs[1], -10.0), o(offs[1], CMC_ABD_OFFSET)], knot: None },
-        Line { name: "thumb_mcp_extensor".into(), pts: vec![o(offs[3], -10.0), o(offs[3], CMC_ABD_OFFSET)], knot: None },
-        Line { name: "thumb_ip_extensor".into(), pts: vec![o(offs[2], -10.0), o(offs[2], CMC_ABD_OFFSET)], knot: None },
-        Line { name: "thumb_cmc_flex_flexor".into(), pts: vec![flex_f.point([0.0, -r5, 0.0]), flex_f.point([0.0, -r5, 4.5])], knot: Some(1.0) },
-        Line { name: "thumb_cmc_flex_extensor".into(), pts: vec![flex_f.point([0.0, r5, 0.0]), flex_f.point([0.0, r5, 4.5])], knot: Some(-1.0) },
-    ];
-    let yoke = BlockSpec {
-        name: "thumb_cmc".into(),
-        link: "thumb_cmc".into(),
-        parent: yoke_parent,
-        child: yoke_child,
-        w: wmc[0],
-        h: hmc[0],
-        lines: yoke_lines,
-        grooves: vec![(0.0, CMC_PULLEY_R)],
-        print: Pose::from_axes(cross(flex_f.axis(1), flex_f.axis(0)), flex_f.axis(1), flex_f.axis(0), [0.0; 3]).inverse(),
-        print_note: "flexion pin vertical: its slip bore prints round and the tongue's layers lie across the pin load".into(),
-        joints: ["thumb_cmc_flex".into(), "thumb_cmc_abd".into()],
+    let tp_raw = {
+        let b = loft(-jtm.rc, THUMB.pp + jti.rt, 0.5 * tw * 0.95, 0.38 * tw, 0.5 * tw * 0.88, 0.35 * tw, 0.2, SECTION_N, 3.0);
+        let b = fork_end(&b, [0.0; 3], jtm, 1.0, tw);
+        // The IP pin is tilted: shape the tongue in a frame whose x is the pin.
+        let r = ip_frame([0.0, 0.0, THUMB.pp]);
+        tongue_end(&b.at(r.inverse()), [0.0; 3], jti, 1.0).at(r)
     };
-    let abd_child_frame = frame_for(ja.axis, [0.0; 3]);
-    let metacarpal = Seg {
-        name: "thumb_metacarpal".into(),
-        link: "thumb_metacarpal".into(),
-        len: lmc,
-        w: wmc,
-        h: hmc,
-        prox: Some(Hinge { frame: abd_child_frame, ..yoke_child }),
-        dist: Some(mk(Pose::trans([0.0, 0.0, lmc]), 0.5 * hpp[0] + 0.5, wpp[0], THUMB_MCP, MCP_PULLEY_R)),
-        tip: false,
-        grooves: vec![(0.0, CMC_PULLEY_R)],
-        lines: vec![
-            Line { name: "thumb_mcp_flexor".into(), pts: vec![o(offs[0], 0.0), [x_mcp, -rm, lmc]], knot: None },
-            Line { name: "thumb_ip_flexor".into(), pts: vec![o(offs[1], 0.0), [x_ip, -rm, lmc]], knot: None },
-            Line { name: "thumb_mcp_extensor".into(), pts: vec![o(offs[3], 0.0), [x_mcp, rm, lmc]], knot: None },
-            Line { name: "thumb_ip_extensor".into(), pts: vec![o(offs[2], 0.0), [x_ip, rm, lmc]], knot: None },
-            Line { name: "thumb_cmc_abd_flexor".into(), pts: vec![abd_child_frame.point([0.0, -r5, 0.0]), abd_child_frame.point([0.0, -r5, 4.5])], knot: Some(1.0) },
-            Line { name: "thumb_cmc_abd_extensor".into(), pts: vec![abd_child_frame.point([0.0, r5, 0.0]), abd_child_frame.point([0.0, r5, 4.5])], knot: Some(-1.0) },
-        ],
-        screw: Some([3.4, 0.6 * lmc]),
-        joints: [Some("thumb_cmc_abd".into()), Some("thumb_mcp".into())],
+    let td_raw = {
+        let b = loft(-jti.rc, THUMB.dp, 0.5 * tw * 0.9, 0.34 * tw, 0.5 * tw * 0.8, 0.28 * tw, 0.0, SECTION_N, 0.5 * tw * 0.8);
+        let r = ip_frame([0.0; 3]);
+        fork_end(&b.at(r.inverse()), [0.0; 3], jti, 1.0, tw).at(r)
     };
-    let proximal = Seg {
-        name: "thumb_proximal".into(),
-        link: "thumb_proximal".into(),
-        len: THUMB.pp,
-        w: wpp,
-        h: hpp,
-        prox: Some(mk(Pose::ID, 0.5 * hpp[0] + 0.5, wpp[0], THUMB_MCP, MCP_PULLEY_R)),
-        dist: Some(mk(Pose::trans([0.0, 0.0, THUMB.pp]).then(&ip_tilt), 0.5 * hpp[1], wpp[1], THUMB_IP, PIP_PULLEY_R)),
-        tip: false,
-        grooves: vec![(x_mcp, MCP_PULLEY_R), (x_ip, MCP_PULLEY_R)],
-        lines: vec![
-            Line { name: "thumb_mcp_flexor".into(), pts: vec![[x_mcp, -rm, 0.0], [x_mcp, -rm, 8.5]], knot: Some(1.0) },
-            Line { name: "thumb_mcp_extensor".into(), pts: vec![[x_mcp, rm, 0.0], [x_mcp, rm, 8.5]], knot: Some(1.0) },
-            Line { name: "thumb_ip_flexor".into(), pts: vec![[x_ip, -rm, 0.0], [x_ip, -rp, THUMB.pp]], knot: None },
-            Line { name: "thumb_ip_extensor".into(), pts: vec![[x_ip, rm, 0.0], [x_ip, rp, THUMB.pp]], knot: None },
-        ],
-        screw: Some([3.4, 0.55 * THUMB.pp]),
-        joints: [Some("thumb_mcp".into()), Some("thumb_ip".into())],
+    {
+        let g_mcp = grid(&[("thumb_mcp", linspace(THUMB_MCP[0] - 2.0, THUMB_MCP[1] + 2.0, 13))]);
+        let g_ip = grid(&[("thumb_ip", linspace(THUMB_IP[0] - 2.0, THUMB_IP[1] + 2.0, 13))]);
+        let near = |c: V3, r: f64| sphere(c, r);
+        let mc_raw = mc_raw.minus(&sweep(&m, &cmc_head(), "thumb_metacarpal", "palm", &cmc_grid(), GAP));
+        let tp1 = tp_raw.minus(&sweep(&m, &mc_raw.and(&near([0.0, 0.0, THUMB.mc], 14.0)), "thumb_proximal", "thumb_metacarpal", &g_mcp, GAP));
+        let mc1 = mc_raw.minus(&sweep(&m, &cheeks(&tp1.and(&near([0.0; 3], 14.0)), 0.5 * jtm.t), "thumb_metacarpal", "thumb_proximal", &g_mcp, SECOND_GAP));
+        let td1 = td_raw.minus(&sweep(&m, &tp1.and(&near([0.0, 0.0, THUMB.pp], 13.0)), "thumb_distal", "thumb_proximal", &g_ip, GAP));
+        let ipf = ip_frame([0.0; 3]);
+        let tp2 = tp1.minus(&sweep(&m, &cheeks(&td1.and(&near([0.0; 3], 13.0)).at(ipf.inverse()), 0.5 * jti.t).at(ipf), "thumb_proximal", "thumb_distal", &g_ip, SECOND_GAP));
+        let wp = 0.5 * tw + 2.0;
+        let ipa = thumb_ip_axis();
+        let ip_hole = |r: f64| cylinder(scale(ipa, -wp), scale(ipa, wp), r);
+        let mut mc = mc1.minus(&pin_hole([0.0; 3], -wp, wp, pr)).minus(&pin_hole([0.0, 0.0, THUMB.mc], -wp, wp, sr));
+        let mut tpx = tp2.minus(&pin_hole([0.0; 3], -wp, wp, pr)).minus(&cylinder(add([0.0, 0.0, THUMB.pp], scale(ipa, -wp)), add([0.0, 0.0, THUMB.pp], scale(ipa, wp)), sr));
+        let mut tdx = td1.minus(&ip_hole(pr));
+        mc = mc.minus(&channels(&tendons, "thumb_metacarpal", PTFE_R));
+        tpx = tpx.minus(&channels(&tendons, "thumb_proximal", PTFE_R));
+        tdx = tdx.minus(&channels(&tendons, "thumb_distal", PTFE_R));
+        // EPL pin over the metacarpal head; OPP drum groove on the ulnar cheek (r 7, 1.4 wide).
+        mc = mc.minus(&pin_hole([0.0, 7.5, THUMB.mc - 3.0], -3.0, 3.0, pr));
+        mc = mc.minus(&cylinder([-8.7, 0.0, 0.0], [-7.3, 0.0, 0.0], 12.0).minus(&cylinder([-9.0, 0.0, 0.0], [-7.0, 0.0, 0.0], 7.0)));
+        tdx = tdx.minus(&pin_hole([0.0, -4.5, 6.0], -0.5 * tw, 0.5 * tw, pr));
+        // Tip pad and thenar pad.
+        let pad = pad_region(&td1, THUMB.dp, -0.5, (0.2 * THUMB.dp).max(jti.rc + 2.5), 3.2);
+        let pegs = cylinder([0.0, -1.5, 0.55 * THUMB.dp], [0.0, -5.5, 0.55 * THUMB.dp], 1.3);
+        let tpad = pad.union(&pegs.and(&td1.offset(-0.5))).minus(&channels(&tendons, "thumb_distal", PTFE_R));
+        tdx = tdx.minus(&pad.offset(0.15)).minus(&pegs.offset(0.2));
+        // Thenar: a soft 5 mm pad over the palmar-radial face of the metacarpal (the thenar
+        // eminence), clipped on two pegs.
+        let thenar_outer = loft(11.0, THUMB.mc - 7.0, 0.5 * tw + 4.5, 0.42 * tw + 4.5, 0.5 * tw + 2.0, 0.38 * tw + 2.5, -1.0, 2.3, 6.0);
+        let thenar = thenar_outer.minus(&mc_raw.offset(0.15)).and(&half_space([0.0, -1.0, 0.0], [0.0, 1.0, 0.0])).minus(&channels(&tendons, "thumb_metacarpal", PTFE_R + 0.3));
+        let tpegs = union(vec![cylinder([1.5, -4.0, 16.0], [1.5, -9.0, 16.0], 1.4), cylinder([1.5, -4.0, 30.0], [1.5, -9.0, 30.0], 1.4)]);
+        let thenar = thenar.union(&tpegs.and(&mc_raw.offset(-0.6))).minus(&sweep(&m, &tp2.and(&near([0.0; 3], 16.0)), "thumb_metacarpal", "thumb_proximal", &g_mcp, GAP));
+        mc = mc.minus(&tpegs.offset(0.2));
+        let mut a = PartDef::new("thumb_metacarpal", "thumb_metacarpal", "PETG", Look::Shell, mc, 0.22);
+        a.print = side_print();
+        a.print_note = "on its side: CMC and MCP pin axes vertical".into();
+        a.order = 40;
+        a.group = "thumb";
+        let mut b = PartDef::new("thumb_proximal", "thumb_proximal", "PETG", Look::Shell, tpx, 0.2);
+        b.print = side_print();
+        b.print_note = "on its side: MCP pin vertical, IP pin 7 deg off (drill it)".into();
+        b.order = 41;
+        b.group = "thumb";
+        let mut c = PartDef::new("thumb_distal", "thumb_distal", "PETG", Look::Shell, tdx, 0.2);
+        c.print = side_print();
+        c.print_note = "on its side; pad face hidden under the TPU pad".into();
+        c.order = 42;
+        c.group = "thumb";
+        let mut dpd = PartDef::new("thumb_tip_pad", "thumb_distal", "TPU 85A", Look::Pad, tpad, 0.2);
+        dpd.print = Pose::rot([1.0, 0.0, 0.0], std::f64::consts::FRAC_PI_2);
+        dpd.print_note = "open side down".into();
+        dpd.order = 43;
+        dpd.group = "thumb";
+        let mut e = PartDef::new("thenar_pad", "thumb_metacarpal", "TPU 85A", Look::Pad, thenar, 0.3);
+        e.print = Pose::rot([1.0, 0.0, 0.0], -std::f64::consts::FRAC_PI_2);
+        e.print_note = "inner face down (it is hidden against the metacarpal)".into();
+        e.order = 44;
+        e.group = "thumb";
+        parts.extend([a, b, c, dpd, e]);
+    }
+    let mc_shape = parts.iter().find(|p| p.name == "thumb_metacarpal").unwrap().shape.clone();
+
+    // ---------------- palm
+    let palm = palm_parts(&m, &homes, &tendons, &prox_raw, &mc_raw, &mc_shape);
+    parts.extend(palm);
+
+    // ---------------- carpus, forearm, elbow
+    parts.extend(wrist_and_forearm(&m, &homes, &tendons, &act));
+
+    // ---------------- fit coupon (first print, not assembled)
+    parts.push(fit_coupon());
+
+    Hand { model: m, act, parts, tendons, homes }
+}
+
+/// Only the fork's cheeks (|x| beyond the tongue's half width): the second sweep cut uses
+/// them, the fork's middle has already been slotted by the tongue.
+fn cheeks(s: &Shape, h: f64) -> Shape {
+    s.and(&Shape::new(s.b, move |p| h + 0.2 - p[0].abs()))
+}
+
+/// A frame at `c` whose x is the thumb IP pin and whose z stays near the digit's axis.
+fn ip_frame(c: V3) -> Pose {
+    let x = thumb_ip_axis();
+    let z = unit(sub([0.0, 0.0, 1.0], scale(x, x[2])));
+    Pose::from_axes(x, cross(z, x), z, c)
+}
+
+// ---------------------------------------------------------------- palm
+
+/// The palm's MCP head of finger `fi` (a tongue round the rocking pin), palm frame.
+pub fn palm_head(fi: usize) -> Shape {
+    let m = model();
+    let d = &FINGERS[fi];
+    let j = spec_mcp(d.w_pip + 1.5);
+    let h = 0.5 * j.t;
+    let kn = rel(&m, "palm", &format!("{}_knuckle", d.name), &zero());
+    cylinder([-h, 0.0, 0.0], [h, 0.0, 0.0], j.rt).union(&bx([-h, -j.rt, -16.0], [h, j.rt, 0.0])).at(kn)
+}
+pub fn mcp_grid(fi: usize) -> Vec<Angles> {
+    let n = FINGERS[fi].name;
+    let lim = abd_limits(fi);
+    grid(&[(&format!("{n}_abd"), linspace(lim[0] - 1.0, lim[1] + 1.0, 5)), (&format!("{n}_mcp"), linspace(MCP[0] - 2.0, MCP[1] + 2.0, 12))])
+}
+pub const CMC_SPEC: JointSpec = JointSpec { t: 9.0, rt: 8.5, rc: 10.0, rock_deg: 16.0 };
+/// The palm's trapezium head (tongue round the CMC rocking pin), palm frame.
+pub fn cmc_head() -> Shape {
+    let m = model();
+    let j = CMC_SPEC;
+    let h = 0.5 * j.t;
+    let c = rel(&m, "palm", "thumb_cmc", &zero());
+    cylinder([-h, 0.0, 0.0], [h, 0.0, 0.0], j.rt).union(&bx([-h, -j.rt, -16.0], [h, j.rt, 0.0])).at(c)
+}
+pub fn cmc_grid() -> Vec<Angles> {
+    grid(&[("thumb_cmc_abd", linspace(CMC_ABD[0] - 1.0, CMC_ABD[1] + 1.0, 5)), ("thumb_cmc_flex", linspace(CMC_FLEX[0] - 2.0, CMC_FLEX[1] + 2.0, 12))])
+}
+
+/// Palm outer in the hand frame at home (core + pads, before cuts).
+pub fn palm_outer_hand() -> Shape {
+    // Slab: from the wrist (z 9) to the knuckles, sections widen and shift ulnar.
+    let slab = Shape::new(Aabb::new([-56.0, -22.0, 6.0], [40.0, 16.0, 86.0]), |p| {
+        let z = p[2];
+        let t = clamp01((z - 10.0) / 62.0);
+        let xr = lerp(25.0, 33.0, smoothstep(0.0, 1.0, t)); // radial edge
+        let xu = lerp(-25.0, -51.0, smoothstep(0.0, 1.0, t)); // ulnar edge
+        let xc = 0.5 * (xr + xu);
+        let a = 0.5 * (xr - xu);
+        let u = (p[0] - xc) / a;
+        // Dorsal arch: +12 in the middle falling to +6 at the edges; palmar core face -10.
+        let yd = 12.0 - 5.0 * u * u;
+        let yp = -10.5 + 1.0 * u * u;
+        let yc = 0.5 * (yd + yp);
+        let b = 0.5 * (yd - yp);
+        let ds = superellipse(p[0] - xc, p[1] - yc, a, b.max(3.0), 3.2);
+        let dz = (9.0 - z).max(z - 84.0);
+        -smin(-ds, -dz, 6.0)
+    });
+    // Metacarpal heads toward each MCP.
+    let mut rays = Vec::new();
+    for f in 0..4 {
+        let c = mcp_centre(f);
+        rays.push(capsule([c[0] * 0.55, 1.0, 30.0], c, 8.0));
+    }
+    // Trapezium root of the thumb.
+    rays.push(round_cone([10.0, -2.0, 16.0], thumb_rest_frame().t, 10.0, 8.5));
+    // The dev tongue between the carpus plates.
+    let tongue = bx([-6.5, CLEVIS_SLOT_Y[0] + 0.3, -2.0], [6.5, CLEVIS_SLOT_Y[1] - 0.3, 16.0]).union(&cylinder([0.0, CLEVIS_SLOT_Y[0] + 0.3, DEV_OFFSET], [0.0, CLEVIS_SLOT_Y[1] - 0.3, DEV_OFFSET], DEV_TONGUE_R));
+    slab.smooth_union(&union(rays), 5.0).union(&tongue)
+}
+
+/// The palm ball seat (R5, CAD request after the sim pass): the soft palm pad is a thick
+/// cushion with a conical seat carved in it, so a ball arriving at the palm meets the pad on a
+/// ring (several pads at once) and is centred, not on one proud ridge; the rim is flush with
+/// the pad (no proud eminences), and a low rounded heel lip stops the ball rolling to the
+/// wrist. Hand frame, mm and deg.
+pub struct Seat {
+    /// Seat centre (x, z) on the palm and the palmar face of the core there (y).
+    pub c: [f64; 2],
+    pub core_y: f64,
+    /// Pad thickness at the rim (flush level), the seat radius, the cone slope and the apex
+    /// rounding radius.
+    pub rim_t: f64,
+    pub r: f64,
+    pub slope_deg: f64,
+    pub apex_r: f64,
+    /// Heel lip: an x span at z, its radius and how far it stands proud of the rim level.
+    pub lip_x: [f64; 2],
+    pub lip_z: f64,
+    pub lip_r: f64,
+    pub lip_proud: f64,
+}
+pub const SEAT: Seat = Seat { c: [-6.0, 40.0], core_y: -10.5, rim_t: 12.0, r: 30.0, slope_deg: 12.0, apex_r: 5.0, lip_x: [-30.0, 12.0], lip_z: 13.0, lip_r: 5.0, lip_proud: 3.0 };
+impl Seat {
+    /// The rim plane (y of the flush pad face over the seat).
+    pub fn rim_y(&self) -> f64 {
+        self.core_y - self.rim_t
+    }
+    /// Seat surface y at distance `rho` from the centre (the rim plane outside `r`).
+    pub fn surface_y(&self, rho: f64) -> f64 {
+        let t = self.slope_deg.to_radians().tan();
+        self.rim_y() + ((self.r - (rho * rho + self.apex_r * self.apex_r).sqrt()) * t).max(0.0)
+    }
+    /// Depth of the seat at its apex below the rim, and the pad left there.
+    pub fn depth(&self) -> f64 {
+        self.surface_y(0.0) - self.rim_y()
+    }
+}
+
+/// The palm pad region (hand frame): a soft cushion of SEAT.rim_t over the palmar face of the
+/// core, kept within 2 mm of the core's radial and ulnar edges, the conical seat carved in it
+/// and the heel lip on it.
+pub fn palm_pad_region(core_hand: &Shape) -> Shape {
+    let c = core_hand.clone();
+    let b = c.b.pad(SEAT.rim_t + SEAT.lip_r + 2.0);
+    let cushion = Shape::new(b, move |p| {
+        let (x, z) = (p[0], p[2]);
+        // Palm edges (as palm_outer_hand's slab).
+        let tt = clamp01((z - 10.0) / 62.0);
+        let xr = lerp(25.0, 33.0, smoothstep(0.0, 1.0, tt));
+        let xu = lerp(-25.0, -51.0, smoothstep(0.0, 1.0, tt));
+        let lat = (xu - 2.0 - x).max(x - xr - 2.0);
+        let t = SEAT.rim_t;
+        let dc = c.d(p);
+        // Below (palmar of) the core: within t of its palmar face, not past its edges.
+        let below = p[1] + 3.0;
+        // Not past the palm's base (the wrist sweeps there) nor over the knuckles.
+        let zb = (9.0 - z).max(z - 82.0);
+        (dc - t).max(-dc).max(below).max(lat).max(zb)
+    });
+    // The seat: everything palmar of the cone surface inside the seat radius goes.
+    let seat = Shape::new(Aabb::new([SEAT.c[0] - SEAT.r - 2.0, SEAT.rim_y() - 30.0, SEAT.c[1] - SEAT.r - 2.0], [SEAT.c[0] + SEAT.r + 2.0, SEAT.surface_y(0.0) + 1.0, SEAT.c[1] + SEAT.r + 2.0]), |p| {
+        let rho = ((p[0] - SEAT.c[0]).powi(2) + (p[2] - SEAT.c[1]).powi(2)).sqrt();
+        let ca = SEAT.slope_deg.to_radians().cos();
+        ((p[1] - SEAT.surface_y(rho)) * ca).max(rho - SEAT.r)
+    });
+    let lip = capsule([SEAT.lip_x[0], SEAT.rim_y() + SEAT.lip_r - SEAT.lip_proud, SEAT.lip_z], [SEAT.lip_x[1], SEAT.rim_y() + SEAT.lip_r - SEAT.lip_proud, SEAT.lip_z], SEAT.lip_r);
+    let lip = lip.and(&half_space([0.0, -3.0, 0.0], [0.0, 1.0, 0.0]));
+    cushion.smooth_minus(&seat, 3.0).smooth_union(&lip, 3.0)
+}
+
+fn palm_parts(m: &Model, homes: &BTreeMap<String, Pose>, tendons: &[Tendon], prox_raw: &[Shape], mc_raw: &Shape, mc_final: &Shape) -> Vec<PartDef> {
+    let (pr, _sr) = (press_r(), slip_r());
+    let outer_h = palm_outer_hand();
+    let po = homes["palm"];
+    let mut outer = to_link(homes, "palm", &outer_h);
+    // Each MCP head and the trapezium become tongues: lateral material near the pin goes.
+    for (fi, d) in FINGERS.iter().enumerate() {
+        let kn = rel(m, "palm", &format!("{}_knuckle", d.name), &zero());
+        outer = tongue_end(&outer.at(kn.inverse()), [0.0; 3], spec_mcp(d.w_pip + 1.5), 1.0).at(kn);
+        let _ = fi;
+    }
+    let cmc0 = rel(m, "palm", "thumb_cmc", &zero());
+    outer = tongue_end(&outer.at(cmc0.inverse()), [0.0; 3], CMC_SPEC, 1.0).at(cmc0);
+    // Children sweeps: proximal phalanx forks over abduction x flexion.
+    let mut cuts = Vec::new();
+    for (fi, d) in FINGERS.iter().enumerate() {
+        let n = d.name;
+        let lim = abd_limits(fi);
+        let g = grid(&[(&format!("{n}_abd"), linspace(lim[0] - 1.0, lim[1] + 1.0, 5)), (&format!("{n}_mcp"), linspace(MCP[0] - 2.0, MCP[1] + 2.0, 12))]);
+        let near = prox_raw[fi].and(&sphere([0.0; 3], 16.0));
+        let _ = &lim;
+        cuts.push(sweep(m, &near, "palm", &format!("{n}_proximal"), &g, SECOND_GAP));
+    }
+    let gc = grid(&[("thumb_cmc_abd", linspace(CMC_ABD[0] - 1.0, CMC_ABD[1] + 1.0, 5)), ("thumb_cmc_flex", linspace(CMC_FLEX[0] - 2.0, CMC_FLEX[1] + 2.0, 12))]);
+    cuts.push(sweep(m, &mc_final.and(&sphere([0.0; 3], 18.0)), "palm", "thumb_metacarpal", &gc, SECOND_GAP));
+    // Carpus over the deviation range (the carpus is the parent: palm moves).
+    let carpus = carpus_raw_hand();
+    let gd = grid(&[("wrist_dev", linspace(WRIST_DEV[0] - 2.0, WRIST_DEV[1] + 2.0, 13))]);
+    cuts.push(sweep(m, &to_link(homes, "carpus", &carpus), "palm", "carpus", &gd, GAP));
+    // Frame forks over flexion x deviation.
+    let forks = to_link(homes, "radius", &frame_forks_hand());
+    let gfd = grid(&[("wrist_flex", linspace(WRIST_FLEX[0] - 2.0, WRIST_FLEX[1] + 2.0, 20)), ("wrist_dev", linspace(WRIST_DEV[0] - 2.0, WRIST_DEV[1] + 2.0, 9))]);
+    cuts.push(sweep(m, &forks, "palm", "radius", &gfd, GAP));
+    let cut_all = union(cuts);
+    let mut core = outer.minus(&cut_all);
+    // Pins: the MCP rocking pins run in a double-cone bore; CMC same; dev pin pressed in the
+    // carpus, running in the tongue.
+    for (fi, d) in FINGERS.iter().enumerate() {
+        let kn = rel(m, "palm", &format!("{}_knuckle", d.name), &zero());
+        let jm = spec_mcp(d.w_pip + 1.5);
+        core = core.minus(&rocking_hole([0.0; 3], 0.5 * jm.t + 1.5, 17.0).at(kn));
+        // Sagittal steel pin over the knuckle for the extensor (3 x 10).
+        core = core.minus(&cylinder([-5.0, 8.2, -9.0], [5.0, 8.2, -9.0], pr).at(kn));
+        let _ = fi;
+    }
+    let cmc = rel(m, "palm", "thumb_cmc", &zero());
+    core = core.minus(&rocking_hole([0.0; 3], 6.0, 17.0).at(cmc));
+    core = core.minus(&cylinder([0.0, -1.0, 0.0], [0.0, 20.0, 0.0], _sr).at(Pose::trans(sub([0.0, 0.0, DEV_OFFSET], po.t))));
+    // Tendon channels.
+    core = core.minus(&channels(tendons, "palm", PTFE_R));
+    // Redirect pins for the OPP loop and WDV anchors (3 mm steel pins across their pockets).
+    for t in tendons.iter().filter(|t| t.name.starts_with("opp") || t.name.starts_with("wdv")) {
+        for b in &t.branches {
+            for e in &b.elems {
+                if let Elem::Site { link, p, name } = e {
+                    if link == "palm" && (name == "redirect_pin" || name == "palm_anchor") {
+                        core = core.minus(&sphere(*p, 2.4)).minus(&cylinder(add(*p, [0.0, -4.0, 0.0]), add(*p, [0.0, 4.0, 0.0]), pr));
+                    }
+                }
+            }
+        }
+    }
+    // Pad: region below the core's palmar face, core recessed under it.
+    let pad_h = palm_pad_region(&outer_h);
+    let pad = to_link(homes, "palm", &pad_h).minus(&union(Vec::new()));
+    // Pegs: four 2.6 mm TPU pegs into the core.
+    let peg_pts = [[-38.0, -8.0, 40.0], [-20.0, -8.0, 66.0], [10.0, -8.0, 68.0], [-2.0, -8.0, 22.0]];
+    let pegs = union(peg_pts.iter().map(|p| capsule(sub(*p, [0.0, 3.0, 0.0]), add(*p, [0.0, 4.0, 0.0]), 1.3)).collect()).at(po.inverse());
+    let pad_shape = pad.minus(&union(vec![core.offset(0.15)])).union(&pegs.and(&core.offset(-0.6)));
+    // The metacarpal over the CMC range, 2 mm proud: the thenar pad may then press the palm
+    // pad at most 2.5 mm (TPU on TPU) at full flexion, and the seat's radial side stays.
+    let thenar_clear = sweep(m, &mc_final.and(&sphere([0.0; 3], 60.0)).offset(2.0), "palm", "thumb_metacarpal", &gc, 0.0);
+    // The forearm's distal end (sleeve and frame) over wrist flexion x deviation: the thick
+    // palm cushion's heel must clear it.
+    let forearm_end = to_link(homes, "radius", &forearm_outer(-60.0, SLEEVE_Z[1]));
+    let pad_wrist_clear = sweep(m, &forearm_end, "palm", "radius", &gfd, 2.0);
+    // The whole proximal phalanx (not only its base) over abduction x flexion: the pad
+    // stays clear of a fully flexed finger.
+    let mut pad_cuts = Vec::new();
+    for (fi, d) in FINGERS.iter().enumerate() {
+        let n = d.name;
+        let lim = abd_limits(fi);
+        let g = grid(&[(&format!("{n}_abd"), vec![lim[0] - 1.0, 0.0, lim[1] + 1.0]), (&format!("{n}_mcp"), linspace(MCP[0] - 2.0, MCP[1] + 2.0, 12))]);
+        pad_cuts.push(sweep(m, &prox_raw[fi].and(&sphere([0.0; 3], 45.0)), "palm", &format!("{n}_proximal"), &g, 0.6));
+    }
+    let pad_shape = pad_shape.minus(&thenar_clear).minus(&pad_wrist_clear).minus(&cut_all.offset(0.3)).minus(&union(pad_cuts));
+    let pad_shape = pad_shape.minus(&channels(tendons, "palm", PTFE_R + 0.4));
+    core = core.minus(&pegs.offset(0.2));
+    // Wrist skin groove at the palm base (the skin's distal bead clips in).
+    let mut p = PartDef::new("palm", "palm", "PETG", Look::Shell, core.clone(), 0.35);
+    p.print = Pose::rot([1.0, 0.0, 0.0], -std::f64::consts::FRAC_PI_2);
+    p.print_note = "palmar face down (hidden under the pad): the dorsal face prints without support; MCP rocking bores and the CMC bore drilled 3.1 at the waist".into();
+    p.order = 20;
+    p.group = "palm";
+    let mut q = PartDef::new("palm_pad", "palm", "TPU 85A", Look::Pad, pad_shape, 0.4);
+    q.print = Pose::rot([1.0, 0.0, 0.0], std::f64::consts::FRAC_PI_2);
+    q.print_note = "TPU 85A (Shore 85A class, or a foaming TPU such as varioShore for more damping), inner face down, 12 % gyroid, 2 walls: the soft gyroid cushion is the damper; the conical ball seat and the heel lip print face up, no support".into();
+    q.order = 60;
+    q.group = "palm";
+    // MCP ligament: the deep transverse metacarpal ligament, a 2 mm TPU band across the
+    // palmar side of the four MCP heads, its four loops on the phalanx bases' palmar hooks.
+    let mut band = Vec::new();
+    for f in 0..3 {
+        let (a, b) = (mcp_centre(f), mcp_centre(f + 1));
+        band.push(capsule(add(a, [0.0, -10.6, -2.0]), add(b, [0.0, -10.6, -2.0]), 1.4));
+    }
+    let lig = union(band).at(po.inverse()).minus(&core.offset(0.2));
+    let mut l = PartDef::new("mcp_ligament", "palm", "TPU 95A", Look::Pad, lig, 0.25);
+    l.flexible = true;
+    l.print_note = "flat on the bed; its four loops hook the phalanx bases (passive abduction centring)".into();
+    l.order = 35;
+    l.group = "palm";
+    vec![p, q, l]
+}
+
+// ---------------------------------------------------------------- wrist and forearm
+
+/// Carpus raw (hand frame, home).
+pub fn carpus_raw_hand() -> Shape {
+    let body = rbox([0.0, 0.5 * (CARPUS_Y[0] + CARPUS_Y[1]), 0.5 * (CARPUS_Z[0] + CARPUS_Z[1])], [CARPUS_HX, 0.5 * (CARPUS_Y[1] - CARPUS_Y[0]), 0.5 * (CARPUS_Z[1] - CARPUS_Z[0])], 3.0);
+    // Tunnel walls (ears) down to EAR_Y, holding the floor and roof rods.
+    let ears = union(vec![rbox([11.9, 0.5 * (EAR_Y + CARPUS_Y[0]) + 1.0, 1.0], [1.7, 0.5 * (CARPUS_Y[0] - EAR_Y) + 1.0, 6.0], 1.5), rbox([-11.9, 0.5 * (EAR_Y + CARPUS_Y[0]) + 1.0, 1.0], [1.7, 0.5 * (CARPUS_Y[0] - EAR_Y) + 1.0, 6.0], 1.5)]);
+    // Dorsal rod ears on top.
+    let top = union(vec![rbox([11.9, DORSAL_ROD[0] - 1.0, DORSAL_ROD[1]], [1.7, 3.0, 3.6], 1.2), rbox([-11.9, DORSAL_ROD[0] - 1.0, DORSAL_ROD[1]], [1.7, 3.0, 3.6], 1.2)]);
+    body.smooth_union(&ears, 1.5).smooth_union(&top, 1.0)
+}
+
+/// Frame wrist forks (hand frame, home): plates round the flexion pins.
+pub fn frame_forks_hand() -> Shape {
+    let mut v = Vec::new();
+    for s in [1.0, -1.0] {
+        let (x0, x1) = (s * FORK_X[0], s * FORK_X[1]);
+        let disc = cylinder([x0, 0.0, 0.0], [x1, 0.0, 0.0], FORK_R);
+        let arm = bx([x0.min(x1), -FORK_R, -22.0], [x0.max(x1), FORK_R, 0.0]);
+        v.push(disc.union(&arm));
+    }
+    union(v)
+}
+
+/// Forearm outer surface field (hand frame): superellipse sections along z.
+pub fn forearm_outer(z0: f64, z1: f64) -> Shape {
+    let b = Aabb::new([-50.0, -48.0, z0 - 1.0], [50.0, 48.0, z1 + 1.0]);
+    Shape::new(b, move |p| {
+        let s = section(p[2]);
+        let d = superellipse(p[0] - s.x0, p[1] - s.y0, s.a, s.b, s.n);
+        let dz = (z0 - p[2]).max(p[2] - z1);
+        d.max(dz)
+    })
+}
+
+pub const SEAM_Z: f64 = -222.0;
+pub const SLEEVE_Z: [f64; 2] = [-220.6, -14.0];
+/// Elbow cap (R5, lead decision 2026-11-27): the motor drivers live in the cap, in the
+/// envelope that handkit/actuator.json "elbow_cap" gives (CapSpec): under the PRO spider
+/// (ROOF_Z) the driver layers, then the bank / hub / fuse layer, then the end plate. The
+/// end plate is a bought 5 mm aluminium plate (cut, not printed: the printed count stays at
+/// 40) held by four M3 into inserts in a ledge; it carries the M20 gland (12 V pair, USB,
+/// e-stop) and the hidden 1/4-20 nut, and the bay air intake holes.
+pub const ROOF_Z: [f64; 2] = [-264.0, -261.4];
+pub const BAY_TOP_Z: f64 = -264.5;
+pub const PLATE_T: f64 = 5.0;
+pub const LEDGE_T: f64 = 3.0;
+pub const GLAND_XY: [f64; 2] = [22.0, 0.0];
+pub const INSERT_XY: [f64; 2] = [-24.0, 0.0];
+/// Outer end face of the cap (the end plate's outer face), from the envelope.
+pub fn cap_end_z(c: &CapSpec) -> f64 {
+    BAY_TOP_Z - c.inner_len - c.wall
+}
+/// Bay z spans: drivers, bank / hub / fuses, end plate zone (top, bottom).
+pub fn bay_layers(c: &CapSpec) -> [[f64; 2]; 3] {
+    let t = BAY_TOP_Z;
+    [[t, t - c.driver_len], [t - c.driver_len, t - c.driver_len - c.bank_len], [t - c.driver_len - c.bank_len, cap_end_z(c)]]
+}
+/// The cap's side surface (no ends): round at the lip (the old cap), the envelope's oval
+/// over the bay, the olecranon toward dorsal-ulnar at the human elbow (ELBOW_Z). Distance
+/// from the ellipse by its gradient.
+pub fn cap_side_field(c: &CapSpec) -> Shape {
+    let (ba, bb) = (0.5 * c.outer[0], 0.5 * c.outer[1]);
+    let end_z = cap_end_z(c);
+    Shape::new(Aabb::new([-52.0, -50.0, end_z - 1.0], [52.0, 50.0, CAP_LIP_Z + 4.0]), move |p| {
+        let z = p[2];
+        let s = smoothstep(-272.0, -238.0, z);
+        let (a, b) = (lerp(ba, 1.05 * (NECK_R + 3.0), s), lerp(bb, 0.98 * (NECK_R + 3.0), s));
+        let k = ((p[0] / a).powi(2) + (p[1] / b).powi(2)).sqrt();
+        let g = ((p[0] / (a * a)).powi(2) + (p[1] / (b * b)).powi(2)).sqrt() / k.max(1e-6);
+        let ole = 3.5 * (-((p[0] + 12.0) / 20.0).powi(2) - ((p[1] - bb) / 12.0).powi(2) - ((z - ELBOW_Z) / 18.0).powi(2)).exp();
+        (k - 1.0) / g.max(1e-6) - ole
+    })
+}
+/// Driver stack centres (hand frame, home): layer by layer from the spider down, odd layers
+/// mirrored in x when actuator.json says so (zigzag air path).
+pub fn stack_centres(c: &CapSpec) -> Vec<V3> {
+    let mut v = Vec::new();
+    for l in 0..c.layers {
+        for xy in &c.centres {
+            if v.len() < c.stacks {
+                let x = if c.mirror_odd && l % 2 == 1 { -xy[0] } else { xy[0] };
+                v.push([x, xy[1], BAY_TOP_Z - 1.0 - c.pitch * l as f64 - 0.5 * c.stack_h]);
+            }
+        }
+    }
+    v
+}
+/// The end plate's M3 screws (into heat-set inserts in the cap ledge), hand frame xy.
+pub fn plate_screws(c: &CapSpec) -> Vec<[f64; 2]> {
+    let (a, b) = (0.5 * c.outer[0] - c.wall - 2.0, 0.5 * c.outer[1] - c.wall - 2.0);
+    vec![[a, 0.0], [-a, 0.0], [0.0, b], [0.0, -b]]
+}
+/// Two 25 x 25 x 7 mm 12 V fans (palmar and dorsal) pull air in through the cap grilles
+/// and pressurise the PRO chamber: most of it leaves through the race plate opening, along
+/// the muscle bank and out of the dorsal Voronoi; a share goes down through the roof vents,
+/// over the driver boards, and out of the bay vents near the end face.
+pub const FAN_BOXES: [[[f64; 3]; 2]; 2] = [[[-12.5, -32.0, -256.5], [12.5, -25.0, -231.5]], [[-12.5, 25.0, -256.5], [12.5, 32.0, -231.5]]];
+pub const CAP_LIP_Z: f64 = -216.5;
+pub const SKIN_T: f64 = 2.0;
+/// Outer radius of the sleeve's round neck under the cap lip.
+pub const NECK_R: f64 = 42.0;
+/// Ball race between the cap and the frame: ball circle radius, ball diameter, race plane.
+pub const RACE_R: f64 = 37.5;
+pub const BALL_D: f64 = 5.0;
+pub const RACE_Z: f64 = -225.0;
+pub const N_BALLS: usize = 44;
+
+fn pro_frame() -> Pose {
+    let z = pro_axis();
+    let x = unit(cross([0.0, 1.0, 0.0], z));
+    let y = cross(z, x);
+    Pose::from_axes(x, y, z, PRO_A)
+}
+
+fn wrist_and_forearm(m: &Model, homes: &BTreeMap<String, Pose>, tendons: &[Tendon], a: &Actuator) -> Vec<PartDef> {
+    let (pr, sr) = (press_r(), slip_r());
+    let mut out = Vec::new();
+    // ---- carpus
+    let carpus_h = carpus_raw_hand();
+    let palm_tongue = bx([-6.8, CLEVIS_SLOT_Y[0], -2.0], [6.8, CLEVIS_SLOT_Y[1], 30.0]).union(&cylinder([0.0, CLEVIS_SLOT_Y[0], DEV_OFFSET], [0.0, CLEVIS_SLOT_Y[1], DEV_OFFSET], DEV_TONGUE_R + 0.4));
+    let gd = grid(&[("wrist_dev", linspace(WRIST_DEV[0] - 2.0, WRIST_DEV[1] + 2.0, 13))]);
+    let slot = sweep(m, &to_link(homes, "palm", &palm_tongue), "carpus", "palm", &gd, 0.1);
+    let mut carpus = to_link(homes, "carpus", &carpus_h).minus(&slot);
+    // Carpal tunnel (clear of the rods) and the rods' holes.
+    carpus = carpus.minus(&bx([-TUNNEL_HX, ROOF_ROD[0] + 1.4, -12.0], [TUNNEL_HX, FLOOR_ROD[0] - 1.4, 14.0]));
+    for (y, z) in [(FLOOR_ROD[0], FLOOR_ROD[1]), (ROOF_ROD[0], ROOF_ROD[1]), (DORSAL_ROD[0], DORSAL_ROD[1])] {
+        carpus = carpus.minus(&cylinder([-14.0, y, z], [14.0, y, z], pr));
+    }
+    // Flexion pins (running in the carpus), dev pin (pressed in the carpus).
+    carpus = carpus.minus(&cylinder([-15.0, 0.0, 0.0], [15.0, 0.0, 0.0], sr));
+    carpus = carpus.minus(&cylinder([0.0, CARPUS_Y[0] - 1.0, DEV_OFFSET], [0.0, CARPUS_Y[1] + 1.0, DEV_OFFSET], pr));
+    // Extensor and flexor clearances through the middle of the carpus top: the extensors
+    // run over the dorsal rod (above the top plate).
+    let mut c = PartDef::new("carpus", "carpus", "PETG", Look::Mech, carpus, 0.2);
+    c.print = Pose::ID;
+    c.print_note = "tunnel ears down? no: dorsal face down, rod and pin holes along x horizontal: teardrop and drill 2.9 / 3.1".into();
+    c.order = 15;
+    c.group = "wrist";
+    out.push(c);
+
+    // ---- frame (the muscle bank), radius link
+    let us = units(a);
+    let outer = forearm_outer(SEAM_Z - 4.0, 0.0);
+    // The sleeve's inside, 0.4 clear; round (inside the neck) up to the shoulder.
+    // Over the sleeve shoulder (pro frame, square to the pronation axis) the oval; under it
+    // the round neck.
+    let above = half_space(add(PRO_A, scale(pro_axis(), CAP_LIP_Z - SEAM_Z + 3.0)), scale(pro_axis(), -1.0));
+    let env_in = outer.offset(-(SKIN_T + 0.9)).and(&cylinder([0.0, 0.0, -30.0], [0.0, 0.0, CAP_LIP_Z - SEAM_Z + 3.5], NECK_R - SKIN_T - 0.4).at(pro_frame()).union(&above));
+    let shell = {
+        let e = env_in.clone();
+        Shape::new(e.b, move |p| {
+            let d = e.d(p);
+            d.max(-1.6 - d)
+        })
     };
-    let distal = Seg {
-        name: "thumb_distal".into(),
-        link: "thumb_distal".into(),
-        len: THUMB.dp,
-        w: wdp,
-        h: hdp,
-        prox: Some(mk(ip_tilt, 0.5 * hpp[1], wpp[1], THUMB_IP, PIP_PULLEY_R)),
-        dist: None,
-        tip: true,
-        grooves: vec![(x_ip, PIP_PULLEY_R)],
-        lines: vec![
-            Line { name: "thumb_ip_flexor".into(), pts: vec![[x_ip, -rp, 0.0], [x_ip, -rp, 7.0]], knot: Some(-1.0) },
-            Line { name: "thumb_ip_extensor".into(), pts: vec![[x_ip, rp, 0.0], [x_ip, rp, 7.0]], knot: Some(-1.0) },
-        ],
-        screw: Some([2.8, 0.5 * THUMB.dp]),
-        joints: [Some("thumb_ip".into()), None],
+    let shell = shell.and(&bx([-60.0, -60.0, SEAM_Z - 6.0], [60.0, 60.0, -15.0])).and(&half_space(add(PRO_A, scale(pro_axis(), 1.6)), scale(pro_axis(), -1.0)));
+    // Unit bodies and their clearance; windows over each unit.
+    let mut bodies = Vec::new();
+    let mut windows = Vec::new();
+    let mut mounts = Vec::new();
+    let r_env = a.envelope_r();
+    for u in us.iter().filter(|u| u.link == "radius") {
+        let top = add(u.base, scale(u.axis, a.length()));
+        bodies.push(cylinder(sub(u.base, scale(u.axis, 0.8)), add(top, scale(u.axis, 0.5)), r_env + 0.3));
+        // Window: the shell over the unit's outer side, unit length, 50 deg each way.
+        let dir = unit([u.base[0], u.base[1], 0.0]);
+        let w_c = add(u.base, scale(u.axis, 0.5 * a.body_l()));
+        let o = scale(dir, r_env + 6.0);
+        windows.push(cylinder(add(u.base, add(o, scale(u.axis, 4.0))), add(u.base, add(o, scale(u.axis, a.body_l() - 4.0))), r_env - 3.0));
+        // Cradle round the motor (the unit's body), tied to the liner by two ribs; a radial
+        // M3 through a boss locks the unit (the stage housing has an M3 thread).
+        let (c0, c1) = (add(u.base, scale(u.axis, 1.0)), add(u.base, scale(u.axis, a.motor_l + a.stage_l - 1.0)));
+        let cradle = tube(c0, c1, r_env + 0.3, r_env + 2.0).and(&env_in);
+        let side = unit(cross(u.axis, dir));
+        let mid = add(u.base, scale(u.axis, 0.5 * (a.motor_l + a.stage_l)));
+        let ribs = union(vec![
+            capsule(add(mid, scale(dir, r_env)), add(mid, scale(dir, r_env + 30.0)), 2.0),
+            capsule(add(mid, scale(side, r_env)), add(add(mid, scale(side, r_env + 12.0)), scale(dir, 18.0)), 1.6),
+            capsule(add(mid, scale(side, -r_env)), add(add(mid, scale(side, -r_env - 12.0)), scale(dir, 18.0)), 1.6),
+        ])
+        .and(&env_in);
+        let boss = cylinder(add(mid, scale(dir, r_env)), add(mid, scale(dir, r_env + 4.0)), 3.2).and(&env_in);
+        mounts.push(cradle.union(&ribs).union(&boss));
+    }
+    // Race ring and hub (couples to the PRO output on the axis).
+    let pf = pro_frame();
+    let race_ring = cylinder([0.0, 0.0, -4.0], [0.0, 0.0, 5.5], RACE_R - 1.2).minus(&cylinder([0.0, 0.0, -5.0], [0.0, 0.0, 5.0], RACE_R - 6.0));
+    let groove = Shape::new(Aabb::new([-RACE_R - 4.0, -RACE_R - 4.0, -4.0], [RACE_R + 4.0, RACE_R + 4.0, 4.0]), |p| {
+        let r = (p[0] * p[0] + p[1] * p[1]).sqrt();
+        ((r - RACE_R).powi(2) + p[2].powi(2)).sqrt() - (0.5 * BALL_D + 0.1)
+    });
+    let spokes = union((0..3).map(|k| {
+        let a0 = k as f64 * std::f64::consts::TAU / 3.0 + 0.5;
+        capsule([0.0, 0.0, 6.5], [(RACE_R - 3.0) * a0.cos(), (RACE_R - 3.0) * a0.sin(), 6.5], 2.6)
+    }).collect());
+    let hub = cylinder([0.0, 0.0, 3.0], [0.0, 0.0, 9.5], 9.0).minus(&hex_prism([0.0, 0.0, 2.0], [0.0, 0.0, 10.5], 5.0));
+    let race = race_ring.minus(&groove).union(&spokes).union(&hub).at(Pose { t: add(PRO_A, scale(pro_axis(), RACE_Z - SEAM_Z)), ..pf });
+    // Distal: eyelet blocks (retinaculum, tunnel entrance, compartments) and the forks.
+    let ez = EYELET_Z;
+    // Distal bulkhead: the retinaculum, the tunnel entrance and the compartments are its
+    // eyelets; it ties both forks and the liner together.
+    let blocks = bx([-60.0, -60.0, ez - 3.0], [60.0, 60.0, ez + 3.0]).and(&env_in);
+    // Proximal bulkhead over the race (cables and the PRO shaft pass its middle).
+    let rp = Pose { t: add(PRO_A, scale(pro_axis(), RACE_Z - SEAM_Z)), ..pf };
+    let race_plate = cylinder([0.0, 0.0, 5.0], [0.0, 0.0, 8.5], RACE_R + 0.5).minus(&cylinder([0.0, 0.0, 3.0], [0.0, 0.0, 10.0], RACE_R - 6.0)).at(rp).and(&env_in);
+    let forks = frame_forks_hand().and(&env_in);
+    // Spine: two rails, radial and ulnar, from the bank to the forks (tie the forks in).
+    // Fork arms reach out to the liner.
+    let rails = union(vec![bx([FORK_X[0], -FORK_R, -26.0], [40.0, FORK_R, -10.0]), bx([-40.0, -FORK_R, -26.0], [-FORK_X[0], FORK_R, -10.0])]).and(&env_in);
+    // Idler clevises: a post round each wheel's pin, tied to the shell.
+    let mut posts = Vec::new();
+    for idl in idlers(a) {
+        let half = 3.2;
+        let pin = cylinder(sub(idl.centre, scale(idl.axis, half)), add(idl.centre, scale(idl.axis, half)), 2.6);
+        let wheel_clear = cylinder(sub(idl.centre, scale(idl.axis, 1.6)), add(idl.centre, scale(idl.axis, 1.6)), IDLER_R + 0.8);
+        let out_dir = unit([idl.centre[0], idl.centre[1], 0.0]);
+        let tie = capsule(idl.centre, add(idl.centre, scale(out_dir, 30.0)), 1.8).and(&env_in);
+        posts.push(pin.union(&tie).minus(&wheel_clear));
+    }
+    let mut frame = union(vec![shell.minus(&union(windows)), union(mounts), race, race_plate, blocks, forks, rails, union(posts)]);
+    // Running clearance round the idler wheels, the series elastic springs and the
+    // whiffletree rings (they move with their tendon).
+    let mut clear = Vec::new();
+    for idl in idlers(a) {
+        clear.push(cylinder(sub(idl.centre, scale(idl.axis, 1.7)), add(idl.centre, scale(idl.axis, 1.7)), IDLER_R + 0.9));
+    }
+    // The unit leads run through the bank (frame cut round them, 0.4 clear).
+    for (_, pts) in unit_leads(a) {
+        for w in pts.windows(2) {
+            clear.push(capsule(w[0], w[1], LEAD_R + 0.4));
+        }
+    }
+    let sz = sea_z(a);
+    for t in ["fdp_index", "fdp_middle", "fdp_ring", "fdp_little", "fpl"] {
+        clear.push(cylinder([sea_x(t), SEA_Y, sz[0] - 1.0], [sea_x(t), SEA_Y, sz[1] + 6.0], 4.3));
+    }
+    clear.push(capsule([WHIFFLE_XY[0] - 6.0, WHIFFLE_XY[1], whiffle_z(a) - 4.0], [WHIFFLE_XY[0] + 6.0, WHIFFLE_XY[1], whiffle_z(a) + 12.0], 5.0));
+    frame = frame.minus(&union(clear));
+    // Clear the units, the windows, the carpus sweep and the tendons.
+    frame = frame.minus(&union(bodies));
+    for u in us.iter().filter(|u| u.link == "radius") {
+        let dir = unit([u.base[0], u.base[1], 0.0]);
+        let mid = add(u.base, scale(u.axis, 0.5 * (a.motor_l + a.stage_l)));
+        frame = frame.minus(&cylinder(add(mid, scale(dir, r_env - 1.0)), add(mid, scale(dir, r_env + 5.0)), 1.7));
+    }
+    let carpus_link = to_link(homes, "carpus", &carpus_h);
+    let gf = grid(&[("wrist_flex", linspace(WRIST_FLEX[0] - 2.0, WRIST_FLEX[1] + 2.0, 16))]);
+    frame = frame.minus(&sweep(m, &carpus_link, "radius", "carpus", &gf, GAP));
+    // Pins: flexion pins pressed in the forks (2 x 3 x 12), screw holes, eyelets.
+    frame = frame.minus(&cylinder([-21.0, 0.0, 0.0], [21.0, 0.0, 0.0], pr));
+    let mut eyelets = Vec::new();
+    for t in tendons {
+        for b in &t.branches {
+            for e in &b.elems {
+                if let Elem::Site { link, p, name } = e {
+                    if link == "radius" && (name.contains("entrance") || name.contains("retinaculum") || name == "eyelet" || name.contains("compartment")) {
+                        let q = homes["radius"].point(*p);
+                        eyelets.push(cylinder(sub(q, [0.0, 0.0, 6.0]), add(q, [0.0, 0.0, 14.0]), PTFE_R + 0.2));
+                    }
+                }
+            }
+        }
+    }
+    frame = frame.minus(&union(eyelets));
+    // Idler pins.
+    for idl in idlers(a) {
+        frame = frame.minus(&cylinder(sub(idl.centre, scale(idl.axis, 4.0)), add(idl.centre, scale(idl.axis, 4.0)), pr));
+    }
+    // The frame's link frame (radius): hand frame at home -> radius link.
+    let frame_l = to_link(homes, "radius", &frame);
+    let mut f = PartDef::new("forearm_frame", "radius", "PETG", Look::Mech, frame_l, 0.45);
+    let inv = homes["radius"];
+    f.print = inv; // hand frame z up: elbow end on the bed
+    f.print_note = "standing, elbow end (race ring) down; unit windows open to the sides; drill the fork pin holes 2.9".into();
+    f.order = 5;
+    f.group = "forearm";
+    for u in us.iter().filter(|u| u.link == "radius") {
+        let dir = unit([u.base[0], u.base[1], 0.0]);
+        let mid = add(u.base, scale(u.axis, 0.5 * (a.motor_l + a.stage_l)));
+        f.fasteners.push(Fastener { kind: "ISO 4026 M3x6 set screw (unit lock, radial in the cradle boss onto the stage housing; no head under the sleeve)".into(), at: homes["radius"].inverse().point(add(mid, scale(dir, a.envelope_r() + 2.0))), dir: homes["radius"].inverse().vector(scale(dir, -1.0)), length_mm: 6.0, into: format!("unit_{}", u.name) });
+    }
+    out.push(f);
+
+    // ---- sleeve: one piece, slid over the frame from the elbow end.
+    let sleeve_outer = forearm_outer(SLEEVE_Z[0], SLEEVE_Z[1]);
+    // Open tube: the skin field comes from a longer outer surface, cut to length.
+    let sl = forearm_outer(SLEEVE_Z[0] - 6.0, SLEEVE_Z[1] + 6.0);
+    let mut sleeve = Shape::new(sl.b, move |p| {
+        let d = sl.d(p);
+        d.max(-SKIN_T - d)
+    })
+    .and(&bx([-60.0, -60.0, SLEEVE_Z[0]], [60.0, 60.0, SLEEVE_Z[1]]));
+    // Lip plane: square to the pronation axis, so the cap lip and the shoulder keep their
+    // gap at every pronation angle.
+    let lip_l = CAP_LIP_Z - SEAM_Z;
+    let pax = pro_axis();
+    // Round neck under the cap lip (it turns inside the cap with pronation): r 40..42 about
+    // the pronation axis, joined to the oval by a 2 mm shoulder.
+    let pfn = pro_frame();
+    let neck_tube = tube([0.0, 0.0, SLEEVE_Z[0] - SEAM_Z], [0.0, 0.0, lip_l + 1.6], NECK_R - SKIN_T, NECK_R).at(pfn);
+    let shoulder = sleeve_outer.and(&bx([-60.0, -60.0, lip_l + 0.6], [60.0, 60.0, lip_l + 2.6]).at(pfn)).minus(&cylinder([0.0, 0.0, -20.0], [0.0, 0.0, 40.0], NECK_R - SKIN_T).at(pfn));
+    sleeve = sleeve.and(&half_space(add(PRO_A, scale(pax, lip_l + 0.6)), scale(pax, -1.0))).union(&shoulder).union(&neck_tube);
+    // Wrist lip (hooks the frame's distal flange) is the end ring; Voronoi cooling over the
+    // dorsal muscle bank.
+    let region = {
+        let o = sleeve_outer.clone();
+        Shape::new(Aabb::new([-60.0, -10.0, -210.0], [60.0, 60.0, -112.0]), move |p| {
+            let s = section(p[2]);
+            let dors = (s.y0 + 0.30 * s.b) - p[1];
+            let zr = (-208.0 - p[2]).max(p[2] + 114.0);
+            dors.max(zr).max(o.d(p).abs() - 3.0)
+        })
     };
-    (yoke, vec![metacarpal, proximal, distal])
+    let size = |p: V3| 7.0 + 3.0 * smoothstep(-210.0, -112.0, p[2]);
+    let mut lat = crate::voronoi::Lattice::new(&sleeve_outer, &region, &size, 23);
+    lat.close_where(&|s: V3| {
+        let sc = section(s[2]);
+        s[1] < sc.y0 + 0.34 * sc.b || s[2] < -205.0 || s[2] > -117.0
+    });
+    let lat = Arc::new(lat);
+    let holes = lat.holes(1.8, region.offset(-0.5));
+    sleeve = sleeve.minus(&holes);
+    // Two M3 screw holes in the rim (hidden under the cap lip) into frame bosses.
+    // The carpus swings into the sleeve's wrist end at full flexion: cut its sweep.
+    sleeve = sleeve.minus(&sweep(m, &to_link(homes, "carpus", &carpus_h), "radius", "carpus", &gf, GAP).at(homes["radius"]));
+    let mut sv = PartDef::new("forearm_sleeve", "radius", "PETG", Look::Shell, to_link(homes, "radius", &sleeve), 0.4);
+    sv.print = homes["radius"];
+    sv.print_note = "standing, elbow end down (the widest section); a thin tapered tube, no support; Voronoi only on the dorsal bank".into();
+    sv.order = 70;
+    sv.group = "forearm";
+    for s in [1.0, -1.0] {
+        let sc = section(-218.0);
+        let pt = [sc.x0, sc.y0 + s * (sc.b - 2.4), -218.0];
+        sv.fasteners.push(Fastener { kind: "ISO 7380 M3x6 (sleeve rim into a frame insert, under the cap lip)".into(), at: homes["radius"].inverse().point(pt), dir: homes["radius"].inverse().vector([0.0, -s, 0.0]), length_mm: 6.0, into: "forearm_frame".into() });
+    }
+    out.push(sv);
+
+    // ---- wrist skin (TPU, bends with the wrist)
+    let ws_outer = Shape::new(Aabb::new([-40.0, -26.0, -24.0], [40.0, 26.0, 20.0]), |p| {
+        let s = section(p[2].min(-1.0));
+        // Grows into the palm base past z 0.
+        let g = smoothstep(0.0, 18.0, p[2]);
+        let a = s.a + 1.0 + 4.0 * g;
+        let b = s.b + 0.6 + 2.0 * g;
+        let d = superellipse(p[0] - s.x0 + 2.0 * g, p[1] - s.y0, a, b, 2.4);
+        // Creases: three shallow grooves.
+        let crease = [-6.0, 1.0, 8.0].iter().map(|z0| 0.5 * (-((p[2] - z0) / 0.9).powi(2)).exp()).sum::<f64>();
+        (d + crease).max((-22.0 - p[2]).max(p[2] - 16.0))
+    });
+    let wo = ws_outer.clone();
+    let skin = Shape::new(wo.b, move |p| {
+        let d = wo.d(p);
+        d.max(-1.6 - d)
+    });
+    let mut wsk = PartDef::new("wrist_skin", "radius", "TPU 95A", Look::Skin, to_link(homes, "radius", &skin), 0.35);
+    wsk.flexible = true;
+    wsk.print = homes["radius"];
+    wsk.print_note = "standing, 2 walls, no infill: a soft sleeve with three creases; bends with the wrist".into();
+    wsk.order = 75;
+    wsk.group = "wrist";
+    out.push(wsk);
+
+    // ---- elbow cap (fixed): race outer groove, PRO cradle, gland, hidden 1/4-20 insert
+    let cap_ax = pro_axis();
+    let cs = CapSpec::load();
+    let end_z = cap_end_z(&cs);
+    let cap_side = cap_side_field(&cs);
+    let cs2 = cap_side.clone();
+    let cap_outer = Shape::new(cs2.b, move |p| {
+        let d = cs2.d(p);
+        let dz = (end_z - p[2]).max(dot(sub(p, PRO_A), cap_ax) - (CAP_LIP_Z - SEAM_Z));
+        -smin(-d, -dz, 3.0)
+    });
+    let co = cap_outer.clone();
+    let wall = cs.wall;
+    let mut cap = Shape::new(co.b, move |p| {
+        let d = co.d(p);
+        d.max(-wall - d)
+    });
+    // End: open, a pocket for the aluminium end plate and a ledge over it with four M3
+    // inserts in bosses. Race groove at the seam, lip over the sleeve neck.
+    let slab = |z0: f64, z1: f64| bx([-60.0, -60.0, z0], [60.0, 60.0, z1]);
+    cap = cap.minus(&cap_side.offset(-wall).and(&slab(end_z - 1.0, end_z + PLATE_T)));
+    let ledge = cap_side.offset(-wall + 0.2).minus(&cap_side.offset(-wall - 4.0)).and(&slab(end_z + PLATE_T, end_z + PLATE_T + LEDGE_T));
+    cap = cap.union(&ledge);
+    for xy in plate_screws(&cs) {
+        let c0 = [xy[0], xy[1], end_z + PLATE_T];
+        cap = cap.union(&cylinder(c0, add(c0, [0.0, 0.0, 5.0]), 4.0).and(&cap_side.offset(-0.5)));
+        cap = cap.minus(&cylinder(sub(c0, [0.0, 0.0, 0.5]), add(c0, [0.0, 0.0, 4.6]), 2.0));
+    }
+    let cap_groove = Shape::new(Aabb::new([-RACE_R - 4.0, -RACE_R - 4.0, -4.0], [RACE_R + 4.0, RACE_R + 4.0, 4.0]), |p| {
+        let r = (p[0] * p[0] + p[1] * p[1]).sqrt();
+        ((r - RACE_R).powi(2) + p[2].powi(2)).sqrt() - (0.5 * BALL_D + 0.1)
+    });
+    let race_out = cylinder([0.0, 0.0, -4.0], [0.0, 0.0, 3.0], RACE_R + 5.0).minus(&cylinder([0.0, 0.0, -5.0], [0.0, 0.0, 5.0], RACE_R + 1.2)).minus(&cap_groove);
+    let race_place = Pose { t: add(PRO_A, scale(pro_axis(), RACE_Z - SEAM_Z)), ..pf };
+    cap = cap.union(&race_out.at(race_place).and(&cap_outer));
+    // Inside the lip: clear the sleeve neck and the frame's race ring (running gap).
+    let frame_race_clear = cylinder([0.0, 0.0, -4.6], [0.0, 0.0, 14.0], RACE_R + 1.0).at(race_place);
+    cap = cap.minus(&frame_race_clear).minus(&cylinder([0.0, 0.0, 0.4], [0.0, 0.0, CAP_LIP_Z - SEAM_Z + 2.0], NECK_R + 0.4).at(pro_frame()));
+    // PRO cradle: mount disc at the unit base, ring round the motor.
+    let pro = us.iter().find(|u| u.name == "PRO").unwrap();
+    let cradle = cylinder(sub(pro.base, scale(pro.axis, 2.6)), pro.base, r_env + 1.6).union(&tube(pro.base, add(pro.base, scale(pro.axis, 10.0)), r_env + 0.3, r_env + 2.2));
+    // PRO spider over the driver bay (ROOF_Z): the cradle disc runs down to it and four
+    // flat spokes tie it to the wall. The sectors between stay open: the lead bundle, the
+    // supply cable and the bay air pass them, and the print support under the spider comes
+    // out through them and the open lip.
+    let cradle = cradle.union(&cylinder(sub(pro.base, scale(pro.axis, 4.0)), pro.base, r_env + 1.6));
+    let spokes = union((0..4).map(|k| {
+        let t = (45.0 + 90.0 * k as f64).to_radians();
+        let (c, sn) = (t.cos(), t.sin());
+        bx([0.0, -3.0, ROOF_Z[0]], [50.0, 3.0, ROOF_Z[1]]).at(Pose::from_axes([c, sn, 0.0], [-sn, c, 0.0], [0.0, 0.0, 1.0], [0.0; 3])).and(&cap_outer.offset(-1.0))
+    }).collect());
+    let roof = spokes.union(&cylinder([0.0, 0.0, ROOF_Z[0]], [0.0, 0.0, ROOF_Z[1]], r_env + 1.6));
+    cap = cap.union(&cradle).union(&roof).minus(&cylinder(pro.base, add(pro.base, scale(pro.axis, a.length() + 1.0)), r_env + 0.3));
+    // (Gland, 1/4-20 nut and intake holes are in the bought end plate.)
+    // Fan pockets (frames tied to the wall) and their exhaust grilles.
+    for fb in FAN_BOXES {
+        let s_y = if fb[0][1] < 0.0 { -1.0 } else { 1.0 };
+        let (ylo, yhi) = if s_y < 0.0 { (fb[0][1] - 14.0, fb[1][1] + 1.6) } else { (fb[0][1] - 1.6, fb[1][1] + 14.0) };
+        let frame = bx([fb[0][0] - 1.6, ylo, fb[0][2] - 1.6], [fb[1][0] + 1.6, yhi, fb[1][2] + 1.6]);
+        cap = cap.union(&frame.and(&cap_outer.offset(-0.5)));
+        cap = cap.minus(&bx([fb[0][0] - 0.2, fb[0][1] - 0.2, fb[0][2] - 0.2], [fb[1][0] + 0.2, fb[1][1] + 0.2, fb[1][2] + 0.2]));
+        let fc = [0.5 * (fb[0][0] + fb[1][0]), 0.5 * (fb[0][2] + fb[1][2])];
+        let (g0, g1) = if s_y < 0.0 { (-55.0, fb[0][1] + 0.1) } else { (fb[1][1] - 0.1, 55.0) };
+        let slots = union((-2..=2).map(|i| bx([fc[0] + 4.0 * i as f64 - 1.2, g0, fc[1] - 9.0], [fc[0] + 4.0 * i as f64 + 1.2, g1, fc[1] + 9.0])).collect());
+        cap = cap.minus(&slots);
+    }
+    let load = Pose { t: add(PRO_A, scale(pro_axis(), RACE_Z - SEAM_Z)), ..pf };
+    cap = cap.minus(&cylinder(load.point([RACE_R - 1.0, 0.0, 0.0]), load.point([RACE_R + 8.0, 0.0, 0.0]), 4.0));
+    let mut cp = PartDef::new("elbow_cap", "elbow", "PETG", Look::Shell, cap, 0.4);
+    cp.print = Pose::ID;
+    cp.print_note = "open end down (the plate pocket on the bed), lip up; support only inside: under the race groove and under the PRO spider, pulled out through the open end".into();
+    cp.order = 1;
+    cp.group = "forearm";
+    cp.fasteners.push(Fastener { kind: "ISO 4762 M3x6 (PRO unit mount)".into(), at: sub(pro.base, scale(pro.axis, 2.6)), dir: pro.axis, length_mm: 6.0, into: "unit_PRO".into() });
+    for xy in plate_screws(&cs) {
+        cp.fasteners.push(Fastener { kind: "ISO 7380 M3x8 (aluminium end plate into a ledge insert)".into(), at: [xy[0], xy[1], end_z], dir: [0.0, 0.0, 1.0], length_mm: 8.0, into: "elbow_cap".into() });
+    }
+    cp.fasteners.push(Fastener { kind: "ISO 4026 M6x6 set screw (ball loading plug, into an M6 insert)".into(), at: load.point([RACE_R + 8.0, 0.0, 0.0]), dir: load.vector([-1.0, 0.0, 0.0]), length_mm: 6.0, into: "elbow_cap".into() });
+    out.push(cp);
+
+    // ---- spools: single (FDP, FPL, EDC, EPL), double (loops: WFX, WDV, OPP), PRO coupler
+    let mut spool_parts = Vec::new();
+    for (name, double, wrist) in [("spool_single", false, false), ("spool_loop", true, false), ("spool_wrist", true, true)] {
+        let r = if wrist { a.spool_r_wrist } else { a.spool_r };
+        let mut sp = PartDef::new(name, "radius", "PETG", Look::Mech, spool_shape(a, double, r), 0.15);
+        let to_rad = homes["radius"].inverse();
+        sp.places = us
+            .iter()
+            .filter(|u| u.link == "radius" && u.looped == double && matches!(u.name, "WFX" | "WDV") == wrist)
+            .map(|u| to_rad.then(&Pose { t: add(u.base, scale(u.axis, a.body_l())), ..Pose::ID }))
+            .collect();
+        sp.print_note = "groove axis vertical, flange down; 100 % infill (B4)".into();
+        sp.order = 8;
+        sp.group = "units";
+        // One M3 per spool clamps its face spline on the stage output (C13 tensioner: loosen,
+        // turn one tooth, tighten).
+        for _ in 0..sp.places.len() {
+            sp.fasteners.push(Fastener { kind: "ISO 4762 M3x10 (spool on the stage output, face spline lock)".into(), at: [0.0, 0.0, a.spool_w], dir: [0.0, 0.0, -1.0], length_mm: 10.0, into: "unit output".into() });
+        }
+        spool_parts.push(sp);
+    }
+    out.extend(spool_parts);
+    let cpl = cylinder([0.0, 0.0, 0.0], [0.0, 0.0, 2.0], 9.0).union(&hex_prism([0.0, 0.0, 1.5], [0.0, 0.0, 6.5], 4.85)).minus(&cylinder([0.0, 0.0, -1.0], [0.0, 0.0, 8.0], 1.7));
+    let mut s3 = PartDef::new("spool_pro_coupler", "elbow", "PETG", Look::Mech, cpl, 0.12);
+    s3.places = vec![Pose { t: add(pro.base, scale(pro.axis, a.body_l())), ..pf }];
+    s3.print_note = "flange down, 100 % infill".into();
+    s3.order = 2;
+    s3.group = "units";
+    s3.fasteners.push(Fastener { kind: "ISO 4762 M3x10 (coupler on the PRO output)".into(), at: [0.0, 0.0, 6.5], dir: [0.0, 0.0, -1.0], length_mm: 10.0, into: "unit_PRO".into() });
+    out.push(s3);
+    let _ = homes;
+    out
+}
+
+/// Spool on the stage output: a 5 mm radius drum (one or two grooves) between flanges,
+/// a face spline (24 teeth) under it and a 3.4 mm screw hole. Local frame: base at z 0.
+pub fn spool_shape(a: &Actuator, double: bool, r: f64) -> Shape {
+    let w = a.spool_w;
+    let body = cylinder([0.0, 0.0, 0.0], [0.0, 0.0, w], r + 2.0);
+    let g = |z0: f64, z1: f64| cylinder([0.0, 0.0, z0], [0.0, 0.0, z1], r + 3.0).minus(&cylinder([0.0, 0.0, z0 - 1.0], [0.0, 0.0, z1 + 1.0], r));
+    let grooves = if double { g(1.0, 0.5 * w - 0.4).union(&g(0.5 * w + 0.4, w - 1.0)) } else { g(1.0, w - 1.0) };
+    let spline = Shape::new(Aabb::new([-r - 2.0, -r - 2.0, -0.1], [r + 2.0, r + 2.0, 0.9]), move |p| {
+        let th = p[1].atan2(p[0]);
+        let h = 0.4 + 0.35 * (24.0 * th).sin();
+        (p[2] - h).max((p[0] * p[0] + p[1] * p[1]).sqrt() - r - 1.8).max(-p[2] - 0.1).min(0.5)
+    });
+    body.minus(&grooves).minus(&spline.offset(-0.0)).minus(&cylinder([0.0, 0.0, -1.0], [0.0, 0.0, w + 1.0], 1.7))
+}
+
+/// The fit coupon (B1): holes 2.80 to 3.40 mm in 0.05 steps, vertical and horizontal.
+pub fn fit_coupon() -> PartDef {
+    let n = 13;
+    let mut s = rbox([0.0, 0.0, 4.0], [0.5 * (n as f64) * 6.0 + 3.0, 10.0, 4.0], 1.0);
+    for i in 0..n {
+        let d = 2.80 + 0.05 * i as f64;
+        let x = -0.5 * (n as f64 - 1.0) * 6.0 + 6.0 * i as f64;
+        s = s.minus(&cylinder([x, -4.0, -1.0], [x, -4.0, 9.0], 0.5 * d));
+        s = s.minus(&cylinder([x, 2.0, 4.0], [x, 11.0, 4.0], 0.5 * d));
+        // Size notch count: one notch per 0.1 mm over 2.8 on the edge.
+    }
+    let mut p = PartDef::new("fit_coupon", "none", "PETG", Look::Mech, s, 0.2);
+    p.assembled = false;
+    p.places = vec![];
+    p.print_note = "print first; find the 3 mm dowel's press and running holes, write the offsets to handkit/cad/fits.json".into();
+    p.order = 0;
+    p.group = "test";
+    p
 }

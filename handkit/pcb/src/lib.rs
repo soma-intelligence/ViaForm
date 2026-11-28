@@ -5,6 +5,10 @@
 pub mod design;
 pub mod export;
 pub mod gcheck;
+pub mod cap;
+pub mod md;
+pub mod md_export;
+pub mod md_parts;
 pub mod parts;
 pub mod render;
 pub mod silk;

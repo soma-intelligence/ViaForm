@@ -1,0 +1,17 @@
+[package]
+name = "handkit-fwloop"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+description = "HandKit R5 firmware in the loop: the fw-core HK-MD driver code (FOC current loop, muscle control, limits) for the 11 muscle units, stepped at 20 kHz against the MuJoCo hand over stdin/stdout."
+
+# Not a member of the ViaForm workspace (own Cargo.lock and target dir), like handkit/sim/host.
+# Build: CARGO_TARGET_DIR=<repo>/target/hk-sim-fw cargo build --release -j 4 --offline
+[workspace]
+
+[dependencies]
+handkit-fw-core = { path = "../../fw-core", features = ["std"] }
+
+[profile.release]
+opt-level = 3

@@ -1,0 +1,59 @@
+{
+  "encoder_chip_centre": {
+    "note": "MT6701 sensing element at the SOP-8 centre; magnet 6 x 1.5 mm diametric glued 0.75 mm deep in the shaft's circlip recess, 1.25 mm air gap to the chip top; board top 2.25 mm below the motor base plane",
+    "side": "top",
+    "x": 15.0,
+    "y": 15.0
+  },
+  "frame": "board top view, origin at the bounding box corner, +x right, +y down; the circle centre is (15, 15)",
+  "mass_g_estimate": 1.2,
+  "max_part_height_bottom": 0.0,
+  "max_part_height_top": 1.5,
+  "mounting_holes": [
+    {
+      "drill": 3.2,
+      "screw": "M3 x 8 through the board and the 2.25 mm housing motor plate into the motor base (the motor's own 16 x 16 mounting screws: the plate is clamped between motor and HK-ENC, a 12 mm hole on the axis leaves the magnet and chip face to face)",
+      "standoff_on_top_mm": 2.25,
+      "x": 7.0,
+      "y": 7.0
+    },
+    {
+      "drill": 3.2,
+      "screw": "M3 x 8 through the board and the 2.25 mm housing motor plate into the motor base (the motor's own 16 x 16 mounting screws: the plate is clamped between motor and HK-ENC, a 12 mm hole on the axis leaves the magnet and chip face to face)",
+      "standoff_on_top_mm": 2.25,
+      "x": 23.0,
+      "y": 7.0
+    },
+    {
+      "drill": 3.2,
+      "screw": "M3 x 8 through the board and the 2.25 mm housing motor plate into the motor base (the motor's own 16 x 16 mounting screws: the plate is clamped between motor and HK-ENC, a 12 mm hole on the axis leaves the magnet and chip face to face)",
+      "standoff_on_top_mm": 2.25,
+      "x": 7.0,
+      "y": 23.0
+    },
+    {
+      "drill": 3.2,
+      "screw": "M3 x 8 through the board and the 2.25 mm housing motor plate into the motor base (the motor's own 16 x 16 mounting screws: the plate is clamped between motor and HK-ENC, a 12 mm hole on the axis leaves the magnet and chip face to face)",
+      "standoff_on_top_mm": 2.25,
+      "x": 23.0,
+      "y": 23.0
+    }
+  ],
+  "name": "HK-ENC encoder board (one per muscle unit, on the motor base, 12 per hand)",
+  "outline": {
+    "diameter": 30.0,
+    "shape": "circle",
+    "thickness": 0.8
+  },
+  "solder_pads": [
+    {
+      "ref": "J10",
+      "side": "top",
+      "what": "ENC CABLE",
+      "x": 15.0,
+      "y": 24.2
+    }
+  ],
+  "stack_height_mm": 2.3,
+  "units": "mm"
+}

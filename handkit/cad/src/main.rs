@@ -1,30 +1,19 @@
-//! HandKit CAD: `cargo run --release -p handkit-cad [-- options]` regenerates every part, the
-//! grown cores, the Voronoi texture, plates, assembly files, checks and the assembly plan.
-//!
-//! Options: `--grow` runs the generative studies missing from the cache (slow; cached runs
-//! are reused without it), `--only <name,...>` limits the studies, `--grow-only` stops after
-//! them, `--preview` writes only the assembly previews, `--slice` runs the Bambu Studio CLI on
-//! every plate (scripts/slice.py) before the README is written.
+//! HandKit CAD R5: `cargo run --release -p handkit-cad [-- options]` regenerates every part,
+//! the tendon routes, checks, exports and docs from the model (nothing is edited by hand).
 
-mod bigstudies;
-mod board;
-mod build;
+mod bought;
 mod checks;
 mod decimate;
 mod docs;
 mod export;
-mod forearm;
 mod geom;
-mod grow;
-mod hinge;
 mod io;
-mod linkage;
+mod layout;
 mod mesh;
 mod model;
-mod palm;
 mod parts;
 mod sdf;
-mod studies;
+mod tendons;
 mod voronoi;
 
 use std::collections::BTreeMap;
@@ -37,6 +26,10 @@ pub fn root() -> PathBuf {
 }
 
 pub fn out_dir() -> PathBuf {
+    // HK_OUT (debug): write somewhere else than docs/handkit/cad.
+    if let Ok(d) = std::env::var("HK_OUT") {
+        return PathBuf::from(d);
+    }
     root().join("docs/handkit/cad")
 }
 
@@ -51,127 +44,160 @@ pub fn surface(shape: &sdf::Shape, res: f64) -> mesh::TriMesh {
 fn main() {
     let t = std::time::Instant::now();
     let args: Vec<String> = std::env::args().collect();
-    let allow_grow = args.iter().any(|a| a == "--grow" || a == "--grow-only");
-    let only: Option<Vec<String>> = args.iter().position(|a| a == "--only").map(|i| args[i + 1].split(',').map(String::from).collect());
-    let preview_only = args.iter().any(|a| a == "--preview");
-    let out = out_dir();
-    std::fs::create_dir_all(&out).unwrap();
-    let grown = studies::grow_all(&out, allow_grow, only.as_deref());
-    if args.iter().any(|a| a == "--grow-only") {
-        return;
-    }
-    let hand = build::build(&grown);
-    if let Ok(pj) = std::env::var("HK_PROBE") {
-        let (part, joint) = pj.split_once(':').expect("part:joint");
-        checks::probe(&hand, part, joint);
-        return;
-    }
-    if let Ok(q) = std::env::var("HK_SDF") {
-        // Debug: signed distance of parts at hand points, home pose. "a,b;x,y,z;x,y,z".
-        let mut it = q.split(';');
-        let names: Vec<&str> = it.next().unwrap().split(',').collect();
-        let pts: Vec<[f64; 3]> = it.map(|t| { let v: Vec<f64> = t.split(',').map(|x| x.trim().parse().unwrap()).collect(); [v[0], v[1], v[2]] }).collect();
-        let home = hand.model.poses(&model::zero());
-        for p in hand.parts.iter().filter(|p| names.contains(&p.name.as_str())) {
-            let pose = if std::env::var("HK_SDF_LOCAL").is_ok() { geom::Pose::ID } else { home[&p.link].then(&hand.places[&p.name][0]).inverse() };
-            for q in &pts {
-                let l = pose.point(*q);
-                eprintln!("{} at {:?} local {:?} d {:.3}", p.name, q, l.map(|x| (x * 100.0).round() / 100.0), p.shape.d(l));
+    if std::env::var("HK_THUMB_PADS").is_ok() {
+        let m = model::model();
+        for ab in [-15.0, 0.0, 15.0] {
+            for fl in [-15.0, 0.0, 20.0, 40.0, 60.0] {
+                for sh in [0.0, 0.7] {
+                    let mut a = model::zero();
+                    a.insert("thumb_cmc_abd".into(), ab);
+                    a.insert("thumb_cmc_flex".into(), fl);
+                    a.insert("thumb_mcp".into(), sh * fl);
+                    a.insert("thumb_ip".into(), sh * fl);
+                    let (p, n) = checks::pad_point(&m.poses(&a), &model::THUMB);
+                    eprintln!("abd {ab:>5} flex {fl:>5} share {sh}: pad {:?} normal {:?}", p.map(|x| (x * 10.0).round() / 10.0), n.map(|x| (x * 100.0).round() / 100.0));
+                }
             }
         }
         return;
     }
-    if let Ok(names) = std::env::var("HK_PARTS") {
-        // Debug: surface only these parts and list their pieces.
-        let names: Vec<&str> = names.split(',').collect();
-        hand.parts.par_iter().filter(|p| names.contains(&p.name.as_str())).for_each(|d| {
-            let m = surface(&d.shape, d.res);
-            if let Ok(e) = std::env::var("HK_LOD") {
-                let e: f64 = e.parse().unwrap();
-                let l = decimate::decimate(&m, e, m.f.len() / 20);
-                eprintln!("{} lod {} -> {} tris at {e}", d.name, m.f.len(), l.f.len());
-            }
-            eprintln!("{} bodies {} pieces {:?}", d.name, m.bodies(), m.pieces().iter().map(|(v, c)| format!("{v:.1}@{:.1},{:.1},{:.1}", c[0], c[1], c[2])).collect::<Vec<_>>());
-        });
+    if std::env::var("HK_THUMB_SEARCH").is_ok() {
+        thumb_search();
         return;
     }
-    eprintln!("built {} parts in {:.1}s; surfacing ...", hand.parts.len(), t.elapsed().as_secs_f64());
-    let meshes: Vec<mesh::TriMesh> = hand
+    let hand = parts::build();
+    eprintln!("built {} parts in {:.1}s", hand.parts.len(), t.elapsed().as_secs_f64());
+    for tn in hand.tendons.iter().filter(|_| std::env::var("HK_TENDONS").is_ok()) {
+        let l0 = tn.length(&hand.model, &model::zero());
+        let l1 = tn.length(&hand.model, &model::power_grasp());
+        eprintln!("{:<22} home {:>7.1} grasp {:>7.1} d {:>6.1}", tn.name, l0, l1, l1 - l0);
+    }
+    if let Ok(q) = std::env::var("HK_SDF") {
+        // Debug: "part;x0,y0,z0;x1,y1,z1;n" samples the part's field (link frame) on a line.
+        let v: Vec<&str> = q.split(';').collect();
+        let pt = |s: &str| -> [f64; 3] { let w: Vec<f64> = s.split(',').map(|x| x.trim().parse().unwrap()).collect(); [w[0], w[1], w[2]] };
+        let (a, b, n) = (pt(v[1]), pt(v[2]), v[3].parse::<usize>().unwrap());
+        let d = hand.parts.iter().find(|p| p.name == v[0]).unwrap();
+        for i in 0..=n {
+            let p = geom::lerp3(a, b, i as f64 / n as f64);
+            eprintln!("{:>7.2} {:>7.2} {:>7.2}  {:>7.3}", p[0], p[1], p[2], d.shape.d(p));
+        }
+        return;
+    }
+    if std::env::var("HK_PARTS").is_ok() {
+        debug_parts(&hand);
+        return;
+    }
+    let out = out_dir();
+    std::fs::create_dir_all(&out).unwrap();
+    let meshes: BTreeMap<String, mesh::TriMesh> = hand
         .parts
         .par_iter()
         .map(|d| {
             let t0 = std::time::Instant::now();
-            let m = surface(&d.shape, d.res);
-            let (ok, be, bv) = m.check_manifold();
-            eprintln!("{:<32} {:>7} tris  vol {:>9.1} mm3  manifold {ok} ({be},{bv}) bodies {} {:.1}s", d.name, m.f.len(), m.volume(), m.bodies(), t0.elapsed().as_secs_f64());
-            m
+            let mut m = surface(&d.shape, d.res * res_scale());
+            // TPU pads: islands the finger sweeps cut off are dropped (a pad prints as one
+            // piece; no glue).
+            if d.name.ends_with("pad") {
+                let v = m.volume();
+                m.drop_crumbs(0.1 * v);
+            }
+            eprintln!("{:<24} {:>7} tris vol {:>9.1} bodies {} {:.1}s", d.name, m.f.len(), m.volume(), m.bodies(), t0.elapsed().as_secs_f64());
+            (d.name.clone(), m)
         })
         .collect();
-    let meshes: BTreeMap<String, mesh::TriMesh> = hand.parts.iter().map(|p| p.name.clone()).zip(meshes).collect();
-    let bought: Vec<(build::Bought, mesh::TriMesh)> = build::bought(&hand)
+    let bought: Vec<(bought::Bought, mesh::TriMesh)> = bought::bought(&hand)
         .into_par_iter()
         .map(|b| {
-            // No crumb drop here: a 3 x 8 mm dowel (57 mm3), a magnet or an FSR is smaller
-            // than the printed parts' 80 mm3 crumb limit and vanished from the exports.
-            let m = b.mesh.clone().unwrap_or_else(|| {
-                let m = mesh::surface(&b.shape, b.res);
-                decimate::decimate(&m, 0.02, 0)
-            });
+            let m = mesh::surface(&b.shape, b.res);
+            let m = decimate::decimate(&m, 0.02, 0);
             (b, m)
         })
         .collect();
     eprintln!("surfaced in {:.1}s", t.elapsed().as_secs_f64());
-    export::previews(&hand, &meshes, &bought, &out);
-    if preview_only {
+    if std::env::var("HK_GRASP_SEARCH").is_ok() {
+        checks::grasp_search(&hand, &meshes, &bought);
         return;
     }
-    let checks = checks::run(&hand, &meshes, &bought, &out);
+    let checks = checks::run(&hand, &meshes, &bought);
+    io::json_pretty(&out.join("checks.json"), &checks);
+    eprintln!("summary {}", checks["summary"]);
     if args.iter().any(|a| a == "--checks-only") {
-        // Fast loop: checks.json only (no exports, no slicing).
         return;
     }
-    let exported = export::all(&hand, &meshes, &bought, &grown, &checks, &out);
-    // K22: the fit coupon must sit on the first PETG plate.
-    let checks = {
-        let mut c = checks;
-        c["mass_properties"] = exported["mass_check"].clone();
-        c["summary"]["mass_pass"] = exported["mass_check"]["pass"].clone();
-        let first = exported["plates"].as_array().and_then(|a| a.first()).cloned().unwrap_or_default();
-        let on_first = first["objects"].as_array().is_some_and(|o| o.iter().any(|x| x == "fit_coupon"));
-        if let Some(items) = c["dfm"]["items"].as_array_mut() {
-            for it in items.iter_mut() {
-                if it["id"] == "K22" {
-                    it["measured"] = serde_json::json!({"first_plate": first["file"], "coupon_on_it": on_first});
-                    it["status"] = serde_json::json!(if on_first { "pass" } else { "red" });
-                }
-            }
-        }
-        io::json_pretty(&out.join("checks.json"), &c);
-        c
-    };
+    let exported = export::all(&hand, &meshes, &bought, &checks, &out);
     if args.iter().any(|a| a == "--slice") {
         let t1 = std::time::Instant::now();
         let st = std::process::Command::new("python3").arg(root().join("handkit/cad/scripts/slice.py")).arg(&out).status();
         eprintln!("slice: {st:?} {:.0}s", t1.elapsed().as_secs_f64());
     }
-    // DFM checklist: the slicer's support volume into checks.json.
-    let checks = {
-        let mut c = checks;
-        let slice: Option<serde_json::Value> = std::fs::read(out.join("slice.json")).ok().and_then(|b| serde_json::from_slice(&b).ok());
-        if let Some(s) = slice {
-            c["dfm"]["support_mm3"] = s["support_mm3_total"].clone();
-            if let Some(items) = c["dfm"]["items"].as_array_mut() {
-                for it in items.iter_mut() {
-                    if it["id"] == "K10" {
-                        it["measured"]["slicer_support_mm3"] = s["support_mm3_total"].clone();
-                    }
-                }
-            }
-            c["dfm"]["support_by_plate"] = serde_json::Value::Array(s["plates"].as_array().cloned().unwrap_or_default().iter().map(|p| serde_json::json!({"plate": p["plate"], "support_mm3": p["support_mm3"]})).collect());
-            io::json_pretty(&out.join("checks.json"), &c);
-        }
-        c
-    };
-    docs::write(&hand, &meshes, &grown, &checks, &exported, &out);
+    docs::write(&hand, &meshes, &bought, &checks, &exported, &out);
     eprintln!("done {:.1}s", t.elapsed().as_secs_f64());
+}
+
+/// HK_RES_SCALE coarsens every part for quick loops (1.0 by default).
+fn res_scale() -> f64 {
+    std::env::var("HK_RES_SCALE").ok().and_then(|s| s.parse().ok()).unwrap_or(1.0)
+}
+
+fn debug_parts(hand: &parts::Hand) {
+    let names = std::env::var("HK_PARTS").unwrap();
+    let names: Vec<&str> = names.split(',').collect();
+    let sel: Vec<&parts::PartDef> = hand.parts.iter().filter(|p| names.contains(&p.name.as_str()) || names.contains(&"all")).collect();
+    let meshes: Vec<mesh::TriMesh> = sel
+        .par_iter()
+        .map(|d| {
+            let t0 = std::time::Instant::now();
+            let m = surface(&d.shape, d.res * res_scale());
+            eprintln!("{:<24} {:>7} tris vol {:>9.1} bodies {} {:?} {:.1}s", d.name, m.f.len(), m.volume(), m.bodies(), m.pieces().iter().map(|(v, c)| format!("{v:.0}@{:.0},{:.0},{:.0}", c[0], c[1], c[2])).collect::<Vec<_>>(), t0.elapsed().as_secs_f64());
+            m
+        })
+        .collect();
+    if let Ok(dir) = std::env::var("HK_DUMP") {
+        let a = if std::env::var("HK_POSE").as_deref() == Ok("grasp") { model::power_grasp() } else { model::zero() };
+        let poses = hand.model.poses(&a);
+        let mats = export::materials();
+        let mut nodes = Vec::new();
+        for (d, m) in sel.iter().zip(&meshes) {
+            for (i, pl) in d.places.iter().enumerate() {
+                let pose = if d.link == "none" { *pl } else { poses[&d.link].then(pl) };
+                nodes.push(io::Node { name: format!("{}_{i}", d.name), mesh: m, mat: export::look_mat(d.look), pose });
+            }
+        }
+        io::write(&std::path::Path::new(&dir).join("debug.glb"), &io::glb(&nodes, &mats));
+    }
+}
+
+/// Thumb placement search: CMC centre, rest direction and CMC pin direction that bring the
+/// thumb pad onto every fingertip pad (kinematics only; collisions are checked after).
+fn thumb_search() {
+    use geom::*;
+    let base = model::thumb_params();
+    let score = |p: (V3, V3, V3)| -> (f64, Vec<f64>) {
+        *model::THUMB_OVERRIDE.write().unwrap() = Some(p);
+        let m = model::model();
+        let mut v = Vec::new();
+        for d in model::FINGERS.iter() {
+            let (dist, face, _) = checks::best_opposition(&m, d, 1200);
+            v.push(dist + 20.0 * (face + 0.6).max(0.0));
+        }
+        let dev = norm(sub(p.0, base.0)) * 0.05;
+        (v.iter().cloned().fold(0.0, f64::max) + 0.1 * v.iter().sum::<f64>() + dev, v)
+    };
+    let mut best = (base, score(base));
+    eprintln!("start {:?} {:?}", best.0, best.1);
+    let mut rng = voronoi::Rng(77);
+    for i in 0..400 {
+        let k = if i < 200 { 1.0 } else { 0.4 };
+        let c = add(best.0.0, [k * 8.0 * (rng.next() - 0.5), k * 8.0 * (rng.next() - 0.5), k * 12.0 * (rng.next() - 0.5)]);
+        let r = unit(add(best.0.1, [k * 0.5 * (rng.next() - 0.5), k * 0.5 * (rng.next() - 0.5), k * 0.5 * (rng.next() - 0.5)]));
+        let pn = unit(add(best.0.2, [k * 0.8 * (rng.next() - 0.5), k * 0.8 * (rng.next() - 0.5), k * 0.8 * (rng.next() - 0.5)]));
+        let s = score((c, r, pn));
+        if s.0 < best.1.0 {
+            best = ((c, r, pn), s);
+            eprintln!("{i} {:?} {:?}", best.0, best.1);
+        }
+    }
+    let f = |v: V3| v.map(|x| (x * 1000.0).round() / 1000.0);
+    eprintln!("BEST cmc {:?} rest {:?} pin {:?} -> {:?}", f(best.0.0), f(best.0.1), f(best.0.2), best.1.1);
 }

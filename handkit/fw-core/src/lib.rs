@@ -18,6 +18,7 @@ pub mod feetech;
 mod firmware;
 pub mod host;
 pub mod mapping;
+pub mod r5;
 pub mod thermal;
 
 #[cfg(any(test, feature = "std"))]

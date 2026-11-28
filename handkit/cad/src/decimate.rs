@@ -319,7 +319,7 @@ pub fn to_budget(m: &TriMesh, max_err: f64, target: usize) -> TriMesh {
     let mut d = decimate(m, max_err, target);
     // A looser error cap before giving up on the quadric (it keeps the shading clean).
     let mut e = max_err;
-    while d.f.len() > target && e < 4.0 * max_err {
+    while d.f.len() > target && e < 64.0 * max_err {
         e *= 2.0;
         d = decimate(&d, e, target);
     }
@@ -340,7 +340,7 @@ pub fn to_budget(m: &TriMesh, max_err: f64, target: usize) -> TriMesh {
 pub fn to_budget_quadric(m: &TriMesh, max_err: f64, target: usize) -> TriMesh {
     let mut d = decimate(m, max_err, target);
     let mut e = max_err;
-    while d.f.len() > target && e < 4.0 * max_err {
+    while d.f.len() > target && e < 64.0 * max_err {
         e *= 2.0;
         d = decimate(&d, e, target);
     }

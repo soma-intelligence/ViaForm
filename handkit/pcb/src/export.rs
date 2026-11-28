@@ -18,6 +18,10 @@ pub fn fab_files(s: &Session) -> Vec<(String, Vec<u8>)> {
     let base = "HandKit_Carrier";
     let mut files = vec![];
     for (name, body) in fab::gerbers(p) {
+        // The engine's own silk layers (since 2026-11-27) are replaced by silk.rs below.
+        if name.contains("_SilkS") {
+            continue;
+        }
         let ext = [("F_Cu", "GTL"), ("B_Cu", "GBL"), ("F_Mask", "GTS"), ("B_Mask", "GBS"), ("F_Paste", "GTP"), ("B_Paste", "GBP"), ("Edge_Cuts", "GKO")]
             .iter()
             .find(|(k, _)| name.ends_with(&format!("-{k}.gbr")))

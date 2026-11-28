@@ -1,6 +1,11 @@
-//! The HandKit contract in numbers (handkit/SPEC.md sections 2 to 6) and the kinematic tree
-//! built from them: links, joints, axes and origins in mm and degrees, hand frame at the wrist
-//! joint centre, +Z distal along the middle finger, +Y dorsal, +X radial (right hand).
+//! The HandKit R5 contract in numbers (handkit/SPEC.md sections 2, 3, 4T and 6) and the
+//! kinematic tree built from them. Units mm and degrees; hand frame at the wrist flexion axis
+//! centre, +Z distal along the middle finger, +Y dorsal, +X radial (SPEC 6).
+//!
+//! R5 tree: elbow (fixed, the elbow cap and the ulna side) -> radius (forearm_pro: the whole
+//! forearm with the muscle bank turns about the oblique pronation axis) -> carpus (wrist_flex)
+//! -> palm (wrist_dev) -> fingers and thumb. Finger MCPs are a rocking pin (abduction passive,
+//! about the same centre as flexion); DIP follows PIP through the oblique retinacular loop.
 
 use std::collections::BTreeMap;
 
@@ -9,8 +14,10 @@ use crate::geom::*;
 pub const HAND_LENGTH: f64 = 190.0;
 pub const BREADTH: f64 = 86.0;
 pub const PALM_THICKNESS: f64 = 28.0;
+/// Elbow to wrist crease (R5), the wrist crease taken at z = 0.
+pub const FOREARM_LENGTH: f64 = 265.0;
+pub const ELBOW_Z: f64 = -FOREARM_LENGTH;
 
-/// Joint-centre segment lengths, mm (SPEC section 2), and the width at the PIP.
 #[derive(Clone, Copy, Debug)]
 pub struct Digit {
     pub name: &'static str,
@@ -29,98 +36,278 @@ pub const FINGERS: [Digit; 4] = [
     Digit { name: "little", mc: 56.1, pp: 39.1, mp: 22.2, dp: 20.7, w_pip: 17.0 },
 ];
 
-/// The MCP flexion centres in the hand frame at the home pose: middle on the +Z axis, its
-/// fingertip at HAND_LENGTH; the knuckle line an arc (little 14 mm back from middle), a small
-/// transverse arch (ring and little a little palmar).
+/// MCP centres (hand frame, home): middle fingertip at HAND_LENGTH, knuckle arc (little 14 mm
+/// back), small transverse arch.
 pub fn mcp_centre(f: usize) -> V3 {
     let middle_z = HAND_LENGTH - (FINGERS[1].pp + FINGERS[1].mp + FINGERS[1].dp);
-    // Centre spacing 23.5, 22.5 and 20 mm: about 2 mm between neighbours at the knuckles,
-    // 85 mm across them (SPEC breadth 86 with the skin).
     let x = [23.5, 0.0, -22.5, -42.5][f];
     let back = [3.0, 0.0, 4.0, 14.0][f];
     let y = [0.0, 0.5, -1.0, -3.0][f];
     [x, y, middle_z - back]
 }
-
-/// Natural splay of each finger at zero abduction, degrees about +Y (radial positive).
+/// Natural splay at zero abduction, deg about +Y (radial positive).
 pub const SPLAY: [f64; 4] = [4.0, 0.0, -4.0, -9.0];
-/// The abduction axis sits this far proximal of the MCP flexion axis: the knuckle's
-/// abduction drum (5.9 mm) and the proximal phalanx's flexion drum (7.9 mm, round the 7 mm
-/// MCP pulley; the knuckle clears it to 8.45) turn in crossing planes, so their centres must
-/// be at least 14.95 mm apart.
-pub const ABD_OFFSET: f64 = 15.0;
-/// The wrist deviation axis sits this far distal of the flexion axis (two pins, SPEC 4).
+/// Wrist deviation axis distal of the flexion axis.
 pub const DEV_OFFSET: f64 = 6.0;
-/// Thumb CMC centre (radial base of the palm, 25 mm palmar of the mid-plane, SPEC 2).
-pub const THUMB_CMC: V3 = [24.0, -25.0, 18.0];
-/// The thumb CMC abduction axis sits this far along the metacarpal from the flexion axis
-/// (R3, A6: two skewed axes 5 to 9 mm apart). Both CMC pulleys are 3.3 mm (D/d 13, C4) so the
-/// two drums (4.2 mm) clear each other's pins in 9 mm.
-pub const CMC_ABD_OFFSET: f64 = 9.0;
-pub const CMC_PULLEY_R: f64 = 3.3;
-/// Angle between the CMC flexion and abduction axes (R3, A6: 60 to 80 deg, not 90).
-pub const CMC_SKEW_DEG: f64 = 70.0;
-/// Thumb IP pin tilted from square to the phalanx (R3, A7), so the pad rolls in flexion.
-pub const THUMB_IP_TILT_DEG: f64 = 7.0;
-pub fn thumb_ip_axis() -> V3 {
-    let a = THUMB_IP_TILT_DEG.to_radians();
-    [a.cos(), 0.0, -a.sin()]
-}
-/// Thumb metacarpal at rest: 40 deg out of the palm plane, 30 deg radial of the Z axis.
-pub const THUMB_OUT_DEG: f64 = 40.0;
-pub const THUMB_RADIAL_DEG: f64 = 30.0;
-/// Roll of the thumb about its own axis at rest: its nail faces away from the palm.
-pub const THUMB_ROLL_DEG: f64 = 0.0;
 
-/// Ranges of motion, degrees (SPEC section 3).
+/// Pronation axis: from the centre of the elbow seam ring to the ulnar head at the wrist, as
+/// the human axis runs from the radial head to the ulnar head; the hand turns about its ulnar
+/// side.
+pub const PRO_A: V3 = [0.0, 0.0, -222.0];
+pub const PRO_B: V3 = [-12.0, 3.0, 0.0];
+pub fn pro_axis() -> V3 {
+    unit(sub(PRO_B, PRO_A))
+}
+
+/// Thumb CMC centre (trapezium, radial base of the palm, palmar of the mid-plane).
+pub const THUMB_CMC: V3 = [13.4, -20.6, 29.3];
+/// Thumb metacarpal rest direction and the CMC pin (flexion, driven by OPP) axis; tuned by
+/// the opposition check (see checks.rs, opposition search). R5 catch pass: a placement that
+/// keeps the thumb beside the palm at the reposition limit was searched and rejected (no
+/// placement with one actuated CMC axis gave pad-to-pad facing for index and middle;
+/// docs/handkit/review/mechanics-r5-catch.md), so the thumb stays where opposition passes.
+pub const THUMB_REST_DIR: V3 = [0.235, -0.797, 0.556];
+pub const THUMB_PIN_DIR: V3 = [-0.567, -0.801, -0.191];
+pub const THUMB_IP_TILT_DEG: f64 = 7.0;
+
+/// Ranges of motion, deg (SPEC 3 and 4T).
+pub const PRO: [f64; 2] = [-80.0, 80.0];
 pub const WRIST_FLEX: [f64; 2] = [-60.0, 70.0];
 pub const WRIST_DEV: [f64; 2] = [-20.0, 30.0];
-pub const ABD: [f64; 2] = [-15.0, 15.0];
-pub const ABD_MIDDLE: [f64; 2] = [-10.0, 10.0];
+/// Finger abduction limits, deg (positive away from the middle finger for index, ring and
+/// little; radial for the middle). Toward a neighbour the limit stops at contact with the
+/// neighbour at zero: spread comes from the fingers moving apart together, as in a hand.
+pub const ABD_LIMITS: [[f64; 2]; 4] = [[-3.0, 20.0], [-5.0, 5.0], [-3.0, 6.0], [-3.0, 25.0]];
+pub fn abd_limits(fi: usize) -> [f64; 2] {
+    ABD_LIMITS[fi]
+}
 pub const MCP: [f64; 2] = [-10.0, 90.0];
 pub const PIP: [f64; 2] = [0.0, 105.0];
 pub const DIP: [f64; 2] = [0.0, 80.0];
-pub const DIP_RATIO: f64 = 0.75;
-pub const CMC_FLEX: [f64; 2] = [-15.0, 50.0];
-pub const CMC_ABD: [f64; 2] = [0.0, 70.0];
+/// DIP = 0.7 PIP through the oblique retinacular loop (R5).
+pub const DIP_RATIO: f64 = 0.7;
+/// CMC flexion: the lower limit is the reposition (open) limit, the catch pre-shape the ball
+/// check uses; +60 is full opposition across the palm.
+pub const CMC_FLEX: [f64; 2] = [-15.0, 60.0];
+/// CMC abduction (R5 second thumb axis, unit TAB): -65 swings the thumb out beside the palm
+/// (radial abduction, the catch pre-shape), +20 brings it across toward the little finger.
+pub const CMC_ABD: [f64; 2] = [-65.0, 20.0];
+/// The abduction pin sits CMC_ABD_OFFSET proximal of the flexion pin along the metacarpal
+/// rest axis (two crossed pins in series, a printed trapezium between them).
+pub const CMC_ABD_OFFSET: f64 = 16.0;
 pub const THUMB_MCP: [f64; 2] = [-10.0, 60.0];
 pub const THUMB_IP: [f64; 2] = [-10.0, 80.0];
 
-/// Actuators (SPEC section 4).
-pub struct Servo {
-    pub name: &'static str,
-    pub body: V3,
-    pub mass_g: f64,
-    pub stall_kgcm: f64,
-}
-pub const SC09: Servo = Servo { name: "Feetech SCS0009 (Waveshare SC09)", body: [23.2, 12.0, 25.5], mass_g: 13.2, stall_kgcm: 2.3 };
-pub const ST3215: Servo = Servo { name: "Feetech STS3215 (Waveshare ST3215)", body: [45.2, 24.7, 35.0], mass_g: 55.0, stall_kgcm: 30.0 };
-pub const SPOOL_R: f64 = 7.5;
-/// Joint pulley radii (SPEC 4R): abduction and thumb CMC 5, MCP 7, PIP and thumb IP 6, the
-/// DIP coupling 4.5 on the distal drum with 3.375 on the PIP drum (DIP = 0.75 PIP).
-pub const PULLEY_R: f64 = 5.0;
-pub const MCP_PULLEY_R: f64 = 7.0;
-pub const PIP_PULLEY_R: f64 = 6.0;
-/// DIP crossed loop (R3, C14): 6 mm on the distal phalanx's drum, 4.5 mm at the PIP, so
-/// q_dip = 4.5 / 6 q_pip = 0.75 q_pip.
-pub const DIP_PULLEY_R: f64 = 6.0;
-pub const DIP_COUPLING_PIP_R: f64 = DIP_PULLEY_R * DIP_RATIO;
-/// Equal idler grooves on the MCP drum for the PIP pair (R3, C12): the PIP loop crosses the
-/// MCP at 3.5 mm on both sides, so its coupling is linear and cancelled in firmware.
-pub const MCP_IDLER_R: f64 = 3.5;
-pub const TENDON_D: f64 = 0.5;
-pub const SHEATH_OD: f64 = 2.0;
-pub const SHEATH_ID: f64 = 1.0;
-pub const TENDON_PULL_N: f64 = 110.0;
-pub const TENDON_PRE_N: f64 = 10.0;
-pub const PIN_D: f64 = 3.0;
-/// FDM pin fits (design-rules B1): modelled hole minus pin, pressed and running. Defaults when
-/// handkit/cad/fits.json is missing.
-pub const PRESS_CLEAR: f64 = 0.0;
-pub const SLIP_CLEAR: f64 = 0.3;
+/// Passive joint centring (TPU ligaments), estimates for the sim: N m per rad.
+pub const ABD_STIFFNESS: f64 = 0.05;
+pub const CMC_ABD_STIFFNESS: f64 = 0.08;
 
-/// One joint of the tree. The child's frame at angle q is `parent * origin * rot(axis, q)`;
-/// `axis` is in the origin frame.
+pub const PIN_D: f64 = 3.0;
+/// Tendon (R5 catch pass): UHMWPE (Dyneema) 12-strand braid 0.7 mm, 200 lb class, line
+/// break >= 890 N. The impact case (fw-core F_IMPACT_DESIGN 170 N, SF 4) asks >= 680 N at
+/// the weakest point, so every termination is a spliced eye or three or more turns round a
+/// 3 mm pin (about 85 % efficiency, 756 N), never a bare knot (about 55 %). The PTFE liners
+/// (1 mm bore) take the 0.7 mm braid.
+pub const TENDON_D: f64 = 0.7;
+pub const TENDON_BREAK_N: f64 = 890.0;
+pub const TENDON_TERMINATION_EFF: f64 = 0.85;
+/// Impact peak the tendon path is designed for (fw-core r5::F_IMPACT_DESIGN, rigid-tendon
+/// plant); with the series elastic in the chain the computed peak is lower (docs/handkit/review).
+pub const TENDON_IMPACT_N: f64 = 170.0;
+/// Peak and hold caps as R3 C2 (firmware current limits).
+pub const TENDON_PEAK_N: f64 = 110.0;
+pub const TENDON_HOLD_N: f64 = 55.0;
+
+/// Series elastic on each flexor (R5): a compression spring on the tendon, music wire
+/// 1.0 mm, 7 mm OD, 8 active coils. k = G d^4 / (8 D^3 n) = 79,300 * 1 / (8 * 216 * 8) =
+/// 5.7 N/mm (calc), solid at about 13 mm travel = 74 N; preload 5 N.
+pub const SEA_K_N_PER_MM: f64 = 5.7;
+pub const SEA_PRELOAD_N: f64 = 5.0;
+pub const SEA_TRAVEL_MM: f64 = 11.0;
+
+/// The muscle unit (R5 placeholder until handkit/actuator.json): brushless motor + 6:1 stage +
+/// spool + 14-bit encoder.
+#[derive(Clone, Debug, serde::Serialize)]
+pub struct Actuator {
+    pub source: String,
+    pub motor_d: f64,
+    pub motor_l: f64,
+    pub stage_l: f64,
+    pub spool_w: f64,
+    pub enc_l: f64,
+    pub ratio: f64,
+    pub spool_r: f64,
+    /// Spool radius of the wrist and pronation units (WFX, WDV, PRO).
+    pub spool_r_wrist: f64,
+    pub motor_mass_g: f64,
+    pub unit_mass_g: f64,
+    pub cont_nm: f64,
+    pub peak_nm: f64,
+    pub no_load_rpm: f64,
+}
+
+impl Actuator {
+    pub fn placeholder() -> Actuator {
+        Actuator {
+            source: "SPEC 4T placeholder (handkit/actuator.json absent)".into(),
+            motor_d: 28.0,
+            motor_l: 18.0,
+            stage_l: 8.0,
+            spool_w: 6.0,
+            enc_l: 2.0,
+            ratio: 6.0,
+            spool_r: 5.0,
+            spool_r_wrist: 5.0,
+            motor_mass_g: 32.0,
+            // Motor 32 g + printed stage 7 g + encoder board 3 g + spool 2 g + screws 1 g.
+            unit_mass_g: 45.0,
+            cont_nm: 0.06,
+            peak_nm: 0.12,
+            no_load_rpm: 2800.0,
+        }
+    }
+    /// handkit/actuator.json (electronics workstream) when present. Keys are read
+    /// defensively: any missing number keeps the placeholder.
+    pub fn load() -> Actuator {
+        let mut a = Actuator::placeholder();
+        let p = crate::root().join("handkit/actuator.json");
+        let Ok(bytes) = std::fs::read(&p) else { return a };
+        let Ok(v) = serde_json::from_slice::<serde_json::Value>(&bytes) else { return a };
+        let num = |keys: &[&str]| -> Option<f64> {
+            for k in keys {
+                let mut cur = &v;
+                let mut ok = true;
+                for part in k.split('.') {
+                    match cur.get(part) {
+                        Some(n) => cur = n,
+                        None => {
+                            ok = false;
+                            break;
+                        }
+                    }
+                }
+                if ok {
+                    if let Some(x) = cur.as_f64() {
+                        return Some(x);
+                    }
+                }
+            }
+            None
+        };
+        // handkit-actuator/1 (electronics, 2026-11-27): the envelope stack and the spool radii.
+        if let Some(x) = num(&["envelope.diameter_mm"]) {
+            a.motor_d = x;
+        }
+        // Stack: motor body, the cycloid stage (with any gap), the spool; the rest of the
+        // envelope length is the base end (encoder board, magnet, air gap, any driver).
+        if let Some(st) = v.get("envelope").and_then(|e| e.get("stack_mm")).and_then(|x| x.as_object()) {
+            let mut stage = 0.0;
+            let mut other = 0.0;
+            for (k, x) in st {
+                let x = x.as_f64().unwrap_or(0.0);
+                if k == "motor_body" {
+                    a.motor_l = x;
+                } else if k.starts_with("spool") {
+                    a.spool_w = x;
+                } else if k.starts_with("cycloid") || k == "gap" {
+                    stage += x;
+                } else {
+                    other += x;
+                }
+            }
+            if stage > 0.0 {
+                a.stage_l = stage;
+            }
+            a.enc_l = other;
+        }
+        // The envelope length wins over the stack sum: any remainder goes to the driver end.
+        if let Some(l) = num(&["envelope.length_mm"]) {
+            let d = l - a.length();
+            if d.abs() > 0.05 {
+                a.enc_l = (a.enc_l + d).max(0.0);
+            }
+        }
+        if let Some(x) = num(&["spool.radius_mm_fingers_thumb"]) {
+            a.spool_r = x;
+        }
+        if let Some(x) = num(&["spool.radius_mm_wrist_pronation"]) {
+            a.spool_r_wrist = x;
+        }
+        if let Some(x) = num(&["mass_per_unit_g.total_estimate"]) {
+            a.unit_mass_g = x;
+        }
+        if let Some(x) = num(&["motor.mass_g_with_wire"]) {
+            a.motor_mass_g = x;
+        }
+        let eff = num(&["stage.efficiency_model"]).unwrap_or(0.85);
+        if let Some(x) = num(&["performance_fingers.spool_torque_peak_n_m"]) {
+            a.peak_nm = x / a.ratio / eff;
+        }
+        if let Some(x) = num(&["performance_fingers.spool_torque_continuous_n_m"]) {
+            a.cont_nm = x / a.ratio / eff;
+        }
+        if let Some(v) = num(&["performance_fingers.no_load_tendon_speed_m_s"]) {
+            a.no_load_rpm = v * 1000.0 / (std::f64::consts::TAU * a.spool_r) * 60.0 * a.ratio;
+        }
+        if let Some(x) = num(&["motor.diameter_mm", "motor.dia_mm", "motor_diameter_mm", "motor.d_mm"]) {
+            a.motor_d = x;
+        }
+        if let Some(x) = num(&["motor.length_mm", "motor.height_mm", "motor_length_mm", "motor.l_mm"]) {
+            a.motor_l = x;
+        }
+        if num(&["envelope.stack_mm.cycloid_stage"]).is_none() {
+            if let Some(x) = num(&["stage.length_mm", "stage.height_mm", "stage_length_mm", "gear.length_mm"]) {
+                a.stage_l = x;
+            }
+        }
+        if let Some(x) = num(&["stage.ratio", "stage_ratio", "ratio", "gear.ratio"]) {
+            a.ratio = x;
+        }
+        if let Some(x) = num(&["spool.radius_mm", "spool_radius_mm", "spool_r_mm"]) {
+            a.spool_r = x;
+        }
+        if let Some(x) = num(&["motor.mass_g", "motor_mass_g"]) {
+            a.motor_mass_g = x;
+        }
+        if let Some(x) = num(&["unit.mass_g", "unit_mass_g"]) {
+            a.unit_mass_g = x;
+        }
+        if let Some(x) = num(&["motor.continuous_nm", "motor.cont_nm", "continuous_torque_nm"]) {
+            a.cont_nm = x;
+        }
+        if let Some(x) = num(&["motor.peak_nm", "peak_torque_nm"]) {
+            a.peak_nm = x;
+        }
+        if let Some(x) = num(&["motor.no_load_rpm", "no_load_rpm", "motor.rpm"]) {
+            a.no_load_rpm = x;
+        }
+        a.source = format!("handkit/actuator.json (sha256 {})", &crate::io::sha256_hex(&bytes)[..12]);
+        // What-if (debug): HK_UNIT_LENGTH overrides the unit length (the driver end takes it).
+        if let Some(l) = std::env::var("HK_UNIT_LENGTH").ok().and_then(|s| s.parse::<f64>().ok()) {
+            a.enc_l = (a.enc_l + l - a.length()).max(0.0);
+            a.source = format!("{} with HK_UNIT_LENGTH {l}", a.source);
+        }
+        a
+    }
+    pub fn envelope_r(&self) -> f64 {
+        0.5 * self.motor_d + 0.5
+    }
+    pub fn body_l(&self) -> f64 {
+        self.enc_l + self.motor_l + self.stage_l
+    }
+    pub fn length(&self) -> f64 {
+        self.body_l() + self.spool_w
+    }
+    /// Tendon pull at the spool (N) for a motor torque, stage efficiency 0.85.
+    pub fn pull_n(&self, motor_nm: f64) -> f64 {
+        motor_nm * self.ratio * 0.85 / (self.spool_r * 1e-3)
+    }
+    /// Tendon speed at the spool, no load (mm/s).
+    pub fn speed_mm_s(&self) -> f64 {
+        self.no_load_rpm / self.ratio / 60.0 * std::f64::consts::TAU * self.spool_r
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct Joint {
     pub name: String,
@@ -129,9 +316,9 @@ pub struct Joint {
     pub origin: Pose,
     pub axis: V3,
     pub limits: [f64; 2],
-    /// Coupled: (master joint, ratio) instead of a servo.
     pub coupled: Option<(String, f64)>,
-    pub servo: Option<u32>,
+    /// Passive (no muscle): centring stiffness N m / rad.
+    pub passive: Option<f64>,
 }
 
 #[derive(Clone, Debug)]
@@ -140,62 +327,64 @@ pub struct Model {
     pub joints: Vec<Joint>,
 }
 
+/// Thumb rest frame at the CMC centre: z along the metacarpal, x along the CMC pin.
+/// Thumb placement override (CMC centre, rest direction, CMC pin direction) for the
+/// opposition search (`HK_THUMB_SEARCH`); None uses the constants.
+pub static THUMB_OVERRIDE: std::sync::RwLock<Option<(V3, V3, V3)>> = std::sync::RwLock::new(None);
+
+pub fn thumb_params() -> (V3, V3, V3) {
+    THUMB_OVERRIDE.read().unwrap().unwrap_or((THUMB_CMC, THUMB_REST_DIR, THUMB_PIN_DIR))
+}
+
 pub fn thumb_rest_frame() -> Pose {
-    let (o, r) = (THUMB_OUT_DEG.to_radians(), THUMB_RADIAL_DEG.to_radians());
-    let z = unit([o.cos() * r.sin(), -o.sin(), o.cos() * r.cos()]);
-    // Nail away from the palm (palmar, -Y) and radial.
-    let w = [0.6, -0.8, 0.0];
-    let y0 = unit(sub(w, scale(z, dot(w, z))));
-    let y = Pose::rot(z, THUMB_ROLL_DEG.to_radians()).vector(y0);
-    let x = cross(y, z);
-    Pose::from_axes(x, y, z, THUMB_CMC)
+    let (c, rest, pin) = thumb_params();
+    let z = unit(rest);
+    let x = unit(sub(pin, scale(z, dot(pin, z))));
+    let y = cross(z, x);
+    Pose::from_axes(x, y, z, c)
+}
+
+pub fn thumb_ip_axis() -> V3 {
+    let a = THUMB_IP_TILT_DEG.to_radians();
+    [a.cos(), 0.0, -a.sin()]
+}
+
+pub fn palm_origin() -> V3 {
+    [0.0, 0.0, DEV_OFFSET]
 }
 
 pub fn model() -> Model {
-    let mut links = vec!["forearm".to_string(), "wrist_cross".into(), "palm".into()];
+    let mut links: Vec<String> = ["elbow", "radius", "carpus", "palm"].iter().map(|s| s.to_string()).collect();
     let mut joints = vec![
-        Joint { name: "wrist_flex".into(), parent: "forearm".into(), child: "wrist_cross".into(), origin: Pose::ID, axis: [1.0, 0.0, 0.0], limits: WRIST_FLEX, coupled: None, servo: Some(17) },
+        Joint { name: "forearm_pro".into(), parent: "elbow".into(), child: "radius".into(), origin: Pose::trans(PRO_A), axis: pro_axis(), limits: PRO, coupled: None, passive: None },
+        Joint { name: "wrist_flex".into(), parent: "radius".into(), child: "carpus".into(), origin: Pose::trans(scale(PRO_A, -1.0)), axis: [1.0, 0.0, 0.0], limits: WRIST_FLEX, coupled: None, passive: None },
         // Ulnar positive: +Z turns toward -X.
-        Joint { name: "wrist_dev".into(), parent: "wrist_cross".into(), child: "palm".into(), origin: Pose::trans([0.0, 0.0, DEV_OFFSET]), axis: [0.0, -1.0, 0.0], limits: WRIST_DEV, coupled: None, servo: Some(18) },
+        Joint { name: "wrist_dev".into(), parent: "carpus".into(), child: "palm".into(), origin: Pose::trans(palm_origin()), axis: [0.0, -1.0, 0.0], limits: WRIST_DEV, coupled: None, passive: None },
     ];
-    let palm_origin = [0.0, 0.0, DEV_OFFSET];
+    let po = palm_origin();
     for (fi, d) in FINGERS.iter().enumerate() {
         let n = d.name;
-        let m = mcp_centre(fi);
         let splay = Pose::rot([0.0, 1.0, 0.0], SPLAY[fi].to_radians());
-        let dir = splay.vector([0.0, 0.0, 1.0]);
-        let abd_c = sub(sub(m, scale(dir, ABD_OFFSET)), palm_origin);
+        let c = sub(mcp_centre(fi), po);
         let abd_axis = if fi <= 1 { [0.0, 1.0, 0.0] } else { [0.0, -1.0, 0.0] };
-        let lim = if fi == 1 { ABD_MIDDLE } else { ABD };
-        let base = (fi as u32) * 3 + 1;
+        let lim = abd_limits(fi);
         for l in ["knuckle", "proximal", "middle", "distal"] {
             links.push(format!("{n}_{l}"));
         }
-        joints.push(Joint { name: format!("{n}_abd"), parent: "palm".into(), child: format!("{n}_knuckle"), origin: Pose { t: abd_c, ..splay }, axis: abd_axis, limits: lim, coupled: None, servo: Some(base) });
-        joints.push(Joint { name: format!("{n}_mcp"), parent: format!("{n}_knuckle"), child: format!("{n}_proximal"), origin: Pose::trans([0.0, 0.0, ABD_OFFSET]), axis: [1.0, 0.0, 0.0], limits: MCP, coupled: None, servo: Some(base + 1) });
-        joints.push(Joint { name: format!("{n}_pip"), parent: format!("{n}_proximal"), child: format!("{n}_middle"), origin: Pose::trans([0.0, 0.0, d.pp]), axis: [1.0, 0.0, 0.0], limits: PIP, coupled: None, servo: Some(base + 2) });
-        joints.push(Joint { name: format!("{n}_dip"), parent: format!("{n}_middle"), child: format!("{n}_distal"), origin: Pose::trans([0.0, 0.0, d.mp]), axis: [1.0, 0.0, 0.0], limits: DIP, coupled: Some((format!("{n}_pip"), DIP_RATIO)), servo: None });
+        joints.push(Joint { name: format!("{n}_abd"), parent: "palm".into(), child: format!("{n}_knuckle"), origin: Pose { t: c, ..splay }, axis: abd_axis, limits: lim, coupled: None, passive: Some(ABD_STIFFNESS) });
+        joints.push(Joint { name: format!("{n}_mcp"), parent: format!("{n}_knuckle"), child: format!("{n}_proximal"), origin: Pose::ID, axis: [1.0, 0.0, 0.0], limits: MCP, coupled: None, passive: None });
+        joints.push(Joint { name: format!("{n}_pip"), parent: format!("{n}_proximal"), child: format!("{n}_middle"), origin: Pose::trans([0.0, 0.0, d.pp]), axis: [1.0, 0.0, 0.0], limits: PIP, coupled: None, passive: None });
+        joints.push(Joint { name: format!("{n}_dip"), parent: format!("{n}_middle"), child: format!("{n}_distal"), origin: Pose::trans([0.0, 0.0, d.mp]), axis: [1.0, 0.0, 0.0], limits: DIP, coupled: Some((format!("{n}_pip"), DIP_RATIO)), passive: None });
     }
-    // Thumb: CMC flexion (across the palm, ulnar), then abduction (away from the palm plane),
-    // both about axes square to the metacarpal at rest.
     let t0 = thumb_rest_frame();
-    let z = t0.axis(2);
-    let flex_world = unit(cross(z, [-1.0, 0.0, 0.0]));
-    let abd_square = unit(cross(z, [0.0, -1.0, 0.0]));
-    // Skew: the abduction axis turned about the metacarpal toward the flexion axis.
-    let sk = (90.0 - CMC_SKEW_DEG).to_radians();
-    let abd_world = unit(add(scale(abd_square, sk.cos()), scale(flex_world, sk.sin())));
-    let inv = t0.inverse();
-    let flex_local = inv.vector(flex_world);
-    let abd_local = inv.vector(abd_world);
     for l in ["thumb_cmc", "thumb_metacarpal", "thumb_proximal", "thumb_distal"] {
         links.push(l.into());
     }
-    let origin = Pose { t: sub(t0.t, palm_origin), ..t0 };
-    joints.push(Joint { name: "thumb_cmc_flex".into(), parent: "palm".into(), child: "thumb_cmc".into(), origin, axis: flex_local, limits: CMC_FLEX, coupled: None, servo: Some(13) });
-    joints.push(Joint { name: "thumb_cmc_abd".into(), parent: "thumb_cmc".into(), child: "thumb_metacarpal".into(), origin: Pose::trans([0.0, 0.0, CMC_ABD_OFFSET]), axis: abd_local, limits: CMC_ABD, coupled: None, servo: Some(14) });
-    joints.push(Joint { name: "thumb_mcp".into(), parent: "thumb_metacarpal".into(), child: "thumb_proximal".into(), origin: Pose::trans([0.0, 0.0, THUMB.mc - CMC_ABD_OFFSET]), axis: [1.0, 0.0, 0.0], limits: THUMB_MCP, coupled: None, servo: Some(15) });
-    joints.push(Joint { name: "thumb_ip".into(), parent: "thumb_proximal".into(), child: "thumb_distal".into(), origin: Pose::trans([0.0, 0.0, THUMB.pp]), axis: thumb_ip_axis(), limits: THUMB_IP, coupled: None, servo: Some(16) });
+    let abd_c = sub(t0.t, scale(t0.vector([0.0, 0.0, 1.0]), CMC_ABD_OFFSET));
+    joints.push(Joint { name: "thumb_cmc_abd".into(), parent: "palm".into(), child: "thumb_cmc".into(), origin: Pose { t: sub(abd_c, po), ..t0 }, axis: [0.0, 1.0, 0.0], limits: CMC_ABD, coupled: None, passive: None });
+    joints.push(Joint { name: "thumb_cmc_flex".into(), parent: "thumb_cmc".into(), child: "thumb_metacarpal".into(), origin: Pose::trans([0.0, 0.0, CMC_ABD_OFFSET]), axis: [1.0, 0.0, 0.0], limits: CMC_FLEX, coupled: None, passive: None });
+    joints.push(Joint { name: "thumb_mcp".into(), parent: "thumb_metacarpal".into(), child: "thumb_proximal".into(), origin: Pose::trans([0.0, 0.0, THUMB.mc]), axis: [1.0, 0.0, 0.0], limits: THUMB_MCP, coupled: None, passive: None });
+    joints.push(Joint { name: "thumb_ip".into(), parent: "thumb_proximal".into(), child: "thumb_distal".into(), origin: Pose::trans([0.0, 0.0, THUMB.pp]), axis: thumb_ip_axis(), limits: THUMB_IP, coupled: None, passive: None });
     Model { links, joints }
 }
 
@@ -205,11 +394,9 @@ impl Model {
     pub fn joint(&self, name: &str) -> &Joint {
         self.joints.iter().find(|j| j.name == name).unwrap_or_else(|| panic!("no joint {name}"))
     }
-    /// The joint whose child is `link`.
     pub fn parent_joint(&self, link: &str) -> Option<&Joint> {
         self.joints.iter().find(|j| j.child == link)
     }
-    /// Angle (deg) of every joint, coupled ones from their master.
     pub fn resolve(&self, a: &Angles) -> Angles {
         let mut out = Angles::new();
         for j in &self.joints {
@@ -221,12 +408,10 @@ impl Model {
         }
         out
     }
-    /// Pose of every link in the hand frame (forearm fixed).
     pub fn poses(&self, a: &Angles) -> BTreeMap<String, Pose> {
         let a = self.resolve(a);
         let mut out = BTreeMap::new();
-        out.insert("forearm".to_string(), Pose::ID);
-        // Joints are listed parent first.
+        out.insert("elbow".to_string(), Pose::ID);
         for j in &self.joints {
             let p = out[&j.parent];
             let q = a[&j.name].to_radians();
@@ -234,16 +419,21 @@ impl Model {
         }
         out
     }
-    /// Joint origin and axis in the hand frame at angles `a`.
     pub fn joint_world(&self, a: &Angles, name: &str) -> (V3, V3) {
         let poses = self.poses(a);
         let j = self.joint(name);
         let f = poses[&j.parent].then(&j.origin);
         (f.t, unit(f.vector(j.axis)))
     }
-    pub fn servo_order(&self) -> Vec<&Joint> {
-        let mut v: Vec<&Joint> = self.joints.iter().filter(|j| j.servo.is_some()).collect();
-        v.sort_by_key(|j| j.servo);
+    /// The link chain from the root to `link`.
+    pub fn chain(&self, link: &str) -> Vec<String> {
+        let mut v = vec![link.to_string()];
+        let mut cur = link.to_string();
+        while let Some(j) = self.parent_joint(&cur) {
+            cur = j.parent.clone();
+            v.push(cur.clone());
+        }
+        v.reverse();
         v
     }
 }
@@ -252,18 +442,148 @@ pub fn zero() -> Angles {
     Angles::new()
 }
 
-/// A power grasp: fingers wrapped round a 40 mm bar, thumb closed over them.
+pub fn angles(v: &[(&str, f64)]) -> Angles {
+    v.iter().map(|(k, x)| (k.to_string(), *x)).collect()
+}
+
+/// A power grasp round a 40 mm bar.
 pub fn power_grasp() -> Angles {
     let mut a = Angles::new();
     for (i, f) in ["index", "middle", "ring", "little"].iter().enumerate() {
-        a.insert(format!("{f}_mcp"), [62.0, 66.0, 70.0, 74.0][i]);
-        a.insert(format!("{f}_pip"), [88.0, 90.0, 92.0, 92.0][i]);
-        a.insert(format!("{f}_abd"), [-4.0, 0.0, 3.0, 6.0][i]);
+        a.insert(format!("{f}_mcp"), [62.0, 66.0, 70.0, 70.0][i]);
+        a.insert(format!("{f}_pip"), [88.0, 90.0, 92.0, 85.0][i]);
+        a.insert(format!("{f}_abd"), [-2.0, 0.0, 3.0, 6.0][i]);
     }
-    a.insert("thumb_cmc_flex".into(), 35.0);
-    a.insert("thumb_cmc_abd".into(), 30.0);
-    a.insert("thumb_mcp".into(), 25.0);
-    a.insert("thumb_ip".into(), 30.0);
+    // Thumb closed along the radial side of the index (HK_GRASP_SEARCH: the most closed
+    // thumb with no penetration of the curled fingers).
+    a.insert("thumb_cmc_abd".into(), 8.0);
+    a.insert("thumb_cmc_flex".into(), 0.0);
+    a.insert("thumb_mcp".into(), 30.0);
+    a.insert("thumb_ip".into(), 60.0);
     a.insert("wrist_flex".into(), 10.0);
     a
+}
+
+/// The forearm outer section (half width a, half depth b, centre x0 y0) at z, hand frame.
+/// Human 50th percentile male forearm, elbow at z = -265: a round elbow (the seam ring), the
+/// muscle belly at one third from the elbow, a flattened oval tapering to the wrist.
+pub struct Section {
+    pub a: f64,
+    pub b: f64,
+    pub x0: f64,
+    pub y0: f64,
+    /// Superellipse exponent (2 = ellipse; a little above reads as a forearm, flat sides).
+    pub n: f64,
+}
+
+/// Control stations (s = mm from the wrist crease): full width, full depth, centre x, y.
+pub const PROFILE: [(f64, f64, f64, f64, f64); 9] = [
+    (-4.0, 60.0, 40.0, -2.0, 0.0),
+    (20.0, 62.0, 43.0, -2.0, 0.0),
+    (60.0, 70.0, 52.0, -1.5, 0.5),
+    (100.0, 86.0, 66.0, -1.0, 1.0),
+    // Mid forearm over row B (its tighter diamond, layout::SLOT_B): 93 x 74.
+    (125.0, 93.0, 74.0, 0.0, 1.0),
+    (177.0, 96.0, 76.0, 0.0, 1.0),
+    (205.0, 95.0, 80.0, 0.0, 0.5),
+    (222.0, 92.0, 88.0, 0.0, 0.0),
+    (265.0, 88.0, 88.0, 0.0, 0.0),
+];
+
+/// Human target for the section report (50th percentile adult male; belly and wrist from SPEC
+/// 4T; mid-forearm from a 25.5 cm mid-forearm circumference, flattened 0.78).
+pub const HUMAN_TARGET: [(f64, f64, f64, &str); 3] = [
+    (177.0, 95.0, 75.0, "muscle belly, one third from the elbow (SPEC 4T)"),
+    (130.0, 90.0, 70.0, "mid-forearm (circumference about 25.5 cm, depth / width 0.78)"),
+    (0.0, 60.0, 40.0, "wrist crease (SPEC 4T)"),
+];
+
+pub fn section(z: f64) -> Section {
+    let s = -z;
+    let p = &PROFILE;
+    let k = p.iter().position(|c| c.0 > s).unwrap_or(p.len() - 1).max(1);
+    let (c0, c1) = (p[k - 1], p[k]);
+    let t = clamp01((s - c0.0) / (c1.0 - c0.0));
+    // Catmull-Rom style smoothing: cubic Hermite with finite-difference slopes.
+    let slope = |i: usize, f: &dyn Fn(&(f64, f64, f64, f64, f64)) -> f64| -> f64 {
+        let (a, b) = (i.saturating_sub(1), (i + 1).min(p.len() - 1));
+        (f(&p[b]) - f(&p[a])) / (p[b].0 - p[a].0)
+    };
+    let herm = |f: &dyn Fn(&(f64, f64, f64, f64, f64)) -> f64| -> f64 {
+        let h = c1.0 - c0.0;
+        let (m0, m1) = (slope(k - 1, f) * h, slope(k, f) * h);
+        let (t2, t3) = (t * t, t * t * t);
+        (2.0 * t3 - 3.0 * t2 + 1.0) * f(&c0) + (t3 - 2.0 * t2 + t) * m0 + (-2.0 * t3 + 3.0 * t2) * f(&c1) + (t3 - t2) * m1
+    };
+    let w = herm(&|c| c.1);
+    let d = herm(&|c| c.2);
+    Section { a: 0.5 * w, b: 0.5 * d, x0: herm(&|c| c.3), y0: herm(&|c| c.4), n: 2.25 }
+}
+
+/// Densities g/mm3 (PETG Basic 1.27, TPU 95A 1.21 g/cm3).
+pub const PETG_DENSITY: f64 = 1.27e-3;
+pub const TPU_DENSITY: f64 = 1.21e-3;
+
+/// The elbow cap's electronics envelope (handkit/actuator.json "elbow_cap", written by the
+/// electronics workstream). Defaults are the lead's reserve (about 50 mm, 75 mm round)
+/// when the key is absent.
+#[derive(Clone, Debug)]
+pub struct CapSpec {
+    pub from_json: bool,
+    pub inner_len: f64,
+    pub driver_len: f64,
+    pub bank_len: f64,
+    pub end_len: f64,
+    pub outer: [f64; 2],
+    pub wall: f64,
+    pub stack_d: f64,
+    pub stack_h: f64,
+    pub pitch: f64,
+    pub layers: usize,
+    pub centres: Vec<[f64; 2]>,
+    pub stacks: usize,
+    pub stack_mass_g: f64,
+    pub bank_mass_g: f64,
+    pub heat_w: f64,
+    pub cable_od: f64,
+    /// actuator.json `odd_layers_mirrored_in_x`: layers 1, 3 (zero based) mirror the stack
+    /// centres in x, so the open crescent alternates side and the air zigzags.
+    pub mirror_odd: bool,
+}
+
+impl CapSpec {
+    pub fn load() -> CapSpec {
+        let mut c = CapSpec { from_json: false, inner_len: 50.0, driver_len: 42.0, bank_len: 0.0, end_len: 8.0, outer: [80.0, 80.0], wall: 2.5, stack_d: 30.0, stack_h: 12.5, pitch: 15.0, layers: 0, centres: vec![], stacks: 0, stack_mass_g: 0.0, bank_mass_g: 0.0, heat_w: 12.0, cable_od: 10.0, mirror_odd: false };
+        let p = crate::root().join("handkit/actuator.json");
+        let Ok(bytes) = std::fs::read(&p) else { return c };
+        let Ok(v) = serde_json::from_slice::<serde_json::Value>(&bytes) else { return c };
+        let e = &v["elbow_cap"];
+        if !e.is_object() {
+            return c;
+        }
+        c.from_json = true;
+        let f = |x: &serde_json::Value, d: f64| x.as_f64().unwrap_or(d);
+        let env = &e["envelope"];
+        c.inner_len = f(&env["inner_length_mm"], c.inner_len);
+        c.wall = f(&env["wall_mm"], c.wall);
+        c.outer = [f(&env["outer_section_mm"][0], 95.0), f(&env["outer_section_mm"][1], 75.0)];
+        let lay = &env["layers_from_forearm_side_mm"];
+        c.driver_len = f(&lay["drivers"], c.driver_len);
+        c.bank_len = f(&lay["bank_hub_fuses"], c.bank_len);
+        c.end_len = f(&lay["end_plate_and_gland"], c.end_len);
+        let dl = &e["driver_layout"];
+        c.stack_d = f(&dl["stack"]["diameter_mm"], c.stack_d);
+        c.stack_h = f(&dl["stack"]["height_mm"], c.stack_h);
+        c.stack_mass_g = f(&dl["stack"]["mass_g"], 6.0);
+        c.pitch = f(&dl["layer_pitch_mm"], c.pitch);
+        c.layers = f(&dl["layers"], 3.0) as usize;
+        c.centres = dl["centres_in_layer_xy_mm"].as_array().map(|a| a.iter().map(|p| [f(&p[0], 0.0), f(&p[1], 0.0)]).collect()).unwrap_or_default();
+        c.stacks = f(&dl["stacks"], 12.0) as usize;
+        c.mirror_odd = dl["odd_layers_mirrored_in_x"].as_bool().unwrap_or(false);
+        let m = &e["mass_g_estimate"];
+        c.bank_mass_g = ["bank", "chopper", "hub_and_fuses", "bus_board_and_wiring"].iter().map(|k| f(&m[*k], 0.0)).sum();
+        c.heat_w = f(&e["heat_to_reject_w"]["continuous"], c.heat_w);
+        c.cable_od = f(&e["connectors_through_the_gland"]["bundle_od_mm"], c.cable_od);
+        c
+    }
 }

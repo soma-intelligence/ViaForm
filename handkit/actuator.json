@@ -1,0 +1,861 @@
+{
+  "schema": "handkit-actuator/1",
+  "revision": "R5",
+  "written_by": "electronics workstream, handkit/pcb/tools/actuator.py",
+  "date": "2026-11-27",
+  "units": [
+    {
+      "id": 1,
+      "name": "FDP2",
+      "spool_r_mm": 8.5,
+      "job": "index flexor"
+    },
+    {
+      "id": 2,
+      "name": "FDP3",
+      "spool_r_mm": 8.5,
+      "job": "middle flexor"
+    },
+    {
+      "id": 3,
+      "name": "FDP4",
+      "spool_r_mm": 8.5,
+      "job": "ring flexor"
+    },
+    {
+      "id": 4,
+      "name": "FDP5",
+      "spool_r_mm": 8.5,
+      "job": "little flexor"
+    },
+    {
+      "id": 5,
+      "name": "EDC",
+      "spool_r_mm": 8.5,
+      "job": "finger extensor, whiffletree of 4"
+    },
+    {
+      "id": 6,
+      "name": "FPL",
+      "spool_r_mm": 8.5,
+      "job": "thumb flexor"
+    },
+    {
+      "id": 7,
+      "name": "EPL",
+      "spool_r_mm": 8.5,
+      "job": "thumb extensor"
+    },
+    {
+      "id": 8,
+      "name": "OPP",
+      "spool_r_mm": 8.5,
+      "job": "thumb opposition"
+    },
+    {
+      "id": 9,
+      "name": "WFX",
+      "spool_r_mm": 6.0,
+      "job": "wrist flexion/extension pair"
+    },
+    {
+      "id": 10,
+      "name": "WDV",
+      "spool_r_mm": 6.0,
+      "job": "wrist deviation pair"
+    },
+    {
+      "id": 11,
+      "name": "PRO",
+      "spool_r_mm": 6.0,
+      "job": "pronation/supination"
+    },
+    {
+      "id": 12,
+      "name": "TAB",
+      "spool_r_mm": 8.5,
+      "job": "thumb abduction/adduction, the thumb's second motorised axis (owner decision 2026-11-27); same unit as the others, finger spool; placed in the thenar with OPP, CAD to confirm (docs/handkit/pcb/cap-envelope.md)"
+    }
+  ],
+  "summary": "Muscle unit = iFlight XING2 2207 1855KV FPV outrunner + printed 6:1 cycloidal stage + 8.5 mm tendon spool + MT6701 14-bit magnetic encoder on the HK-ENC board; each unit's HK-MD driver (RP2354A + DRV8300 + 6 N-MOSFETs, FOC at 20 kHz, 34 A peak) sits in the elbow cap (option A, 4 layers of 3 stacks, see elbow_cap). 12 units (10 in the forearm; OPP and TAB, the two motorised thumb axes, in the thenar), 12 V.",
+  "motor": {
+    "part": "iFlight XING2 2207 FPV motor Unibell, 1855KV",
+    "vendor_url": "https://shop.iflight.com/xing2-2207-4s-6s-fpv-motor-unibell-pro1464",
+    "kv_rpm_per_v": 1855.0,
+    "configuration": "12N14P (7 pole pairs)",
+    "interphase_resistance_ohm": 0.05,
+    "phase_resistance_ohm_model": 0.025,
+    "kt_n_m_per_a_model": 0.004458,
+    "mass_g_with_wire": 31.6,
+    "outer_diameter_mm": 29.08,
+    "length_overall_mm": 32.6,
+    "shaft_protrusion_mm": 13.5,
+    "body_length_mm": 19.1,
+    "shaft": "5 mm titanium alloy, solid (not hollow), M5 thread at the prop end",
+    "bearings": "NSK 9 x 4 x 4 (vendor: phi9*phi4*4)",
+    "mount": "16 x 16 mm, M3 (vendor: 16*16 phi3mm)",
+    "vendor_peak_current_a": 35.08,
+    "vendor_max_power_w": 841.9,
+    "rotor_inertia_kg_m2_estimate": 2.3e-06,
+    "rotor_inertia_derivation": "docs/handkit/bom/motor-alternatives.md: 2.1e-6 from assumed 2207 construction (15.9 g rotor), range 1.7e-6 to 2.6e-6; measured at bring-up by r5::ident",
+    "drop_in_alternatives": "docs/handkit/bom/motor-alternatives.md (EMAX ECO II 2207 1900KV first, unverified)",
+    "price_usd": 17.84,
+    "price_note": "single motor, vendor page with 1855KV selected (list 20.99); 4-packs are sold too",
+    "verified": {
+      "kv": true,
+      "configuration": true,
+      "interphase_resistance": true,
+      "mass": true,
+      "dimensions": true,
+      "shaft": true,
+      "bearings": true,
+      "mount": true,
+      "peak_current": true,
+      "price": true,
+      "rotor_inertia": false,
+      "kt_from_kv": false,
+      "amazon_listing": false,
+      "digikey_listing": false,
+      "micro_center_listing": false
+    },
+    "verified_on": "2026-11-27, shop.iflight.com (manufacturer store, ships to the US)",
+    "unverified_note": "Amazon (503) and Micro Center (403) refuse automated readers and DigiKey lists no FPV outrunner: no listing in a SPEC shop was found (2026-11-27). Sold by iFlight's US-shipping store, GetFPV, RaceDayQuads, Pyrodrone, RobotShop. SPEC exception asked of the owner (docs/handkit/bom/actuator-choice.md). Kt is derived from KV; rotor inertia is an estimate: both are measured at bring-up (fw-core r5::ident, spin-up and coast-down)."
+  },
+  "stage": {
+    "type": "single-stage printed cycloidal, 2 discs at 180 deg",
+    "ratio": 6.0,
+    "efficiency_model": 0.85,
+    "lobes": 6,
+    "ring_pins": 7,
+    "ring_pins_part": "3 x 10 mm hardened steel dowel pins (same kit as the joints)",
+    "pin_circle_diameter_mm": 24.0,
+    "eccentricity_mm": 0.9,
+    "output_pins": "6 x 3 mm dowels through 4.8 mm holes in the discs",
+    "input": "eccentric cam clamped on the 5 mm prop shaft by the M5 prop nut",
+    "bearings": "2 x 6700ZZ (10 x 15 x 4) on the cam, 1 x 6802ZZ (15 x 24 x 5) output",
+    "envelope_diameter_mm": 31.0,
+    "length_mm": 11.0,
+    "backdrivable": true,
+    "verified": {
+      "design": false,
+      "efficiency": false
+    },
+    "note": "Geometry is this workstream's proposal; the CAD workstream owns the printed parts and may change it within the envelope and the ratio."
+  },
+  "spool": {
+    "radius_mm_fingers_thumb": 8.5,
+    "radius_mm_wrist_pronation": 6.0,
+    "wrist_pulley_radius_mm_assumed": 14.0,
+    "grooves": 2,
+    "groove_note": "one flexor groove and one antagonist groove (closed loop), or one groove plus a return spring for the EDC whiffletree",
+    "tendon": "braided UHMWPE 0.5 mm, 100 lb (spec.json actuation.tendon)",
+    "excursion_full_flexion_mm": 21.99,
+    "excursion_last_40deg_mm": 9.08,
+    "spool_turn_full_flexion_deg": 148.2
+  },
+  "encoder": {
+    "part": "MagnTek MT6701CT-STD-R (SOP-8), 14-bit, SSI read at 20 kHz",
+    "lcsc": "C3003196",
+    "lcsc_url": "https://www.lcsc.com/product-detail/C3003196.html",
+    "board": "HK-ENC (docs/handkit/pcb/md/enc): 30 mm 0.8 mm disc (order note: 0.8 mm), MT6701 on the shaft axis, held by the motor's own four M3 screws through the 2.25 mm housing motor plate (12 mm hole on the axis); 6-way 1.27 mm ribbon soldered to J10, at most 0.3 m to HK-MD-L J9 in the elbow cap, routed apart from the phase leads",
+    "link_checks": "firmware rejects a frame that fails the CRC-6, jumps more than 0.05 rad from the tracker's prediction or repeats at over 150 rad/s: bridge off for that period, fault after 20 in a row (fw-core r5::encoder, r5::driver)",
+    "magnet": "6 x 1.5 mm diametric N52 disc glued on the shaft's bottom end, 0.75 mm sunk in the circlip recess, 1.25 mm air gap to the chip (field strength checked at bring-up from the MT6701 status bits)",
+    "stack_mm": {
+      "magnet_above_base": 0.75,
+      "air_gap": 1.25,
+      "chip": 1.75,
+      "board": 0.8
+    },
+    "on_motor_shaft": true,
+    "spool_angle_resolution_deg": 0.00366,
+    "verified": {
+      "part_and_resolution": true,
+      "price": false
+    }
+  },
+  "driver": {
+    "board": "HK-MD muscle driver, designed in ViaForm (handkit/pcb, docs/handkit/pcb/md): two stacked 30 mm 2-layer discs joined by a 1 x 13 1.27 mm header (12.5 mm stack). HK-MD-L: RP2354A, RS-485, LDO, encoder cable pads. HK-MD-P: gate driver, MOSFETs, shunts, amplifiers, 12 V and phase pads.",
+    "location": "elbow cap (SPEC 4T, second review 2026-11-27; 12 units since the owner decision of 2026-11-27): 12 stacks in 4 layers of 3 at 15 mm pitch, each behind its own 10 A fuse, bank, chopper and hub in the cap; 3 phase leads (18 AWG silicone, at most 0.25 m, 6 mOhm) and one encoder ribbon (at most 0.3 m) per unit. See elbow_cap.",
+    "mcu": "Raspberry Pi RP2354A (RP2350 + 2 MB stacked flash), LCSC C41378174",
+    "gate_driver": "TI DRV8300DPWR (TSSOP-20, integrated bootstrap diodes), LCSC C3036056",
+    "mosfets": "6 x Diodes DMN3008SFG-7, 30 V, PowerDI3333-8, LCSC C384563",
+    "current_sense": "2 low-side 2 mOhm 1206 shunts (LCSC C5127773) + 2 x INA181A1 gain 20 (LCSC C2058943), 1.65 V reference, +-41 A range",
+    "temperature": "NTC 10k B3950 0402 (LCSC C525371, RESI TCTR0402F10K0F3950T; second source C49247682) next to the low-side MOSFETs",
+    "foc_loop_hz": 20000,
+    "peak_phase_current_a": 34.0,
+    "continuous_phase_current_a": 12.0,
+    "bus": "RS-485 half duplex (THVD1450DGKR VSSOP-8, LCSC C2860896), 6 Mbit/s, daisy chain to the HK-HUB (Pico 2) in the elbow cap; 1 kHz setpoint broadcast + slotted status replies (every broadcast decoded: fw-core bus::Rx takes the length from the TYPE byte)",
+    "estop": "RUN line from the hub through the e-stop NC contact (bridge off in one PWM period) and the hub's 12 V relay",
+    "erc_drc": "see docs/handkit/pcb/md/{logic,power,enc}/checks.json and docs/handkit/pcb/README.md",
+    "verified": {
+      "design": false,
+      "built": false
+    }
+  },
+  "performance_fingers": {
+    "k_ratio_over_spool_per_m": 705.9,
+    "tendon_force_peak_n": 90.9,
+    "tendon_force_continuous_n": 32.1,
+    "spool_torque_peak_n_m": 0.773,
+    "spool_torque_continuous_n_m": 0.273,
+    "no_load_tendon_speed_m_s": 3.14,
+    "last_40deg_ms_rest_to_rest": 22.8,
+    "full_flexion_ms_rest_to_rest": 35.4,
+    "last_40deg_ms_if_inertia_plus_22pct": 25.1,
+    "full_flexion_ms_if_inertia_plus_22pct": 39.0,
+    "peak_tendon_speed_full_flexion_m_s": 1.24,
+    "peak_motor_rpm_full_flexion": 8365,
+    "targets": {
+      "last_40deg_ms": 30,
+      "full_flexion_ms": 80,
+      "tendon_force_peak_n": 60
+    },
+    "meets_targets": true,
+    "rotor_inertia_sensitivity": [
+      {
+        "rotor_inertia_x": 1.0,
+        "last_40deg_ms": 22.8,
+        "full_flexion_ms": 35.4,
+        "meets": true
+      },
+      {
+        "rotor_inertia_x": 1.25,
+        "last_40deg_ms": 25.4,
+        "full_flexion_ms": 39.5,
+        "meets": true
+      },
+      {
+        "rotor_inertia_x": 1.5,
+        "last_40deg_ms": 27.8,
+        "full_flexion_ms": 43.3,
+        "meets": true
+      },
+      {
+        "rotor_inertia_x": 2.0,
+        "last_40deg_ms": 32.0,
+        "full_flexion_ms": 49.9,
+        "meets": false
+      }
+    ],
+    "rotor_inertia_note": "Model (bang-bang, 34 A, 31 mOhm with the short lead). The firmware SIL (fw-core tests/r5_loop.rs closure_time_against_rotor_inertia, drivers and plant at the same J) gives 21.8 / 24.0 / 26.5 / 33.3 ms for the last 40 deg at 1 / 1.25 / 1.5 / 2 x. Past about 1.7 x the last-40-deg target fails: measure J at bring-up (fw-core r5::ident); if it is over 1.6 x, a 7.5 mm spool restores the margin at 103 N peak pull.",
+    "fingertip_force_n": {
+      "ratio_tip_per_tendon": [
+        0.12,
+        0.14
+      ],
+      "at_peak_cap_90n": [
+        10.8,
+        12.6
+      ],
+      "after_1_5_s_hold_cap_40n": [
+        4.8,
+        5.6
+      ],
+      "note": "curled index (review 2026-11-27 finding 6). The catch hold runs at the 90 N peak cap for 1.5 s, then the hold cap; I2t ends at 12 A (32 N)."
+    },
+    "impact_peak_tendon_n_sil": {
+      "rotor_inertia_x1": 138.8,
+      "x1_25": 151.8,
+      "x1_5": 159.7,
+      "x2": 168.0
+    },
+    "impact_design_load_n": 170.0,
+    "impact_note": "Full-speed closure (0.94 m/s at the spool) into a rigid object: the rotor's momentum (1.43 kg reflected) on the series tendon gives a transient over the 90 N current cap that no current can stop. Measured in the SIL: 138.8 N nominal, 168.0 N at 2 x J. The firmware brakes at the impact and the steady pull is 81 N, under the cap. Design load 170 N (fw-core r5::F_IMPACT_DESIGN, asserted in tests/r5_loop.rs): tendon, knots, spool pin, stage and anchor take 170 N with a factor of 2 (340 N; line of at least 680 N break at a 50 % knot). FEA load case: docs/handkit/fea/load_cases-input.json."
+  },
+  "performance_wrist": {
+    "wrist_torque_peak_n_m": 1.8,
+    "wrist_torque_continuous_n_m": 0.64,
+    "wrist_speed_at_half_no_load_deg_s": 4531,
+    "time_to_300_deg_s_ms_with_ball": 11.5,
+    "wrist_pulley_radius_mm": 14.0,
+    "target_deg_s": 300,
+    "meets_target": true
+  },
+  "torque_speed_curve_fingers_peak": [
+    {
+      "motor_rpm": 0,
+      "spool_rad_s": 0.0,
+      "tendon_m_s": 0.0,
+      "spool_torque_n_m": 0.7731,
+      "tendon_force_n": 90.9,
+      "phase_current_a": 34.0
+    },
+    {
+      "motor_rpm": 2115,
+      "spool_rad_s": 36.91,
+      "tendon_m_s": 0.314,
+      "spool_torque_n_m": 0.7731,
+      "tendon_force_n": 90.9,
+      "phase_current_a": 34.0
+    },
+    {
+      "motor_rpm": 4229,
+      "spool_rad_s": 73.82,
+      "tendon_m_s": 0.627,
+      "spool_torque_n_m": 0.7731,
+      "tendon_force_n": 90.9,
+      "phase_current_a": 34.0
+    },
+    {
+      "motor_rpm": 6344,
+      "spool_rad_s": 110.72,
+      "tendon_m_s": 0.941,
+      "spool_torque_n_m": 0.7731,
+      "tendon_force_n": 90.9,
+      "phase_current_a": 34.0
+    },
+    {
+      "motor_rpm": 8459,
+      "spool_rad_s": 147.63,
+      "tendon_m_s": 1.255,
+      "spool_torque_n_m": 0.7731,
+      "tendon_force_n": 90.9,
+      "phase_current_a": 34.0
+    },
+    {
+      "motor_rpm": 10573,
+      "spool_rad_s": 184.54,
+      "tendon_m_s": 1.569,
+      "spool_torque_n_m": 0.7731,
+      "tendon_force_n": 90.9,
+      "phase_current_a": 34.0
+    },
+    {
+      "motor_rpm": 12688,
+      "spool_rad_s": 221.45,
+      "tendon_m_s": 1.882,
+      "spool_torque_n_m": 0.7731,
+      "tendon_force_n": 90.9,
+      "phase_current_a": 34.0
+    },
+    {
+      "motor_rpm": 14803,
+      "spool_rad_s": 258.36,
+      "tendon_m_s": 2.196,
+      "spool_torque_n_m": 0.7731,
+      "tendon_force_n": 90.9,
+      "phase_current_a": 34.0
+    },
+    {
+      "motor_rpm": 16917,
+      "spool_rad_s": 295.27,
+      "tendon_m_s": 2.51,
+      "spool_torque_n_m": 0.7731,
+      "tendon_force_n": 90.9,
+      "phase_current_a": 34.0
+    },
+    {
+      "motor_rpm": 19032,
+      "spool_rad_s": 332.17,
+      "tendon_m_s": 2.823,
+      "spool_torque_n_m": 0.4827,
+      "tendon_force_n": 56.8,
+      "phase_current_a": 21.23
+    },
+    {
+      "motor_rpm": 20089,
+      "spool_rad_s": 350.63,
+      "tendon_m_s": 2.98,
+      "spool_torque_n_m": 0.2414,
+      "tendon_force_n": 28.4,
+      "phase_current_a": 10.62
+    },
+    {
+      "motor_rpm": 21147,
+      "spool_rad_s": 369.08,
+      "tendon_m_s": 3.137,
+      "spool_torque_n_m": 0.0,
+      "tendon_force_n": 0.0,
+      "phase_current_a": 0.0
+    }
+  ],
+  "torque_speed_curve_fingers_continuous": [
+    {
+      "motor_rpm": 0,
+      "spool_rad_s": 0.0,
+      "tendon_m_s": 0.0,
+      "spool_torque_n_m": 0.2728,
+      "tendon_force_n": 32.1,
+      "phase_current_a": 12.0
+    },
+    {
+      "motor_rpm": 2115,
+      "spool_rad_s": 36.91,
+      "tendon_m_s": 0.314,
+      "spool_torque_n_m": 0.2728,
+      "tendon_force_n": 32.1,
+      "phase_current_a": 12.0
+    },
+    {
+      "motor_rpm": 4229,
+      "spool_rad_s": 73.82,
+      "tendon_m_s": 0.627,
+      "spool_torque_n_m": 0.2728,
+      "tendon_force_n": 32.1,
+      "phase_current_a": 12.0
+    },
+    {
+      "motor_rpm": 6344,
+      "spool_rad_s": 110.72,
+      "tendon_m_s": 0.941,
+      "spool_torque_n_m": 0.2728,
+      "tendon_force_n": 32.1,
+      "phase_current_a": 12.0
+    },
+    {
+      "motor_rpm": 8459,
+      "spool_rad_s": 147.63,
+      "tendon_m_s": 1.255,
+      "spool_torque_n_m": 0.2728,
+      "tendon_force_n": 32.1,
+      "phase_current_a": 12.0
+    },
+    {
+      "motor_rpm": 10573,
+      "spool_rad_s": 184.54,
+      "tendon_m_s": 1.569,
+      "spool_torque_n_m": 0.2728,
+      "tendon_force_n": 32.1,
+      "phase_current_a": 12.0
+    },
+    {
+      "motor_rpm": 12688,
+      "spool_rad_s": 221.45,
+      "tendon_m_s": 1.882,
+      "spool_torque_n_m": 0.2728,
+      "tendon_force_n": 32.1,
+      "phase_current_a": 12.0
+    },
+    {
+      "motor_rpm": 14803,
+      "spool_rad_s": 258.36,
+      "tendon_m_s": 2.196,
+      "spool_torque_n_m": 0.2728,
+      "tendon_force_n": 32.1,
+      "phase_current_a": 12.0
+    },
+    {
+      "motor_rpm": 16917,
+      "spool_rad_s": 295.27,
+      "tendon_m_s": 2.51,
+      "spool_torque_n_m": 0.2728,
+      "tendon_force_n": 32.1,
+      "phase_current_a": 12.0
+    },
+    {
+      "motor_rpm": 19032,
+      "spool_rad_s": 332.17,
+      "tendon_m_s": 2.823,
+      "spool_torque_n_m": 0.2728,
+      "tendon_force_n": 32.1,
+      "phase_current_a": 12.0
+    },
+    {
+      "motor_rpm": 20089,
+      "spool_rad_s": 350.63,
+      "tendon_m_s": 2.98,
+      "spool_torque_n_m": 0.2414,
+      "tendon_force_n": 28.4,
+      "phase_current_a": 10.62
+    },
+    {
+      "motor_rpm": 21147,
+      "spool_rad_s": 369.08,
+      "tendon_m_s": 3.137,
+      "spool_torque_n_m": 0.0,
+      "tendon_force_n": 0.0,
+      "phase_current_a": 0.0
+    }
+  ],
+  "torque_speed_curve_wrist_peak": [
+    {
+      "motor_rpm": 0,
+      "spool_rad_s": 0.0,
+      "tendon_m_s": 0.0,
+      "spool_torque_n_m": 0.7731,
+      "tendon_force_n": 128.8,
+      "phase_current_a": 34.0
+    },
+    {
+      "motor_rpm": 2115,
+      "spool_rad_s": 36.91,
+      "tendon_m_s": 0.221,
+      "spool_torque_n_m": 0.7731,
+      "tendon_force_n": 128.8,
+      "phase_current_a": 34.0
+    },
+    {
+      "motor_rpm": 4229,
+      "spool_rad_s": 73.82,
+      "tendon_m_s": 0.443,
+      "spool_torque_n_m": 0.7731,
+      "tendon_force_n": 128.8,
+      "phase_current_a": 34.0
+    },
+    {
+      "motor_rpm": 6344,
+      "spool_rad_s": 110.72,
+      "tendon_m_s": 0.664,
+      "spool_torque_n_m": 0.7731,
+      "tendon_force_n": 128.8,
+      "phase_current_a": 34.0
+    },
+    {
+      "motor_rpm": 8459,
+      "spool_rad_s": 147.63,
+      "tendon_m_s": 0.886,
+      "spool_torque_n_m": 0.7731,
+      "tendon_force_n": 128.8,
+      "phase_current_a": 34.0
+    },
+    {
+      "motor_rpm": 10573,
+      "spool_rad_s": 184.54,
+      "tendon_m_s": 1.107,
+      "spool_torque_n_m": 0.7731,
+      "tendon_force_n": 128.8,
+      "phase_current_a": 34.0
+    },
+    {
+      "motor_rpm": 12688,
+      "spool_rad_s": 221.45,
+      "tendon_m_s": 1.329,
+      "spool_torque_n_m": 0.7731,
+      "tendon_force_n": 128.8,
+      "phase_current_a": 34.0
+    },
+    {
+      "motor_rpm": 14803,
+      "spool_rad_s": 258.36,
+      "tendon_m_s": 1.55,
+      "spool_torque_n_m": 0.7731,
+      "tendon_force_n": 128.8,
+      "phase_current_a": 34.0
+    },
+    {
+      "motor_rpm": 16917,
+      "spool_rad_s": 295.27,
+      "tendon_m_s": 1.772,
+      "spool_torque_n_m": 0.7731,
+      "tendon_force_n": 128.8,
+      "phase_current_a": 34.0
+    },
+    {
+      "motor_rpm": 19032,
+      "spool_rad_s": 332.17,
+      "tendon_m_s": 1.993,
+      "spool_torque_n_m": 0.4827,
+      "tendon_force_n": 80.5,
+      "phase_current_a": 21.23
+    },
+    {
+      "motor_rpm": 20089,
+      "spool_rad_s": 350.63,
+      "tendon_m_s": 2.104,
+      "spool_torque_n_m": 0.2414,
+      "tendon_force_n": 40.2,
+      "phase_current_a": 10.62
+    },
+    {
+      "motor_rpm": 21147,
+      "spool_rad_s": 369.08,
+      "tendon_m_s": 2.214,
+      "spool_torque_n_m": 0.0,
+      "tendon_force_n": 0.0,
+      "phase_current_a": 0.0
+    }
+  ],
+  "thermal": {
+    "driver_location": "elbow cap (second review 2026-11-27): about 19 W of driver loss continuous (seven units holding at 12 A, five idle; elbow_cap.heat_to_reject_w), on the path of the forearm fans",
+    "lead_loss_w_continuous_per_unit": 1.3,
+    "six_units_holding_at_i_cont_w_in_forearm": 32.4,
+    "forearm_air_rise_k": {
+      "no_fans_0_6_w_per_k": 54,
+      "two_40mm_fans_5_5_w_per_k": 5.9
+    },
+    "fans": "mandatory; forearm air checked by the hub's thermal model",
+    "copper_loss_w_continuous": 5.4,
+    "copper_loss_w_peak": 43.4,
+    "motor_thermal_capacity_j_per_k_estimate": 14.0,
+    "motor_to_air_k_per_w_estimate_enclosed": 10.0,
+    "winding_limit_c": 120,
+    "derate_start_c": 80,
+    "hold_only_c": 100,
+    "verified": false
+  },
+  "mass_per_unit_g": {
+    "motor": 31.6,
+    "hk_enc_board_populated_estimate": 1.2,
+    "stage_printed_estimate": 7.0,
+    "stage_bearings_and_pins_estimate": 9.0,
+    "spool_estimate": 2.0,
+    "magnet": 0.3,
+    "housing": "CAD (part of the forearm spine)",
+    "total_estimate": 51.1,
+    "off_unit": "HK-MD stack about 6 g in the elbow cap; 3 phase leads + ribbon per unit, about 25 g per metre (0.25 m)"
+  },
+  "envelope": {
+    "shape": "cylinder, axis along the forearm, tendon leaves the spool radially then turns distal over a 3 mm pin",
+    "diameter_mm": 31.0,
+    "length_mm": 44.0,
+    "stack_mm": {
+      "spool_and_output_bearing": 9.0,
+      "cycloid_stage_with_cam_no_gap": 11.0,
+      "motor_body": 19.1,
+      "magnet_above_base_face": 0.75,
+      "air_gap": 1.25,
+      "mt6701_sop8": 1.75,
+      "hk_enc_board": 0.8
+    },
+    "stack_sum_mm": 43.65,
+    "forearm_fit": {
+      "method": "greedy 3D packing (units anywhere along the forearm, not in rows) of 31 x 44 mm cylinders in the R5 oval forearm (95 x 75 at 88 mm, 60 x 40 at the wrist, 2.5 mm wall) from z = 20 mm (elbow cap 0..20), 4 mm between units for the tendon sheaths, 2 mm between unit ends",
+      "units_that_fit": 10,
+      "centres_xyz_mm": [
+        [
+          -25,
+          -10,
+          20
+        ],
+        [
+          24,
+          -11,
+          20
+        ],
+        [
+          5,
+          19,
+          20
+        ],
+        [
+          -23,
+          9,
+          66
+        ],
+        [
+          23,
+          9,
+          66
+        ],
+        [
+          -21,
+          -4,
+          112
+        ],
+        [
+          20,
+          -5,
+          112
+        ],
+        [
+          -17,
+          -2,
+          158
+        ],
+        [
+          18,
+          0,
+          158
+        ],
+        [
+          -11,
+          -1,
+          204
+        ]
+      ],
+      "units_that_fit_if_53mm_driver_on_unit": 8,
+      "units_that_fit_if_46mm": 9,
+      "needed_in_forearm": 10,
+      "needed_total": 12,
+      "needed_outside_forearm": [
+        "OPP",
+        "TAB"
+      ],
+      "note": "With the driver off the unit, 10 units of 31 x 44 fit with 4 mm sheath gaps: the ten forearm units. OPP and TAB (the two motorised thumb axes) go to the thenar eminence and the palm; whether both fit there is a CAD check. No forearm slot spare: the 44 mm length and the 31 mm diameter are hard limits."
+    },
+    "cad_notes": [
+      "Unit envelope is now 31 x 44 mm (was 46, then 48). The 1 mm gap between the motor and the cycloid stage is gone: the cam clamps on the prop shaft inside the stage.",
+      "Motor mount: the motor's four M3 holes (16 x 16) take M3 x 8 screws through HK-ENC (0.8 mm) and the housing motor plate (2.25 mm thick, 12 mm hole on the axis) into the motor: the plate is clamped between motor base and HK-ENC. Magnet 6 x 1.5 mm sunk 0.75 mm in the circlip recess, air gap 1.25 mm, board top 2.25 mm below the motor base. HK-ENC must not touch motor metal except through the plate (isolate its ground from the frame).",
+      "No driver board on the unit: route per unit 3 phase leads (18 AWG silicone, 2.0 mm OD, twisted) and one 6-way 1.27 mm ribbon (7.6 x 0.9 mm) from the motor base to the elbow cap, ribbons apart from the phase leads (other side of the unit field); the whole bundle (about 20 mm round at the cap) stays inside the arm.",
+      "4 mm between units: in the unit field the tendons run in 3.2 mm OD PTFE guide tubes (1.6 mm bore); the R3 4 mm shift housing starts at the distal end of the unit field (with 4.5 or 5 mm gaps only 9 units fit). OPP and TAB units in the thenar eminence (TAB: CAD to place, possibly in the palm under the index metacarpal).",
+      "Tendon design impact load 170 N (fw-core SIL up to 2 x rotor inertia): line, knots, spool pin, stage and anchor take 170 N with a factor of 2 (line of at least 680 N break). FEA load case in docs/handkit/fea/load_cases-input.json.",
+      "Wrist flexion pulley radius 14 mm (was 18): 1.8 N m peak, 300 deg/s reached in about 12 ms.",
+      "Elbow cap holds every driver (see elbow_cap): build the cap around elbow_cap.envelope; the only things crossing the elbow are a 10 AWG 12 V pair, a USB-C cable and the e-stop pair through one M20 gland."
+    ]
+  },
+  "supply": {
+    "voltage_v": 12.0,
+    "psu": "Mean Well RSP-750-12 (12 V 62.5 A, 750 W), behind an ideal diode (LM74700-Q1 + 40 V N-MOSFET) so regeneration never reaches its output",
+    "psu_price_usd_unverified": "about 186 to 211 (DigiKey 1866-4290-ND per search snippets; DigiKey refused the reader)",
+    "bus_bank": "6 x 3300 uF 25 V low-ESR aluminium electrolytics = 19.8 mF in the elbow cap, plus one 220 uF polymer per stack at HK-MD-P J1",
+    "supply_path": "RSP-750-12 in a box off the hand, ideal diode and e-stop relay in the box, 1.5 m of 10 AWG pair (10 mOhm loop) to the cap's XT60",
+    "undervoltage_policy": "each driver folds its motoring current back from 10 V to zero at 8 V; under 7 V the bridge is off and the unit rides through (no fault, no re-homing, logic on the hub's 5 V) and resumes at 7.5 V (fw-core r5::driver V_FOLD, V_MIN)",
+    "brake_chopper": "TLV7011 comparator + logic-level N-MOSFET + 1 ohm 50 W aluminium resistor across the bus, on at 15.0 V, off at 14.5 V",
+    "firmware_regen_limit": "each driver scales its braking q current to zero from 14.5 to 16.5 V and burns up to 20 A of d current in the copper (fw-core r5::driver::regen_limit); trip at 18 V",
+    "hub_supply_budget_a": 55.0,
+    "per_unit_fuse": "10 A ATO blade (Littelfuse 0287010.PXCN) per unit on a fuse strip on the cap's bus board, short 18 AWG pair per stack",
+    "ground": "star point on the cap's bus board; each unit's ribbon carries signal ground only (its 12 V return is the driver's own pair, all in the cap); HK-ENC ground isolated from the motor frame",
+    "regen_energy_j_per_unit_full_flexion_kinetic": 1.103,
+    "bank_voltage_if_5_units_return_all_kinetic_energy_v": 26.48,
+    "sil_bus_min_max_v": {
+      "5_units_nominal_elbow_bus_with_hub": [
+        10.78,
+        15.01
+      ],
+      "6_units_2x_inertia_50_mohm_supply_path": [
+        9.33,
+        15.02
+      ],
+      "j_x1_1": [
+        10.67,
+        15.02
+      ],
+      "6_units": [
+        10.36,
+        15.04
+      ],
+      "50_mohm": [
+        9.37,
+        15.01
+      ],
+      "7_units_flexors_opp_tab": [
+        9.96,
+        15.04
+      ],
+      "7_units_2x_inertia_50_mohm_supply_path": [
+        9.24,
+        15.03
+      ],
+      "note": "fw-core tests/r5_loop.rs, hub budget in the loop, frames through bus::Rx; no unit reaches the 8 V foldback zero or the 7 V ride-through"
+    },
+    "supply_peak_a_5_units_nominal_sil": 61.1,
+    "see": "docs/handkit/pcb/power.md"
+  },
+  "elbow_cap": {
+    "chosen": "A: the existing HK-MD stacks in a lengthened elbow cap, 4 layers of 3 stacks at 15 mm pitch: 12 stacks for 12 units, no spare (owner decision 2026-11-27)",
+    "why": "reuses the three routed boards (0 ERC, 0 DRC, 0 airwires); the twelfth unit (TAB) fills the old 3 x 4 grid, so a fourth layer keeps an open air channel in every layer. Option B (HK-CAP, two 64 x 44 mm boards in the 20 mm cap, handkit/pcb/src/cap.rs) routes clean on 6 layers (docs/handkit/pcb/cap/README.md) but needs 6-layer boards and an aluminium plate for its heat; it stays the documented alternative",
+    "envelope": {
+      "shape": "same oval as the forearm's proximal end (95 x 75 outside, 90 x 70 inside), extruded",
+      "length_mm": 100.0,
+      "inner_length_mm": 95.0,
+      "outer_section_mm": [
+        95.0,
+        75.0
+      ],
+      "inner_section_mm": [
+        90.0,
+        70.0
+      ],
+      "wall_mm": 2.5,
+      "position": "z = -80 to 20 along the forearm axis: it replaces the old 0..20 cap and adds 80 mm proximally; the driver layers face the units, which still start at z = 20; the end plate with the gland is the proximal face",
+      "arm_length_added_mm": 80.0,
+      "layers_from_forearm_side_mm": {
+        "drivers": 60.0,
+        "bank_hub_fuses": 27.0,
+        "end_plate_and_gland": 8.0
+      },
+      "see": "docs/handkit/pcb/cap-envelope.md"
+    },
+    "driver_layout": {
+      "stack": {
+        "diameter_mm": 30.0,
+        "height_mm": 12.5,
+        "mass_g": 6.0
+      },
+      "per_layer": 3,
+      "layers": 4,
+      "layer_pitch_mm": 15.0,
+      "stacks": 12,
+      "spare_slots": 0,
+      "centres_in_layer_xy_mm": [
+        [
+          -13.0,
+          -16.5
+        ],
+        [
+          -13.0,
+          16.5
+        ],
+        [
+          17.5,
+          0.0
+        ]
+      ],
+      "odd_layers_mirrored_in_x": true,
+      "fit_check": "smallest gap between a stack edge and the 90 x 70 inner oval 1.4 mm; smallest gap between two stacks of a layer 3.0 mm",
+      "addresses_by_layer_from_forearm_side": [
+        [
+          8,
+          12,
+          6
+        ],
+        [
+          7,
+          1,
+          2
+        ],
+        [
+          3,
+          4,
+          5
+        ],
+        [
+          9,
+          10,
+          11
+        ]
+      ],
+      "address_note": "the address is set per firmware image (HK_MD_ADDR=1..12), not by the position, so any stack can take any address; the suggested order puts the thenar units (OPP 8, TAB 12) and FPL 6 on the layer nearest the forearm, where their leads are shortest",
+      "mounting": "proposal: one 2 mm printed carrier per layer on the proximal side of its stacks, two diagonal M3 screws per stack through the HK-MD HOLES into heat-set inserts; carriers on three axial ribs of the shell, 15 mm apart (the layers are mirrored, so no rod runs through the stacks of all layers)",
+      "lead_channels": "four axial channels 12 mm in diameter at (+-35, +-12), free in every layer, mirrored or not; plus one crescent about 22 mm wide beside the single stack of each layer, on alternating sides; phase leads, encoder ribbons and 12 V pairs run distally through them"
+    },
+    "bank_hub_fuses_layer": {
+      "bank": "6 x 3300 uF 25 V, 16 x 25 mm, standing in a 3 x 2 grid (52 x 34 mm) = 19.8 mF",
+      "chopper": "1 ohm 50 W aluminium resistor (about 50 x 16 x 15 mm) on the cap wall + TLV7011 comparator board",
+      "fuses": "12 x 10 A ATO on PCB clips, one strip on the bus board (about 70 x 20 mm); the bus board's ground plane is the star point",
+      "hub": "Pico 2 hub on perfboard (about 55 x 35 x 10 mm) with its RS-485 transceiver, flat on the end plate side"
+    },
+    "heat_to_reject_w": {
+      "continuous": 18.9,
+      "continuous_case": "7 units holding at 12 A (five flexors, OPP, TAB), 5 idle",
+      "spec_cycle_average": 28.5,
+      "catch_burst": 79.2,
+      "catch_burst_note": "five flexors at 34 A for at most 1.6 s (I2t), absorbed by the stacks' copper and the bank",
+      "chopper_per_close_open_cycle_j": 2.2,
+      "cooling": "the forearm's two 40 mm fans (mandatory) pull air from the forearm through the cap layers (open corners alternating side per layer) to a vent in the end plate; target stack board temperature under 85 C (driver derates from 100 C on the NTC)",
+      "see": "docs/handkit/pcb/cap-thermal.md"
+    },
+    "connectors_through_the_gland": {
+      "gland": "one M20 x 1.5 cable gland (6 to 12 mm clamp) in the end plate",
+      "power": "12 V pair, 10 AWG silicone, 1.5 m to the supply box, XT60 (60 A) inside the cap",
+      "usb": "USB-C cable to the hub (host link)",
+      "estop": "2-wire e-stop loop to the button and the relay in the supply box (24 AWG)",
+      "bundle_od_mm": 10.0
+    },
+    "inside_the_cap": {
+      "per_stack": "18 AWG 12 V pair from its fuse on the bus board; RS-485 ribbon (6-way 1.27 mm: 5V, GND, A, B, RUN, GND) in and out at HK-MD-L, daisy chain hub, stack 1 ... stack 12; 120 ohm termination at the last stack (solder jumper)",
+      "bus_order": "hub, then the stacks layer by layer from the end plate side; RS-485 stub length at most 30 mm per stack"
+    },
+    "inside_the_arm_per_unit": {
+      "phase_leads": "3 x 18 AWG silicone, at most 0.25 m, 6 mOhm with the crimp, twisted",
+      "encoder_ribbon": "6-way 1.27 mm, at most 0.3 m, apart from the phase leads"
+    },
+    "mass_g_estimate": {
+      "stacks": 72.0,
+      "bank": 66.0,
+      "chopper": 35.0,
+      "hub_and_fuses": 42.0,
+      "bus_board_and_wiring": 45.0,
+      "cap_shell": "CAD"
+    }
+  },
+  "price_usd_per_unit_estimate": {
+    "motor": 17.84,
+    "hk_md_stack_assembled": 16.3,
+    "hk_enc_assembled": 3.0,
+    "stage_hardware": 6.0,
+    "magnet": 0.3,
+    "leads_and_ribbon": 2.5,
+    "total": 45.94
+  }
+}

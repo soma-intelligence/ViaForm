@@ -66,6 +66,94 @@ palm plane at rest (opposition possible: thumb tip must reach every fingertip pa
 Actuator count: fingers 4 x 3 (abduction, MCP, PIP) = 12, thumb 4, wrist 2: **18 actuators,
 22 DOF**.
 
+## 4T. Revision R5 (2026-11-27, lead): human muscles, human forearm, fast, minimal
+
+Owner review of pass 14: too many parts, the forearm looks like a robot box, the hand sits on a
+robot arm, the servos are too slow, the ball and the pads do not touch cleanly in the renders,
+and the catch does not look human. R5 overrides every section above where they differ. Sections
+2 (size) and 6 (frame, units) stay.
+
+### Look and scope
+
+- One product: hand + forearm, elbow to fingertips, nothing else. No robot arm, no stand, no
+  pedestal in any render or film. The forearm ends at the elbow in a clean elbow cap holding the
+  single cable gland and one hidden mount (a 1/4-20 insert inside the cap) for the bench.
+- Minimal: fewer parts, fewer seams, fewer screws, smooth continuous surfaces. Target at most
+  40 printed parts and at most 40 screws (pass 14: 69 designs, 120 screws). Voronoi only where it
+  does a job (the dorsal skin over the muscle bank for cooling), never as decoration everywhere.
+- Human forearm shape: 50th percentile male, elbow to wrist crease 265 mm; section about 95 x 75
+  mm at the muscle belly (one third from the elbow), tapering to about 60 x 40 mm at the wrist;
+  flattened oval, radial ridge and ulnar border readable, slight palmar belly. No box, no flat
+  sides.
+
+### Muscles where the human muscles are
+
+Actuators are "muscle units" in the forearm, at the place of the muscle they stand for; tendons
+cross the wrist through a palmar carpal tunnel and a dorsal extensor retinaculum, as in the human
+hand. Minimum set (11 units, 20+ DOF, the rest passive or coupled):
+
+| Unit | Human muscle | Job |
+|---|---|---|
+| FDP2..FDP5 | flexor digitorum profundus, deep palmar layer | flex one finger, DIP and PIP and MCP through annular pulleys A1 to A4 |
+| EDC | extensor digitorum, dorsal | one unit, four tendons on a whiffletree, extends all fingers; per-finger elastic slack take-up in the extensor hood |
+| FPL | flexor pollicis longus, deep radial palmar | flex thumb IP and MCP |
+| EPL | extensor pollicis longus, dorsal | extend thumb |
+| OPP | opponens and abductor pollicis (thenar) | thumb CMC opposition; may sit in the thenar eminence if a forearm route does not fit |
+| WFX | flexor carpi radialis + ulnaris and the extensors carpi, as one antagonist pair | wrist flexion and extension |
+| WDV | same four muscles, other pair | wrist radial and ulnar deviation |
+| PRO | pronator teres / supinator | forearm pronation and supination, radius turning round the ulna, at least -80 .. +80 deg |
+
+- DIP follows PIP through an oblique retinacular link (DIP about 0.7 PIP), as in the human
+  finger. Finger abduction is passive: TPU collateral ligaments centre the fingers, flexion
+  converges them as human fingers do. No abduction actuators.
+- Elastic in series with every flexor (TPU or spring, documented stiffness): it is what makes
+  the catch soft. The palm is cupped with a soft TPU pad (thenar, hypothenar, distal palm pads)
+  thick enough to kill the ball's rebound.
+
+### Fast actuators
+
+- Targets: last 40 deg of finger closure in at most 30 ms, full flexion in at most 80 ms, peak
+  flexor tendon force at least 60 N, fingertip force 8 to 12 N curled, wrist 300 deg/s.
+  STS3215 servos (88 ms for 30 deg) and SC09 are dropped.
+- Preferred unit: brushless gimbal or drone motor (2204 to 2806 class) with a hollow shaft, a
+  5:1 to 8:1 printed cycloidal or planetary stage, a tendon spool, a 14-bit magnetic encoder
+  (AS5600 / MT6701 class), driven by field-oriented control. Every part on Amazon, Micro Center,
+  DigiKey or JLCPCB (for the board). The electronics workstream fixes the real part numbers,
+  checks every number on the vendor page and writes them to `handkit/actuator.json` (motor,
+  stage ratio, spool radius, torque-speed curve, mass, size, price, link). Until then, CAD and
+  sim use: motor 28 mm dia x 18 mm, 32 g, 0.06 N m continuous, 0.12 N m peak, 2,800 rpm no load
+  at 12 V, 6:1 stage, spool radius 5 mm.
+- Supply 12 V. Controller: one designed board or a small set of off-the-shelf FOC boards, the
+  electronics workstream's call, recorded with reasons; it must fit inside the forearm or elbow
+  cap and run FOC current loops at 10 kHz or more.
+
+### Catch like a human
+
+- Human catch model (from the literature, cite each number): visual tracking with 30 to 50 ms
+  latency, predictive interception, grip aperture opened to about 1.2 to 1.5 ball diameters
+  during the approach, closure started before contact (about 30 to 60 ms ahead), compliant give
+  of the hand along the ball's path at impact (wrist yields, impedance control), then a firm
+  hold. The policy must show these phases, and the film and plots compare them with human data.
+- Training: domain-randomised simulation (MuJoCo spatial tendons over the CAD routing, cross
+  checked in viaform-phys), learned policy plus the firmware in the loop. Videos may be used only
+  through published human kinematics, no downloads of video without the owner.
+- Pass criterion: at least 100,000 successful catches on distinct held-out throws, never seen in
+  training, at least 95 % catch rate inside the reach envelope, each catch held at least 1 s.
+  Throw randomisation: ball diameter 40 to 100 mm, mass 2 to 150 g, restitution, friction 0.3 to
+  1.2, speed 2 to 9 m/s, spin to 30 rev/s, approach cone 60 deg, arrival point anywhere in the
+  envelope, sensing latency 20 to 60 ms and noise, motor strength and tendon stiffness +-20 %.
+  Reported per condition bin, with the failures listed.
+- Contact truth: in sim and in every render the ball never sinks into a pad by more than the
+  pad's real compression and never floats; pad-ball gap and penetration logged per frame,
+  renders take their poses and contacts from the sim.
+
+### Strength (ViaForm stress tests)
+
+Every printed part is checked in ViaForm's own FEA (generative solid solver) with the load cases
+of `docs/handkit/fea/load_cases.md`: peak tendon force, ball impact at 9 m/s, 20 N fingertip
+press, 1 m drop on the elbow cap, fall on the fingertips. Safety factor at least 2 on PETG yield
+(PLA+ and TPU where used). Failures redesign the part, gaps in ViaForm are fixed in ViaForm.
+
 ## 4S. Revision R3 (2026-11-26, lead): rules from open-source hands
 
 Source: docs/handkit/research/design-rules.md (rule ids in brackets) and compare.md. R3 overrides

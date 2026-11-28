@@ -282,6 +282,12 @@ pub fn strokes_of(p: &Project) -> Vec<Stroke> {
 
 /// One Gerber file per silkscreen side.
 pub fn gerber(p: &Project, bottom: bool) -> String {
+    let ss: Vec<Stroke> = strokes_of(p).into_iter().filter(|s| s.bottom == bottom).collect();
+    gerber_from(&ss, bottom)
+}
+
+/// Silkscreen Gerber from any strokes of one side (used by the HK-MD board too).
+pub fn gerber_from(ss: &[Stroke], bottom: bool) -> String {
     let mut o = String::new();
     let _ = writeln!(o, "%TF.GenerationSoftware,ViaForm,handkit-pcb,{}*%", env!("CARGO_PKG_VERSION"));
     let _ = writeln!(o, "%TF.FileFunction,Legend,{}*%", if bottom { "Bot" } else { "Top" });
@@ -292,8 +298,7 @@ pub fn gerber(p: &Project, bottom: bool) -> String {
     let _ = writeln!(o, "%LPD*%");
     let _ = writeln!(o, "G01*");
     let mut widths: Vec<i64> = vec![];
-    let ss: Vec<Stroke> = strokes_of(p).into_iter().filter(|s| s.bottom == bottom).collect();
-    for s in &ss {
+    for s in ss {
         let w = (s.width * 1e6).round() as i64;
         if !widths.contains(&w) {
             widths.push(w);
@@ -304,7 +309,7 @@ pub fn gerber(p: &Project, bottom: bool) -> String {
         let _ = writeln!(o, "%ADD{}C,{:.3}*%", 10 + i, *w as f64 / 1e6);
     }
     let nm = |v: f64| (v * 1e6).round() as i64;
-    for s in &ss {
+    for s in ss {
         if s.pts.len() < 2 {
             continue;
         }

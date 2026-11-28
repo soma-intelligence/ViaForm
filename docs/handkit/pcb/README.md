@@ -1,4 +1,98 @@
-# HandKit carrier board
+# HandKit boards
+
+## R5 (current hardware): HK-MD driver stack and HK-ENC encoder board
+
+Written 2026-11-27 by the electronics workstream, revised the same day after two independent
+reviews (`docs/handkit/review/electronics.md`, `electronics-2.md`). Three round 30 mm boards,
+2 layers (HK-MD-L and HK-MD-P 1.6 mm with 2 oz outer copper, HK-ENC 0.8 mm: order notes), made
+with the ViaForm PCB engine from `handkit/pcb`
+(`src/md.rs`, `src/md_parts.rs`, `src/md_export.rs`, `src/bin/md.rs`):
+
+| Board | Where | What | Parts | Connections | Vias | ERC | DRC | Airwires |
+|---|---|---|---|---|---|---|---|---|
+| HK-MD-L (`md/logic`) | elbow cap | RP2354A, 12 MHz clock, ME6211 3.3 V, THVD1450 RS-485, bus rows J6/J7, encoder ribbon J9 | 32 | 72 | 69 | 0 | 0 | 0 |
+| HK-MD-P (`md/power`) | elbow cap, under HK-MD-L | DRV8300 gate driver, 6 x DMN3008SFG, 2 shunts + INA181, NTC, SMAJ15A, VM caps, phase pads | 33 | 86 | 84 | 0 | 0 | 0 |
+| HK-ENC (`md/enc`) | on the motor base, one per unit | MT6701 14-bit magnetic encoder, 100 nF, ribbon pads J10 | 3 | 8 | 4 | 0 | 0 | 0 |
+
+The HK-MD stacks sit in the elbow cap, 4 layers of 3, one stack per unit for 12 units (second review: SPEC 4T wants the
+controller in the forearm or elbow cap; power, fusing, grounding and the choice between the
+two layouts the review offered: `power.md`; envelope for CAD: `cap-envelope.md` and
+`handkit/actuator.json` `elbow_cap`). Per unit, three 18 AWG phase leads (at most 0.25 m) and one 6-way 1.27 mm
+ribbon (at most 0.3 m; J9 to J10: 3V3, DO, GND, CLK, GND, CSN) run to the motor.
+
+Option B is the alternative, not the design. It packs the 12 channels on two 64 x 44 mm boards in
+the 20 mm cap (HK-CAP, `handkit/pcb/src/cap.rs`). It routes clean on six layers (ERC 0, DRC 0,
+0 airwires, `cap/README.md`) and needs an aluminium plate between the two boards for its heat
+(`cap/envelope.md`). Choosing it is an owner decision. Other notes:
+
+- Cap losses and heat: `cap-thermal.md`.
+- RS-485 slot jitter: `rs485-jitter.md`.
+
+### Rebuild
+
+```
+cd Soma_Tools/ViaForm
+CARGO_TARGET_DIR=$PWD/target/hk-elec cargo build -j 4 --release -p handkit-pcb --bin handkit-md
+./target/hk-elec/release/handkit-md            # all three boards, about 20 s
+./target/hk-elec/release/handkit-md logic      # or power, enc
+python3 -I handkit/pcb/tools/actuator.py       # handkit/actuator.json
+python3 -I handkit/pcb/tools/bom_r5.py         # docs/handkit/bom (R5 lines)
+```
+
+Each board folder holds the KiCad board, the ViaForm project, Gerbers (zip and unzipped,
+Protel names), the JLCPCB BOM (LCSC column) and CPL, the grouped BOM, the netlist,
+`board.json` (outline, holes, connectors, heights for CAD) and `checks.json` (ERC, DRC,
+airwires, Gerber structure check).
+
+### Review fixes on the boards (2026-11-27)
+
+- LCSC codes re-verified one by one on lcsc.com (second pass); wrong ones replaced: NTC
+  C95939 (10k B3950; the old code was a 22k resistor), 20k C25765, 12 MHz crystal C50430
+  (10 pF load), THVD1450DGKR C2860896 (VSSOP-8: new land pattern `HK_VSSOP8_THVD1450`). All
+  outputs regenerated with them.
+- HK-ENC is new: the review's fit finding moved the driver off the unit.
+- HK-MD-L: the encoder chip left the logic disc for HK-ENC; its place is the J9 ribbon pads.
+  The clock moved (R20 west of XOUT, C20 on XIN, crystal unchanged), IOVDD pin 20 escapes
+  through a via, and DE moved from GPIO8 to GPIO12 (pin 16, west corner, next to U4) so the
+  three nets the router could not close are hand-routed (`md.rs preroute`). Firmware follows
+  (`hk_md.rs`).
+- The engine's Gerber set gained its own silk layers on 2026-11-27, which both exporters
+  wrote as a second `.gbr` under one name; they are skipped, the silk drawn by handkit/pcb
+  stays as GTO/GBO (11 files per board, `tests/board.rs` passes again).
+
+### Second review fixes on the boards (2026-11-27)
+
+- NTC: LCSC C95939 shows "Part not found" on lcsc.com. RT1 is now LCSC C525371 (RESI
+  TCTR0402F10K0F3950T, 10k, B3950, 0402; page live 2026-11-27), second source C49247682 (R+O
+  HNTC0402-103F3950FB, same values). Same B value: the firmware's NTC table is unchanged.
+  Stock and price did not show in the page text.
+- HK-ENC `board.json` now says 0.8 mm (was 1.6), its own name, the 6 x 1.5 mm magnet and how
+  it mounts: the motor's own four M3 screws through HK-ENC and the 2.25 mm housing motor plate
+  into the motor (board top 2.25 mm under the motor base), matching `actuator.json`.
+- Rerun of all three boards after the change: HK-MD-L 72/72, HK-MD-P 86/86, HK-ENC 8/8 routed,
+  ERC 0, DRC 0, airwires 0 on each; `cargo test -p handkit-pcb` passes.
+- One 220 uF polymer per stack across HK-MD-P J1/J2, hand-soldered (BOM line `vm_polymer`),
+  not on the board.
+
+### Not verified (R5 boards)
+
+- Nothing is built. No board has been ordered.
+- The VSSOP-8, QFN-60, PDFN 3x3 and MT6701 land patterns are generic (from the package
+  outlines, not from the vendors' recommended land drawings); the RP2354A exposed pad size and
+  the third-party pinouts must be checked before ordering.
+- CPL rotations against JLCPCB's part models; JLCPCB fees and extended-part fees (estimate in
+  `docs/handkit/bom/README.md`).
+- No gate resistors on HK-MD-P (DRV8300 drive strength straight to the FETs); ringing unknown.
+- 0.3 m of ribbon for the SSI encoder link at 1.5 MHz (no series resistors, no RS-422: the
+  firmware's frame checks are the guard).
+- MT6701 MODE pin (U3 pin 2) left open on the internal pull-up; the datasheet default was not
+  read.
+- One autorouter joint on HK-MD-P (GND at 11.7, 17.85) changes layer without its via and is
+  joined only through the GND pours of both layers (see GAPS PCB line).
+
+---
+
+## R3 (superseded hardware): HandKit carrier board
 
 The board that carries the Raspberry Pi Pico 2, powers the 18 servos (SPEC revision R3: 13
 STS3215 in the forearm, 5 SC09 in the palm on one cable) from one 6 V 20 A supply, drives three

@@ -16,3 +16,11 @@ std = []
 [[test]]
 name = "firmware"
 required-features = ["std"]
+
+[[test]]
+name = "r5_loop"
+required-features = ["std"]
+
+[[test]]
+name = "bus_timing"
+required-features = ["std"]

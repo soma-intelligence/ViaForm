@@ -1,0 +1,423 @@
+"""Human-like catch controller (the "human synergy" layer) over the 11 muscle units.
+
+Phases, as in a human one-handed catch (hk5.human):
+  1. track: the camera sees the ball (latency, noise), the EKF predicts its path;
+  2. intercept: the wrist (WFX, WDV) and pronation (PRO) move the cup onto the predicted path
+     with the palm facing the ball, re-planned on every new estimate until `freeze` before
+     contact (prospective control);
+  3. preshape: the fingers and thumb open to an aperture of `ap` ball diameters;
+  4. close: flexors (FDP, FPL, OPP) switch to force mode `lead` ms before the predicted
+     contact, the extensors pay out;
+  5. give: wrist and pronation impedance drop to `give` of nominal for `soft` ms around
+     contact, the cup moving with the ball (`retreat` m/s along its path);
+  6. hold: flexor force `hold`, wrist rotates the palm up (`cradle`) to carry the ball.
+
+The 12 parameters are the policy's action (train.py), with these human defaults.
+"""
+from __future__ import annotations
+
+import math
+import os
+
+import numpy as np
+
+from .params import DEG, FINGERS, RUNS, UNITS
+from .plant import CTRL_DT, NU, U, Cmd
+from .vision import BallEKF, Camera
+
+# name: (lo, hi, start value: the best oracle grid of 2026-11-27 after the friction fix)
+PARAMS = [
+    ("lead_ms", 0.0, 60.0, 30.0),
+    ("mcp_deg", -5.0, 70.0, 30.0),
+    ("close", 0.05, 1.0, 1.0),
+    ("hold", 0.05, 0.9, 0.3),
+    ("thumb", 0.05, 1.0, 0.4),
+    ("give", 0.05, 1.0, 0.3),
+    ("soft_ms", 20.0, 250.0, 90.0),
+    ("retreat", 0.0, 0.8, 0.25),
+    ("depth_mm", -12.0, 12.0, 0.0),
+    ("cradle_deg", 0.0, 55.0, 35.0),
+    ("edc", 3.0, 16.0, 8.0),
+    ("opp", 0.0, 1.0, 1.0),
+    ("height_mm", -15.0, 30.0, 25.0),
+    ("ramp_ms", 0.0, 80.0, 35.0),
+    ("thumb_lag_ms", -20.0, 140.0, 40.0),
+    ("opp_frac", 0.0, 1.0, 0.3),
+    ("epl_close", 0.5, 12.0, 1.0),
+    # Closure speed limit at the tendon, m/s: the flexors close on a speed-limited reference
+    # and press with the force cap only once the finger stops on the ball (fast R5 motors at
+    # full force slam the fingertips into the ball and swat it out, 2026-11-27).
+    ("vclose", 0.1, 2.0, 1.5),
+]
+PNAMES = [p[0] for p in PARAMS]
+PLO = np.array([p[1] for p in PARAMS])
+PHI = np.array([p[2] for p in PARAMS])
+PDEF = np.array([p[3] for p in PARAMS])
+NPAR = len(PARAMS)
+
+FDP = [U[f"FDP{i}"] for i in range(2, 6)]
+KP_POS = 20000.0
+KP_WRIST = 150000.0
+OPP_RANGE = 0.022
+OPP_TONE = 6.0  # N, thumb opposition tone in the preshape at opp = 1
+FDP_PRE_RANGE = 0.020
+WRIST_VMAX = 5.0  # rad/s (about 290 deg/s)
+WRIST_AMAX = 150.0  # rad/s^2
+FDP_TAUT = 1.0  # N
+FDP_TONE = 2.5  # N, flexor tone in the preshape (tendon kept taut)
+
+
+def unit_from_params(p):
+    return (np.asarray(p) - PLO) / (PHI - PLO)
+
+
+def params_from_unit(u):
+    return PLO + np.clip(u, 0, 1) * (PHI - PLO)
+
+
+class Preshape:
+    """Aperture table: thumb-to-fingers aperture (m) against finger preshape excursion s and
+    thumb opposition o, from quasi-static runs of the full model (cached)."""
+
+    S = np.linspace(0.0, FDP_PRE_RANGE, 9)
+    O = np.array([0.0, 1.0])
+
+    def __init__(self, plant):
+        # Keyed by the model text: a CAD or parameter change rebuilds the table (a stale table
+        # cost a whole training run on 2026-11-27 when the R5 CAD landed).
+        import hashlib
+        key = hashlib.sha1(plant.xml.encode()).hexdigest()[:10]
+        path = os.path.join(RUNS, f"preshape_table_{key}.npz")
+        if os.path.exists(path):
+            z = np.load(path)
+            self.A = z["A"]
+            self.joints = z["joints"]
+            return
+        A = np.zeros((len(self.S), len(self.O)))
+        J = np.zeros((len(self.S), len(self.O), 8))
+        for i, s in enumerate(self.S):
+            for j, o in enumerate(self.O):
+                plant.reset()
+                x = np.zeros(NU)
+                x[FDP] = s
+                kp = np.zeros(NU); kp[FDP] = KP_POS
+                kd = 2 * np.sqrt(kp * plant.act.reflected_mass)
+                ff = np.zeros(NU); ff[U["EDC"]] = 8.0; ff[U["EPL"]] = 4.0; ff[U["OPP"]] = o * OPP_TONE; ff[U["FPL"]] = 0.5
+                for wj, uj in (("wrist_flex", "WFX"), ("wrist_dev", "WDV"), ("pro", "PRO")):
+                    kp[U[uj]] = KP_WRIST; kd[U[uj]] = 2 * math.sqrt(KP_WRIST * plant.act.reflected_mass)
+                for _ in range(350):
+                    plant.step(Cmd(x=x, kp=kp, kd=kd, ff=ff))
+                A[i, j] = aperture(plant)
+                J[i, j] = [plant.q(n) for n in ("index_mcp", "index_pip", "middle_mcp", "middle_pip", "thumb_cmc_flex", "thumb_cmc_abd", "thumb_mcp", "thumb_ip")]
+        self.A, self.joints = A, J
+        os.makedirs(RUNS, exist_ok=True)
+        np.savez(path, A=A, joints=J)
+
+    def mcp_for(self, s, o):
+        """Index MCP angle (rad) of the preshape at excursion s, thumb opposition o."""
+        jf = np.clip(o * (len(self.O) - 1), 0, len(self.O) - 1)
+        j0 = int(min(jf, len(self.O) - 2)); w = jf - j0
+        col = self.joints[:, j0, 0] * (1 - w) + self.joints[:, j0 + 1, 0] * w
+        return float(np.interp(s, self.S, col))
+
+    def solve(self, target, o):
+        """Finger excursion s for an aperture target at thumb opposition o (m)."""
+        jf = np.clip(o * (len(self.O) - 1), 0, len(self.O) - 1)
+        j0 = int(min(jf, len(self.O) - 2)); w = jf - j0
+        col = self.A[:, j0] * (1 - w) + self.A[:, j0 + 1] * w
+        # col decreases with s (fingers curl in); clamp to the table.
+        if target >= col[0]:
+            return 0.0
+        if target <= col[-1]:
+            return float(self.S[-1])
+        for k in range(len(col) - 1):
+            if col[k] >= target >= col[k + 1]:
+                f = (col[k] - target) / max(col[k] - col[k + 1], 1e-9)
+                return float(self.S[k] + f * (self.S[k + 1] - self.S[k]))
+        return 0.0
+
+
+def aperture(plant):
+    """Thumb pad to the mean of the index and middle pads (m), SPEC 4T grip aperture."""
+    x = plant.d.site_xpos
+    t = x[plant.dist_tips[4]]
+    f = 0.5 * (x[plant.dist_tips[0]] + x[plant.dist_tips[1]])
+    return float(np.linalg.norm(t - f))
+
+
+class Controller:
+    def __init__(self, plant, env, pre: Preshape, throw, params, rng, policy=None):
+        self.p = plant
+        self.env = env
+        self.pre = pre
+        self.th = throw
+        self.par = dict(zip(PNAMES, params))
+        self.policy = policy
+        self.rng = rng
+        self.cam = Camera(throw, rng)
+        self.D_est = throw.D * (1 + throw.d_est_err)
+        self.ekf = BallEKF(self.D_est, throw.noise)
+        self.plan = None
+        self.t_c = None
+        self.fired = None
+        self.frozen = False
+        self.last_plan_t = -1
+        self.target = np.zeros(3)  # pro, flex, dev
+        self.decided = policy is None
+        self.obs = None
+        self.ap_log = []
+        # subsampled envelope for planning
+        sel = (np.isclose(np.mod(np.round(env.poses[:, 0] / DEG), 8), 0) & np.isclose(np.mod(np.round(env.poses[:, 2] / DEG), 8), 0))
+        self.P_pose = env.poses[sel]
+        self.P_cup = env.cup[sel]
+        self.P_n = env.n[sel]
+        self.P_z = env.zax[sel]
+        self.P_x = np.cross(-self.P_n, self.P_z)
+        import mujoco
+        self.fk_d = mujoco.MjData(plant.m)
+        self.cmd_x = np.zeros(NU)
+        self.s_pre = 0.0
+        self.o_pre = 0.0
+        self.give_until = -1
+        self.hold_from = None
+        self.mcp_pre = None
+        self.tgt_f = None
+        self.x_fdp = np.zeros(4)
+        self.x_fire = None  # unit spool positions when the closure fired
+
+    # -- perception and planning ---------------------------------------------------------
+    def perceive(self, t, ball_pos, visible):
+        for ts, z in self.cam.sample(t, ball_pos, visible):
+            self.ekf.update(ts, z)
+
+    def replan(self, t):
+        pr = self.ekf.predict(t, horizon=0.7)
+        if pr is None:
+            return
+        ts, Pp, Vp = pr
+        from .throws import catch_height, catch_ulnar
+        R = self.D_est / 2 + self.par["depth_mm"] / 1000.0
+        hgt = catch_height(self.D_est / 2) + self.par["height_mm"] / 1000.0
+        C = self.P_cup + self.P_n * R + self.P_z * hgt + self.P_x * catch_ulnar(self.D_est / 2)
+        # Distance of every catch point to every path sample (coarse, 8 ms).
+        Ps = Pp[::2]; Vs = Vp[::2]; tss = ts[::2]
+        dd = np.linalg.norm(C[:, None, :] - Ps[None, :, :], axis=2)
+        k = np.argmin(dd, axis=1)
+        dmin = dd[np.arange(len(C)), k]
+        vhat = Vs[k] / np.maximum(np.linalg.norm(Vs[k], axis=1, keepdims=True), 1e-6)
+        align = np.einsum("ij,ij->i", self.P_n, -vhat)
+        cur = np.array([self.p.q("pro"), self.p.q("wrist_flex"), self.p.q("wrist_dev")])
+        dq = np.abs(self.P_pose - cur)
+        t_move = np.max(dq / np.array([4.0, 5.0, 5.0]), axis=1) + 0.03
+        ttc = tss[k] - t
+        late = np.maximum(0.0, t_move - ttc)
+        stay = np.sum(((self.P_pose - (self.target if self.plan is not None else cur)) / 0.5) ** 2, axis=1)
+        cost = (dmin / 0.01) ** 2 + (1 - align) / 0.01 + (late / 0.02) ** 2 + 0.3 * stay
+        # Ball must still be ahead (not already past the catch point).
+        cost[ttc < 0.005] += 1e6
+        i = int(np.argmin(cost))
+        # Continuous refinement of the grid pick (8 deg grid = 11 mm at the cup): a few
+        # Gauss-Newton steps put the catch point on the predicted path, palm facing the ball.
+        q, dm, al, tc = self.refine(self.P_pose[i].copy(), Pp, Vp, ts, R, hgt)
+        self.plan = (i, dm, al, tc)
+        self.target = q
+        self.t_c = float(tc)
+        self.v_c = Vs[k[i]].copy()
+        # Retreat: the pose whose catch point lies further down the path (cup moving with
+        # the ball), used from just before contact.
+        kk = min(k[i] + 5, len(Ps) - 1)
+        if self.par["retreat"] > 0:
+            dpath = np.linalg.norm(C - Ps[kk], axis=1) + 0.5 * np.linalg.norm(self.P_pose - self.target, axis=1)
+            self.retreat_target = self.P_pose[int(np.argmin(dpath))].copy()
+            self.retreat_dt = float(tss[kk] - tss[k[i]])
+        else:
+            self.retreat_target = self.target
+            self.retreat_dt = 1.0
+
+    def fk(self, q, R, hgt):
+        import mujoco
+        from .throws import catch_ulnar
+        p = self.p
+        d = self.fk_d
+        d.qpos[p.qadr["pro"]], d.qpos[p.qadr["wrist_flex"]], d.qpos[p.qadr["wrist_dev"]] = q
+        mujoco.mj_kinematics(p.m, d)
+        Rm = d.xmat[p.palm_body].reshape(3, 3)
+        n = -Rm[:, 1]
+        z = Rm[:, 2]
+        x = np.cross(-n, z)
+        return d.site_xpos[p.cup_site] + n * R + z * hgt + x * catch_ulnar(self.D_est / 2), n
+
+    def refine(self, q, Pp, Vp, ts, R, hgt, iters=3):
+        lo = np.array([self.env.pro[0], self.env.flex[0], self.env.dev[0]])
+        hi = np.array([self.env.pro[-1], self.env.flex[-1], self.env.dev[-1]])
+        wa = 0.03  # m of offset worth one unit of (1 - align)
+
+        def resid(qq):
+            C, n = self.fk(qq, R, hgt)
+            j = int(np.argmin(np.sum((Pp - C) ** 2, axis=1)))
+            v = Vp[j] / max(np.linalg.norm(Vp[j]), 1e-6)
+            off = C - Pp[j]
+            off = off - np.dot(off, v) * v  # perpendicular to the path
+            return np.concatenate([off, [wa * (1 - float(np.dot(n, -v)))]]), j, float(np.dot(n, -v))
+
+        for _ in range(iters):
+            r0, j, al = resid(q)
+            J = np.empty((4, 3))
+            for a in range(3):
+                dq = np.zeros(3); dq[a] = 0.01
+                J[:, a] = (resid(q + dq)[0] - r0) / 0.01
+            step = np.linalg.lstsq(J.T @ J + 1e-4 * np.eye(3), -J.T @ r0, rcond=None)[0]
+            q = np.clip(q + np.clip(step, -0.3, 0.3), lo, hi)
+        r0, j, al = resid(q)
+        return q, float(np.linalg.norm(r0[:3])), al, ts[j]
+
+    def observation(self, t):
+        """Policy input (12 values) at decision time."""
+        x = self.ekf.x
+        v = x[3:6]
+        sp = np.linalg.norm(v)
+        n = self.P_n[self.plan[0]]
+        vh = v / max(sp, 1e-6)
+        am = x[7:10]
+        drag = x[6] * sp * sp
+        return np.array([
+            self.D_est / 0.1, sp / 9.0, float(np.dot(vh, -n)), vh[1], vh[2],
+            (self.t_c - t) / 0.3, self.plan[1] / 0.02, drag / 50.0, np.linalg.norm(am) / 30.0,
+            self.target[0], self.target[1], self.target[2],
+        ], dtype=np.float32)
+
+    # -- control -------------------------------------------------------------------------
+    def control(self, t, contact_now):
+        p = self.p
+        par = self.par
+        # Replan at 50 Hz until the freeze (last 60 ms: humans stop correcting).
+        if self.ekf.x is not None and self.ekf.n >= 8 and not self.frozen and t - self.last_plan_t >= 0.02:
+            self.replan(t)
+            self.last_plan_t = t
+            if not self.decided and self.plan is not None and self.ekf.n >= 10:
+                self.obs = self.observation(t)
+                act = self.policy(self.obs)
+                self.par = par = dict(zip(PNAMES, act))
+                self.decided = True
+            if self.t_c is not None and self.t_c - t < 0.06 and self.ekf.n >= 12:
+                self.frozen = True
+        x = np.zeros(NU); kp = np.zeros(NU); kd = np.zeros(NU); ff = np.zeros(NU)
+        mref = p.act.reflected_mass
+        # Wrist and pronation: impedance to the target pose, gravity feed-forward.
+        tgt = self.target.copy()
+        if self.t_c is not None and par["retreat"] > 0 and t > self.t_c - 0.015 and self.hold_from is None:
+            # Move the cup with the ball over the retreat interval (velocity matching).
+            f = min(1.0, (t - (self.t_c - 0.015)) * par["retreat"] / max(0.03, self.retreat_dt * 2.0))
+            tgt = self.target + f * (self.retreat_target - self.target)
+        if self.hold_from is not None:
+            # Cradle: wrist extension rotates the palm up under the ball.
+            f = min(1.0, (t - self.hold_from) / 0.35)
+            tgt = self.hold_pose + f * np.array([0.0, -par["cradle_deg"] * DEG, 0.0])
+            tgt[1] = max(tgt[1], -55 * DEG)
+        # Smooth reach (SPEC 4T wrist 300 deg/s): the pose command moves toward the plan at
+        # a bounded speed and acceleration, so a re-plan never jerks the hand (a jerk flings
+        # the light fingers and spoils the preshape).
+        if self.tgt_f is None:
+            self.tgt_f = np.array([p.q("pro"), p.q("wrist_flex"), p.q("wrist_dev")])
+            self.tgt_v = np.zeros(3)
+        dt = CTRL_DT
+        err = tgt - self.tgt_f
+        v_des = np.clip(err / 0.04, -WRIST_VMAX, WRIST_VMAX)
+        self.tgt_v += np.clip(v_des - self.tgt_v, -WRIST_AMAX * dt, WRIST_AMAX * dt)
+        self.tgt_f = self.tgt_f + self.tgt_v * dt
+        tgt = self.tgt_f
+        kw = KP_WRIST
+        if self.t_c is not None and (self.t_c - 0.010 <= t <= self.t_c + par["soft_ms"] / 1000.0 or contact_now and t <= self.give_until):
+            kw = KP_WRIST * par["give"]
+        if contact_now and self.give_until < 0:
+            self.give_until = t + par["soft_ms"] / 1000.0
+        bias = p.d.qfrc_bias
+        h = p.hand
+        for j, uname, r, sgn in (("pro", "PRO", h.r_pro, 1.0), ("wrist_flex", "WFX", h.r_wrist, 1.0), ("wrist_dev", "WDV", h.r_wrist, 1.0)):
+            ui = U[uname]
+            qi = {"pro": 0, "wrist_flex": 1, "wrist_dev": 2}[j]
+            x[ui] = r * tgt[qi]
+            kp[ui] = kw
+            kd[ui] = 2 * math.sqrt(kw * mref)
+            # Feed-forward: gravity and the torque the finger and thumb tendons put on this
+            # joint (they cross the wrist): the wrist co-contracts as a human wrist does when
+            # the hand grips, else a strong closure flexes the wrist and dumps the ball.
+            lt = p.loop_ten[uname]
+            own = r * (p.m.tendon_stiffness[lt] * p.d.ten_length[lt] + p.m.tendon_damping[lt] * p.d.ten_velocity[lt])
+            other = p.d.qfrc_passive[p.vadr[j]] - own
+            ff[ui] = (bias[p.vadr[j]] - other) / r
+        # Fingers.
+        D = self.D_est
+        if self.decided and self.plan is not None:
+            self.o_pre = par["opp"] * OPP_TONE
+            # Finger preshape as an MCP angle held in joint space (the wrist moves the FDP path,
+            # so a fixed spool position would curl the fingers as the wrist extends). The grip
+            # aperture (thumb to fingers, SPEC 4T) is an outcome, logged against human data.
+            # Finger preshape as an MCP angle (a hood the ball enters under); the grip
+            # aperture (SPEC 4T, thumb to fingers) is the outcome, logged against human data.
+            self.mcp_pre = par["mcp_deg"] * DEG
+        closing = self.t_c is not None and t >= self.t_c - par["lead_ms"] / 1000.0
+        if closing and self.fired is None:
+            self.fired = t
+        if self.fired is not None and self.hold_from is None and t >= self.fired + 0.13:
+            self.hold_from = t
+            self.hold_pose = np.array([p.q("pro"), p.q("wrist_flex"), p.q("wrist_dev")])
+        if not closing:
+            # Fingers: spool position control (stable through the reflected rotor mass and
+            # the series spring), with a slow outer loop on the MCP angle (the wrist moves the
+            # FDP path) and a taut guard: a slack flexor gets taken up at 50 mm/s so no slack
+            # is left when the closure fires (slack cost ~100 ms at the spool's no-load speed).
+            target = self.mcp_pre if self.mcp_pre is not None else 0.0
+            _, Tu = p.tensions()
+            for k, f in enumerate(FINGERS):
+                e = target - p.q(f"{f}_mcp")
+                dx = 0.03 * e * CTRL_DT / 0.05
+                if Tu[FDP[k]] < FDP_TAUT:
+                    dx = max(dx, 0.05 * CTRL_DT)
+                self.x_fdp[k] = float(np.clip(self.x_fdp[k] + dx, -0.02, 0.04))
+            x[FDP] = self.x_fdp
+            kp[FDP] = KP_POS
+            kd[FDP] = 2 * math.sqrt(KP_POS * mref)
+            # Thumb out of the ball's path: EPL holds it extended and radial (hitchhiker
+            # posture), OPP and FPL keep a light tone.
+            ff[U["OPP"]] = self.o_pre
+            ff[U["FPL"]] = 0.5
+            kd[U["OPP"]] = kd[U["FPL"]] = 20.0
+            ff[U["EDC"]] = par["edc"]
+            ff[U["EPL"]] = 4.0
+        else:
+            fpk = p.act.f_peak
+            level = par["close"] if self.hold_from is None else par["hold"]
+            # Force onset ramp (quadratic): flexion starts gently `lead` before contact, as
+            # human finger flexion does, and reaches full force after `ramp`.
+            rp = min(1.0, (t - self.fired) / max(par["ramp_ms"] / 1000.0, 1e-3)) ** 2 if self.hold_from is None else 1.0
+            level *= rp
+            # Speed-limited closure: each flexor tracks a reference pulled in at `vclose`
+            # from where it was at the fire, through a stiff spring, and the force is capped
+            # at the closure (then hold) level. Free fingers move at vclose; a finger that
+            # meets the ball stops and the force builds to the cap (squeeze, no slam).
+            ux = p.unit_x()
+            uv = p.unit_v()
+            if self.x_fire is None:
+                self.x_fire = ux.copy()
+            vc = par["vclose"]
+            mref = p.act.reflected_mass
+            kc = 20000.0
+            bc = 2.0 * math.sqrt(kc * mref)
+            for k, ui in enumerate(FDP):
+                xr = self.x_fire[ui] + min(vc * (t - self.fired), 0.06)
+                fk = kc * (xr - ux[ui]) + bc * (vc - uv[ui])
+                ff[ui] = float(np.clip(fk, 0.0, level * fpk))
+            # The thumb closes `thumb_lag` after the fingers start: it must not sweep across the
+            # ball's path before the ball is in the palm.
+            tl = t - self.fired - par["thumb_lag_ms"] / 1000.0
+            rt = min(1.0, max(0.0, tl) / max(par["ramp_ms"] / 1000.0, 1e-3)) ** 2 if self.hold_from is None else 1.0
+            th = rt * par["thumb"] * (1.0 if self.hold_from is None else par["hold"] / max(par["close"], 1e-3))
+            ff[U["FPL"]] = max(th * fpk, 0.5)
+            ff[U["OPP"]] = max(th * fpk * par["opp_frac"], self.o_pre)
+            ff[U["EDC"]] = par["edc"] if self.hold_from is None else 2.0
+            ff[U["EPL"]] = 4.0 if tl < 0 and self.hold_from is None else par["epl_close"]
+            kd[FDP] = 0.0
+        if len(self.ap_log) < 4000:
+            self.ap_log.append((t, aperture(p)))
+        return Cmd(x=x, kp=kp, kd=kd, ff=ff)
