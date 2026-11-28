@@ -138,6 +138,8 @@ struct WorkspaceMenuList: View {
     let current: Workspace
     /// Taller rows and no hover on touch.
     var touch = false
+    /// The ⌘1 to ⌘9 labels; off on the iPhone, which has no keyboard to press them with.
+    var showsShortcuts = true
     let open: (Workspace) -> Void
     var updateAll: (() -> Void)?
     var showFlow: () -> Void
@@ -252,11 +254,13 @@ struct WorkspaceMenuList: View {
                 }
                 Spacer(minLength: VFSpace.m)
                 if !on { WorkspaceStatusDot(status: r.status, reason: r.reason).accessibilityHidden(true) }
-                Text(WorkspaceMenu.shortcut(r.workspace))
-                    .font(VFFont.small)
-                    .foregroundStyle(secondary)
-                    .frame(width: 30, alignment: .trailing)
-                    .accessibilityHidden(true)
+                if showsShortcuts {
+                    Text(WorkspaceMenu.shortcut(r.workspace))
+                        .font(VFFont.small)
+                        .foregroundStyle(secondary)
+                        .frame(width: 30, alignment: .trailing)
+                        .accessibilityHidden(true)
+                }
             }
             .padding(.horizontal, VFSpace.m)
             .padding(.vertical, touch ? VFSpace.m : VFSpace.s)
@@ -288,7 +292,7 @@ struct WorkspaceMenuList: View {
                     .accessibilityHidden(true)
                 Text(title).font(VFFont.row).foregroundStyle(theme.ink)
                 Spacer()
-                if let shortcut { Text(shortcut).font(VFFont.small).foregroundStyle(theme.inkSecondary).accessibilityHidden(true) }
+                if let shortcut, showsShortcuts { Text(shortcut).font(VFFont.small).foregroundStyle(theme.inkSecondary).accessibilityHidden(true) }
             }
             .padding(.horizontal, VFSpace.m)
             .frame(minHeight: touch ? VFSize.touchTarget : 32)

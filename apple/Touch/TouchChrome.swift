@@ -329,7 +329,7 @@ struct TouchWorkspaceButton: View {
     }
 
     private var list: some View {
-        WorkspaceMenuList(flow: flow, current: stage, touch: true,
+        WorkspaceMenuList(flow: flow, current: stage, touch: true, showsShortcuts: !compact,
                           open: { w in isOpen = false; open(w) },
                           updateAll: nil,
                           showFlow: {
@@ -345,9 +345,18 @@ struct TouchWorkspaceButton: View {
     /// Sized to its rows (no empty band under the footer, P3-8); scrolls only when the window is
     /// too short for them (Stage Manager, Split View).
     private var menu: some View {
-        ViewThatFits(in: .vertical) {
-            list
-            ScrollView { list }
+        Group {
+            if compact {
+                // The iPhone sheet: always scrolls, and starts under the drag indicator so the
+                // first row is never covered and the last one clears the home indicator.
+                ScrollView { list.padding(.top, VFSpace.l) }
+                    .scrollBounceBehavior(.basedOnSize)
+            } else {
+                ViewThatFits(in: .vertical) {
+                    list
+                    ScrollView { list }
+                }
+            }
         }
         .frame(minWidth: compact ? nil : 380, idealWidth: compact ? nil : 380, maxWidth: compact ? nil : 380)
         .background(theme.panel)
