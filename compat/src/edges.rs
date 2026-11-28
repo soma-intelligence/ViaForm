@@ -1,7 +1,7 @@
 //! Compatibility edges: one per requirement, with a state, a reason and the evidence used.
 
 use crate::compare::{kind_word, match_required, Verdict};
-use crate::model::{version_ref, Contract, Evidence, Item, ItemState, Outcome, Role};
+use crate::model::{version_ref, Contract, Evidence, Item, ItemKind, ItemState, Origin, Outcome, Role};
 use crate::Entries;
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
@@ -29,6 +29,13 @@ pub struct Edge {
     pub reason: Option<String>,
     /// Sha of the evidence the state rests on.
     pub evidence: Option<String>,
+    /// Why a broken edge is broken: `contract` (the contracts differ), `evidence` (the latest
+    /// check of these versions failed) or `missing` (the provider or its interface is gone).
+    /// None when the edge is not broken.
+    pub cause: Option<&'static str>,
+    /// True when `compat.accept` can fix the edge: it is broken by its contract, the requirement
+    /// is the contract a part or an assembly accepted, and the provider still offers what it wants.
+    pub acceptable: bool,
 }
 
 /// Everything the edges of one moment need: one commit, or the working copy.
@@ -84,8 +91,14 @@ pub fn edges_of(v: &View) -> Vec<Edge> {
                 (Some(p), prov) => match_required(req, kind_word(item.kind), prov, p, &lookup),
             };
             let evidence = provider_ref.as_deref().and_then(|p| newest_evidence(v, &requirer, p));
+            let want = req.want.as_deref().unwrap_or(&req.name);
+            let offered = provider.is_some_and(|(_, s)| s.interfaces.iter().any(|i| i.role == Role::Provides && i.name == want));
+            let mut cause = None;
             let (state, reason) = match verdict {
-                Verdict::Incompatible(r) => (EdgeState::Broken, Some(r)),
+                Verdict::Incompatible(r) => {
+                    cause = Some(if offered { "contract" } else { "missing" });
+                    (EdgeState::Broken, Some(r))
+                }
                 Verdict::Compatible | Verdict::Unknown(_) => {
                     let unknown = match &verdict {
                         Verdict::Unknown(r) => Some(r.clone()),
@@ -93,6 +106,7 @@ pub fn edges_of(v: &View) -> Vec<Edge> {
                     };
                     match (evidence.map(|x| x.result), unknown) {
                         (Some(Outcome::Fail), _) => {
+                            cause = Some("evidence");
                             let check = evidence.map(|x| x.check.as_str()).unwrap_or("");
                             (EdgeState::Broken, Some(format!("{check} failed for these versions")))
                         }
@@ -111,6 +125,10 @@ pub fn edges_of(v: &View) -> Vec<Edge> {
                 state,
                 reason,
                 evidence: evidence.map(|x| x.sha()),
+                // A firmware's pins come from its source and a cable's from its ends: accepting
+                // changes neither, so only parts and assemblies can accept.
+                acceptable: cause == Some("contract") && req.origin == Origin::Accepted && matches!(item.kind, ItemKind::Part | ItemKind::Assembly),
+                cause,
             });
         }
     }

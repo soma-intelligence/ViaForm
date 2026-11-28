@@ -540,3 +540,60 @@ fn items_lists_versions_current_and_dirty() {
     let board = dirty.as_array().unwrap().iter().find(|i| i["id"] == "board").unwrap();
     assert_eq!(board["dirty"], true);
 }
+
+#[test]
+fn a_removed_item_is_not_listed_again() {
+    let dir = Scratch::new("removed");
+    let store = Store::init(dir.path()).unwrap();
+    commit_w(&store, &fw_board("GND", "GND"), &[], "c1", 10);
+    let tl = timeline(&store, "HEAD", None).unwrap();
+    let ids = |v: &serde_json::Value| -> Vec<String> { v.as_array().unwrap().iter().map(|i| i["id"].as_str().unwrap().to_string()).collect() };
+    // The working copy no longer holds fw: before the save it is gone from the list.
+    let mut w = fw_board("GND", "GND");
+    w.e.items.remove("fw");
+    w.e.states.remove("fw");
+    assert_eq!(ids(&query::items(&tl, Some(&w.view()))), ["board"]);
+    // After the save HEAD holds only the board; without a working copy the list follows HEAD.
+    commit_w(&store, &w, &[], "c2", 20);
+    let tl = timeline(&store, "HEAD", None).unwrap();
+    assert_eq!(ids(&query::items(&tl, None)), ["board"]);
+    assert_eq!(ids(&query::items(&tl, Some(&w.view()))), ["board"]);
+    // Its versions stay in the timeline.
+    assert!(tl.versions.contains_key("fw"));
+}
+
+#[test]
+fn only_a_contract_break_of_an_accepted_part_requirement_is_acceptable() {
+    let outline = |w: f64| Contract::BoardOutline { polygon: vec![[0.0, 0.0], [w, 0.0], [w, 10.0], [0.0, 10.0]], thickness_mm: 1.6, tol_mm: None };
+    let build = |origin: Origin, kind: ItemKind| {
+        let mut w = W::new();
+        w.add("board", ItemKind::Board, 'a', vec![("outline", Role::Provides, outline(30.0), None)]);
+        w.add("cap", kind, 'b', vec![("outline", Role::Requires, outline(20.0), Some("board"))]);
+        w.e.states.get_mut("cap").unwrap().interfaces[0].origin = origin;
+        w
+    };
+    let e = only(&build(Origin::Accepted, ItemKind::Part).view());
+    assert_eq!((e.state, e.cause, e.acceptable), (EdgeState::Broken, Some("contract"), true), "{e:?}");
+    // An extracted requirement (a part to part joint) cannot be accepted.
+    let e = only(&build(Origin::Extracted, ItemKind::Part).view());
+    assert_eq!((e.cause, e.acceptable), (Some("contract"), false));
+    // Nor can a firmware's.
+    let e = only(&build(Origin::Accepted, ItemKind::Firmware).view());
+    assert!(!e.acceptable);
+    // A failed check breaks a matching edge by evidence: not acceptable.
+    let mut w = build(Origin::Accepted, ItemKind::Part);
+    let same = w.e.put_contract(outline(30.0));
+    w.e.states.get_mut("cap").unwrap().interfaces[0].contract = same;
+    let fail = ev("fit", vec![vref("board", 'a'), vref("cap", 'b')], Outcome::Fail, 5);
+    let e = only(&View::from_entries(&w.e, &[fail]));
+    assert_eq!((e.state, e.cause, e.acceptable), (EdgeState::Broken, Some("evidence"), false), "{e:?}");
+    // A removed provider: missing, not acceptable.
+    let mut w = build(Origin::Accepted, ItemKind::Part);
+    w.e.items.remove("board");
+    w.e.states.remove("board");
+    let e = only(&w.view());
+    assert_eq!((e.state, e.cause, e.acceptable), (EdgeState::Broken, Some("missing"), false), "{e:?}");
+    // A compatible edge has no cause.
+    let e = only(&fw_board("GND", "GND").view());
+    assert_eq!((e.cause, e.acceptable), (None, false));
+}

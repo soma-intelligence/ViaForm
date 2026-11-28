@@ -127,6 +127,13 @@ An unknown verdict with a passing evidence is `verified`, and with a failing lat
 source hash, so evidence recorded for the old versions stops covering the pair and the edge
 drops back to `compatible`, `broken` or `unknown`.
 
+A broken edge also says why (`cause`): `contract` (the contracts differ), `evidence` (the latest
+check of these versions failed) or `missing` (the provider or its interface is gone). It is
+`acceptable` when `compat.accept` fixes it: the cause is `contract`, the requirement is the
+contract a part or an assembly accepted, and the provider still offers what it wants. A firmware's
+pins come from its source, a cable's from its ends and a part to part joint is measured on both
+parts, so Accept changes none of those.
+
 ## Extractors
 
 | Item kind | Provides | Requires | Where |
@@ -169,15 +176,19 @@ Every op takes JSON and answers JSON; paths are absolute.
 
 | Op | Params | Answers |
 |---|---|---|
-| `compat.items` | `history`, `project?` | every item with its current version, label, `dirty`, `worst` edge state and versions; with `project`, extracts the working copy first |
+| `compat.items` | `history`, `project?` | every item the project holds now (the working copy's, else HEAD's; a removed item is not listed) with its current version, label, `dirty`, `worst` edge state and versions; with `project`, extracts the working copy first |
 | `compat.discover` | `project` | the items the project holds that are not known yet |
 | `compat.item.add` | `item` | queues an item (an edit that leaves `accepted` empty keeps the earlier acceptances) |
 | `compat.item.remove` | `id` | queues a removal and drops its pending firmware and cable files |
 | `compat.firmware.import` | `item`, `folder` | queues the folder's `*.rs` and `*.toml` files (not `target/`, `.git/`, hidden folders or symlinks; at most 2 MB, else "firmware folder too large (N MB, at most 2 MB): pick the crate folder"); replaces the item's earlier import in full |
 | `compat.cable.from_connector` | `id`, `name`, `board`, `connector`, `project` | a cable item with one end on the board's connector and one end open |
-| `compat.accept` | `item`, `use` | accepts what a requirement points at now |
+| `compat.accept` | `item`, `use` | accepts what a requirement points at now; refuses an edge broken by a failed check, a missing provider or a requirement measured on the item itself, with what to do instead |
+| `compat.uses` | `item` | `{uses, choices}`: the board pinouts the item uses, and every board pinout it could use |
+| `compat.uses.set` | `item`, `uses` | queues the item with `uses` (`[{item, interface}]`) replaced |
 | `compat.impact` | `project`, `history` | `{breaks}`: edges broken in the working copy that were not broken at HEAD, with reasons |
-| `compat.stage` | `staging`, `history` | extracts, writes the owned entries and the contracts they reference into the staging zip, answers `{breaks, states}` |
+| `compat.stage` | `staging`, `history`, `source?` | extracts from the staging zip's compat entries, else `source`'s (the project the save came from), then the pending edits; writes the owned entries and the contracts they reference into the staging zip, answers `{breaks, states}`; refuses when an item of the source would be lost |
+| `compat.saved` | `project`, `staged` | the save reached `project`: with `staged`, the pending edits are in it and go; without, they wait for the next save |
+| `compat.reset` | | forgets everything (the window opened another project) |
 | `compat.record` | `project`, `history`, `message`, `author?` | one history commit of the saved zip; none when it equals HEAD |
 | `compat.tag` | `history`, `item`, `label`, `vref?` | the tag `<item>/<label>` |
 | `compat.where_used` | `history`, `item`, `vref` | `{used_by, configurations}` |
@@ -185,11 +196,13 @@ Every op takes JSON and answers JSON; paths are absolute.
 | `compat.latest_good` | `history`, `root` | newest commit where every edge of the configuration is verified, with its versions; null when none |
 | `compat.graph` | `history`, `root`, `depth?` (2) | `{nodes, edges}` within `depth` steps, both ways |
 | `compat.timeline` | `history`, `item` | the item's versions with their commit message, tags and checks |
-| `compat.evidence.add` | `evidence` | queues evidence: `{check, items | components, result | checks, numbers?}`; a `checks` reply from `pcb.checks` gives the result and numbers |
+| `compat.evidence.add` | `evidence`, `project?`, `versions?` | queues evidence: `{check, items | components, result | checks, numbers?}`; a `checks` reply from `pcb.checks` gives the result and numbers. With `project`, the versions are those the check ran on: a fresh extraction with the open design (`versions: "live"`, the default) or the versions the saved file records (`"file"`) |
 | `compat.verify` | `project`, `history` | runs assembly interference with adjacent pairs, queues one `asm.interference` evidence per joint pair, answers the edges |
 
 Every Save of a project goes `compat.stage`, `finish_save` (with `drop` naming the owned
-folders only when the stage ran), then `compat.record`. The history lives in
+folders only when the stage ran), `compat.saved`, then `compat.record`. The state belongs to one
+project file: every extraction starts from that file's own compat entries plus the pending edits,
+and a call that names another project starts from nothing. The history lives in
 `<Name>.viaform-data/history/`; Save As copies it to the new data folder once and leaves the
 old one alone. A save identical to HEAD commits nothing.
 
@@ -205,8 +218,10 @@ viaform-compat evidence --project <p.viaform> --history <dir> --check <id> \
 It adds one evidence record on the current versions of the named items, commits the project and
 prints the commit id (`unchanged` when nothing changed). A problem prints the reason on stderr
 and exits 2. `scripts/fw-evidence.sh <project.viaform> <firmware item> <board item>` runs the
-`handkit-fw-core` tests and records the outcome as the check `fw.test` with `tests=<count>`. A
-failing run is recorded too, and the script exits with the test run's status.
+tests of the crate the firmware item was imported from and records the outcome as the check
+`fw.test` with `tests=<count>`. It refuses with "firmware changed since import: re-import first"
+when the crate differs from the project's imported copy, before or after the run. A failing run
+is recorded too, and the script exits with the test run's status.
 
 ## Tests
 

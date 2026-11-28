@@ -29,13 +29,15 @@ fn head_commit(t: &Timeline) -> Option<&crate::graph::CommitView> {
     t.commits.last()
 }
 
-/// Every item with its versions. With the working copy, `dirty` and `worst` are filled from
-/// it; without it, nothing is dirty and `worst` is `unknown` (no edges were computed).
+/// Every item the project holds now, with its versions: the working copy's items, or HEAD's
+/// without one. An item removed from the project is not listed (its versions stay in the
+/// timeline). With the working copy, `dirty` and `worst` are filled from it; without it,
+/// nothing is dirty and `worst` is `unknown` (no edges were computed).
 pub fn items(t: &Timeline, working: Option<&View>) -> Value {
-    let mut ids: BTreeSet<&String> = t.versions.keys().collect();
-    if let Some(w) = working {
-        ids.extend(w.items.keys());
-    }
+    let ids: BTreeSet<&String> = match working {
+        Some(w) => w.items.keys().collect(),
+        None => head_commit(t).map(|h| h.items.keys().collect()).unwrap_or_default(),
+    };
     let edges = working.map(edges_of).unwrap_or_default();
     let head = head_commit(t);
     let list: Vec<Value> = ids
