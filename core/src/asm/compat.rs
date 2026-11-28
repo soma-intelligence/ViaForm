@@ -127,14 +127,22 @@ pub fn facts(cad: &mut Session, asm: &Assembly) -> Result<CadFacts, String> {
                 continue;
             }
             let name = j["name"].as_str().unwrap_or("").to_owned();
-            let keys = |side: &Value| -> Vec<String> {
+            // One key per side: the body whose box holds the side's snap point (the nearest box
+            // centre when several do), the board component's name, or the component's own key
+            // when no body holds it.
+            let keys = |side: &Value, joint_origin: [f64; 3]| -> Vec<String> {
                 let comp = side["component_name"].as_str().unwrap_or("");
                 if pcb_components.iter().any(|p| p == comp) {
                     return vec![comp.to_owned()];
                 }
-                match component_bodies.get(comp) {
-                    Some(b) if !b.is_empty() => b.clone(),
-                    _ => vec![format!("component:{}", side["occurrence_name"].as_str().unwrap_or(comp))],
+                let at = v3(&side["frame"]["origin"]).unwrap_or(joint_origin);
+                let held = component_bodies.get(comp).into_iter().flatten().filter_map(|n| out.bodies.get(n).map(|b| (n, b))).filter(|(_, b)| {
+                    (0..3).all(|i| at[i] >= b.min[i] - 0.01 && at[i] <= b.max[i] + 0.01)
+                });
+                let dist = |b: &BodyFacts| (0..3).map(|i| ((b.min[i] + b.max[i]) / 2.0 - at[i]).powi(2)).sum::<f64>();
+                match held.min_by(|x, y| dist(x.1).total_cmp(&dist(y.1))) {
+                    Some((n, _)) => vec![n.clone()],
+                    None => vec![format!("component:{}", side["occurrence_name"].as_str().unwrap_or(comp))],
                 }
             };
             let frame = if j["b"]["frame"].is_object() { &j["b"]["frame"] } else { &j["a"]["frame"] };
@@ -150,7 +158,7 @@ pub fn facts(cad: &mut Session, asm: &Assembly) -> Result<CadFacts, String> {
                 }
             }
             let fit = fit_token(&name);
-            out.joints.push(JointFacts { name, a: keys(&j["a"]), b: keys(&j["b"]), origin, axis, d_mm, fit });
+            out.joints.push(JointFacts { name, a: keys(&j["a"], origin), b: keys(&j["b"], origin), origin, axis, d_mm, fit });
         }
         Ok(out)
     })
@@ -234,7 +242,8 @@ pub fn part_interfaces(
         }
         let other = if on_a { &j.b } else { &j.a };
         let name = format!("joint.{}", j.name);
-        if on_a {
+        let to_board = other.iter().any(|k| facts.pcb_components.contains(k));
+        if on_a && !to_board {
             let c = Contract::ShaftBore { at: j.origin, axis: j.axis, d_mm: j.d_mm, fit: j.fit.clone(), tol_mm: None };
             out.push((interface(item, &name, Role::Provides, &c, None, None, Origin::Extracted), c));
         }
@@ -368,8 +377,8 @@ mod tests {
             assert_eq!(i.origin, Origin::Accepted);
             assert_eq!(c, acc[n]);
         }
-        // Slot1 has the cap on side a, so the cap provides it.
-        assert!(find("joint.Slot1", Role::Provides).is_some());
+        // A joint to a board gives no shaft bore either way.
+        assert!(find("joint.Slot1", Role::Provides).is_none());
     }
 
     #[test]
@@ -455,9 +464,7 @@ mod tests {
         let req = lb.iter().find(|(i, _)| i.name == "joint.Rev1" && i.role == Role::Requires).expect("b requires");
         assert_eq!(req.0.from.as_deref(), Some("arm.a"));
         assert!(matches!(&req.1, Contract::ShaftBore { tol_mm: Some(t), .. } if (*t - 0.05).abs() < 1e-12));
-        let prov = la.iter().find(|(i, _)| i.name == "joint.Rev1").unwrap();
         assert_eq!(match_required(&req.0, "part", Some((&a, &state_of(&a, &la))), "a v1", &|sha| la.iter().chain(lb.iter()).find(|(_, c)| c.sha() == sha).map(|(_, c)| c.clone())), Verdict::Compatible);
-        let _ = prov;
 
         let asm_item = item("arm", ItemKind::Assembly, &[]);
         let l = assembly_interfaces(&asm_item, &asm, &owner, &none);
@@ -515,5 +522,36 @@ mod tests {
         let plate = &f.bodies["PlateBody"];
         assert_eq!((plate.min, plate.max), ([-20.0, -15.0, 0.0], [20.0, 15.0, 10.0]));
         assert!(plate.volume_mm3 > 11000.0 && plate.volume_mm3 < 12000.0);
+    }
+
+    #[test]
+    fn a_joint_side_names_only_the_body_that_holds_it() {
+        let mut ws = Workspace::new(false);
+        let mut run = |id: &str, p: serde_json::Value| ws.cad.execute(id, &p).map_err(|e| e.to_string()).unwrap_or_else(|e| panic!("{id}: {e}"));
+        run("component.create", json!({"name": "Plate"}));
+        run("solid.box", json!({"length": 10, "width": 10, "height": 10, "corner": [100, 100, 0], "body_name": "BaseBody"}));
+        run("solid.box", json!({"length": 40, "width": 30, "height": 10, "corner": [-20, -15, 0], "body_name": "LugBody", "operation": "new"}));
+        run("solid.cylinder", json!({"base": [0, 0, -1], "axis": [0, 0, 1], "radius": 3, "height": 12, "operation": "cut"}));
+        run("component.activate", json!({"component": "root"}));
+        run("component.create", json!({"name": "Pin", "grounded": false}));
+        run("solid.cylinder", json!({"base": [0, 0, 10], "axis": [0, 0, 1], "radius": 2.9, "height": 10, "operation": "new", "body_name": "PinBody"}));
+        run("component.activate", json!({"component": "root"}));
+        run(
+            "joint.create",
+            json!({"type": "revolute", "a": {"occurrence": "Plate", "circle": [0, 0, 10]}, "b": {"occurrence": "Pin", "circle": [0, 0, 10]}, "name": "Rev1", "quiet": true}),
+        );
+        let f = facts(&mut ws.cad, &Assembly::default()).unwrap();
+        assert!(f.bodies.contains_key("BaseBody") && f.bodies.contains_key("LugBody"), "{f:?}");
+        assert_eq!(f.joints[0].a, ["LugBody"]);
+        assert_eq!(f.joints[0].b, ["PinBody"]);
+        let owner = |k: &str| Some(format!("owner.{}", k.to_lowercase()));
+        let none = |_: &str| None;
+        let pin = item("owner.pinbody", ItemKind::Part, &["body:PinBody"]);
+        let (_, lp) = part_interfaces(&pin, &f, &owner, &none);
+        let req = lp.iter().find(|(i, _)| i.role == Role::Requires).expect("pin requires");
+        assert_eq!(req.0.from.as_deref(), Some("owner.lugbody"));
+        let base = item("owner.basebody", ItemKind::Part, &["body:BaseBody"]);
+        let (_, lb) = part_interfaces(&base, &f, &owner, &none);
+        assert!(lb.iter().all(|(i, _)| !i.name.starts_with("joint.")), "the other body has no joint");
     }
 }
