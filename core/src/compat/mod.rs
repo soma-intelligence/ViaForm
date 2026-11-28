@@ -4,8 +4,13 @@
 //! reads the project, drives the extractors and answers the engine ops.
 //!
 //! Every Save of a project goes `compat.stage` (extract, write the compat entries into the
-//! staging file), `finish_save` (with `drop` naming `OWNED` only when the stage ran), then
-//! `compat.record` (one history commit, none when nothing changed).
+//! staging file), `finish_save` (with `drop` naming `OWNED` only when the stage ran),
+//! `compat.saved` (the pending edits are in the file now), then `compat.record` (one history
+//! commit, none when nothing changed).
+//!
+//! The state belongs to one project file. The extraction always starts from that file's own
+//! compat entries plus the pending edits, never from another project or from the history: a
+//! call that names another project starts from nothing (`bind`), and `compat.reset` clears it.
 
 pub mod extract;
 pub mod record;
@@ -20,24 +25,28 @@ use viaform_compat::edges::View;
 use viaform_compat::entries::{CABLES, FIRMWARE, ITEMS, OWNED};
 use viaform_compat::graph::{load_entries, tag_version, timeline, Timeline};
 use viaform_compat::manual::{CableDoc, CableEnd};
-use viaform_compat::model::{check_item_id, Evidence, Item, ItemKind, ItemState, Outcome, Role};
+use viaform_compat::model::{check_item_id, Evidence, Item, ItemKind, ItemState, Origin, Outcome, Role};
 use viaform_compat::query::{self, Break};
 use viaform_compat::{Contract, Entries};
 use viaform_history::{ObjectId, Snapshot, Store};
 
 use crate::asm::{Asm, Assembly};
 
-/// One window's compat state: the edits not yet staged, and what the last extraction found.
+/// One window's compat state: the edits not yet saved, and what the last extraction found.
 #[derive(Default)]
 pub struct Compat {
-    /// Item edits waiting for the next stage; `None` removes the item.
+    /// The project file this state belongs to; `None` before any call named one.
+    project: Option<PathBuf>,
+    /// Item edits waiting for the next save; `None` removes the item. They stay until
+    /// `compat.saved` says a staged save reached the file, so a cancelled or failed save
+    /// keeps them.
     pub pending_items: BTreeMap<String, Option<Item>>,
     /// Firmware and cable files waiting for the next stage, by path in the project.
     pub pending_files: Snapshot,
     pub pending_evidence: Vec<Evidence>,
     /// The entries of the last extraction (the working copy), pending edits included.
     pub current: Option<Entries>,
-    /// Contracts accepted since the last stage.
+    /// Contracts accepted since the last save.
     pending_contracts: BTreeMap<String, Contract>,
     /// Assembly component id to the item that stands for it, from the last extraction.
     components: BTreeMap<String, String>,
@@ -53,6 +62,15 @@ fn path(p: &Value, key: &str) -> Result<PathBuf, String> {
 
 fn has_compat(files: &Snapshot) -> bool {
     files.keys().any(|k| k.starts_with(ITEMS) || k.starts_with("compat/") || k.starts_with(FIRMWARE) || k.starts_with(CABLES))
+}
+
+/// The compat entries a project file holds; none for a file without any.
+fn seed(files: &Snapshot) -> Result<Entries, String> {
+    if has_compat(files) {
+        Entries::from_files(files)
+    } else {
+        Ok(Entries::default())
+    }
 }
 
 /// The entries at HEAD of a history; `None` when it has none yet.
@@ -91,27 +109,19 @@ fn referenced(e: &Entries) -> Entries {
 }
 
 impl Compat {
-    /// The entries the next extraction starts from: the project file when it holds compat
-    /// entries, else the last extraction (`current`), else HEAD of the history; then the
-    /// pending edits. The fallbacks lose work that was never staged or recorded: a session
-    /// that opens a project with no compat entries reads HEAD, so edits made in an earlier
-    /// session and not staged are gone, and a project whose items were all removed and staged
-    /// (no compat entries left) reads HEAD again.
-    fn base(&self, project: Option<&Path>, history: Option<&Path>) -> Result<Entries, String> {
-        let mut from_zip = None;
-        if let Some(p) = project {
-            let files = zipio::read_entries(p)?;
-            if has_compat(&files) {
-                from_zip = Some(Entries::from_files(&files)?);
-            }
+    /// Points the state at `project`. A state that belonged to another project file starts
+    /// from nothing: its items, pending edits and extraction never reach this one.
+    fn bind(&mut self, project: &Path) {
+        if self.project.as_deref().is_some_and(|p| p != project) {
+            *self = Compat::default();
         }
-        let mut e = match from_zip.or_else(|| self.current.clone()) {
-            Some(e) => e,
-            None => match history {
-                Some(h) => head_entries(h)?.unwrap_or_default(),
-                None => Entries::default(),
-            },
-        };
+        self.project = Some(project.to_path_buf());
+    }
+
+    /// The entries the next extraction starts from: `seed` (the project file's own compat
+    /// entries), then the pending edits.
+    fn base(&self, seed: Entries) -> Entries {
+        let mut e = seed;
         for (id, item) in &self.pending_items {
             match item {
                 Some(i) => {
@@ -139,17 +149,24 @@ impl Compat {
         for ev in &self.pending_evidence {
             e.add_evidence(ev.clone());
         }
-        Ok(e)
+        e
     }
 
-    /// Extracts the project and remembers the result as the working copy.
-    fn work(&mut self, project: &Path, history: Option<&Path>, cad: Option<&mut Session>) -> Result<Entries, String> {
+    /// Extracts the project file, starting from its own compat entries, and remembers the
+    /// result as the working copy.
+    fn work(&mut self, project: &Path, cad: Option<&mut Session>) -> Result<Entries, String> {
+        self.bind(project);
         let files = zipio::read_entries(project)?;
-        let prior = self.base(Some(project), history)?;
-        let ext = extract::extract_all(&files, &prior, cad);
-        self.components = extract::component_owners_of(&files, &ext.items);
+        let start = seed(&files)?;
+        Ok(self.work_from(&files, start, cad))
+    }
+
+    fn work_from(&mut self, files: &Snapshot, start: Entries, cad: Option<&mut Session>) -> Entries {
+        let prior = self.base(start);
+        let ext = extract::extract_all(files, &prior, cad);
+        self.components = extract::component_owners_of(files, &ext.items);
         self.current = Some(ext.clone());
-        Ok(ext)
+        ext
     }
 
     /// Every evidence record known project wide: HEAD's, the working copy's and the pending.
@@ -191,10 +208,10 @@ impl Compat {
         }
     }
 
-    /// Adds evidence entries: `{check, items | components, result | checks, numbers?}`. An entry
-    /// with `checks` (a `pcb.checks` reply) takes its result and numbers from it.
-    fn add_evidence(&mut self, list: &[Value]) -> Result<Value, String> {
-        let cur = self.current.as_ref().ok_or("run compat.impact or compat.stage first")?;
+    /// Adds evidence entries: `{check, items | components, result | checks, numbers?}`, each
+    /// pinned to the versions in `states` (what the check ran on). An entry with `checks` (a
+    /// `pcb.checks` reply) takes its result and numbers from it.
+    fn add_evidence(&mut self, list: &[Value], states: &BTreeMap<String, ItemState>, components: &BTreeMap<String, String>) -> Result<Value, String> {
         let mut made = Vec::new();
         for e in list {
             let check = e.get("check").and_then(Value::as_str).ok_or("evidence.check is required")?;
@@ -209,11 +226,11 @@ impl Compat {
             };
             let mut items: Vec<String> = e.get("items").and_then(Value::as_array).into_iter().flatten().filter_map(|v| v.as_str().map(String::from)).collect();
             for c in e.get("components").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str) {
-                items.push(self.components.get(c).cloned().ok_or_else(|| format!("component {c:?} has no item"))?);
+                items.push(components.get(c).cloned().ok_or_else(|| format!("component {c:?} has no item"))?);
             }
             let mut inputs = Vec::new();
             for id in &items {
-                let st = cur.states.get(id).ok_or_else(|| format!("item {id:?} has no version yet"))?;
+                let st = states.get(id).ok_or_else(|| format!("item {id:?} has no version yet"))?;
                 inputs.push(viaform_compat::model::version_ref(id, &st.source_hash));
             }
             inputs.sort();
@@ -243,7 +260,7 @@ impl Compat {
                 let project = p.get("project").and_then(Value::as_str).map(PathBuf::from);
                 let (_, tl) = self.timeline(&history)?;
                 let working = match &project {
-                    Some(pr) => Some(self.work(pr, Some(&history), cad)?),
+                    Some(pr) => Some(self.work(pr, cad)?),
                     None => self.current.clone(),
                 };
                 let head = head_entries(&history)?;
@@ -253,8 +270,9 @@ impl Compat {
             }
             "compat.discover" => {
                 let project = path(p, "project")?;
+                self.bind(&project);
                 let files = zipio::read_entries(&project)?;
-                let known = self.base(Some(&project), None)?.items;
+                let known = self.base(seed(&files)?).items;
                 Ok(json!({"items": extract::discover(&files, &known)}))
             }
             "compat.item.add" => {
@@ -301,7 +319,9 @@ impl Compat {
                 let name = text(p, "name")?;
                 let board = text(p, "board")?;
                 let connector = text(p, "connector")?;
-                let files = zipio::read_entries(&path(p, "project")?)?;
+                let project = path(p, "project")?;
+                self.bind(&project);
+                let files = zipio::read_entries(&project)?;
                 let src = files.get("board.vfpcb").ok_or("the project has no board")?;
                 let proj = viaform_pcb::from_vfpcb(std::str::from_utf8(src).map_err(|e| e.to_string())?).map_err(|e| format!("board.vfpcb: {e}"))?;
                 let want = format!("connector.{connector}");
@@ -353,6 +373,19 @@ impl Compat {
                     .map(|i| i.contract.clone())
                     .ok_or_else(|| format!("{from} offers no {want}"))?;
                 let contract = cur.contracts.get(&sha).cloned().ok_or_else(|| format!("contract {sha} not found"))?;
+                // A broken edge that accepting cannot fix is refused with what to do instead: a
+                // failed check, a provider that is gone, or a requirement measured on the item
+                // itself (a part to part joint), which never reads what was accepted.
+                let view = View::from_entries(cur, &self.pending_evidence);
+                let cause = viaform_compat::edges::edges_of(&view).into_iter().find(|e| e.requirer_item == id && e.interface == name).and_then(|e| e.cause);
+                match cause {
+                    Some("evidence") => return Err(format!("{id} {name}: the last check of these versions failed; fix it and run the check again")),
+                    Some("missing") => return Err(format!("{id} {name}: {from} no longer offers {want}")),
+                    Some(_) if req.origin == Origin::Extracted => {
+                        return Err(format!("{id} {name} is measured on the {} itself: change it to match", viaform_compat::compare::kind_word(item.kind)))
+                    }
+                    _ => {}
+                }
                 let mut item = item.clone();
                 item.accepted.insert(name.to_string(), sha.clone());
                 self.pending_contracts.insert(sha.clone(), contract.clone());
@@ -366,13 +399,30 @@ impl Compat {
             "compat.impact" => {
                 let project = path(p, "project")?;
                 let history = path(p, "history")?;
-                let working = self.work(&project, Some(&history), cad)?;
+                let working = self.work(&project, cad)?;
                 Ok(json!({"breaks": self.breaks(&history, &working)?}))
             }
             "compat.stage" => {
+                // `source` is the project the save came from (absent for a new or plain design).
+                // The stage starts from its compat entries, or from the staging file's when a
+                // caller staged into the project itself, never from another project's state.
                 let staging = path(p, "staging")?;
                 let history = path(p, "history")?;
-                let working = self.work(&staging, Some(&history), cad)?;
+                let source = p.get("source").and_then(Value::as_str).map(PathBuf::from);
+                let files = zipio::read_entries(&staging)?;
+                let start = if has_compat(&files) {
+                    seed(&files)?
+                } else if let Some(src) = source.as_deref().filter(|s| s.exists()) {
+                    seed(&zipio::read_entries(src)?)?
+                } else {
+                    Entries::default()
+                };
+                // Every item the file held must come through unless a pending edit removed it.
+                let expected: Vec<String> = start.items.keys().filter(|id| !matches!(self.pending_items.get(*id), Some(None))).cloned().collect();
+                let working = self.work_from(&files, start, cad);
+                if let Some(lost) = expected.iter().find(|id| !working.items.contains_key(*id)) {
+                    return Err(format!("the compat stage lost item {lost}: the save keeps the project's entries"));
+                }
                 let breaks = self.breaks(&history, &working)?;
                 let keep = referenced(&working);
                 let mut out = Snapshot::new();
@@ -380,12 +430,65 @@ impl Compat {
                 zipio::write_entries(&staging, &out, &OWNED)?;
                 let states: Vec<&ItemState> = keep.states.values().collect();
                 let reply = json!({"breaks": breaks, "states": states});
-                self.pending_items.clear();
-                self.pending_files.clear();
-                self.pending_evidence.clear();
-                self.pending_contracts.clear();
+                // The pending edits stay until `compat.saved`: the save may still be cancelled.
+                // A pending item takes what this stage accepted for it, so a later stage does
+                // not go back to the item as it was before its first stage.
+                for (id, item) in self.pending_items.iter_mut() {
+                    if let (Some(i), Some(staged)) = (item.as_mut(), keep.items.get(id)) {
+                        *i = staged.clone();
+                    }
+                }
                 self.current = Some(keep);
                 Ok(reply)
+            }
+            "compat.saved" => {
+                // A save reached `project`. With `staged`, the file holds the pending edits now;
+                // without (the stage failed or did not run), they wait for the next save.
+                let project = path(p, "project")?;
+                if p.get("staged").and_then(Value::as_bool).unwrap_or(false) {
+                    self.pending_items.clear();
+                    self.pending_files.clear();
+                    self.pending_evidence.clear();
+                    self.pending_contracts.clear();
+                }
+                // Save As moves the state with the window: nothing is reset.
+                self.project = Some(project);
+                Ok(json!({"saved": true}))
+            }
+            "compat.reset" => {
+                *self = Compat::default();
+                Ok(json!({"reset": true}))
+            }
+            "compat.uses" => {
+                // The board pinouts a firmware item can use, and the ones it uses.
+                let id = text(p, "item")?;
+                let cur = self.current.as_ref().ok_or("run compat.items with the project first")?;
+                let item = self.pending_items.get(id).cloned().flatten().or_else(|| cur.items.get(id).cloned()).ok_or_else(|| format!("item {id:?} is not known"))?;
+                let choices: Vec<Value> = cur
+                    .items
+                    .values()
+                    .filter(|i| i.kind == ItemKind::Board)
+                    .flat_map(|b| {
+                        cur.states.get(&b.id).into_iter().flat_map(|s| s.interfaces.iter()).filter(|i| i.role == Role::Provides && i.name.starts_with("pinout.")).map(|i| json!({"item": b.id, "interface": i.name}))
+                    })
+                    .collect();
+                Ok(json!({"uses": item.uses, "choices": choices}))
+            }
+            "compat.uses.set" => {
+                // Replaces what an item uses (`[{item, interface}]`); the rest of the item stays.
+                let id = text(p, "item")?;
+                let uses: Vec<viaform_compat::model::Use> = serde_json::from_value(p.get("uses").cloned().unwrap_or(Value::Null)).map_err(|e| format!("uses: {e}"))?;
+                let cur = self.current.as_ref();
+                let mut item = self.pending_items.get(id).cloned().flatten().or_else(|| cur.and_then(|c| c.items.get(id).cloned())).ok_or_else(|| format!("item {id:?} is not known"))?;
+                for u in &uses {
+                    let known = self.pending_items.get(&u.item).map(Option::is_some).unwrap_or_else(|| cur.is_some_and(|c| c.items.contains_key(&u.item)));
+                    if !known {
+                        return Err(format!("item {:?} is not known", u.item));
+                    }
+                }
+                item.uses = uses;
+                self.pending_items.insert(id.to_string(), Some(item));
+                Ok(json!({"item": id}))
             }
             "compat.record" => {
                 let project = path(p, "project")?;
@@ -450,14 +553,38 @@ impl Compat {
                 Ok(json!({"item": item, "versions": versions}))
             }
             "compat.evidence.add" => {
+                // Pinned to what the check ran on. With `project` and `versions: "file"` (a check
+                // of the saved file, Make), the versions the file records; with `project` alone
+                // (a check of the live design), a fresh extraction of the project with the open
+                // design; without a project, the last extraction.
                 let list = p.get("evidence").and_then(Value::as_array).ok_or("evidence is required")?;
-                self.add_evidence(list)
+                let project = p.get("project").and_then(Value::as_str).map(PathBuf::from);
+                match (&project, p.get("versions").and_then(Value::as_str)) {
+                    (Some(pr), Some("file")) => {
+                        self.bind(pr);
+                        let files = zipio::read_entries(pr)?;
+                        let saved = seed(&files)?;
+                        let components = extract::component_owners_of(&files, &saved.items);
+                        self.add_evidence(list, &saved.states, &components)
+                    }
+                    (Some(_), Some(other)) if other != "live" => Err(format!("versions must be \"live\" or \"file\", not {other:?}")),
+                    (Some(pr), _) => {
+                        let working = self.work(pr, cad)?;
+                        let components = self.components.clone();
+                        self.add_evidence(list, &working.states, &components)
+                    }
+                    (None, _) => {
+                        let cur = self.current.as_ref().ok_or("run compat.impact or compat.stage first")?;
+                        let (states, components) = (cur.states.clone(), self.components.clone());
+                        self.add_evidence(list, &states, &components)
+                    }
+                }
             }
             "compat.verify" => {
                 let project = path(p, "project")?;
                 let history = path(p, "history")?;
                 let mut cad = cad;
-                self.work(&project, Some(&history), cad.as_deref_mut())?;
+                self.work(&project, cad.as_deref_mut())?;
                 let files = zipio::read_entries(&project)?;
                 let bytes = files.get("assembly.json").ok_or("the project has no assembly")?;
                 let doc = Assembly::from_json(&serde_json::from_slice(bytes).map_err(|e| format!("assembly.json: {e}"))?)?;
@@ -475,7 +602,8 @@ impl Compat {
                     .filter(|e| e["components"].as_array().into_iter().flatten().filter_map(Value::as_str).all(|c| self.components.contains_key(c)))
                     .cloned()
                     .collect();
-                let added = self.add_evidence(&list)?;
+                let (states, components) = (self.current.as_ref().map(|c| c.states.clone()).unwrap_or_default(), self.components.clone());
+                let added = self.add_evidence(&list, &states, &components)?;
                 let view = self.working_view(&history)?;
                 Ok(json!({"edges": viaform_compat::edges::edges_of(&view), "added": added["added"], "evidence": added["evidence"]}))
             }

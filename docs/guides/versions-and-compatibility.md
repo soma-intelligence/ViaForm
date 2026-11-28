@@ -89,6 +89,12 @@ Firmware and cables have no Accept. Their pins come from the firmware source and
 file, so accepting could not change them. A broken firmware link says `Change the firmware to
 match` and a broken cable link says `Edit the cable to match`.
 
+Accept is not offered either when accepting would not fix the link. A link broken by a check
+that failed says `Fix it and run the check again`, one whose provider is gone says `Nothing
+provides this any more`, and a part to part joint (measured on both parts) says `Change the part
+to match`. A save that is cancelled at the impact sheet, or that fails, keeps what you accepted,
+imported and checked: the next save writes it.
+
 ### Verify
 
 **Verify** (bottom right of the Compatibility tab) runs the assembly interference check on every
@@ -125,15 +131,17 @@ pins the firmware drives.
 
 ### Recording a firmware test run
 
-A test run is evidence. `scripts/fw-evidence.sh` runs the `handkit-fw-core` tests and records the
-outcome on the versions of a firmware item and a board item:
+A test run is evidence. `scripts/fw-evidence.sh` runs the tests of the crate a firmware item was
+imported from and records the outcome on the versions of the firmware item and a board item:
 
 ```bash
 scripts/fw-evidence.sh MyProject.viaform handkit.hk-md-fw handkit.hk-md-l
 ```
 
-It prints the id of the history commit that holds the evidence and exits with the test run's
-status. A failing run is recorded too, and turns the link Broken until a passing run on those
+The evidence names the firmware version imported in the project, so the crate must still be that
+copy: when a file differs from the import (before or after the run), the script stops with
+"firmware changed since import: re-import first". It prints the id of the history commit that
+holds the evidence and exits with the test run's status. A failing run is recorded too, and turns the link Broken until a passing run on those
 same versions. Save the project first so both items have a version.
 
 For any other check, `viaform-compat evidence` records it by hand:
@@ -161,7 +169,8 @@ Items** and **Import Firmware**, which opens the folder picker. A tile's menu ha
 
 Tap a tile for the item sheet. It shows the item's **Versions** (the latest five, with **Show
 all N** for the rest), then **Compatibility**: the graph on iPad only, then the list of links
-with their marks and reasons. Accept, Verify and the impact sheet are Mac features for now.
+with their marks and reasons. A firmware item's sheet also lists **Uses**, the board pinouts it
+can drive. Accept, Verify and the impact sheet are Mac features for now.
 
 ## Where it is stored
 
@@ -185,9 +194,11 @@ not part of this graph.
 
 Other limits to know about:
 
-- A firmware item requires a board pinout only when its item file lists one in `uses`. The apps
-  do not offer a button for that yet; the engine accepts it through `compat.item.add`.
-- The Versions screen of the Pro window stays the raw history view, read only for a project.
+- A firmware item requires a board pinout only when it uses one: tick the pinout under Uses in
+  the firmware item's sheet (Mac and iPad). The requirement appears with the next save.
+- The Versions screen of the Pro window shows the app's own history. A project's history is read
+  through the item sheets (Versions tab); the read only project mode of that screen has no menu
+  entry yet.
 
 ## Related
 

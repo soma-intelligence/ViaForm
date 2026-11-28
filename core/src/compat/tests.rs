@@ -112,6 +112,8 @@ fn stage_writes_the_compat_entries_into_staging() {
     let board = items.iter().find(|i| i.kind == ItemKind::Board).unwrap();
     assert!(e.states[&board.id].error.is_none());
     assert!(e.states[&board.id].interfaces.iter().any(|i| i.name == "outline"));
+    assert!(!c.pending_items.is_empty(), "the edits wait for the save");
+    c.call("compat.saved", &json!({"project": staging, "staged": true}), None).unwrap();
     assert!(c.pending_items.is_empty());
 }
 
@@ -347,9 +349,10 @@ fn evidence_needs_a_working_copy_and_maps_a_component_to_its_version() {
     assert_eq!(e.numbers["gap_mm"], 0.2);
     let err = c.call("compat.evidence.add", &json!({"evidence": [{"check": "x", "items": ["nope"], "result": "pass"}]}), None).unwrap_err();
     assert!(err.contains("nope"), "{err}");
-    // The next stage writes it.
+    // The next stage writes it; the saved save clears it.
     stage(&mut c, &staging, &history);
     assert_eq!(read_entries_of(&staging).evidence.len(), 1);
+    c.call("compat.saved", &json!({"project": staging, "staged": true}), None).unwrap();
     assert!(c.pending_evidence.is_empty());
 }
 
@@ -464,4 +467,262 @@ fn accept_takes_the_providers_current_contract_again() {
     assert_eq!(c.pending_items["cab"].as_ref().unwrap().accepted["connector.J1"], good);
     stage(&mut c, &staging, &history);
     assert_eq!(read_entries_of(&staging).items["cab"].accepted["connector.J1"], good);
+}
+
+/// A project file with a board, a firmware item with its imported source and a cable, staged
+/// and recorded by one Compat (another window, another day).
+fn saved_project(t: &Tmp, name: &str) -> PathBuf {
+    let project = t.join(&format!("{name}.viaform"));
+    zip_with(&project, &[("viaform.json", MANIFEST), ("board.vfpcb", &board_bytes())]);
+    let history = record::history_dir(&project);
+    let mut c = Compat::default();
+    add(&mut c, &item(&format!("{name}-brd"), ItemKind::Board, &[]));
+    add(&mut c, &item(&format!("{name}-fw"), ItemKind::Firmware, &[]));
+    c.pending_files.insert(format!("firmware/{name}-fw/src/r5/link.rs"), LINK_RS.to_vec());
+    c.call("compat.cable.from_connector", &json!({"id": format!("{name}-cab"), "name": "Cable", "project": project, "board": format!("{name}-brd"), "connector": "J1"}), None).unwrap();
+    stage(&mut c, &project, &history);
+    project
+}
+
+fn owned_names(path: &Path) -> Vec<String> {
+    names(path).into_iter().filter(|n| viaform_compat::entries::OWNED.iter().any(|o| n.starts_with(o))).collect()
+}
+
+#[test]
+fn a_save_of_a_project_without_its_data_folder_keeps_every_entry() {
+    let t = Tmp::new();
+    let source = saved_project(&t, "a");
+    let before = owned_names(&source);
+    assert!(before.iter().any(|n| n.starts_with("items/")) && before.iter().any(|n| n.starts_with("firmware/")) && before.iter().any(|n| n.starts_with("cables/")), "{before:?}");
+    // The file travelled alone: no history, and a window that never listed the items.
+    std::fs::remove_dir_all(source.with_extension("viaform-data")).ok();
+    let history = record::history_dir(&source);
+    assert!(!history.exists());
+    let staging = t.join(".a.viaform.1.saving");
+    zip_with(&staging, &[("viaform.json", MANIFEST), ("board.vfpcb", &board_bytes())]);
+    let mut c = Compat::default();
+    let r = c.call("compat.stage", &json!({"staging": staging, "history": history, "source": source}), None).unwrap();
+    assert_eq!(r["breaks"], json!([]), "{r}");
+    crate::project::finish_save(&staging, Some(&source), &source, &viaform_compat::entries::OWNED).unwrap();
+    assert_eq!(owned_names(&source), before, "the save kept every item, firmware file and cable");
+}
+
+#[test]
+fn opening_another_project_in_the_same_window_brings_none_of_the_first() {
+    let t = Tmp::new();
+    let a = saved_project(&t, "a");
+    let b = t.join("b.viaform");
+    zip_with(&b, &[("viaform.json", MANIFEST), ("board.vfpcb", &board_bytes())]);
+    let (ha, hb) = (record::history_dir(&a), record::history_dir(&b));
+    let mut c = Compat::default();
+    // The window works on A: its items are listed and an import waits for the next save.
+    let listed = c.call("compat.items", &json!({"history": ha, "project": a}), None).unwrap();
+    assert!(listed.as_array().unwrap().iter().any(|i| i["id"] == "a-fw"), "{listed}");
+    add(&mut c, &item("a-extra", ItemKind::Firmware, &[]));
+    // Then it opens B, made before items existed.
+    let listed = c.call("compat.items", &json!({"history": hb, "project": b}), None).unwrap();
+    assert_eq!(listed, json!([]), "B lists none of A's items");
+    let staging = t.join(".b.viaform.1.saving");
+    zip_with(&staging, &[("viaform.json", MANIFEST), ("board.vfpcb", &board_bytes())]);
+    c.call("compat.stage", &json!({"staging": staging, "history": hb, "source": b}), None).unwrap();
+    assert_eq!(owned_names(&staging), Vec::<String>::new(), "no item, firmware or cable of A");
+    // A stage from B in a window whose last extraction was A's starts from B's file, not from it.
+    let mut c = Compat::default();
+    c.call("compat.items", &json!({"history": ha, "project": a}), None).unwrap();
+    zip_with(&staging, &[("viaform.json", MANIFEST), ("board.vfpcb", &board_bytes())]);
+    c.call("compat.stage", &json!({"staging": staging, "history": hb, "source": b}), None).unwrap();
+    assert_eq!(owned_names(&staging), Vec::<String>::new());
+    // compat.reset empties the state.
+    c.call("compat.items", &json!({"history": ha, "project": a}), None).unwrap();
+    c.call("compat.reset", &json!({}), None).unwrap();
+    assert!(c.current.is_none() && c.pending_items.is_empty());
+}
+
+#[test]
+fn a_cancelled_save_keeps_the_edits_the_stage_took() {
+    let t = Tmp::new();
+    let project = t.join("k.viaform");
+    zip_with(&project, &[("viaform.json", MANIFEST), ("board.vfpcb", &board_bytes())]);
+    let history = record::history_dir(&project);
+    let fw = t.join("fw");
+    std::fs::create_dir_all(fw.join("src")).unwrap();
+    std::fs::write(fw.join("src/lib.rs"), LINK_RS).unwrap();
+    let mut c = Compat::default();
+    // The project already holds items (so a refresh reads them from the file).
+    add(&mut c, &item("brd", ItemKind::Board, &[]));
+    stage(&mut c, &project, &history);
+    c.call("compat.saved", &json!({"project": project, "staged": true}), None).unwrap();
+    c.call("compat.items", &json!({"history": history, "project": project}), None).unwrap();
+    add(&mut c, &item("fw", ItemKind::Firmware, &[]));
+    c.call("compat.firmware.import", &json!({"item": "fw", "folder": fw}), None).unwrap();
+    // The save stages, then the user answers Cancel (or the move fails): no compat.saved.
+    let staging = t.join(".k.viaform.1.saving");
+    zip_with(&staging, &[("viaform.json", MANIFEST), ("board.vfpcb", &board_bytes())]);
+    c.call("compat.stage", &json!({"staging": staging, "history": history, "source": project}), None).unwrap();
+    std::fs::remove_file(&staging).unwrap();
+    // A later refresh reads the unchanged project file and still has the import.
+    let listed = c.call("compat.items", &json!({"history": history, "project": project}), None).unwrap();
+    assert!(listed.as_array().unwrap().iter().any(|i| i["id"] == "fw"), "{listed}");
+    assert!(c.current.as_ref().unwrap().files.contains_key("firmware/fw/src/lib.rs"));
+    // The next save writes it, and compat.saved clears the pending edits.
+    zip_with(&staging, &[("viaform.json", MANIFEST), ("board.vfpcb", &board_bytes())]);
+    c.call("compat.stage", &json!({"staging": staging, "history": history, "source": project}), None).unwrap();
+    crate::project::finish_save(&staging, Some(&project), &project, &viaform_compat::entries::OWNED).unwrap();
+    c.call("compat.saved", &json!({"project": project, "staged": true}), None).unwrap();
+    assert!(c.pending_items.is_empty() && c.pending_files.is_empty());
+    assert!(names(&project).contains(&"firmware/fw/src/lib.rs".to_string()));
+    let listed = c.call("compat.items", &json!({"history": history, "project": project}), None).unwrap();
+    assert!(listed.as_array().unwrap().iter().any(|i| i["id"] == "fw"), "{listed}");
+}
+
+#[test]
+fn a_save_whose_stage_did_not_run_keeps_the_edits_for_the_next_one() {
+    let t = Tmp::new();
+    let a = t.join("a.viaform");
+    zip_with(&a, &[("viaform.json", MANIFEST)]);
+    let b = t.join("b.viaform");
+    let mut c = Compat::default();
+    c.call("compat.items", &json!({"history": record::history_dir(&a), "project": a}), None).unwrap();
+    add(&mut c, &item("x", ItemKind::Part, &["component:c1"]));
+    // Save As to B without a stage: the edits move with the window.
+    std::fs::copy(&a, &b).unwrap();
+    c.call("compat.saved", &json!({"project": b, "staged": false}), None).unwrap();
+    let listed = c.call("compat.items", &json!({"history": record::history_dir(&b), "project": b}), None).unwrap();
+    assert!(listed.as_array().unwrap().iter().any(|i| i["id"] == "x"), "{listed}");
+}
+
+#[test]
+fn a_removed_item_stays_out_of_the_list() {
+    let t = Tmp::new();
+    let project = t.join("r.viaform");
+    zip_with(&project, &[("viaform.json", MANIFEST), ("board.vfpcb", &board_bytes())]);
+    let history = record::history_dir(&project);
+    let mut c = Compat::default();
+    add(&mut c, &item("brd", ItemKind::Board, &[]));
+    add(&mut c, &item("fw", ItemKind::Firmware, &[]));
+    c.pending_files.insert("firmware/fw/src/r5/link.rs".into(), LINK_RS.to_vec());
+    stage(&mut c, &project, &history);
+    record::record(&project, &history, "first", "").unwrap();
+    let ids = |v: &Value| -> Vec<String> { v.as_array().unwrap().iter().map(|i| i["id"].as_str().unwrap().to_string()).collect() };
+    c.call("compat.item.remove", &json!({"id": "fw"}), None).unwrap();
+    let before = c.call("compat.items", &json!({"history": history, "project": project}), None).unwrap();
+    assert_eq!(ids(&before), ["brd"], "gone before the save");
+    stage(&mut c, &project, &history);
+    c.call("compat.saved", &json!({"project": project, "staged": true}), None).unwrap();
+    record::record(&project, &history, "second", "").unwrap();
+    let after = c.call("compat.items", &json!({"history": history, "project": project}), None).unwrap();
+    assert_eq!(ids(&after), ["brd"], "gone after the save");
+    let without = c.call("compat.items", &json!({"history": history}), None).unwrap();
+    assert_eq!(ids(&without), ["brd"]);
+}
+
+fn rig_with_part(t: &Tmp) -> (PathBuf, PathBuf, Compat) {
+    let staging = t.join("e.viaform");
+    let history = t.join("e.viaform-data/history");
+    zip_with(&staging, &[("viaform.json", MANIFEST), ("assembly.json", &assembly_bytes(vec![proxy_component("c1", &[], &[])]))]);
+    let mut c = Compat::default();
+    add(&mut c, &item("rig", ItemKind::Assembly, &[]));
+    add(&mut c, &item("c1", ItemKind::Part, &["component:c1"]));
+    stage(&mut c, &staging, &history);
+    c.call("compat.saved", &json!({"project": staging, "staged": true}), None).unwrap();
+    record::record(&staging, &history, "first", "").unwrap();
+    (staging, history, c)
+}
+
+/// The part grows past the envelope the assembly accepted on the first stage.
+fn grow_c1(staging: &Path) {
+    let mut big = proxy_component("c1", &[], &[]);
+    big.proxy = Some(Proxy { min_mm: [0.0; 3], max_mm: [20.0, 10.0, 5.0], mass_kg: None });
+    let mut files = zipio::read_entries(staging).unwrap();
+    files.insert("assembly.json".into(), assembly_bytes(vec![big]));
+    zipio::write_entries(staging, &files, &[]).unwrap();
+}
+
+#[test]
+fn accept_on_an_assembly_requirement_turns_the_edge_compatible_after_the_next_stage() {
+    let t = Tmp::new();
+    let (staging, history, mut c) = rig_with_part(&t);
+    grow_c1(&staging);
+
+    let r = c.call("compat.impact", &json!({"project": staging, "history": history}), None).unwrap();
+    let breaks = r["breaks"].as_array().unwrap();
+    assert_eq!(breaks.len(), 1, "{r}");
+    assert_eq!((breaks[0]["requirer"].as_str(), breaks[0]["interface"].as_str()), (Some("rig"), Some("envelope.c1")));
+    let g = c.call("compat.graph", &json!({"history": history, "root": "rig", "depth": 1}), None).unwrap();
+    let edge = g["edges"].as_array().unwrap().iter().find(|e| e["interface"] == "envelope.c1").cloned().expect("the edge is there");
+    assert_eq!((edge["state"].as_str(), edge["cause"].as_str(), edge["acceptable"].as_bool()), (Some("broken"), Some("contract"), Some(true)), "{edge}");
+
+    c.call("compat.accept", &json!({"item": "rig", "use": "envelope.c1"}), None).unwrap();
+    let staged = stage(&mut c, &staging, &history);
+    assert_eq!(staged["breaks"], json!([]), "{staged}");
+    let g = c.call("compat.graph", &json!({"history": history, "root": "rig", "depth": 1}), None).unwrap();
+    let edge = g["edges"].as_array().unwrap().iter().find(|e| e["interface"] == "envelope.c1").expect("the edge is there");
+    assert_eq!(edge["state"], "compatible", "{g}");
+    let e = read_entries_of(&staging);
+    assert_eq!(e.items["rig"].accepted["envelope.c1"], e.states["c1"].interfaces.iter().find(|i| i.name == "envelope").unwrap().contract);
+}
+
+#[test]
+fn accept_refuses_an_edge_broken_by_a_failed_check() {
+    let t = Tmp::new();
+    let (staging, history, mut c) = rig_with_part(&t);
+    c.call("compat.impact", &json!({"project": staging, "history": history}), None).unwrap();
+    c.call("compat.evidence.add", &json!({"evidence": [{"check": "asm.interference", "items": ["rig", "c1"], "result": "fail"}]}), None).unwrap();
+    let g = c.call("compat.graph", &json!({"history": history, "root": "rig", "depth": 1}), None).unwrap();
+    let edge = g["edges"].as_array().unwrap().iter().find(|e| e["interface"] == "envelope.c1").cloned().unwrap();
+    assert_eq!((edge["state"].as_str(), edge["cause"].as_str(), edge["acceptable"].as_bool()), (Some("broken"), Some("evidence"), Some(false)), "{edge}");
+    let err = c.call("compat.accept", &json!({"item": "rig", "use": "envelope.c1"}), None).unwrap_err();
+    assert!(err.contains("run the check again"), "{err}");
+    stage(&mut c, &staging, &history);
+    let g = c.call("compat.graph", &json!({"history": history, "root": "rig", "depth": 1}), None).unwrap();
+    let edge = g["edges"].as_array().unwrap().iter().find(|e| e["interface"] == "envelope.c1").unwrap();
+    assert_eq!(edge["state"], "broken", "{g}");
+}
+
+#[test]
+fn evidence_names_the_version_the_check_ran_on() {
+    let t = Tmp::new();
+    let (staging, history, mut c) = rig_with_part(&t);
+    c.call("compat.items", &json!({"history": history, "project": staging}), None).unwrap();
+    let saved = viaform_compat::model::version_ref("c1", &read_entries_of(&staging).states["c1"].source_hash);
+    // The part changes after the last extraction, then a check runs on the changed part.
+    grow_c1(&staging);
+    c.call("compat.evidence.add", &json!({"project": staging, "evidence": [{"check": "fea.stress", "items": ["c1"], "result": "pass"}]}), None).unwrap();
+    let live = viaform_compat::model::version_ref("c1", &c.current.as_ref().unwrap().states["c1"].source_hash);
+    assert_ne!(live, saved);
+    assert_eq!(c.pending_evidence.last().unwrap().inputs, [live.clone()], "the fresh extraction, not the last one");
+    // A check of the saved file names the versions the file records.
+    c.call("compat.evidence.add", &json!({"project": staging, "versions": "file", "evidence": [{"check": "make.check", "items": ["c1"], "result": "pass"}]}), None).unwrap();
+    assert_eq!(c.pending_evidence.last().unwrap().inputs, [saved]);
+    let err = c.call("compat.evidence.add", &json!({"project": staging, "versions": "x", "evidence": []}), None).unwrap_err();
+    assert!(err.contains("versions"), "{err}");
+}
+
+#[test]
+fn a_firmware_item_uses_a_board_pinout_set_from_the_app() {
+    let t = Tmp::new();
+    let project = t.join("u.viaform");
+    zip_with(&project, &[("viaform.json", MANIFEST), ("board.vfpcb", &board_bytes())]);
+    let history = record::history_dir(&project);
+    let mut c = Compat::default();
+    add(&mut c, &item("brd", ItemKind::Board, &[]));
+    add(&mut c, &item("fw", ItemKind::Firmware, &[]));
+    c.pending_files.insert("firmware/fw/src/r5/link.rs".into(), LINK_RS.to_vec());
+    c.call("compat.items", &json!({"history": history, "project": project}), None).unwrap();
+    let u = c.call("compat.uses", &json!({"item": "fw"}), None).unwrap();
+    assert_eq!(u["uses"], json!([]));
+    let choice = u["choices"].as_array().unwrap().first().cloned().expect("the sample board has an IC pinout");
+    assert_eq!(choice["item"], "brd");
+    assert!(choice["interface"].as_str().unwrap().starts_with("pinout."));
+    c.call("compat.uses.set", &json!({"item": "fw", "uses": [choice.clone()]}), None).unwrap();
+    let err = c.call("compat.uses.set", &json!({"item": "fw", "uses": [{"item": "nope", "interface": "pinout.U1"}]}), None).unwrap_err();
+    assert!(err.contains("nope"), "{err}");
+    stage(&mut c, &project, &history);
+    let e = read_entries_of(&project);
+    let pinout = choice["interface"].as_str().unwrap();
+    assert_eq!(e.items["fw"].uses.len(), 1);
+    let req = e.states["fw"].interfaces.iter().find(|i| i.role == Role::Requires && i.name == pinout).expect("the firmware requires the pinout");
+    assert_eq!(req.from.as_deref(), Some("brd"));
+    let u = c.call("compat.uses", &json!({"item": "fw"}), None).unwrap();
+    assert_eq!(u["uses"], json!([choice]));
 }

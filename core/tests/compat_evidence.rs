@@ -152,3 +152,46 @@ fn cli_records_firmware_test_evidence() {
         .unwrap();
     assert_eq!(nan.status.code(), Some(2));
 }
+
+#[test]
+fn fw_evidence_tests_only_the_imported_firmware_copy() {
+    let (tmp, project, history, mut c) = recorded_rig("fwscript");
+    let krate = tmp.0.join("fw-crate");
+    std::fs::create_dir_all(krate.join("src")).unwrap();
+    std::fs::create_dir_all(krate.join("target/debug")).unwrap();
+    std::fs::write(krate.join("Cargo.toml"), "[package]\nname = \"fw\"\n").unwrap();
+    std::fs::write(krate.join("src/lib.rs"), "pub const VERSION: u8 = 5;\n").unwrap();
+    std::fs::write(krate.join("target/debug/built.rs"), "// build output, not imported\n").unwrap();
+    let fw = json!({"id": "fw", "kind": "firmware", "name": "fw", "sources": [], "uses": []});
+    c.call("compat.item.add", &json!({"item": fw}), None).unwrap();
+    c.call("compat.firmware.import", &json!({"item": "fw", "folder": krate}), None).unwrap();
+    c.call("compat.stage", &json!({"staging": project, "history": history}), None).unwrap();
+    c.call("compat.record", &json!({"project": project, "history": history, "message": "fw"}), None).unwrap();
+    let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("../scripts/fw-evidence.sh");
+    let run = || {
+        std::process::Command::new("bash")
+            .arg(&script)
+            .arg(&project)
+            .args(["fw", "component-a"])
+            .env("VIAFORM_COMPAT", env!("CARGO_BIN_EXE_viaform-compat"))
+            .env("VIAFORM_FW_TEST", "echo 'test result: ok. 3 passed; 0 failed'")
+            .output()
+            .unwrap()
+    };
+    let out = run();
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    let files = zipio::read_entries(&project).unwrap();
+    let ev: Vec<Value> = files.iter().filter(|(k, _)| k.starts_with("compat/evidence/")).map(|(_, b)| serde_json::from_slice(b).unwrap()).collect();
+    let fwt = ev.iter().find(|e| e["check"] == "fw.test").expect("fw.test recorded");
+    assert_eq!(fwt["numbers"]["tests"], 3.0);
+
+    // The crate moved on after the import: nothing is tested or recorded.
+    std::fs::write(krate.join("src/lib.rs"), "pub const VERSION: u8 = 6;\n").unwrap();
+    let out = run();
+    assert_eq!(out.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("firmware changed since import: re-import first"), "{}", String::from_utf8_lossy(&out.stderr));
+    // A new source file counts as a change too.
+    std::fs::write(krate.join("src/lib.rs"), "pub const VERSION: u8 = 5;\n").unwrap();
+    std::fs::write(krate.join("src/extra.rs"), "\n").unwrap();
+    assert_eq!(run().status.code(), Some(2));
+}
