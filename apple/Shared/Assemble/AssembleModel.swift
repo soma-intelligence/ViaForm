@@ -577,11 +577,22 @@ final class AssembleModel: @unchecked Sendable {
     }
 
     /// Interference at the current pose, on a worker; pairs drawn on the canvas.
-    func checkInterference() {
-        runCheck("interference", ["include_adjacent": false], label: String(localized: "Checking interference"),
-                 retry: { [weak self] in self?.checkInterference() }) { m, r in
+    func checkInterference(includeAdjacent: Bool = false) {
+        runCheck("interference", ["include_adjacent": includeAdjacent], label: String(localized: "Checking interference"),
+                 retry: { [weak self] in self?.checkInterference(includeAdjacent: includeAdjacent) }) { m, r in
             m.interference = (r["pairs"] as? [[String: Any]] ?? []).map(Self.pair)
             m.poseRevision += 1
+            // A reply with adjacent pairs carries evidence for the joints' components (VF-42).
+            if let ev = r["evidence"] as? [[String: Any]], !ev.isEmpty {
+                nonisolated(unsafe) let ev = ev
+                nonisolated(unsafe) weak var design = m.design
+                // One at a time: a pair with a component no item stands for must not drop the others.
+                Task { @MainActor in
+                    guard let design else { return }
+                    let compat = CompatModel.of(design)
+                    for e in ev { await compat.addEvidence([e], quiet: true) }
+                }
+            }
         }
     }
 

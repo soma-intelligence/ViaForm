@@ -157,6 +157,8 @@ final class StressModel {
     // MARK: Part
 
     private(set) var source = Source.sample
+    /// The window's design, set by `ProjectFiles.register`: a finished study's evidence goes to its compat model.
+    @ObservationIgnored weak var compatDesign: DesignModel?
     private(set) var sourceName = String(localized: "Sample bracket")
     private(set) var mesh: StudyMesh?
     /// Bumped when the part changes: the scene rebuilds it and frames it.
@@ -506,6 +508,7 @@ final class StressModel {
         switch result {
         case .success(let (r, m)):
             apply(r, field: m, case: c, as: f, job: job, request: request)
+            recordEvidence(r)
         case .failure(let e):
             if stopping || e.message.contains("cancel") {
                 notice = String(localized: "Stopped. Run again for a result.")
@@ -514,6 +517,18 @@ final class StressModel {
             }
         }
         stopping = false
+    }
+
+    /// A finished study of a design body as evidence for that body's item (VF-42): pass when the
+    /// minimum safety factor reaches the study's target. No item for the body, no evidence.
+    func recordEvidence(_ r: StressReport) {
+        guard let design = compatDesign, case .body(let name) = source else { return }
+        let compat = CompatModel.of(design)
+        guard let item = compat.partItem(named: name), r.minSafetyFactor.isFinite else { return }
+        let entry: [String: Any] = ["check": "fea.stress", "items": [item],
+                                    "result": r.minSafetyFactor >= r.safetyTarget ? "pass" : "fail",
+                                    "numbers": ["min_safety_factor": r.minSafetyFactor]]
+        Task { await compat.addEvidence([entry], quiet: true) }
     }
 
     /// Shows a finished run: its report and the part coloured by the field `m` read for case

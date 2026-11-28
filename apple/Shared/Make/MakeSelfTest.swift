@@ -152,7 +152,7 @@ enum MakeSelfTest {
         m.settings = bad
         design.run("solid.box", ["length": 5, "width": 5, "height": 5, "corner": [80, 0, 0], "body_name": "Third"])
         let failed = wait { await ProjectFiles.save(a, in: c) }
-        let leftovers = ((try? fm.contentsOfDirectory(atPath: dir.path)) ?? []).filter { $0 != "A.viaform" }
+        let leftovers = ((try? fm.contentsOfDirectory(atPath: dir.path)) ?? []).filter { $0 != "A.viaform" && $0 != "A.viaform-data" }  // the data folder holds the versions of the earlier saves (VF-42)
         out.append((!failed && before != nil && (try? Data(contentsOf: a)) == before && leftovers.isEmpty,
                     "a save that fails partway leaves the project as it was (left: \(leftovers.joined(separator: ", ")))"))
         m.settings = good

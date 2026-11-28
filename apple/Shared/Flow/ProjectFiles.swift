@@ -80,6 +80,9 @@ enum ProjectFiles {
     /// checks and the BOM panel find them by the window's design model.
     static func register(_ c: Context) {
         entries = entries.filter { $0.value.design != nil }
+        // The check hooks record their evidence on the window's compat model (VF-42).
+        c.pcb.compatDesign = c.design
+        c.generate?.stress.compatDesign = c.design
         if let e = entries[ObjectIdentifier(c.design)], e.context != nil {
             if e.generate == nil, let g = c.generate { e.generate = g; e.saved.study = g.study }
             if e.assemble == nil, let a = c.assemble { e.assemble = a; e.saved.assembly = a.documentRevision }
@@ -121,6 +124,10 @@ enum ProjectFiles {
     static func marks(_ c: Context) -> Marks? { entries[ObjectIdentifier(c.design)]?.context.map(Marks.init) }
 
     static let projectExtension = "viaform"
+
+    /// Asked when a save would break links between items (VF-42): the Mac window shows the impact
+    /// sheet and answers true for Save Anyway. nil saves without asking (iPad and iPhone).
+    static var confirmImpact: (@MainActor ([CompatBreak]) async -> Bool)?
 
     /// The self tests' record of each save and open as it begins and ends ("save.begin", ...).
     static var trace: [String]?
@@ -169,8 +176,32 @@ enum ProjectFiles {
             if let e = await MakeFile.write(make, into: staging) { return failed(e) }
             if let a = c.assemble, let e = await a.saveProject(into: staging) { return failed(e) }
             // The drawing model holds every drawing of the project: one it removed stays removed.
-            let drop = DrawingFile.ownsEntries(of: c.design) ? [DrawingFile.folder] : []
-            if let e = await finish(staging: staging, source: source, dest: url, drop: drop) { return failed(e) }
+            var drop = DrawingFile.ownsEntries(of: c.design) ? [DrawingFile.folder] : []
+            // The versions (VF-42): the compat stage writes the items and their interfaces into the
+            // staging file. A stage that failed keeps the project's old entries (the error shows in
+            // the Data Panel); a save that breaks links asks first.
+            let compat = CompatModel.of(c.design)
+            compat.error = nil
+            let copied = copyHistory(from: source, to: url)
+            let breaks = await compat.stage(staging: staging, project: url, design: c.design)
+            if let breaks {
+                if !breaks.isEmpty, let ask = confirmImpact, !(await ask(breaks)) {
+                    if copied { try? FileManager.default.removeItem(at: CompatModel.historyURL(for: url)) }
+                    return failed(String(localized: "Save cancelled: \(breaks.count) links would break"))
+                }
+                drop += CompatModel.ownedEntries
+            }
+            if let e = await finish(staging: staging, source: source, dest: url, drop: drop) {
+                if copied { try? FileManager.default.removeItem(at: CompatModel.historyURL(for: url)) }
+                return failed(e)
+            }
+            // One history commit per save; a failure is reported and the save stays saved.
+            let stageError = compat.error
+            await compat.record(project: url, message: String(localized: "Saved \(url.lastPathComponent)"))
+            if stageError == nil, let e = compat.error {
+                c.bom.say(String(localized: "Saved, but the version was not recorded: \(e)"), error: true)
+            }
+            await compat.refresh(project: url)
             return true
         }
         activity?.end()
@@ -180,6 +211,23 @@ enum ProjectFiles {
         markSaved(c, at: marks)
         pathChanged(c.design, from: from, to: url.path, kind: from == nil || from == url.path ? "save" : "saveAs")
         return true
+    }
+
+    /// Save As from project A to B: A's history comes along when B has none (the old project keeps
+    /// its own). True when it was copied.
+    static func copyHistory(from source: URL?, to dest: URL) -> Bool {
+        guard let source, source.path != dest.path else { return false }
+        let fm = FileManager.default
+        let from = CompatModel.historyURL(for: source), to = CompatModel.historyURL(for: dest)
+        guard fm.fileExists(atPath: from.path), !fm.fileExists(atPath: to.path) else { return false }
+        do {
+            try fm.createDirectory(at: to.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try fm.copyItem(at: from, to: to)
+            return true
+        } catch {
+            try? fm.removeItem(at: to)
+            return false
+        }
     }
 
     /// The hidden sibling a save builds the project in.

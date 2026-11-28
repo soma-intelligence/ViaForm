@@ -44,6 +44,8 @@ final class MakeModel {
     private(set) var lastMode: String?
 
     @ObservationIgnored weak var flow: FlowModel?
+    /// The window's design (set by `of`): a check report's evidence goes to its compat model.
+    @ObservationIgnored weak var compatDesign: DesignModel?
     @ObservationIgnored private var job: MakeJobHandle?
     @ObservationIgnored private var poller: Task<Void, Never>?
     @ObservationIgnored private var mode: String?
@@ -57,9 +59,11 @@ final class MakeModel {
     static func of(_ design: DesignModel, flow: FlowModel? = nil) -> MakeModel {
         if let m = MakeFile.model(for: design) {
             if m.flow == nil { m.flow = flow }
+            if m.compatDesign == nil { m.compatDesign = design }
             return m
         }
         let m = MakeModel(flow: flow)
+        m.compatDesign = design
         MakeFile.register(m, design: design)
         return m
     }
@@ -270,6 +274,19 @@ final class MakeModel {
         }
     }
 
+    /// A check report as evidence for every part and board item (VF-42): fail when any check is an
+    /// error. The numbers are the error and warning counts.
+    func recordEvidence(_ r: MakeReport) {
+        guard let design = compatDesign else { return }
+        let compat = CompatModel.of(design)
+        let ids = compat.items.filter { $0.kind == "part" || $0.kind == "board" }.map(\.id)
+        guard !ids.isEmpty else { return }
+        let failed = r.checks.contains { $0.severity == .error }
+        let entry: [String: Any] = ["check": "make.check", "items": ids, "result": failed ? "fail" : "pass",
+                                    "numbers": ["errors": r.errors, "warnings": r.warnings]]
+        Task { await compat.addEvidence([entry], quiet: true) }
+    }
+
     private func finish(_ handle: MakeJobHandle, state: MakeJobHandle.Status) {
         defer {
             job = nil
@@ -290,6 +307,7 @@ final class MakeModel {
             }
             let r = try decoder.decode(MakeReport.self, from: data)
             report = r
+            recordEvidence(r)
             if let p = jobProject { reportStamp = Self.modified(p) }
             if mode == "build" {
                 if let dir = r.dir {

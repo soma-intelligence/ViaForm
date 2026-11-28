@@ -68,8 +68,97 @@ enum CompatSelfTest {
         model.error = nil
 
         out += versionsChecks(project: url)
+        out += saveHookChecks(dir: dir, ctx: ctx, model: model)
         return out
     }
+
+    /// The Save hook, the impact sheet and the evidence hooks, through the app's own save path.
+    @MainActor private static func saveHookChecks(dir: URL, ctx: ProjectFiles.Context, model: CompatModel) -> [(Bool, String)] {
+        var out: [(Bool, String)] = []
+        let fm = FileManager.default
+        let a = dir.appendingPathComponent("Hook.viaform"), b = dir.appendingPathComponent("Hook Copy.viaform")
+        // The HandKit sample's board is empty: the drone sample's has connectors J1 to J6 with nets.
+        ctx.pcb.loadSample()
+        let saved = AssembleSelfTest.wait { await ProjectFiles.save(a, in: ctx) }
+        AssembleSelfTest.wait { await model.refresh(project: a) }
+        let boardItem = model.firstItem(kind: "board")
+        let boardNumber = model.items.first { $0.id == boardItem }?.number ?? 0
+        out.append((saved && boardNumber == 1 && model.error == nil && fm.fileExists(atPath: CompatModel.historyURL(for: a).path),
+                    "VF-42 a save records version 1 of every item in the project history (\(boardNumber), \(model.error ?? "no error"))"))
+
+        // A cable from a board connector, saved; then the connector pin's net is renamed.
+        let connector = ctx.pcb.project?.components.first { c in
+            ["J", "P", "CN"].contains { c.reference.hasPrefix($0) } && c.pins.contains { $0.net != nil }
+        }
+        guard let boardItem, let connector, let net = connector.pins.compactMap(\.net).first else {
+            out.append((false, "VF-42 the sample board has a connector with a net to break (board \(boardItem ?? "none"), components \(ctx.pcb.project?.components.map(\.reference) ?? []))"))
+            return out
+        }
+        AssembleSelfTest.wait { await model.cableFrom(connector: connector.reference, board: boardItem, project: a) }
+        let cable = model.items.first { $0.kind == "cable" }?.id
+        let savedCable = AssembleSelfTest.wait { await ProjectFiles.save(a, in: ctx) }
+        out.append((savedCable && cable != nil && model.error == nil, "VF-42 a cable from \(connector.reference) saves as an item (\(cable ?? "none"), \(model.error ?? "no error"))"))
+
+        ctx.pcb.run("net.rename", ["id": net, "name": "SELFTEST_RENAMED"])
+        let before = (try? Data(contentsOf: a)) ?? Data()
+        var asked: [CompatBreak] = []
+        ProjectFiles.confirmImpact = { breaks in asked = breaks; return false }
+        let cancelled = AssembleSelfTest.wait { await ProjectFiles.save(a, in: ctx) }
+        let after = (try? Data(contentsOf: a)) ?? Data()
+        out.append((!cancelled && asked.count == 1 && before == after && !before.isEmpty,
+                    "VF-42 a breaking save shows the impact sheet (\(asked.count) breaks: \(asked.first?.reason ?? "none"), file unchanged: \(before == after))"))
+        out.append((ctx.bom.message?.contains("Save cancelled") == true, "VF-42 a cancelled save says why (\(ctx.bom.message ?? "no message"))"))
+
+        ProjectFiles.confirmImpact = { breaks in asked = breaks; return true }
+        let anyway = AssembleSelfTest.wait { await ProjectFiles.save(a, in: ctx) }
+        AssembleSelfTest.wait { await model.refresh(project: a) }
+        let newNumber = model.items.first { $0.id == boardItem }?.number ?? 0
+        out.append((anyway && newNumber == boardNumber + 1, "VF-42 Save Anyway saves and records a new version (board V\(boardNumber) to V\(newNumber))"))
+        ProjectFiles.confirmImpact = nil
+
+        // A stage that failed keeps the project's compat entries (no owned entry is dropped).
+        #if os(macOS)
+        CompatModel.failStageForTests = true
+        let failedStage = AssembleSelfTest.wait { await ProjectFiles.save(a, in: ctx) }
+        CompatModel.failStageForTests = false
+        out.append((failedStage && zipNames(a).contains("items/\(boardItem).json"), "VF-42 a save without compat keeps items (\(zipNames(a).filter { $0.hasPrefix("items/") }.count) item files)"))
+        model.error = nil
+        #endif
+
+        // Save As copies the history when the new project has none.
+        let copied = AssembleSelfTest.wait { await ProjectFiles.save(b, in: ctx) }
+        AssembleSelfTest.wait { await model.refresh(project: b) }
+        let copyNumber = model.items.first { $0.id == boardItem }?.number ?? 0
+        out.append((copied && copyNumber >= newNumber, "VF-42 Save As copies the history (board V\(copyNumber) in the copy, V\(newNumber) before)"))
+        AssembleSelfTest.wait { await model.refresh(project: a) }
+
+        // Interference with adjacent pairs adds evidence to the model.
+        guard let asm = ctx.assemble else { return out }
+        let evidenceBefore = model.evidenceAdded
+        asm.checkInterference(includeAdjacent: true)
+        let deadline = Date().addingTimeInterval(60)
+        while Date() < deadline, asm.runningChecks["interference"] != nil || model.evidenceAdded == evidenceBefore {
+            RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.01))
+        }
+        out.append((model.evidenceAdded > evidenceBefore, "VF-42 interference with adjacent pairs adds evidence (\(model.evidenceAdded - evidenceBefore) entries)"))
+        return out
+    }
+
+    #if os(macOS)
+    /// The entry names of a zip.
+    private static func zipNames(_ url: URL) -> [String] {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/bin/unzip")
+        p.arguments = ["-Z1", url.path]
+        let pipe = Pipe()
+        p.standardOutput = pipe
+        p.standardError = FileHandle.nullDevice
+        guard (try? p.run()) != nil else { return [] }
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        p.waitUntilExit()
+        return String(decoding: data, as: UTF8.self).split(separator: "\n").map(String.init)
+    }
+    #endif
 
     /// The Versions screen on a project history never writes to it.
     @MainActor private static func versionsChecks(project: URL) -> [(Bool, String)] {

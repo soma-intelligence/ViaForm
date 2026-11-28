@@ -29,6 +29,9 @@ final class PCBModel {
     private(set) var engine: PCBEngine
     var project: PCBProject?
     var checks: PCBChecks?
+    /// The window's design, set by `ProjectFiles.register`: the checks' evidence goes to its compat model.
+    @ObservationIgnored weak var compatDesign: DesignModel?
+    @ObservationIgnored private var lastEvidence = ""
     var revision = 0
     /// The PCB revision the 3D design's board was built from; nil when it was never sent.
     var linkedRevision: Int?
@@ -66,6 +69,27 @@ final class PCBModel {
             redoCount = i.history.redo
         }
         checks = engine.checks()
+        if compatDesign != nil {
+            nonisolated(unsafe) weak var owner = self
+            Task { @MainActor in owner?.recordEvidence() }
+        }
+    }
+
+    /// The board's ERC and DRC reply as evidence for the board item (VF-42). The engine derives the
+    /// result and the numbers; an unchanged reply is not sent twice, and with no board item (or
+    /// nothing saved yet) nothing is recorded.
+    @MainActor func recordEvidence() {
+        guard let design = compatDesign, let c = checks else { return }
+        let compat = CompatModel.of(design)
+        guard let board = compat.firstItem(kind: "board") else { return }
+        func list(_ f: [PCBChecks.Finding]) -> [[String: Any]] {
+            f.map { ["code": $0.code, "message": $0.message, "severity": $0.severity] }
+        }
+        let reply: [String: Any] = ["erc": list(c.erc), "drc": list(c.drc)]
+        let key = board + String(decoding: (try? JSONSerialization.data(withJSONObject: reply, options: [.sortedKeys])) ?? Data(), as: UTF8.self)
+        guard key != lastEvidence else { return }
+        lastEvidence = key
+        Task { await compat.addEvidence([["check": "pcb.checks", "items": [board], "checks": reply]], quiet: true) }
     }
 
     @discardableResult

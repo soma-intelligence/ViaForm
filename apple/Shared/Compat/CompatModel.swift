@@ -167,7 +167,7 @@ final class CompatModel {
     // MARK: Engine
 
     /// Runs one op off the main actor; nil with `error` set when it fails.
-    private func run(_ op: String, _ params: [String: Any] = [:], design: DesignModel? = nil) async -> Any? {
+    private func run(_ op: String, _ params: [String: Any] = [:], design: DesignModel? = nil, quiet: Bool = false) async -> Any? {
         let json = CompatEngine.encode(params)
         let engine = engine
         let cad = design?.engine
@@ -175,7 +175,7 @@ final class CompatModel {
         do {
             return try CompatEngine.parse(reply)
         } catch {
-            self.error = error.localizedDescription
+            if !quiet { self.error = error.localizedDescription }
             return nil
         }
     }
@@ -277,9 +277,28 @@ final class CompatModel {
         await refresh(project: project)
     }
 
-    func addEvidence(_ list: [[String: Any]]) async {
-        _ = await run("compat.evidence.add", ["evidence": list])
+    /// Adds evidence for the next record. `quiet` (the check hooks) keeps a refusal out of `error`:
+    /// evidence for an item that has no version yet (nothing saved so far) is simply dropped.
+    func addEvidence(_ list: [[String: Any]], quiet: Bool = false) async {
+        guard !list.isEmpty else { return }
+        if let r = await run("compat.evidence.add", ["evidence": list], quiet: quiet) as? [String: Any] {
+            evidenceAdded += (r["added"] as? NSNumber)?.intValue ?? 0
+        }
     }
+
+    /// Evidence entries the engine accepted since this model was made (the self test watches it).
+    private(set) var evidenceAdded = 0
+
+    /// Self test only: makes the next stages fail, as a project the engine cannot read would.
+    nonisolated(unsafe) static var failStageForTests = false
+
+    /// The part items (a body, a component) named `name`.
+    func partItem(named name: String) -> String? {
+        items.first { $0.kind == "part" && $0.name == name }?.id
+    }
+
+    /// The first item of `kind` ("board", "assembly", "part").
+    func firstItem(kind: String) -> String? { items.first { $0.kind == kind }?.id }
 
     // MARK: Save hooks
 
@@ -287,6 +306,8 @@ final class CompatModel {
     /// save causes, or nil when the stage failed (`error` set; the save carries the old entries).
     func stage(staging: URL, project: URL, design: DesignModel) async -> [CompatBreak]? {
         let history = Self.historyURL(for: project).path
+        historyPath = history
+        if Self.failStageForTests { error = "compat.stage failed (self test)"; return nil }
         guard let r = await run("compat.stage", ["staging": staging.path, "history": history], design: design) as? [String: Any] else { return nil }
         return Self.dicts(r["breaks"]).compactMap(CompatBreak.init)
     }
@@ -294,6 +315,7 @@ final class CompatModel {
     /// After a save: one history commit of the saved project, none when nothing changed.
     func record(project: URL, message: String) async {
         let history = Self.historyURL(for: project)
+        historyPath = history.path
         try? FileManager.default.createDirectory(at: history.deletingLastPathComponent(), withIntermediateDirectories: true)
         _ = await run("compat.record", ["project": project.path, "history": history.path, "message": message])
     }
