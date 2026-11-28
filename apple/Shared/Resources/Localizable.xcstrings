@@ -181,6 +181,16 @@
         }
       }
     },
+    "%@ needs %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ a besoin de %@"
+          }
+        }
+      }
+    },
     "%@ Plane": {
       "localizations": {
         "fr": {
@@ -807,6 +817,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@, sécurité %@"
+          }
+        }
+      }
+    },
+    "%@, version %@, %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, version %@, %@"
           }
         }
       }
@@ -1871,6 +1891,56 @@
         }
       }
     },
+    "Accept": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accepter"
+          }
+        }
+      }
+    },
+    "Accept %lld Changes": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accepter %lld changements"
+          }
+        }
+      }
+    },
+    "Accept 1 Change": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accepter 1 changement"
+          }
+        }
+      }
+    },
+    "Accept the change to %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accepter le changement de %@"
+          }
+        }
+      }
+    },
+    "Accepted. Save the project to apply it.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accepté. Enregistre le projet pour l'appliquer."
+          }
+        }
+      }
+    },
     "Actions for %@": {
       "localizations": {
         "fr": {
@@ -2011,6 +2081,16 @@
         }
       }
     },
+    "Add Suggested Items": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajouter les éléments suggérés"
+          }
+        }
+      }
+    },
     "Add Support": {
       "localizations": {
         "fr": {
@@ -2077,6 +2157,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ajoute d'abord des lignes"
+          }
+        }
+      }
+    },
+    "Add Tag": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajouter une étiquette"
           }
         }
       }
@@ -2507,6 +2597,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "DESSOUS"
+          }
+        }
+      }
+    },
+    "Broken": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cassé"
           }
         }
       }
@@ -3151,12 +3251,52 @@
         }
       }
     },
+    "Change the firmware to match": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modifie le firmware pour qu'il corresponde"
+          }
+        }
+      }
+    },
+    "Changed since the last save": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modifié depuis le dernier enregistrement"
+          }
+        }
+      }
+    },
     "CHECK": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "VÉRIFIER"
+          }
+        }
+      }
+    },
+    "Compatibility": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compatibilité"
+          }
+        }
+      }
+    },
+    "Compatible": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compatible"
           }
         }
       }
@@ -5421,6 +5561,16 @@
         }
       }
     },
+    "Edit the cable to match": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modifie le câble pour qu'il corresponde"
+          }
+        }
+      }
+    },
     "Edits the value": {
       "localizations": {
         "fr": {
@@ -6981,6 +7131,16 @@
         }
       }
     },
+    "Import Firmware…": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importer un firmware…"
+          }
+        }
+      }
+    },
     "INDI": {
       "localizations": {
         "fr": {
@@ -7347,6 +7507,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Le calcul tourne depuis %@. Garde sa meilleure forme obtenue comme candidat (non convergé), abandonne le calcul, ou laisse-le continuer."
+          }
+        }
+      }
+    },
+    "Item view": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vue de l'élément"
           }
         }
       }
@@ -7817,6 +7987,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cinématique : les liaisons sont pilotées dans leurs limites ; le contact et la force de préhension ne sont pas simulés."
+          }
+        }
+      }
+    },
+    "Label, for example rev-a": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Étiquette, par exemple rev-a"
+          }
+        }
+      }
+    },
+    "Latest good set: %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dernier jeu valide : %@"
           }
         }
       }
@@ -9161,6 +9351,16 @@
         }
       }
     },
+    "New Cable from Connector…": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nouveau câble depuis un connecteur…"
+          }
+        }
+      }
+    },
     "New Design": {
       "localizations": {
         "fr": {
@@ -9431,6 +9631,16 @@
         }
       }
     },
+    "No items yet. Add the suggested ones below.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun élément pour l'instant. Ajoute les éléments suggérés ci-dessous."
+          }
+        }
+      }
+    },
     "No keys": {
       "localizations": {
         "fr": {
@@ -9537,6 +9747,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Aucun prix"
+          }
+        }
+      }
+    },
+    "No requirements to check.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucune exigence à vérifier."
           }
         }
       }
@@ -9791,6 +10011,26 @@
         }
       }
     },
+    "No verified set yet.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun jeu vérifié pour l'instant."
+          }
+        }
+      }
+    },
+    "No versions yet. Save the project to make the first one.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucune version pour l'instant. Enregistre le projet pour créer la première."
+          }
+        }
+      }
+    },
     "None": {
       "localizations": {
         "fr": {
@@ -9951,12 +10191,62 @@
         }
       }
     },
+    "nothing": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "rien"
+          }
+        }
+      }
+    },
+    "Nothing is linked to this item yet.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rien n'est encore lié à cet élément."
+          }
+        }
+      }
+    },
     "Opening %@": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Ouverture de %@"
+          }
+        }
+      }
+    },
+    "Passed": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réussi"
+          }
+        }
+      }
+    },
+    "Pick the firmware crate folder.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choisis le dossier du crate firmware."
+          }
+        }
+      }
+    },
+    "Remove Item": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retirer l'élément"
           }
         }
       }
@@ -9997,6 +10287,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Enregistrement de %@"
+          }
+        }
+      }
+    },
+    "Unknown": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inconnu"
           }
         }
       }
@@ -17377,6 +17677,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Vitesse"
+          }
+        }
+      }
+    },
+    "Verified": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vérifié"
+          }
+        }
+      }
+    },
+    "Verify": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vérifier"
+          }
+        }
+      }
+    },
+    "Versions": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Versions"
           }
         }
       }

@@ -142,10 +142,12 @@ enum CompatSelfTest {
         let wantTimeline = model.timeline.map(\.vref), wantNodes = Set(model.graph?.nodes.map(\.item) ?? [])
         AssembleSelfTest.wait { await model.loadDetail(item: board, project: a) }
         let otherTimeline = model.timeline.map(\.vref)
+        // Two tasks on the main actor start in order: A first, then B, with A still waiting on the engine.
         AssembleSelfTest.wait {
-            async let first: Void = model.loadDetail(item: board, project: a)
-            async let second: Void = model.loadDetail(item: "fw-selftest", project: a)
-            _ = await (first, second)
+            let first = Task { @MainActor in await model.loadDetail(item: board, project: a) }
+            let second = Task { @MainActor in await model.loadDetail(item: "fw-selftest", project: a) }
+            await first.value
+            await second.value
         }
         out.append((model.timeline.map(\.vref) == wantTimeline && Set(model.graph?.nodes.map(\.item) ?? []) == wantNodes && wantTimeline != otherTimeline,
                     "VF-42 two overlapping loads for A then B leave B's timeline and graph (\(model.timeline.count) versions, \(wantNodes.count) nodes)"))
@@ -175,12 +177,15 @@ enum CompatSelfTest {
         ProjectFiles.confirmImpact[key] = { _ in true }
         let saved = AssembleSelfTest.wait { await ProjectFiles.save(a, in: ctx) }
         ProjectFiles.confirmImpact[key] = nil
+        // The Accept counts follow a save's refresh without an explicit loadBroken call.
+        let loadsBefore = model.brokenLoads
         AssembleSelfTest.wait { await model.refresh(project: a) }
-        AssembleSelfTest.wait { await model.loadBroken(project: a) }
+        let followed = model.brokenLoads == loadsBefore + 1
         let state = ItemDetailState(item: board, compat: model, project: a)
         AssembleSelfTest.wait { await state.load() }
         let broken = state.reasons.filter { $0.state == .broken && $0.provider == board }
         var out: [(Bool, String)] = [(saved && broken.count >= 2, "VF-42 two cables are broken after the board changed (\(broken.count) broken edges)")]
+        out.append((followed, "VF-42 a refresh after a save re-reads the Accept counts (\(model.brokenLoads - loadsBefore) reads)"))
         let actions = broken.map { state.action(for: $0) }
         out.append((!actions.isEmpty && actions.allSatisfy { $0 == .hint("Edit the cable to match") } && model.brokenRequirements.isEmpty,
                     "VF-42 Accept is not offered on a broken cable edge, only a hint (\(actions.count) edges, accept counts \(model.brokenRequirements.mapValues(\.count)))"))

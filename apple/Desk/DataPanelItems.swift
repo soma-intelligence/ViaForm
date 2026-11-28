@@ -219,7 +219,6 @@ struct DataPanelItems: View {
             }
             .task(id: project) {
                 await compat.refresh(project: project)
-                await compat.loadBroken(project: project)
             }
             .sheet(item: $detail) { r in
                 ItemDetailSheet(item: r.id, design: model, project: project)
