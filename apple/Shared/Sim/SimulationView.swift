@@ -12,6 +12,16 @@ struct SimulationView: View {
     @State private var showSetup = false
     @State private var keys: Set<String> = []
     @FocusState private var focused: Bool
+    @State private var bottomInset: CGFloat = 0
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var hSize
+    /// An iPhone in portrait (compact width): the telemetry folds to a few readings and the
+    /// transport bar takes two rows, so neither runs off a 390 pt screen. iPad and Mac keep
+    /// the wide layout.
+    private var narrow: Bool { compact && hSize == .compact }
+    #else
+    private var narrow: Bool { false }
+    #endif
 
     var body: some View {
         Group {
@@ -21,8 +31,12 @@ struct SimulationView: View {
                     VStack {
                         HStack(alignment: .top) {
                             SimMissionCard(model: model).frame(maxWidth: VFSize.inspectorMin - VFSpace.xl)
-                            Spacer()
-                            SimTelemetryCard(model: model).frame(width: VFSize.inspectorMin - VFSpace.xxl - VFSpace.xl)
+                            Spacer(minLength: narrow ? VFSpace.s : nil)
+                            if narrow {
+                                SimTelemetryCard(model: model, foldable: true).frame(width: SimTelemetryCard.narrowWidth)
+                            } else {
+                                SimTelemetryCard(model: model).frame(width: VFSize.inspectorMin - VFSpace.xxl - VFSpace.xl)
+                            }
                         }
                         Spacer()
                         if model.isManual {
@@ -36,10 +50,16 @@ struct SimulationView: View {
                                 }
                             }
                         }
-                        SimTransportBar(model: model, showSetup: $showSetup)
+                        SimTransportBar(model: model, showSetup: $showSetup, narrow: narrow)
                     }
                     .padding(VFSpace.panelPadding)
+                    .padding(.bottom, narrow ? bottomInset : 0)
                 }
+                // On an iPhone the scene runs to the bottom edge, under the home indicator and
+                // under a keyboard another stage left up, so it never stops halfway down; the
+                // bar inside still clears the indicator (or the keyboard).
+                .ignoresSafeArea(.all, edges: narrow ? .bottom : [])
+                .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { bottomInset = $0 }
                 .sheet(isPresented: $showSetup) {
                     NavigationStack {
                         SimInspector(model: model)
@@ -137,41 +157,90 @@ struct SimTransportBar: View {
     @Environment(\.viaFormTheme) private var theme
     @Bindable var model: SimModel
     var showSetup: Binding<Bool>?
+    /// Compact width: the buttons on one row, speed and camera on a second, full width.
+    var narrow = false
 
     var body: some View {
-        HStack(spacing: VFSpace.l) {
-            VFIconButton(model.playing ? "pause.fill" : "play.fill",
-                         label: model.playing ? String(localized: "Pause") : String(localized: "Fly"), size: 15) { model.toggle() }
-                .keyboardShortcut(.space, modifiers: [])
-            VFIconButton("backward.end.fill", label: String(localized: "Back to the start"), size: 15) { model.reset() }
-            if model.finishing {
-                ProgressView().controlSize(.small)
-                    .frame(minWidth: VFSize.minTarget, minHeight: VFSize.minTarget)
-                    .accessibilityLabel("Running to the end")
-            } else {
-                VFIconButton("forward.end.fill", label: String(localized: "Run to the end"), size: 15) { model.finish() }
-                    .vfDisabled(model.status?.finished == true, reason: String(localized: "The flight is over. Go back to the start first."))
-            }
-            Divider().frame(height: VFSize.chip)
-            VFSegmented(String(localized: "Speed"), selection: $model.speed, items: [0.25, 1.0, 4.0]) { s in
-                switch s {
-                case 0.25: String(localized: "¼×")
-                case 4.0: String(localized: "4×")
-                default: String(localized: "1×")
+        if narrow {
+            VStack(spacing: VFSpace.s) {
+                HStack(spacing: VFSpace.s) {
+                    transport
+                    Spacer(minLength: 0)
+                    outcomeLabel
+                    if let showSetup {
+                        VFIconButton("slider.horizontal.3", label: String(localized: "Flight setup"), size: 15) { showSetup.wrappedValue = true }
+                    }
+                }
+                HStack(spacing: VFSpace.s) {
+                    speedPicker
+                    Spacer(minLength: 0)
+                    cameraPicker
                 }
             }
+            .font(VFFont.rowEmphasis)
+            .padding(.horizontal, VFSpace.m).padding(.vertical, VFSpace.s)
+            .frame(maxWidth: .infinity)
+            .vfSurface(.control)
+        } else {
+            wide
+        }
+    }
+
+    @ViewBuilder private var transport: some View {
+        VFIconButton(model.playing ? "pause.fill" : "play.fill",
+                     label: model.playing ? String(localized: "Pause") : String(localized: "Fly"), size: 15) { model.toggle() }
+            .keyboardShortcut(.space, modifiers: [])
+        VFIconButton("backward.end.fill", label: String(localized: "Back to the start"), size: 15) { model.reset() }
+        if model.finishing {
+            ProgressView().controlSize(.small)
+                .frame(minWidth: VFSize.minTarget, minHeight: VFSize.minTarget)
+                .accessibilityLabel("Running to the end")
+        } else {
+            VFIconButton("forward.end.fill", label: String(localized: "Run to the end"), size: 15) { model.finish() }
+                .vfDisabled(model.status?.finished == true, reason: String(localized: "The flight is over. Go back to the start first."))
+        }
+    }
+
+    private var speedPicker: some View {
+        VFSegmented(String(localized: "Speed"), selection: $model.speed, items: [0.25, 1.0, 4.0]) { s in
+            switch s {
+            case 0.25: String(localized: "¼×")
+            case 4.0: String(localized: "4×")
+            default: String(localized: "1×")
+            }
+        }
+        .fixedSize()
+    }
+
+    private var cameraPicker: some View {
+        VFSegmented(String(localized: "Camera"), selection: $model.camera) { $0.title }
             .fixedSize()
-            VFSegmented(String(localized: "Camera"), selection: $model.camera) { $0.title }
-                .fixedSize()
+    }
+
+    /// The outcome in a word, its icon saying good or bad as well as its colour.
+    @ViewBuilder private var outcomeLabel: some View {
+        if let outcome = model.outcome {
+            let bad = model.status?.collided == true || model.status?.crashed == true
+            Label(outcome, systemImage: bad ? "xmark.octagon.fill" : "checkmark.seal.fill")
+                .foregroundStyle(bad ? theme.danger : theme.success)
+                .font(VFFont.rowEmphasis)
+                .lineLimit(narrow ? 1 : nil)
+                .minimumScaleFactor(narrow ? 0.8 : 1)
+        }
+    }
+
+    private var wide: some View {
+        HStack(spacing: VFSpace.l) {
+            transport
+            Divider().frame(height: VFSize.chip)
+            speedPicker
+            cameraPicker
             if let showSetup {
                 VFIconButton("slider.horizontal.3", label: String(localized: "Flight setup"), size: 15) { showSetup.wrappedValue = true }
             }
-            if let outcome = model.outcome {
-                let bad = model.status?.collided == true || model.status?.crashed == true
+            if model.outcome != nil {
                 Divider().frame(height: VFSize.chip)
-                Label(outcome, systemImage: bad ? "xmark.octagon.fill" : "checkmark.seal.fill")
-                    .foregroundStyle(bad ? theme.danger : theme.success)
-                    .font(VFFont.rowEmphasis)
+                outcomeLabel
             }
         }
         .font(VFFont.rowEmphasis)
@@ -193,10 +262,51 @@ extension SimModel.Camera {
 struct SimTelemetryCard: View {
     @Environment(\.viaFormTheme) private var theme
     let model: SimModel
+    /// Compact width: folded to altitude, speed and battery, a tap opens every reading.
+    var foldable = false
+    @State private var expanded = false
+
+    /// The card's width on an iPhone in portrait, room left for the drone in the middle.
+    static let narrowWidth: CGFloat = 176
 
     var body: some View {
         VStack(alignment: .leading, spacing: VFSpace.xs) {
-            VFCaption(String(localized: "Telemetry"))
+            if foldable {
+                Button { expanded.toggle() } label: {
+                    HStack {
+                        VFCaption(String(localized: "Telemetry"))
+                        Spacer(minLength: 0)
+                        Image(systemName: expanded ? "chevron.up" : "chevron.down")
+                            .font(VFFont.small.weight(.semibold))
+                            .foregroundStyle(theme.inkSecondary)
+                            .accessibilityHidden(true)
+                    }
+                    .frame(minHeight: VFSize.minTarget)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(expanded ? String(localized: "Hide telemetry") : String(localized: "Show telemetry"))
+            } else {
+                VFCaption(String(localized: "Telemetry"))
+            }
+            if foldable && !expanded {
+                if let f = model.frame {
+                    row(String(localized: "Altitude"), String(format: "%.2f m", f.p[2]))
+                    row(String(localized: "Speed"), String(format: "%.1f m/s", length(f.v)))
+                    row(String(localized: "Battery"), String(format: "%.0f %%", f.soc * 100))
+                }
+            } else {
+                rows
+            }
+        }
+        .font(VFFont.small)
+        .monospacedDigit()
+        .lineLimit(foldable ? 1 : nil)
+        .padding(foldable ? VFSpace.m : VFSpace.panelPadding)
+        .vfSurface(.floating)
+    }
+
+    @ViewBuilder private var rows: some View {
             if let f = model.frame {
                 row(String(localized: "Time"), VFFormat.value(f.t, .custom("s")))
                 row(String(localized: "Altitude"), String(format: "%.2f m", f.p[2]))
@@ -210,11 +320,6 @@ struct SimTelemetryCard: View {
                 row(String(localized: "Closest"), s.minClearance > 1e8 ? "–" : String(format: "%.2f m", s.minClearance))
                 row(String(localized: "Energy"), String(format: "%.2f Wh", s.energyWh))
             }
-        }
-        .font(VFFont.small)
-        .monospacedDigit()
-        .padding(VFSpace.panelPadding)
-        .vfSurface(.floating)
     }
 
     private func length(_ a: [Double]) -> Double { (a[0] * a[0] + a[1] * a[1] + a[2] * a[2]).squareRoot() }
