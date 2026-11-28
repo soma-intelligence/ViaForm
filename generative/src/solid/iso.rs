@@ -73,6 +73,8 @@ const BUILT_INWARD: f64 = 0.45;
 const BUILT_OUTWARD: f64 = 0.7;
 const BUILT_MOVE: f64 = 1.1;
 const BUILT_OFFSET: f64 = 0.3;
+/// Blur passes over the node values of a built surface (variance 1/6 voxel² each per axis).
+const BUILT_BLUR: usize = 8;
 
 /// The surface of the solid voxels (`solid[e]`), as built and as analysed: the mean-density
 /// surface at 0.5, except that a voxel the mean would thin away (a strut or a wall's edge one
@@ -83,12 +85,18 @@ const BUILT_OFFSET: f64 = 0.3;
 pub fn surface_solid(grid: &Grid, solid: &[bool], smoothing: usize) -> (Mesh, Surfacing) {
     let Some(d) = Dims::new(grid, solid.len()) else { return Default::default() };
     let density: Vec<f32> = solid.iter().map(|&s| if s { 1.0 } else { 0.0 }).collect();
-    // The corner mean, blurred twice more over the nodes: the level set then rounds the voxel
-    // steps itself (a 45° staircase reads as a slope, not as teeth the smoother has to file).
-    let mut values = blur_nodes(&d, &blur_nodes(&d, &node_values(&d, &density)));
-    // A solid voxel whose corners average under the level would thin away or vanish (a strut or
-    // a wall's edge one voxel across): its corners are raised to the level so it stays. Thick
-    // material is left on the plain mean, which cuts convex edges and fills concave ones evenly.
+    // The corner mean, blurred BUILT_BLUR times more over the nodes (a Gaussian of about one
+    // voxel): the level set then follows the shape the voxels sample, not their steps (a slanted
+    // bar comes out round, not as teeth the smoother has to file).
+    let raw = node_values(&d, &density);
+    let mut values = raw.clone();
+    for _ in 0..BUILT_BLUR {
+        values = blur_nodes(&d, &values);
+    }
+    // A solid voxel whose plain corner mean sits under the level would thin away or vanish (a
+    // strut or a wall's edge one voxel across): its corners are raised to the level so it stays.
+    // The test reads the unblurred mean: on the blurred one every voxel of a wall would pass, and
+    // raising their corners would put the steps back.
     let [nx, ny, _] = d.n;
     let corners = |e: usize| {
         let (i, j, k) = (e % nx, (e / nx) % ny, e / (nx * ny));
@@ -96,7 +104,7 @@ pub fn surface_solid(grid: &Grid, solid: &[bool], smoothing: usize) -> (Mesh, Su
     };
     let thin: Vec<usize> = (0..solid.len())
         .into_par_iter()
-        .filter(|&e| solid[e] && corners(e).iter().map(|&v| values[v]).sum::<f32>() < 4.0)
+        .filter(|&e| solid[e] && corners(e).iter().map(|&v| raw[v]).sum::<f32>() < 4.0)
         .collect();
     for e in thin {
         for v in corners(e) {
@@ -1245,4 +1253,40 @@ mod tests {
             assert!(s < 2.0, "{s} s");
         }
     }
+
+    /// A built surface reads as the shape the voxels sample, not as their steps: a sphere and a
+    /// slanted bar, voxelised solid or void, come out within a fraction of a voxel of the true
+    /// surface (RMS), with no stair teeth left.
+    #[test]
+    fn built_surfaces_lose_their_voxel_steps() {
+        let g = Grid { n: [40, 40, 40], h: 1.0, origin: [0.0; 3] };
+        let ball = sphere([20.0, 20.0, 20.0], 13.0);
+        // A bar of radius 5 along (1, 0.35, 0.2) through the centre.
+        let axis = { let a = [1.0, 0.35, 0.2]; let l = dot(a, a).sqrt(); a.map(|x| x / l) };
+        let bar = move |p: [f64; 3]| {
+            let q = [p[0] - 20.0, p[1] - 20.0, p[2] - 20.0];
+            let t = dot(q, axis);
+            let r = [q[0] - t * axis[0], q[1] - t * axis[1], q[2] - t * axis[2]];
+            dot(r, r).sqrt() - 5.0
+        };
+        for (name, f, tol) in [("sphere", &ball as &(dyn Fn([f64; 3]) -> f64 + Sync), 0.15), ("bar", &bar, 0.1)] {
+            let solid: Vec<bool> = field(&g, f).iter().map(|&v| v >= 0.5).collect();
+            let (m, _) = surface_solid(&g, &solid, 30);
+            let mut sum = 0.0;
+            let mut n = 0usize;
+            for p in m.positions.as_chunks::<3>().0 {
+                let p = p.map(|x| x as f64);
+                // The bar's caps sit on the grid walls: only its round side is measured.
+                if name == "bar" && (p[0] < 3.0 || p[0] > 37.0 || p[1] < 3.0 || p[1] > 37.0 || p[2] < 3.0 || p[2] > 37.0) {
+                    continue;
+                }
+                sum += f(p).powi(2);
+                n += 1;
+            }
+            let rms = (sum / n as f64).sqrt();
+            eprintln!("{name}: rms {rms:.3} voxel over {n} vertices");
+            assert!(rms < tol, "{name}: rms {rms:.3}");
+        }
+    }
 }
+

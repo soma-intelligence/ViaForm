@@ -1010,7 +1010,53 @@ fn variant_study(study: &Study, k: usize, n: usize) -> Study {
     // Filter radius = max(1.5 h, 0.6 min_member): a member of 2.5 h·scale gives radius 1.5 h·scale.
     let member = (2.5 * study.voxel * scale).min(side / 6.0 / 0.6);
     s.min_member = study.min_member.max(member);
+    s.start = k as u64;
     s
+}
+
+/// How far a variant's start wave moves the density off the even field, as a share of it.
+const START_AMPLITUDE: f64 = 0.6;
+
+/// Per design group, the start wave of `start` (0 gives none): a product of cosines across the
+/// design space, one to three periods along each side that is not thin, phases from the seed.
+/// Its mean is near zero, so the start keeps about the asked volume.
+fn start_wave(m: &Model, study: &Study, start: u64) -> Vec<f64> {
+    let mut out = vec![0.0; m.groups];
+    if start == 0 {
+        return out;
+    }
+    let mut h = start.wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ study.seed;
+    let mut next = || {
+        h ^= h << 13;
+        h ^= h >> 7;
+        h ^= h << 17;
+        (h >> 11) as f64 / (1u64 << 53) as f64
+    };
+    let size: Vec<f64> = (0..3).map(|a| (study.max[a] - study.min[a]).abs().max(1e-9)).collect();
+    let thin = size.iter().copied().fold(f64::INFINITY, f64::min);
+    let waves: Vec<(f64, f64)> = (0..3)
+        .map(|a| {
+            let periods = if size[a] <= thin * 1.01 && size.iter().filter(|&&s| s <= thin * 1.01).count() == 1 { 0.0 } else { 1.0 + (next() * 3.0).floor().min(2.0) };
+            (periods, next() * std::f64::consts::TAU)
+        })
+        .collect();
+    let mut count = vec![0usize; m.groups];
+    for e in 0..m.group.len() {
+        let c = m.grid.element_center(e);
+        let mut v = 1.0;
+        for a in 0..3 {
+            let (periods, phase) = waves[a];
+            if periods > 0.0 {
+                v *= (std::f64::consts::TAU * periods * (c[a] - study.min[a]) / size[a] + phase).cos();
+            }
+        }
+        out[m.group[e] as usize] += v;
+        count[m.group[e] as usize] += 1;
+    }
+    for (o, n) in out.iter_mut().zip(count) {
+        *o /= n.max(1) as f64;
+    }
+    out
 }
 
 /// The volume fraction variant `k` of `n` aims for: spread ±30 % around the asked fraction.
@@ -1502,6 +1548,9 @@ fn optimize_run(study: &Study, volume_fraction: f64, live: bool, report: &mut dy
     let g = ev.m.grid;
     let iterations = study.iterations.max(1);
     let mut x = vec![if ev.mass_obj { ev.vf.min(0.6) } else { ev.vf }; nvar];
+    for (x, w) in x.iter_mut().zip(start_wave(&ev.m, study, study.start)) {
+        *x = (*x * (1.0 + START_AMPLITUDE * w)).clamp(0.001, 1.0);
+    }
     let (mut xmin, mut xmax) = (vec![0.0; nvar], vec![1.0; nvar]);
     if ev.bound {
         // The bound on the compliances (scaled by the start's worst one).
@@ -1744,6 +1793,29 @@ mod tests {
     use super::*;
     use crate::solid::{Load, LoadCase, PointMass, Support};
     use crate::Material;
+
+    /// A variant's start wave settles the run on another layout, not the even start's with
+    /// another mass: at one volume, the solids of starts 0 and 1 overlap well under fully.
+    #[test]
+    fn a_start_wave_gives_another_layout() {
+        let mut s = cantilever();
+        s.max = [48.0, 8.0, 24.0];
+        s.supports[0].region = Region::Box { min: [-0.1, -1.0, -1.0], max: [0.1, 9.0, 25.0] };
+        s.cases[0].loads = vec![Load::Force { region: Region::Box { min: [47.9, -1.0, 11.0], max: [49.0, 9.0, 13.0] }, force: [0.0, 0.0, -200.0] }];
+        let solid = |start: u64| {
+            let mut v = s.clone();
+            v.start = start;
+            let (l, _) = optimize_run(&v, 0.25, false, &mut |_| true).unwrap();
+            eprintln!("start {start}: objective {:.4e}", l.history.last().unwrap());
+            l.density.iter().map(|&d| d >= 0.5).collect::<Vec<bool>>()
+        };
+        let (a, b) = (solid(0), solid(1));
+        let both = a.iter().zip(&b).filter(|(x, y)| **x && **y).count() as f64;
+        let any = a.iter().zip(&b).filter(|(x, y)| **x || **y).count() as f64;
+        let iou = both / any;
+        eprintln!("overlap {iou:.2}");
+        assert!(iou < 0.85, "overlap {iou:.2}");
+    }
 
     fn cantilever() -> Study {
         Study {

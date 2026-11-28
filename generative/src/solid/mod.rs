@@ -206,6 +206,11 @@ pub struct Study {
     /// Candidates: each varies the volume fraction (topology) or the seed (frame).
     pub variants: usize,
     pub seed: u64,
+    /// The start a topology run begins from: 0 is the even field, any other value a smooth
+    /// wave of more and less material it picks, so variants settle on different layouts.
+    /// Set per variant, never read from a study file.
+    #[serde(skip)]
+    pub start: u64,
     /// Taubin smoothing passes on the result's surface.
     pub smoothing: usize,
     /// Robust formulation for manufacturing tolerance: the layout is optimised over its
@@ -292,6 +297,7 @@ impl Default for Study {
             dynamics: Dynamics::default(),
             variants: 1,
             seed: 1,
+            start: 0,
             smoothing: 30,
             robust: None,
             frequency_modes: 3,
