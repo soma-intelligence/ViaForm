@@ -25,6 +25,8 @@ use viaform_compat::query::{self, Break};
 use viaform_compat::{Contract, Entries};
 use viaform_history::{ObjectId, Snapshot, Store};
 
+use crate::asm::{Asm, Assembly};
+
 /// One window's compat state: the edits not yet staged, and what the last extraction found.
 #[derive(Default)]
 pub struct Compat {
@@ -187,6 +189,49 @@ impl Compat {
             (None, Some(h)) => Ok(View::from_entries(h, &all)),
             (None, None) => Ok(View::default()),
         }
+    }
+
+    /// Adds evidence entries: `{check, items | components, result | checks, numbers?}`. An entry
+    /// with `checks` (a `pcb.checks` reply) takes its result and numbers from it.
+    fn add_evidence(&mut self, list: &[Value]) -> Result<Value, String> {
+        let cur = self.current.as_ref().ok_or("run compat.impact or compat.stage first")?;
+        let mut made = Vec::new();
+        for e in list {
+            let check = e.get("check").and_then(Value::as_str).ok_or("evidence.check is required")?;
+            let (result, from_checks) = match (e.get("result").and_then(Value::as_str), e.get("checks")) {
+                (Some("pass"), _) => (Outcome::Pass, None),
+                (Some("fail"), _) => (Outcome::Fail, None),
+                (None, Some(c)) => {
+                    let (o, n) = crate::asm::compat::pcb_evidence(c);
+                    (o, Some(n))
+                }
+                _ => return Err("evidence.result must be \"pass\" or \"fail\"".into()),
+            };
+            let mut items: Vec<String> = e.get("items").and_then(Value::as_array).into_iter().flatten().filter_map(|v| v.as_str().map(String::from)).collect();
+            for c in e.get("components").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str) {
+                items.push(self.components.get(c).cloned().ok_or_else(|| format!("component {c:?} has no item"))?);
+            }
+            let mut inputs = Vec::new();
+            for id in &items {
+                let st = cur.states.get(id).ok_or_else(|| format!("item {id:?} has no version yet"))?;
+                inputs.push(viaform_compat::model::version_ref(id, &st.source_hash));
+            }
+            inputs.sort();
+            inputs.dedup();
+            if inputs.is_empty() {
+                return Err("evidence names no item".into());
+            }
+            let numbers = from_checks.unwrap_or_else(|| {
+                e.get("numbers")
+                    .and_then(Value::as_object)
+                    .map(|m| m.iter().filter_map(|(k, v)| v.as_f64().map(|n| (k.clone(), n))).collect())
+                    .unwrap_or_default()
+            });
+            made.push(Evidence { check: check.to_string(), inputs, result, numbers, tool: "viaform".into(), date: now() });
+        }
+        let shas: Vec<String> = made.iter().map(Evidence::sha).collect();
+        self.pending_evidence.extend(made);
+        Ok(json!({"added": shas.len(), "evidence": shas}))
     }
 
     pub fn call(&mut self, op: &str, p: &Value, cad: Option<&mut Session>) -> Result<Value, String> {
@@ -403,40 +448,34 @@ impl Compat {
                 Ok(json!({"item": item, "versions": versions}))
             }
             "compat.evidence.add" => {
-                let cur = self.current.as_ref().ok_or("run compat.impact or compat.stage first")?;
                 let list = p.get("evidence").and_then(Value::as_array).ok_or("evidence is required")?;
-                let mut made = Vec::new();
-                for e in list {
-                    let check = e.get("check").and_then(Value::as_str).ok_or("evidence.check is required")?;
-                    let result = match e.get("result").and_then(Value::as_str) {
-                        Some("pass") => Outcome::Pass,
-                        Some("fail") => Outcome::Fail,
-                        _ => return Err("evidence.result must be \"pass\" or \"fail\"".into()),
-                    };
-                    let mut items: Vec<String> = e.get("items").and_then(Value::as_array).into_iter().flatten().filter_map(|v| v.as_str().map(String::from)).collect();
-                    for c in e.get("components").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str) {
-                        items.push(self.components.get(c).cloned().ok_or_else(|| format!("component {c:?} has no item"))?);
-                    }
-                    let mut inputs = Vec::new();
-                    for id in &items {
-                        let st = cur.states.get(id).ok_or_else(|| format!("item {id:?} has no version yet"))?;
-                        inputs.push(viaform_compat::model::version_ref(id, &st.source_hash));
-                    }
-                    inputs.sort();
-                    inputs.dedup();
-                    if inputs.is_empty() {
-                        return Err("evidence names no item".into());
-                    }
-                    let numbers = e
-                        .get("numbers")
-                        .and_then(Value::as_object)
-                        .map(|m| m.iter().filter_map(|(k, v)| v.as_f64().map(|n| (k.clone(), n))).collect())
-                        .unwrap_or_default();
-                    made.push(Evidence { check: check.to_string(), inputs, result, numbers, tool: "viaform".into(), date: now() });
-                }
-                let shas: Vec<String> = made.iter().map(Evidence::sha).collect();
-                self.pending_evidence.extend(made);
-                Ok(json!({"added": shas.len(), "evidence": shas}))
+                self.add_evidence(list)
+            }
+            "compat.verify" => {
+                let project = path(p, "project")?;
+                let history = path(p, "history")?;
+                let mut cad = cad;
+                self.work(&project, Some(&history), cad.as_deref_mut())?;
+                let files = zipio::read_entries(&project)?;
+                let bytes = files.get("assembly.json").ok_or("the project has no assembly")?;
+                let doc = Assembly::from_json(&serde_json::from_slice(bytes).map_err(|e| format!("assembly.json: {e}"))?)?;
+                let mut asm = Asm::new(doc)?;
+                let params = json!({"include_adjacent": true});
+                let reply = match cad {
+                    Some(cad) => asm.call_with_cad("interference", &params, cad)?,
+                    None => asm.call("interference", &params)?,
+                };
+                // A pair with a component no item stands for has nothing to record against.
+                let list: Vec<Value> = reply["evidence"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter(|e| e["components"].as_array().into_iter().flatten().filter_map(Value::as_str).all(|c| self.components.contains_key(c)))
+                    .cloned()
+                    .collect();
+                let added = self.add_evidence(&list)?;
+                let view = self.working_view(&history)?;
+                Ok(json!({"edges": viaform_compat::edges::edges_of(&view), "added": added["added"], "evidence": added["evidence"]}))
             }
             other => Err(format!("unknown compat op {other:?}")),
         }

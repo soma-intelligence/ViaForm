@@ -373,7 +373,12 @@ impl Asm {
             }
             "interference" => {
                 let q = self.q_for(p)?;
-                ok(collide::interference(&self.doc, g, &q, &collide::Options::from_json(p)))
+                let opts = collide::Options::from_json(p);
+                let mut r = collide::interference(&self.doc, g, &q, &opts);
+                if opts.include_adjacent {
+                    r["evidence"] = compat::interference_evidence(&self.doc, &r);
+                }
+                ok(r)
             }
             "add_study" => {
                 let s: MotionStudy = serde_json::from_value(p.get("study").cloned().ok_or("study is required")?).map_err(|e| format!("study: {e}"))?;

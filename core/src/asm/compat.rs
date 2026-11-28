@@ -11,7 +11,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use solidcraft_engine::Session;
-use viaform_compat::model::{Interface, Item, Origin, Role};
+use viaform_compat::model::{Interface, Item, Origin, Outcome, Role};
 use viaform_compat::Contract;
 
 use super::Assembly;
@@ -298,6 +298,49 @@ pub fn assembly_interfaces(
     out
 }
 
+/// The evidence an `interference` reply with `include_adjacent` gives: one `asm.interference`
+/// entry for every pair of components a joint ties together, `fail` when the pair is in the
+/// reply's `pairs`. `numbers.overlap_mm3` is the shared volume (0 for a pass).
+pub fn interference_evidence(asm: &Assembly, reply: &Value) -> Value {
+    let hits = reply["pairs"].as_array().map(Vec::as_slice).unwrap_or(&[]);
+    let mut seen = std::collections::BTreeSet::new();
+    let mut out = Vec::new();
+    for j in &asm.joints {
+        let (a, b) = if j.parent <= j.child { (&j.parent, &j.child) } else { (&j.child, &j.parent) };
+        if a == b || !seen.insert((a.clone(), b.clone())) {
+            continue;
+        }
+        let hit = hits.iter().find(|h| {
+            let (x, y) = (h["a"].as_str().unwrap_or(""), h["b"].as_str().unwrap_or(""));
+            (x == a && y == b) || (x == b && y == a)
+        });
+        let (result, overlap) = match hit {
+            Some(h) => ("fail", h["volume_mm3"].as_f64().unwrap_or(0.0)),
+            None => ("pass", 0.0),
+        };
+        out.push(json!({"check": "asm.interference", "components": [a, b], "result": result, "numbers": {"overlap_mm3": overlap}}));
+    }
+    Value::Array(out)
+}
+
+/// The outcome and numbers of a `pcb.checks` reply: `fail` when any ERC or DRC finding is an
+/// error. Numbers: `erc_errors`, `drc_errors` and `warnings` (every finding that is not an error).
+pub fn pcb_evidence(checks: &Value) -> (Outcome, BTreeMap<String, f64>) {
+    let list = |k: &str| -> Vec<Value> {
+        match &checks[k] {
+            Value::Array(a) => a.clone(),
+            Value::Object(o) => o.get("findings").and_then(Value::as_array).cloned().unwrap_or_default(),
+            _ => vec![],
+        }
+    };
+    let errors = |v: &[Value]| v.iter().filter(|f| f["severity"] == "error").count();
+    let (erc, drc) = (list("erc"), list("drc"));
+    let (e, d) = (errors(&erc), errors(&drc));
+    let warnings = erc.len() + drc.len() - e - d;
+    let numbers = BTreeMap::from([("erc_errors".to_string(), e as f64), ("drc_errors".to_string(), d as f64), ("warnings".to_string(), warnings as f64)]);
+    (if e + d > 0 { Outcome::Fail } else { Outcome::Pass }, numbers)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -310,6 +353,31 @@ mod tests {
     use viaform_pcb::compat::board_interfaces;
     use viaform_pcb::geom::mm;
     use viaform_pcb::from_vfpcb;
+
+    #[test]
+    fn board_checks_fail_on_any_error_and_count_warnings() {
+        let clean = json!({"erc": [{"severity": "warning"}], "drc": [], "airwires": []});
+        let (o, n) = pcb_evidence(&clean);
+        assert_eq!(o, Outcome::Pass);
+        assert_eq!(n["warnings"], 1.0);
+        let bad = json!({"erc": [], "drc": [{"severity": "error"}, {"severity": "warning"}]});
+        let (o, n) = pcb_evidence(&bad);
+        assert_eq!((o, n["drc_errors"], n["erc_errors"], n["warnings"]), (Outcome::Fail, 1.0, 0.0, 1.0));
+    }
+
+    #[test]
+    fn interference_evidence_covers_each_jointed_pair_once() {
+        let comp = |id: &str| Component { id: id.into(), name: id.into(), ..Component::default() };
+        let joint = |id: &str, p: &str, c: &str| Joint { id: id.into(), parent: p.into(), child: c.into(), axis: [0.0, 0.0, 1.0], ..Joint::default() };
+        let asm = Assembly { name: "t".into(), components: vec![comp("a"), comp("b"), comp("c")], joints: vec![joint("J1", "a", "b"), joint("J2", "b", "a"), joint("J3", "b", "c")], ..Assembly::default() };
+        let reply = json!({"pairs": [{"a": "c", "b": "b", "volume_mm3": 12.5}]});
+        let ev = interference_evidence(&asm, &reply);
+        let ev = ev.as_array().unwrap();
+        assert_eq!(ev.len(), 2, "{ev:?}");
+        assert_eq!(ev[0]["result"], "pass");
+        assert_eq!(ev[1]["result"], "fail");
+        assert_eq!(ev[1]["numbers"]["overlap_mm3"], 12.5);
+    }
 
     const CAP: &str = include_str!("../../tests/fixtures/compat/elbow_cap.facts.json");
     const BOARD: &str = include_str!("../../../pcb/tests/fixtures/compat/handkit-md-logic.vfpcb");
