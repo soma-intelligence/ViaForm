@@ -240,8 +240,9 @@ fn shaft_bore(
     Verdict::Compatible
 }
 
-/// The provided box must sit inside the required box. A clearance `c` shrinks the required
-/// box by `c / 2` on each side, so the provided box is `c` smaller than the room on every axis.
+/// The provided box must sit inside the required box. The clearance is the total shrink per
+/// axis: the required box loses `c / 2` on each side, so the provided box must be at least
+/// `c` smaller than the room on every axis (not `c` on each side).
 fn envelope(s: &Sides, p: (&[f64; 3], &[f64; 3]), r: (&[f64; 3], &[f64; 3]), clearance: f64) -> Verdict {
     let half = clearance / 2.0;
     for (axis, name) in ["x", "y", "z"].iter().enumerate() {
@@ -285,10 +286,11 @@ fn kind_word(k: ItemKind) -> &'static str {
 }
 
 /// Check one requirement against the item it points at. `provider_label` names the provider
-/// version in reasons (such as `cap v5`); `contract` finds a contract by sha. The requirer
-/// is named by its item id, since only the provider's kind is known here.
+/// version in reasons (such as `cap v5`); `contract` finds a contract by sha;
+/// `requirer_kind` is the requirer's kind word (board, firmware, cable, part, assembly).
 pub fn match_required(
     req: &Interface,
+    requirer_kind: &str,
     provider: Option<(&Item, &ItemState)>,
     provider_label: &str,
     contract: &dyn Fn(&str) -> Option<Contract>,
@@ -304,10 +306,12 @@ pub fn match_required(
     let Some(prov) = state.interfaces.iter().find(|i| i.role == Role::Provides && i.name == want) else {
         return bad(format!("{provider_label} has no {want}"));
     };
-    let (Some(pc), Some(rc)) = (contract(&prov.contract), contract(&req.contract)) else {
-        return Verdict::Unknown(format!("{}: a contract is missing from the project", req.name));
+    let find = |sha: &str| contract(sha).ok_or_else(|| format!("contract {} not found", sha.chars().take(12).collect::<String>()));
+    let (pc, rc) = match (find(&prov.contract), find(&req.contract)) {
+        (Ok(p), Ok(r)) => (p, r),
+        (Err(e), _) | (_, Err(e)) => return Verdict::Unknown(e),
     };
-    let sides = Sides { iface: &req.name, provider: kind_word(item.kind), requirer: &req.item };
+    let sides = Sides { iface: &req.name, provider: kind_word(item.kind), requirer: requirer_kind };
     compare(&sides, &pc, &rc)
 }
 
@@ -455,14 +459,14 @@ mod tests {
         let it = item("handkit.elbow-cap", ItemKind::Part);
         let st = state("handkit.elbow-cap", vec![], None);
         let lookup = |_: &str| None;
-        let v = match_required(&req_iface(Some("slot.driver")), Some((&it, &st)), "cap v5", &lookup);
+        let v = match_required(&req_iface(Some("slot.driver")), "part", Some((&it, &st)), "cap v5", &lookup);
         assert_eq!(v, Verdict::Incompatible("cap v5 has no slot.driver".into()));
     }
 
     #[test]
     fn removed_item_is_incompatible() {
         let lookup = |_: &str| None;
-        let v = match_required(&req_iface(None), None, "cap v5", &lookup);
+        let v = match_required(&req_iface(None), "part", None, "cap v5", &lookup);
         assert_eq!(v, Verdict::Incompatible("item handkit.elbow-cap was removed".into()));
     }
 
@@ -471,7 +475,7 @@ mod tests {
         let it = item("handkit.elbow-cap", ItemKind::Part);
         let st = state("handkit.elbow-cap", vec![], Some("body not found"));
         let lookup = |_: &str| None;
-        let v = match_required(&req_iface(None), Some((&it, &st)), "cap v5", &lookup);
+        let v = match_required(&req_iface(None), "part", Some((&it, &st)), "cap v5", &lookup);
         assert_eq!(v, Verdict::Unknown("body not found".into()));
     }
 
@@ -483,9 +487,24 @@ mod tests {
         let want = holes([7.0, 7.0]);
         let (g, w) = (good.clone(), want.clone());
         let lookup = move |sha: &str| if sha == g.sha() { Some(g.clone()) } else if sha == w.sha() { Some(w.clone()) } else { None };
-        let v = match_required(&req_iface(None), Some((&it, &st)), "cap v5", &lookup);
+        let v = match_required(&req_iface(None), "part", Some((&it, &st)), "cap v5", &lookup);
         assert_eq!(v, Verdict::Compatible);
         let none = |_: &str| None;
-        assert!(matches!(match_required(&req_iface(None), Some((&it, &st)), "cap v5", &none), Verdict::Unknown(_)));
+        let v = match_required(&req_iface(None), "part", Some((&it, &st)), "cap v5", &none);
+        assert_eq!(v, Verdict::Unknown(format!("contract {} not found", &good.sha()[..12])));
+    }
+
+    #[test]
+    fn match_required_names_both_kinds_in_a_pin_reason() {
+        let have = Contract::Pinout { part: "x".into(), pins: pins(&[("4", "GND")]) };
+        let want = Contract::Pinout { part: "x".into(), pins: pins(&[("4", "TX")]) };
+        let it = item("main", ItemKind::Board);
+        let st = state("main", vec![iface("main", "J1", Role::Provides, &have)], None);
+        let mut req = iface("fw", "J1", Role::Requires, &want);
+        req.from = Some("main".into());
+        let (h, w) = (have.clone(), want.clone());
+        let lookup = move |sha: &str| if sha == h.sha() { Some(h.clone()) } else if sha == w.sha() { Some(w.clone()) } else { None };
+        let v = match_required(&req, "firmware", Some((&it, &st)), "board v2", &lookup);
+        assert_eq!(v, Verdict::Incompatible("J1 pin 4: board has GND, firmware expects TX".into()));
     }
 }
