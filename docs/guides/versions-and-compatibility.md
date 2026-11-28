@@ -100,7 +100,9 @@ imported and checked: the next save writes it.
 **Verify** (bottom right of the Compatibility tab) runs the assembly interference check on every
 pair of components that a joint ties together, and records one result per pair. A pair that
 passes turns its link Verified. A pair that overlaps turns it Broken, with the check named in the
-reason. The result is kept with the next save.
+reason. The result is kept with the next save. An interference check run from the Assemble tab
+records its pairs the same way. While the assembly has unsaved edits, the result waits and the
+next save records it, unless you change the assembly again before saving.
 
 ## The impact sheet (Mac)
 

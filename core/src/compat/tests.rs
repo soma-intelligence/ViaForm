@@ -726,3 +726,113 @@ fn a_firmware_item_uses_a_board_pinout_set_from_the_app() {
     let u = c.call("compat.uses", &json!({"item": "fw"}), None).unwrap();
     assert_eq!(u["uses"], json!([choice]));
 }
+
+/// A project file with an assembly of one component and no item yet.
+fn bare_rig(t: &Tmp, name: &str, component: &str) -> (PathBuf, PathBuf) {
+    let project = t.join(&format!("{name}.viaform"));
+    zip_with(&project, &[("viaform.json", MANIFEST), ("assembly.json", &assembly_bytes(vec![proxy_component(component, &[], &[])]))]);
+    (project.clone(), record::history_dir(&project))
+}
+
+fn staging_of(t: &Tmp, project: &Path) -> PathBuf {
+    let staging = t.join(".rig.viaform.1.saving");
+    std::fs::copy(project, &staging).unwrap();
+    // The staging file of a save holds no compat entries: the stage seeds from `source`.
+    let mut files = zipio::read_entries(&staging).unwrap();
+    files.retain(|k, _| !viaform_compat::entries::OWNED.iter().any(|o| k.starts_with(o)));
+    zipio::write_entries(&staging, &files, &viaform_compat::entries::OWNED).unwrap();
+    staging
+}
+
+#[test]
+fn a_cancelled_save_keeps_the_contracts_its_stage_accepted() {
+    let t = Tmp::new();
+    // The provider sorts after the requirer, so its contract is not in the map when the
+    // requirer is extracted.
+    let (project, history) = bare_rig(&t, "rig", "zpart");
+    let mut c = Compat::default();
+    c.call("compat.items", &json!({"history": history, "project": project}), None).unwrap();
+    add(&mut c, &item("asm", ItemKind::Assembly, &[]));
+    add(&mut c, &item("zpart", ItemKind::Part, &["component:zpart"]));
+    let staging = staging_of(&t, &project);
+    c.call("compat.stage", &json!({"staging": staging, "history": history, "source": project}), None).unwrap();
+    // Cancel: no compat.saved, the project file is unchanged.
+    std::fs::remove_file(&staging).unwrap();
+    c.call("compat.items", &json!({"history": history, "project": project}), None).unwrap();
+    let cur = c.current.clone().unwrap();
+    let req = cur.states["asm"].interfaces.iter().find(|i| i.role == Role::Requires && i.name == "envelope.zpart").expect("the assembly requires the envelope");
+    assert_eq!(req.origin, viaform_compat::model::Origin::Accepted, "{req:?}");
+    let g = c.call("compat.graph", &json!({"history": history, "root": "asm", "depth": 1}), None).unwrap();
+    let edge = g["edges"].as_array().unwrap().iter().find(|e| e["interface"] == "envelope.zpart").cloned().expect("the edge is there");
+    assert_eq!(edge["state"], "compatible", "{edge}");
+    // The next stage writes the accepted contract.
+    let staging = staging_of(&t, &project);
+    c.call("compat.stage", &json!({"staging": staging, "history": history, "source": project}), None).unwrap();
+    let e = read_entries_of(&staging);
+    let sha = &e.items["asm"].accepted["envelope.zpart"];
+    assert!(e.contracts.contains_key(sha), "the accepted contract is in compat/interfaces/");
+}
+
+#[test]
+fn evidence_of_many_pairs_is_one_call_and_skips_a_pair_with_no_item() {
+    let t = Tmp::new();
+    let (staging, _history, mut c) = rig_with_part(&t);
+    let r = c
+        .call(
+            "compat.evidence.add",
+            &json!({"project": staging, "evidence": [
+                {"check": "asm.interference", "components": ["c1"], "result": "pass"},
+                {"check": "asm.interference", "components": ["c1", "ghost"], "result": "pass"},
+                {"check": "asm.fit", "components": ["c1"], "items": ["rig"], "result": "fail"}
+            ]}),
+            None,
+        )
+        .unwrap();
+    assert_eq!(r["added"], 2, "{r}");
+    assert_eq!(r["skipped"], json!([1]), "{r}");
+    assert_eq!(c.pending_evidence.len(), 2);
+}
+
+#[test]
+fn a_stage_from_another_project_brings_none_of_the_bound_one() {
+    let t = Tmp::new();
+    let a = saved_project(&t, "a");
+    let b = t.join("b.viaform");
+    zip_with(&b, &[("viaform.json", MANIFEST), ("board.vfpcb", &board_bytes())]);
+    let hb = record::history_dir(&b);
+    let mut c = Compat::default();
+    c.call("compat.items", &json!({"history": record::history_dir(&a), "project": a}), None).unwrap();
+    add(&mut c, &item("a-extra", ItemKind::Firmware, &[]));
+    // The window moved to B without a reset (a path the app missed): the stage from B refuses A's edits.
+    let staging = t.join(".b.viaform.1.saving");
+    zip_with(&staging, &[("viaform.json", MANIFEST), ("board.vfpcb", &board_bytes())]);
+    c.call("compat.stage", &json!({"staging": staging, "history": hb, "source": b}), None).unwrap();
+    assert_eq!(owned_names(&staging), Vec::<String>::new(), "no item of A");
+    // A stage with no source (a plain design saved as a new project) brings none of A either.
+    let mut c = Compat::default();
+    c.call("compat.items", &json!({"history": record::history_dir(&a), "project": a}), None).unwrap();
+    add(&mut c, &item("a-extra", ItemKind::Firmware, &[]));
+    zip_with(&staging, &[("viaform.json", MANIFEST), ("board.vfpcb", &board_bytes())]);
+    c.call("compat.stage", &json!({"staging": staging, "history": hb}), None).unwrap();
+    assert_eq!(owned_names(&staging), Vec::<String>::new(), "no item of A");
+    // A new design's own edits (no project yet) still reach its first save.
+    let mut c = Compat::default();
+    add(&mut c, &item("new-fw", ItemKind::Firmware, &[]));
+    zip_with(&staging, &[("viaform.json", MANIFEST), ("board.vfpcb", &board_bytes())]);
+    c.call("compat.stage", &json!({"staging": staging, "history": hb}), None).unwrap();
+    assert!(owned_names(&staging).contains(&"items/new-fw.json".to_string()));
+}
+
+#[test]
+fn evidence_added_while_the_save_asks_survives_the_save() {
+    let t = Tmp::new();
+    let (staging, history, mut c) = rig_with_part(&t);
+    c.call("compat.items", &json!({"history": history, "project": staging}), None).unwrap();
+    c.call("compat.evidence.add", &json!({"evidence": [{"check": "before", "items": ["c1"], "result": "pass"}]}), None).unwrap();
+    stage(&mut c, &staging, &history);
+    // A stress study finishes while the impact sheet is open.
+    c.call("compat.evidence.add", &json!({"evidence": [{"check": "during", "items": ["c1"], "result": "pass"}]}), None).unwrap();
+    c.call("compat.saved", &json!({"project": staging, "staged": true}), None).unwrap();
+    let left: Vec<&str> = c.pending_evidence.iter().map(|e| e.check.as_str()).collect();
+    assert_eq!(left, ["during"], "only what the stage wrote goes");
+}

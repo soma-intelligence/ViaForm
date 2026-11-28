@@ -48,6 +48,9 @@ pub struct Compat {
     pub current: Option<Entries>,
     /// Contracts accepted since the last save.
     pending_contracts: BTreeMap<String, Contract>,
+    /// The pending evidence the last stage wrote, by sha: `compat.saved` clears only these, so
+    /// evidence added while the save asks waits for the next one.
+    staged_evidence: Vec<String>,
     /// Assembly component id to the item that stands for it, from the last extraction.
     components: BTreeMap<String, String>,
 }
@@ -213,7 +216,8 @@ impl Compat {
     /// `pcb.checks` reply) takes its result and numbers from it.
     fn add_evidence(&mut self, list: &[Value], states: &BTreeMap<String, ItemState>, components: &BTreeMap<String, String>) -> Result<Value, String> {
         let mut made = Vec::new();
-        for e in list {
+        let mut skipped = Vec::new();
+        'entries: for (n, e) in list.iter().enumerate() {
             let check = e.get("check").and_then(Value::as_str).ok_or("evidence.check is required")?;
             let (result, from_checks) = match (e.get("result").and_then(Value::as_str), e.get("checks")) {
                 (Some("pass"), _) => (Outcome::Pass, None),
@@ -225,8 +229,16 @@ impl Compat {
                 _ => return Err("evidence.result must be \"pass\" or \"fail\"".into()),
             };
             let mut items: Vec<String> = e.get("items").and_then(Value::as_array).into_iter().flatten().filter_map(|v| v.as_str().map(String::from)).collect();
+            // A component no item stands for has nothing to record against: the entry is
+            // skipped, the others of the batch go on.
             for c in e.get("components").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str) {
-                items.push(components.get(c).cloned().ok_or_else(|| format!("component {c:?} has no item"))?);
+                match components.get(c) {
+                    Some(id) => items.push(id.clone()),
+                    None => {
+                        skipped.push(n);
+                        continue 'entries;
+                    }
+                }
             }
             let mut inputs = Vec::new();
             for id in &items {
@@ -250,7 +262,7 @@ impl Compat {
         // A repeated check of the same versions replaces its pending record.
         self.pending_evidence.retain(|old| !made.iter().any(|n| n.check == old.check && n.inputs == old.inputs));
         self.pending_evidence.extend(made);
-        Ok(json!({"added": shas.len(), "evidence": shas}))
+        Ok(json!({"added": shas.len(), "evidence": shas, "skipped": skipped}))
     }
 
     pub fn call(&mut self, op: &str, p: &Value, cad: Option<&mut Session>) -> Result<Value, String> {
@@ -409,6 +421,14 @@ impl Compat {
                 let staging = path(p, "staging")?;
                 let history = path(p, "history")?;
                 let source = p.get("source").and_then(Value::as_str).map(PathBuf::from);
+                // Backstop for a window that moved to another file without a reset: the state
+                // follows `source`, and a save with no source (a plain design) takes no edit of
+                // the project the state belonged to.
+                match source.as_deref() {
+                    Some(src) => self.bind(src),
+                    None if self.project.as_deref().is_some_and(|p| p != staging) => *self = Compat::default(),
+                    None => {}
+                }
                 let files = zipio::read_entries(&staging)?;
                 let start = if has_compat(&files) {
                     seed(&files)?
@@ -431,13 +451,20 @@ impl Compat {
                 let states: Vec<&ItemState> = keep.states.values().collect();
                 let reply = json!({"breaks": breaks, "states": states});
                 // The pending edits stay until `compat.saved`: the save may still be cancelled.
-                // A pending item takes what this stage accepted for it, so a later stage does
-                // not go back to the item as it was before its first stage.
+                // A pending item takes what this stage accepted for it, with the contracts of
+                // those accepts, so a later stage does not go back to the item as it was before
+                // its first stage, nor point at a contract no file holds.
                 for (id, item) in self.pending_items.iter_mut() {
                     if let (Some(i), Some(staged)) = (item.as_mut(), keep.items.get(id)) {
                         *i = staged.clone();
+                        for sha in staged.accepted.values() {
+                            if let Some(c) = keep.contracts.get(sha) {
+                                self.pending_contracts.insert(sha.clone(), c.clone());
+                            }
+                        }
                     }
                 }
+                self.staged_evidence = self.pending_evidence.iter().map(Evidence::sha).collect();
                 self.current = Some(keep);
                 Ok(reply)
             }
@@ -448,7 +475,8 @@ impl Compat {
                 if p.get("staged").and_then(Value::as_bool).unwrap_or(false) {
                     self.pending_items.clear();
                     self.pending_files.clear();
-                    self.pending_evidence.clear();
+                    let staged = std::mem::take(&mut self.staged_evidence);
+                    self.pending_evidence.retain(|e| !staged.contains(&e.sha()));
                     self.pending_contracts.clear();
                 }
                 // Save As moves the state with the window: nothing is reset.
@@ -594,14 +622,8 @@ impl Compat {
                     Some(cad) => asm.call_with_cad("interference", &params, cad)?,
                     None => asm.call("interference", &params)?,
                 };
-                // A pair with a component no item stands for has nothing to record against.
-                let list: Vec<Value> = reply["evidence"]
-                    .as_array()
-                    .into_iter()
-                    .flatten()
-                    .filter(|e| e["components"].as_array().into_iter().flatten().filter_map(Value::as_str).all(|c| self.components.contains_key(c)))
-                    .cloned()
-                    .collect();
+                // A pair with a component no item stands for is skipped by `add_evidence`.
+                let list: Vec<Value> = reply["evidence"].as_array().cloned().unwrap_or_default();
                 let (states, components) = (self.current.as_ref().map(|c| c.states.clone()).unwrap_or_default(), self.components.clone());
                 let added = self.add_evidence(&list, &states, &components)?;
                 let view = self.working_view(&history)?;

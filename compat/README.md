@@ -186,8 +186,8 @@ Every op takes JSON and answers JSON; paths are absolute.
 | `compat.uses` | `item` | `{uses, choices}`: the board pinouts the item uses, and every board pinout it could use |
 | `compat.uses.set` | `item`, `uses` | queues the item with `uses` (`[{item, interface}]`) replaced |
 | `compat.impact` | `project`, `history` | `{breaks}`: edges broken in the working copy that were not broken at HEAD, with reasons |
-| `compat.stage` | `staging`, `history`, `source?` | extracts from the staging zip's compat entries, else `source`'s (the project the save came from), then the pending edits; writes the owned entries and the contracts they reference into the staging zip, answers `{breaks, states}`; refuses when an item of the source would be lost |
-| `compat.saved` | `project`, `staged` | the save reached `project`: with `staged`, the pending edits are in it and go; without, they wait for the next save |
+| `compat.stage` | `staging`, `history`, `source?` | extracts from the staging zip's compat entries, else `source`'s (the project the save came from), then the pending edits; writes the owned entries and the contracts they reference into the staging zip, answers `{breaks, states}`; refuses when an item of the source would be lost. The state binds to `source`; with no `source`, a state bound to another project starts from nothing. The pending items keep what the stage accepted, with its contracts, so a cancelled save loses no accept |
+| `compat.saved` | `project`, `staged` | the save reached `project`: with `staged`, the pending edits are in it and go (evidence added after the stage waits for the next save); without, they wait for the next save |
 | `compat.reset` | | forgets everything (the window opened another project) |
 | `compat.record` | `project`, `history`, `message`, `author?` | one history commit of the saved zip; none when it equals HEAD |
 | `compat.tag` | `history`, `item`, `label`, `vref?` | the tag `<item>/<label>` |
@@ -196,7 +196,7 @@ Every op takes JSON and answers JSON; paths are absolute.
 | `compat.latest_good` | `history`, `root` | newest commit where every edge of the configuration is verified, with its versions; null when none |
 | `compat.graph` | `history`, `root`, `depth?` (2) | `{nodes, edges}` within `depth` steps, both ways |
 | `compat.timeline` | `history`, `item` | the item's versions with their commit message, tags and checks |
-| `compat.evidence.add` | `evidence`, `project?`, `versions?` | queues evidence: `{check, items | components, result | checks, numbers?}`; a `checks` reply from `pcb.checks` gives the result and numbers. With `project`, the versions are those the check ran on: a fresh extraction with the open design (`versions: "live"`, the default) or the versions the saved file records (`"file"`) |
+| `compat.evidence.add` | `evidence`, `project?`, `versions?` | queues evidence: `{check, items | components, result | checks, numbers?}`; a `checks` reply from `pcb.checks` gives the result and numbers. With `project`, the versions are those the check ran on: a fresh extraction with the open design (`versions: "live"`, the default) or the versions the saved file records (`"file"`). An entry with a component no item stands for is skipped; the reply lists their indices in `skipped`. Send a check's whole list in one call: one extraction |
 | `compat.verify` | `project`, `history` | runs assembly interference with adjacent pairs, queues one `asm.interference` evidence per joint pair, answers the edges |
 
 Every Save of a project goes `compat.stage`, `finish_save` (with `drop` naming the owned
