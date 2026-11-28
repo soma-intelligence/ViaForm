@@ -349,7 +349,10 @@ fn state_of(item: &Item, o: Out, contracts: &mut BTreeMap<String, Contract>) -> 
 /// interfaces; the others go on. A requirement with no accepted contract gets the provider's
 /// current one accepted, stored in the item and in `contracts`.
 pub fn extract_all(files: &Snapshot, prior: &Entries, cad: Option<&mut Session>) -> Entries {
+    // Firmware and cable files come from `prior` alone: a copy left in the project zip may
+    // hold a file the user has since removed from the source folder.
     let mut all = files.clone();
+    all.retain(|p, _| !(p.starts_with("firmware/") || p.starts_with("cables/")));
     for (p, b) in &prior.files {
         all.insert(p.clone(), b.clone());
     }

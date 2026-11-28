@@ -27,10 +27,9 @@ pub fn cache_dir(project: &Path) -> PathBuf {
 /// commits nothing. Answers the new commit id, or `None` when nothing changed.
 pub fn record(project: &Path, history: &Path, message: &str, author: &str) -> Result<Option<String>, String> {
     let files = read_entries(project)?;
-    let store = match Store::open(history) {
-        Ok(s) => s,
-        Err(_) => Store::init(history).map_err(|e| e.to_string())?,
-    };
+    // Only a missing folder starts a history; one that exists but cannot be opened is an
+    // error, never replaced.
+    let store = if history.exists() { Store::open(history) } else { Store::init(history) }.map_err(|e| e.to_string())?;
     if let Some(head) = store.head_commit().map_err(|e| e.to_string())? {
         let same_as = store.commit_object(&head).map_err(|e| e.to_string())?.tree;
         if store.write_snapshot(&files).map_err(|e| e.to_string())? == same_as {

@@ -90,7 +90,11 @@ fn referenced(e: &Entries) -> Entries {
 
 impl Compat {
     /// The entries the next extraction starts from: the project file when it holds compat
-    /// entries, else the last extraction, else HEAD of the history; then the pending edits.
+    /// entries, else the last extraction (`current`), else HEAD of the history; then the
+    /// pending edits. The fallbacks lose work that was never staged or recorded: a session
+    /// that opens a project with no compat entries reads HEAD, so edits made in an earlier
+    /// session and not staged are gone, and a project whose items were all removed and staged
+    /// (no compat entries left) reads HEAD again.
     fn base(&self, project: Option<&Path>, history: Option<&Path>) -> Result<Entries, String> {
         let mut from_zip = None;
         if let Some(p) = project {
