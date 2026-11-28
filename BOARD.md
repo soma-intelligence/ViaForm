@@ -30,8 +30,6 @@
   Reste : suite Rust complète à confirmer, rapport de l'agent provisoire. Commits 212038d (Electron et addon N-API retirés) et 83aaf44.
 
 ## Blocked
-- VF-9 P2 Relicence en MIT OR Apache-2.0
-  Bloqué : Quentin doit obtenir l'avis du conseil juridique. PCBCraft est retiré (2026-11-27) et le port top3d remplacé (2026-11-22) : plus aucune dépendance GPL liée.
 - VF-10 P2 Mesure du rendu 4K sur M3 Pro
   Bloqué : Quentin doit lancer le benchmark d'acceptation sur le M3 Pro (docs/render-acceptance.md), et cliquer Allow une fois pour l'accès au Bureau avant les auto-tests.
 - VF-42 P2 Gestionnaire de fichiers et graphe de compatibilité `since:2026-11-27`
@@ -46,6 +44,9 @@
 - VF-16 P2 Fermer les écarts rouges de HandKit (DFM, ROM)
 - VF-44 P2 Invite d'accès au Bureau encore affichée dans l'app `since:2026-11-27`
   Reste : une ancienne demande d'accès au Bureau reste affichée. Taille de l'app +360 Mo (maillages d'échantillons) à surveiller avant une version publiée.
+- VF-9 P0 Relicence en MIT OR Apache-2.0
+  Question : Quentin doit obtenir l'avis du conseil juridique. PCBCraft est retiré (2026-11-27) et le port top3d remplacé (2026-11-22) : plus aucune dépendance GPL liée.
+  Réponse : Décide toi-même : prends l'option la plus prudente et réversible, explique ton choix dans le commit.
 
 ## Later
 - VF-17 P3 Sélection GPU par rendu des identifiants
