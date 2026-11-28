@@ -53,7 +53,7 @@ apple/Shared         engine wrappers, Metal renderer, models, shared UI
 apple/Desk           macOS layout
 apple/Touch          iPad and iPhone layout
 scripts/             build-bridge.sh, engine-sync.sh
-docs/                screenshots, ui-reference.md, guides/
+docs/                screenshots, research/cad-ui/, guides/
 ```
 
 ## Conventions
@@ -64,7 +64,7 @@ docs/                screenshots, ui-reference.md, guides/
   `char*` returned is freed with `sc_string_free`; every entry point catches panics.
 - Bump `FORMAT_VERSION` in `core/src/project.rs` for any incompatible `.viaform` change; older
   apps must refuse newer files.
-- UI layouts follow public descriptions of other CAD tools (`docs/ui-reference.md`) but use
+- UI layouts follow public descriptions of other CAD tools (`docs/research/cad-ui/`) but use
   SF Symbols and ViaForm's own names, colors and artwork. Never copy another product's icons,
   logos or assets.
 - Docs and comments are plain English; no em dashes.

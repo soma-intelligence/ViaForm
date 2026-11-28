@@ -3,7 +3,7 @@
 Prioritised list of what the Swift apps (Mac `apple/Desk`, iPad and iPhone `apple/Touch`,
 shared `apple/Shared`) lack compared with the reference sheets in this folder. Electron is out
 of scope. Written 2026-11-23 from `viaform-today.md`, `shapr3d-ipad.md`, `fusion-desktop.md`,
-`solidworks-desktop.md`, `docs/ui-reference.md` and `IMPROVEMENTS.md`, with spot checks in the
+`solidworks-desktop.md`, `docs/ui-reference.md` (removed 2026-11, see git history) and `IMPROVEMENTS.md`, with spot checks in the
 code. Paths are relative to `apple/` unless they start with `engines/` or `docs/`.
 
 Owner rules applied: same layout, workflows and input mappings as the reference, ViaForm's own

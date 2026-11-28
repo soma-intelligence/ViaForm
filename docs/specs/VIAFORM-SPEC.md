@@ -15,7 +15,7 @@ Related documents (read, do not duplicate):
 
 - `README.md`: build, test and release instructions.
 - `IMPROVEMENTS.md`: front end and upstream engine ideas.
-- `docs/ui-reference.md`: desktop and touch layout reference.
+- `docs/research/cad-ui/`: desktop and touch layout reference (replaces `docs/ui-reference.md`, removed 2026-11).
 - `docs/design-proposals/SYNTHESIS.md` and `docs/design-proposals/v2/SYNTHESIS.md`: the two design rounds.
   The v2 recommendation (Hybrid Pipeline with Pro Ribbon chrome) is the chosen direction.
 - `~/Desktop/Notes/notes/projects/viaform/`: direction notes (`README.md`, `parts-library.md`, `robots.md`).
@@ -282,7 +282,7 @@ Extensions:
 Chosen direction: **Hybrid Pipeline with Pro Ribbon chrome** (v2 synthesis, section 3), with one
 change decided on 2026-11-07: **the stage switcher is a workspace dropdown at the left of the ribbon,
 not a pipeline bar across the top of the window** (decision D-10). It follows the desktop reference
-layout in `docs/ui-reference.md` ("workspace menu on the left"). Today's code puts a PipelineBar in
+layout in `docs/ui-reference.md` (removed 2026-11, see git history) ("workspace menu on the left"). Today's code puts a PipelineBar in
 `apple/Desk/ProjectWindow.swift` (toolbar principal) and a pipeline strip in
 `apple/Touch/TouchRootView.swift`; task P1-0 replaces both. This section fixes the rules; per-stage
 content is in section 7.

@@ -59,7 +59,7 @@ taken yet.
 | Version | 0.2.0 (`Cargo.toml`, `electron/package.json`); Apple targets carry 0.1.0 |
 | Platforms | Windows, Linux, macOS (Electron); macOS 14+ on Apple silicon, iPadOS and iOS 17+ (SwiftUI) |
 | Stack | Rust (core, C ABI bridge, N-API addon), TypeScript + three.js (Electron), Swift 6 + Metal (Apple) |
-| Engines | [SolidCraft](https://github.com/tangency-labs/solidcraft) (3D CAD, git submodule), `viaform-pcb` (PCB, `pcb/` in this repo); [PCBCraft](https://github.com/tangency-labs/pcbcraft) stays only to migrate old projects |
+| Engines | [SolidCraft](https://github.com/tangency-labs/solidcraft) (3D CAD, git submodule), `viaform-pcb` (PCB, `pcb/` in this repo); [PCBCraft](https://github.com/soma-intelligence/pcbcraft) stays only to migrate old projects |
 | File format | `.viaform` version 2: a zip of the design, the board (`board.vfpcb`), the assembly, the drawings and the Make settings ([details](docs/guides/viaform-file-format.md)) |
 | Install | Build from source: `git submodule update --init --recursive && cd electron && npm ci && npm start` |
 | Homepage | https://github.com/soma-intelligence/ViaForm |
@@ -151,7 +151,7 @@ taken yet.
 
 ```
 engines/solidcraft   submodule: tangency-labs/solidcraft, parametric 3D CAD in Rust
-engines/pcbcraft     submodule: tangency-labs/pcbcraft, read only by the board.pcbcraft migration
+engines/pcbcraft     submodule: soma-intelligence/pcbcraft (branch viaform), read only by the board.pcbcraft migration
 pcb/                 viaform-pcb: schematic, board, ERC, DRC, autorouter, zones, Gerber, Excellon, KiCad
 core/                viaform-core: the design and the board in one workspace, link, assembly (asm/), .viaform file
 drawing/             viaform-drawing: sheets, views, hidden lines, dimensions, PDF and DXF
@@ -461,7 +461,7 @@ targets.
 ## Notes
 
 - The layouts follow public descriptions of how common CAD tools are arranged
-  (see `docs/ui-reference.md`). Icons are SF Symbols; colours, names and artwork are our own.
+  (see `docs/research/cad-ui/`). Icons are SF Symbols; colours, names and artwork are our own.
 - Electronics workspace (Mac: workspace menu, iPad and iPhone: Project sidebar): place parts, wire
   pins, update the board, route (one pair or every airwire), read ERC and DRC, export a
   `.kicad_pcb`, plus outline, zones, rules, the autoroute job and fabrication files on the Mac
@@ -499,7 +499,7 @@ Guides (one question each):
 
 Reference:
 
-- [UI reference sheet](docs/ui-reference.md): the desktop and touch layouts zone by zone.
+- [Mac layout](docs/research/cad-ui/fusion-desktop.md) and [iPad layout](docs/research/cad-ui/shapr3d-ipad.md): the desktop and touch layouts zone by zone.
 - [IMPROVEMENTS.md](IMPROVEMENTS.md): what track A shipped, what is still open, what comes next.
 - [pcb/PARITY.md](pcb/PARITY.md): the PCB engine's parity checklist and its open gates.
 - [docs/render-acceptance.md](docs/render-acceptance.md): the 4K render measurement.
@@ -509,10 +509,10 @@ Reference:
 ## Related projects
 
 - [SolidCraft](https://github.com/tangency-labs/solidcraft): the parametric 3D CAD engine in Rust under ViaForm's design workspace.
-- [PCBCraft](https://github.com/tangency-labs/pcbcraft): the PCB engine ViaForm used before `viaform-pcb`; it is now read only to migrate old projects.
+- [PCBCraft](https://github.com/soma-intelligence/pcbcraft): the PCB engine ViaForm used before `viaform-pcb`; it is now read only to migrate old projects.
 
 ## Licence
 
 GPL-3.0-or-later (see `LICENSE`). The engines are separate projects with their own
-licenses: SolidCraft and PCBCraft are both MIT or Apache-2.0 upstream. GPL rules out App Store
+licenses: SolidCraft is MIT or Apache-2.0 and PCBCraft is GPL-3.0-or-later upstream. GPL rules out App Store
 distribution.

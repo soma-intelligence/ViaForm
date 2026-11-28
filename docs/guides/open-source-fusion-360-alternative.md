@@ -7,7 +7,7 @@ in one project, like Fusion's design and electronics workspaces, and links the b
 as a young open source option, and check the feature list below against your work.
 
 ViaForm is an independent project. It is not affiliated with or endorsed by Autodesk; its
-icons, names and artwork are its own (see [the UI reference sheet](../ui-reference.md)).
+icons, names and artwork are its own (see [the Mac layout research](../research/cad-ui/fusion-desktop.md)).
 
 ## What the two have in common
 

@@ -2,7 +2,7 @@
 
 Purpose: a precise picture of how Fusion desktop looks and behaves, so the ViaForm Mac app can
 match its layout, workflows and input mappings. ViaForm keeps its own icons, colours and names.
-This file extends `docs/ui-reference.md` (Desktop section) and does not replace it.
+This file extends `docs/ui-reference.md` (removed 2026-11, see git history) (Desktop section) and does not replace it.
 
 ## Sources
 

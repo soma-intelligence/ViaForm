@@ -1,6 +1,6 @@
 # SolidWorks desktop: UI and workflow reference
 
-Research note for ViaForm (Mac Swift app, Fusion-style layout today, see `docs/ui-reference.md`).
+Research note for ViaForm (Mac Swift app, Fusion-style layout today, see `fusion-desktop.md`).
 Goal: borrow SolidWorks workflows and input mappings where they beat Fusion. Never its assets:
 ViaForm keeps its own icons, colours and command names.
 

@@ -25,7 +25,7 @@ From `apple/Touch/TouchRootView.swift` and `apple/Shared/Model/Tools.swift`:
 - History: one chip per feature; tap one to roll the design back to it.
 - Files: open STEP and mesh files (STL, OBJ, 3MF, PLY, glTF), save the design (`.sc`), export
   STEP or STL.
-- Gestures from [the UI reference sheet](../ui-reference.md): one finger orbits, two fingers
+- Gestures from [the iPad layout research](../research/cad-ui/shapr3d-ipad.md): one finger orbits, two fingers
   pan, pinch zooms.
 
 ## Compared with Shapr3D, as of November 2026

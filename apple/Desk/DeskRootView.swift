@@ -209,7 +209,7 @@ struct AppBar: View {
             Image(systemName: "bell").foregroundStyle(theme.inkSecondary)
             Menu {
                 Link("SolidCraft engine", destination: URL(string: "https://github.com/tangency-labs/solidcraft")!)
-                Link("PCBCraft engine", destination: URL(string: "https://github.com/tangency-labs/pcbcraft")!)
+                Link("PCBCraft engine", destination: URL(string: "https://github.com/soma-intelligence/pcbcraft")!)
             } label: { Image(systemName: "questionmark.circle") }
             .menuStyle(.vfPlain)
             Image(systemName: "person.crop.circle").font(VFFont.glyph(17)).foregroundStyle(theme.inkSecondary)

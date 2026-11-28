@@ -6,7 +6,7 @@ never its assets (ViaForm keeps its own icons, colours and names).
 Built on 2026-11-23 from 11 tutorial videos (transcripts read in full or grepped, about 110
 frames inspected). Every claim carries a citation `(videoId @ mm:ss)`. Frame citations use
 the frame time (frame N = N x 30 s). "Inferred" or "not seen" marks anything not directly
-observed. This file extends `docs/ui-reference.md` (Touch section) and corrects it where the
+observed. This file extends `docs/ui-reference.md` (removed 2026-11, see git history) (Touch section) and corrects it where the
 videos disagree (see section 9).
 
 ## 0. Sources and which UI each one shows

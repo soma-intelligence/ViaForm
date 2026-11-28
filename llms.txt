@@ -11,7 +11,7 @@
 
 - [README](https://github.com/soma-intelligence/ViaForm/blob/main/README.md): overview, features, build, architecture, comparison, FAQ
 - [AGENTS.md](https://github.com/soma-intelligence/ViaForm/blob/main/AGENTS.md): repository layout, build and test commands, rules for contributors and coding agents
-- [UI reference sheet](https://github.com/soma-intelligence/ViaForm/blob/main/docs/ui-reference.md): desktop and touch layouts zone by zone, mouse, keys and gestures
+- [Mac layout research](https://github.com/soma-intelligence/ViaForm/blob/main/docs/research/cad-ui/fusion-desktop.md) and [iPad layout research](https://github.com/soma-intelligence/ViaForm/blob/main/docs/research/cad-ui/shapr3d-ipad.md): desktop and touch layouts zone by zone, mouse, keys and gestures
 - [IMPROVEMENTS.md](https://github.com/soma-intelligence/ViaForm/blob/main/IMPROVEMENTS.md): what is not done yet and could come next
 
 ## Guides
@@ -33,4 +33,4 @@
 - [Renderer API](https://github.com/soma-intelligence/ViaForm/blob/main/electron/src/shared/api.ts): the window.viaform surface in the Electron app
 - [CI workflow](https://github.com/soma-intelligence/ViaForm/blob/main/.github/workflows/ci.yml): what runs on every push
 - [SolidCraft engine](https://github.com/tangency-labs/solidcraft): parametric 3D CAD in Rust
-- [PCBCraft engine](https://github.com/tangency-labs/pcbcraft): PCB engine in Rust
+- [PCBCraft engine](https://github.com/soma-intelligence/pcbcraft): PCB engine in Rust

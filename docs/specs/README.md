@@ -17,8 +17,8 @@ the product spec, then read the spec for the layer you are building.
 
 Mockups in [visuals/](visuals/) were generated with an Azure image model for design direction. They
 are not pixel specs: where a mockup and the text disagree, the text wins. Regenerate with
-`python3 visuals/gen.py <name>...` (see the prompt list in `gen.py`). Files ending in `.try1.png` are
-earlier versions kept for comparison.
+`python3 visuals/gen.py <name>...` (see the prompt list in `gen.py`). Earlier retakes
+(`.try1.png`) were removed in 2026-11; git history keeps them.
 
 | Image | Screen | Spec section |
 |---|---|---|

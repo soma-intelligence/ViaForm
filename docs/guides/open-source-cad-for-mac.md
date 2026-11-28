@@ -32,7 +32,7 @@ From `apple/Desk/` and `apple/Shared/`:
 - ViewCube, display styles (Shaded with Edges, Shaded, Wireframe), grid toggle.
 - Timeline: step through features, Roll History Marker Here, Edit Feature, Suppress, Delete.
 - Marking menu on right-click, toolbox search on S.
-- Keys from [the UI reference sheet](../ui-reference.md): L line, R rectangle, C circle, E
+- Keys from [the Mac layout research](../research/cad-ui/fusion-desktop.md): L line, R rectangle, C circle, E
   extrude, Q press pull, F fillet.
 - Open STEP, STL, OBJ, 3MF and SolidCraft files; export STEP, STL, OBJ or 3MF.
 
