@@ -17,6 +17,9 @@ use crate::zones;
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 
+/// Undo steps kept, like the CAD engine; the Swift side labels the same 200.
+pub const UNDO_LIMIT: usize = 200;
+
 pub struct Session {
     pub project: Project,
     undo: Vec<Project>,
@@ -200,6 +203,7 @@ impl Session {
             "redo" | "edit.redo" => {
                 let next = self.redo.pop().ok_or_else(|| EngineError::new("nothing_to_redo", "Nothing to redo"))?;
                 self.undo.push(std::mem::replace(&mut self.project, next));
+                self.trim_undo();
                 self.revision += 1;
                 return Ok(done());
             }
@@ -214,6 +218,7 @@ impl Session {
                 netlist::extract(&mut self.project);
                 if self.project != before {
                     self.undo.push(before);
+                    self.trim_undo();
                     self.redo.clear();
                     self.revision += 1;
                 }
@@ -235,6 +240,13 @@ impl Session {
         match self.call(op, &params) {
             Ok(v) => json!({"ok": v}).to_string(),
             Err(e) => json!({"error": e.message, "code": e.code}).to_string(),
+        }
+    }
+
+    fn trim_undo(&mut self) {
+        if self.undo.len() > UNDO_LIMIT {
+            let extra = self.undo.len() - UNDO_LIMIT;
+            self.undo.drain(..extra);
         }
     }
 

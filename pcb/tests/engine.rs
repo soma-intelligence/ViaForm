@@ -78,6 +78,21 @@ fn undo_redo_and_atomic_errors() {
 }
 
 #[test]
+fn undo_stack_is_capped_like_the_cad_engine() {
+    let mut s = Session::new();
+    let a = id(s.call("component.add", &json!({"kind": "led", "position": {"x": 0, "y": 0}})).unwrap());
+    for i in 0..(viaform_pcb::engine::UNDO_LIMIT + 50) {
+        s.call("component.move", &json!({"id": a, "position": {"x": (i % 40) as f64 + 1.0, "y": (i / 40) as f64}})).unwrap();
+    }
+    assert_eq!(viaform_pcb::engine::UNDO_LIMIT, 200);
+    assert_eq!(s.history(), (200, 0));
+    // A redo after undo stays within the cap too.
+    s.call("undo", &json!({})).unwrap();
+    s.call("redo", &json!({})).unwrap();
+    assert_eq!(s.history(), (200, 0));
+}
+
+#[test]
 fn delete_component_removes_wires_and_footprint() {
     let (mut s, a, _) = two_resistors();
     s.call("object.delete", &json!({"id": a})).unwrap();
