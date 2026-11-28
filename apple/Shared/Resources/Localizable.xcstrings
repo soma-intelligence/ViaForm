@@ -18940,6 +18940,46 @@
           }
         }
       }
+    },
+    "Add Tag to %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajouter une étiquette à %@"
+          }
+        }
+      }
+    },
+    "Import Firmware": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importer un firmware"
+          }
+        }
+      }
+    },
+    "Save the design as a project to see its items.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistre le design comme projet pour voir ses éléments."
+          }
+        }
+      }
+    },
+    "No items yet. Add the suggested ones from the toolbar.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun élément pour l'instant. Ajoute ceux qui sont suggérés depuis la barre d'outils."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

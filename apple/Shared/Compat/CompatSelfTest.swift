@@ -72,8 +72,47 @@ enum CompatSelfTest {
         #if os(macOS)
         out += dataPanelChecks(dir: dir, ctx: ctx, model: model)
         #endif
+        #if os(iOS)
+        out += touchLibraryChecks(dir: dir, model: model)
+        #endif
         return out
     }
+
+    #if os(iOS)
+    /// The iPad item library and item sheet, driven without a window.
+    @MainActor private static func touchLibraryChecks(dir: URL, model: CompatModel) -> [(Bool, String)] {
+        var out: [(Bool, String)] = []
+        let a = dir.appendingPathComponent("Hook.viaform")
+        AssembleSelfTest.wait { await model.refresh(project: a) }
+
+        let tiles = TouchItemsLibrary.tiles(model.items)
+        out.append((!tiles.isEmpty && tiles.count == model.items.count
+                    && zip(tiles, model.items).allSatisfy { $0.id == $1.id && $0.badge == $1.label && !$0.badge.isEmpty },
+                    "VF-42 the library grid shows one tile per item with its badge (\(tiles.count) tiles, \(model.items.count) items, first badge \(tiles.first?.badge ?? "none"))"))
+
+        // The item sheet of the item that has the most edges: its timeline and one row per edge.
+        var best: (id: String, edges: Int)?
+        for item in model.items {
+            AssembleSelfTest.wait { await model.loadDetail(item: item.id, project: a) }
+            if model.edges.count > (best?.edges ?? 0) { best = (item.id, model.edges.count) }
+        }
+        if let best {
+            let state = ItemDetailState(item: best.id, compat: model, project: a)
+            AssembleSelfTest.wait { await state.load() }
+            let graph = model.graph
+            out.append((!model.timeline.isEmpty && state.reasons.count == best.edges && graph != nil
+                        && state.reasons.allSatisfy { !CompatGraphLayout.sentence($0, in: graph!).isEmpty && !$0.interface.isEmpty },
+                        "VF-42 the item sheet lists the edges (\(best.id): \(model.timeline.count) versions, \(state.reasons.count) edges)"))
+        } else {
+            out.append((false, "VF-42 the item sheet lists the edges (no item has an edge)"))
+        }
+
+        out.append((TouchItemSheet.showsGraph(idiom: .pad) && !TouchItemSheet.showsGraph(idiom: .phone)
+                    && !TouchItemSheet.showsGraph(idiom: .unspecified),
+                    "VF-42 the graph shows on iPad only"))
+        return out
+    }
+    #endif
 
     #if os(macOS)
     /// The Data Panel's items, the item sheet, the graph and Add Tag, driven without a window.

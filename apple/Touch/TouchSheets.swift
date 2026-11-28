@@ -50,6 +50,13 @@ struct TouchBrowserSheet: View {
                 }
                 Section("Pipeline outputs") {
                     ForEach(flow.outputs()) { o in output(o) }
+                    if CompatItemActions.project(for: model) != nil {
+                        NavigationLink {
+                            TouchItemsLibrary(model: model)
+                        } label: {
+                            Label("Items", systemImage: "square.grid.2x2").frame(minHeight: VFSize.touchTarget)
+                        }
+                    }
                 }
                 Section("Stages") {
                     ForEach(Workspace.allCases) { w in

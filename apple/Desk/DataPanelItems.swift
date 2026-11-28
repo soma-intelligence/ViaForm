@@ -19,62 +19,20 @@ private enum ItemMetrics {
 /// calls these, the views call the same.
 @MainActor
 enum DataPanelActions {
-    struct Row: Identifiable, Equatable {
-        let id: String
-        let name: String
-        let kind: String
-        let symbol: String
-        let badge: String
-        let dirty: Bool
-        let status: VFStatus
-        let reason: String
-    }
+    typealias Row = CompatItemActions.Row
 
     /// One row per item: kind symbol, name, version badge (its label), worst edge state.
-    static func rows(_ items: [CompatItem]) -> [Row] {
-        items.map { i in
-            Row(id: i.id, name: i.name, kind: i.kind, symbol: symbol(for: i.kind), badge: i.label, dirty: i.dirty,
-                status: i.worst.vfStatus, reason: i.worst.title)
-        }
-    }
+    static func rows(_ items: [CompatItem]) -> [Row] { CompatItemActions.rows(items) }
 
-    static func symbol(for kind: String) -> String {
-        switch kind {
-        case "board": "cpu"
-        case "firmware": "memorychip"
-        case "cable": "cable.connector"
-        case "assembly": "square.stack.3d.up"
-        case "bought": "shippingbox"
-        default: "cube"
-        }
-    }
+    static func symbol(for kind: String) -> String { CompatItemActions.symbol(for: kind) }
 
     /// The project file the window works on, nil for a plain design.
-    static func project(for design: DesignModel) -> URL? {
-        guard let c = ProjectFiles.context(for: design), c.flow.isProjectFile, let key = c.flow.documentKey else { return nil }
-        return URL(fileURLWithPath: key)
-    }
+    static func project(for design: DesignModel) -> URL? { CompatItemActions.project(for: design) }
 
     /// Imports a firmware folder into the firmware item `item` (the selected one), else into a new
     /// item named after the folder. Folders only: the picker is `pickFirmwareFolder`.
     static func importFirmware(folder: URL, into item: String?, compat: CompatModel, project: URL) async {
-        compat.error = nil
-        var id = item
-        if id == nil {
-            let name = folder.lastPathComponent
-            let new = CompatModel.slug("fw-\(name)")
-            // A folder imported before goes into its item again (the files are replaced), not into a second one.
-            if compat.items.contains(where: { $0.id == new }) { id = new }
-        }
-        if id == nil {
-            let name = folder.lastPathComponent
-            let new = CompatModel.slug("fw-\(name)")
-            await compat.add(["id": new, "name": name, "kind": "firmware", "sources": [], "uses": []])
-            guard compat.error == nil else { return }
-            id = new
-        }
-        if let id { await compat.importFirmware(item: id, folder: folder) }
-        if compat.error == nil { await compat.refresh(project: project) }
+        await CompatItemActions.importFirmware(folder: folder, into: item, compat: compat, project: project)
     }
 
     static func pickFirmwareFolder() -> URL? {
@@ -100,91 +58,6 @@ enum DataPanelActions {
             return (String(r.prefix(r.count - digits.count)), Int(digits) ?? 0)
         }
         return refs.filter { $0.wholeMatch(of: /(J|P|CN)\d+/) != nil }.sorted { key($0) < key($1) }
-    }
-}
-
-/// What the item sheet shows and does. The sheet and the self test both drive this.
-@MainActor @Observable
-final class ItemDetailState {
-    enum Tab: String, CaseIterable, Identifiable {
-        case versions, compatibility
-        var id: String { rawValue }
-        var title: String { self == .versions ? String(localized: "Versions") : String(localized: "Compatibility") }
-    }
-
-    let item: String
-    let compat: CompatModel
-    let project: URL
-    var tab: Tab = .versions
-    var verifying = false
-    /// Edges accepted in this sheet; they take effect with the next save.
-    private(set) var acceptedPending = 0
-
-    init(item: String, compat: CompatModel, project: URL) {
-        self.item = item; self.compat = compat; self.project = project
-    }
-
-    var current: CompatItem? { compat.items.first { $0.id == item } }
-
-    func load() async { await compat.loadDetail(item: item, project: project) }
-
-    func addTag(_ label: String, to version: CompatVersion?) async {
-        await compat.tag(item: item, label: label, vref: version?.vref, project: project)
-        guard compat.error == nil else { return }
-        await compat.refresh(project: project)
-        await load()
-    }
-
-    /// What the reasons list offers on an edge: Accept where the requirement is the accepted
-    /// contract, else a hint for what to change.
-    enum EdgeAction: Equatable {
-        case accept
-        case hint(String)
-        case none
-    }
-
-    func action(for edge: CompatEdge) -> EdgeAction {
-        guard edge.state == .broken, edge.provider != nil else { return .none }
-        if compat.canAccept(requirer: edge.requirer) { return .accept }
-        switch compat.items.first(where: { $0.id == edge.requirer })?.kind {
-        case "firmware": return .hint(String(localized: "Change the firmware to match"))
-        case "cable": return .hint(String(localized: "Edit the cable to match"))
-        default: return .none
-        }
-    }
-
-    /// Accepts what one broken requirement now points at, for its requirer only.
-    func accept(_ edge: CompatEdge) async {
-        await compat.accept(item: edge.requirer, use: edge.interface)
-        guard compat.error == nil else { return }
-        acceptedPending += 1
-        await compat.loadBroken(project: project)
-        await load()
-    }
-
-    func verify(design: DesignModel) async {
-        verifying = true
-        await compat.verify(project: project, design: design)
-        verifying = false
-        await load()
-    }
-
-    /// One row per edge of the graph: the requirer, what it needs and from whom.
-    var reasons: [CompatEdge] { compat.edges }
-
-    func label(of id: String?) -> String {
-        guard let id else { return String(localized: "nothing") }
-        return compat.graph?.nodes.first { $0.item == id }?.label ?? compat.items.first { $0.id == id }?.name ?? id
-    }
-
-    var latestGoodLine: String {
-        guard let good = compat.latestGood, !good.isEmpty else { return String(localized: "No verified set yet.") }
-        let parts = good.sorted { $0.key < $1.key }.map { id, vref -> String in
-            let it = compat.items.first { $0.id == id }
-            let label = it?.versions.first { $0.vref == vref }?.label ?? vref
-            return "\(it?.name ?? id) \(label)"
-        }
-        return String(localized: "Latest good set: \(parts.joined(separator: ", "))")
     }
 }
 
