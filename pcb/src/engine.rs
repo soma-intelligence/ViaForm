@@ -25,6 +25,14 @@ pub struct Session {
     undo: Vec<Project>,
     redo: Vec<Project>,
     pub revision: u64,
+    /// Unique in the process, renewed when a file replaces the project: revisions of two
+    /// sessions can be equal, so a routing plan is bound to this as well (`route.apply`).
+    instance: u64,
+}
+
+fn next_instance() -> u64 {
+    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+    NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
 }
 
 impl Default for Session {
@@ -178,7 +186,7 @@ const READ_ONLY: &[&str] = &[
 
 impl Session {
     pub fn new() -> Session {
-        Session { project: Project::default(), undo: vec![], redo: vec![], revision: 0 }
+        Session { project: Project::default(), undo: vec![], redo: vec![], revision: 0, instance: next_instance() }
     }
 
     /// A session with the drone flight controller sample drawn and placed.
@@ -248,6 +256,11 @@ impl Session {
             let extra = self.undo.len() - UNDO_LIMIT;
             self.undo.drain(..extra);
         }
+    }
+
+    /// This session's identity; see `route.apply`.
+    pub fn instance(&self) -> u64 {
+        self.instance
     }
 
     pub fn history(&self) -> (usize, usize) {
@@ -791,7 +804,8 @@ impl Session {
                 let plan: router::Plan = serde_json::from_value(get(p, "plan")?.clone())
                     .map_err(|e| EngineError::invalid(format!("`plan` is not a routing plan: {e}")))?;
                 let base = get(p, "base_revision")?.as_u64().ok_or_else(|| EngineError::invalid("`base_revision` must be a revision number"))?;
-                if base != self.revision {
+                let session = get(p, "session")?.as_u64().ok_or_else(|| EngineError::invalid("`session` must be the session id the plan was made on"))?;
+                if base != self.revision || session != self.instance {
                     return Err(EngineError::new("stale_plan", "The board changed while routing; route again"));
                 }
                 router::apply_plan(&mut self.project, &plan);
@@ -810,10 +824,12 @@ impl Session {
                 let path = text(p, "path")?;
                 let src = read(path)?;
                 self.project = if path.ends_with(".kicad_pcb") { kicad::import_pcb(&src)? } else { from_vfpcb(&src)? };
+                self.instance = next_instance();
                 Ok(done())
             }
             "file.import_kicad" => {
                 self.project = kicad::import_pcb(&read(text(p, "path")?)?)?;
+                self.instance = next_instance();
                 Ok(done())
             }
             "object.delete" => {
@@ -1083,7 +1099,7 @@ pub fn commands() -> Value {
         c("zone.fill", "TRACK", "Refill zones", json!({})),
         c("keepout.add", "TRACK", "Add a keep-out", json!({"points": [pos], "layers": ["string"], "tracks": "bool?", "vias": "bool?"})),
         c("route.auto", "TRACK", "Autoroute", json!({"layers": ["F.Cu", "B.Cu"], "width": "mm?", "vias": "bool?", "ripup": "bool?"})),
-        c("route.apply", "TRACK", "Apply a routing plan", json!({"plan": "object", "base_revision": "number"})),
+        c("route.apply", "TRACK", "Apply a routing plan", json!({"plan": "object", "base_revision": "number", "session": "number"})),
         c("route.clear", "TRACK", "Remove autorouted copper", json!({})),
         c("check.erc", "CHECK", "Electrical rules", json!({})),
         c("check.drc", "CHECK", "Design rules", json!({})),

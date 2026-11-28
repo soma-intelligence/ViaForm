@@ -275,8 +275,8 @@ fn route_auto_equals_plan_then_apply() {
     let mut b = Session::sample();
     let opt = viaform_pcb::engine::route_options(&b.project, &json!({})).unwrap();
     let plan = viaform_pcb::router::plan(&b.project, &opt, &mut |_, _| true).unwrap();
-    let rev = b.revision;
-    b.call("route.apply", &json!({"plan": plan, "base_revision": rev})).unwrap();
+    let (rev, inst) = (b.revision, b.instance());
+    b.call("route.apply", &json!({"plan": plan, "base_revision": rev, "session": inst})).unwrap();
     assert_eq!(a.project.board.tracks, b.project.board.tracks);
     assert_eq!(a.project.board.vias, b.project.board.vias);
     b.call("undo", &json!({})).unwrap();
@@ -288,11 +288,11 @@ fn route_apply_rejects_a_stale_plan() {
     let mut s = Session::sample();
     let opt = viaform_pcb::engine::route_options(&s.project, &json!({})).unwrap();
     let plan = viaform_pcb::router::plan(&s.project, &opt, &mut |_, _| true).unwrap();
-    let rev = s.revision;
+    let (rev, inst) = (s.revision, s.instance());
     let f = s.project.board.footprints[0].id;
     s.call("footprint.move", &json!({"id": f, "position": {"x": 5, "y": 5}})).unwrap();
     let before = s.project.clone();
-    let err = s.call("route.apply", &json!({"plan": plan, "base_revision": rev})).unwrap_err();
+    let err = s.call("route.apply", &json!({"plan": plan, "base_revision": rev, "session": inst})).unwrap_err();
     assert_eq!(err.code, "stale_plan");
     assert_eq!(err.message, "The board changed while routing; route again");
     assert_eq!(s.project, before);

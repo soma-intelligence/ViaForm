@@ -34,12 +34,17 @@ pub unsafe extern "C" fn vf_bom_free(b: *mut VfBom) {
 }
 
 /// Runs `f` on a workspace holding the two sessions, then gives them back, even when `f` panics.
+/// A route planned on a board that `f` replaced is dropped (see `pcb_route::drop_route`).
 fn with_workspace<T>(sc: &mut ScSession, pcb: &mut PcbSession, f: impl FnOnce(&mut Workspace) -> Result<T, String>) -> Result<T, String> {
+    let instance = pcb.session.instance();
     let mut ws = Workspace { cad: std::mem::take(&mut sc.session), pcb: std::mem::take(&mut pcb.session), legacy_board: pcb.legacy_board.take() };
     let r = catch_unwind(AssertUnwindSafe(|| f(&mut ws)));
     sc.session = ws.cad;
     pcb.session = ws.pcb;
     pcb.legacy_board = ws.legacy_board;
+    if pcb.session.instance() != instance {
+        super::pcb_route::drop_route(pcb);
+    }
     r.unwrap_or_else(|_| Err("the engine stopped on the project file".into()))
 }
 

@@ -93,6 +93,35 @@ fn undo_stack_is_capped_like_the_cad_engine() {
 }
 
 #[test]
+fn route_plan_applies_only_to_the_session_it_was_made_on() {
+    let (a, _, _) = two_resistors();
+    let (mut b, _, _) = two_resistors();
+    assert_eq!(a.revision, b.revision);
+    assert_ne!(a.instance(), b.instance());
+    let opt = viaform_pcb::engine::route_options(&a.project, &json!({})).unwrap();
+    let plan = viaform_pcb::router::plan(&a.project, &opt, &mut |_, _| true).unwrap();
+    let stale = b.call("route.apply", &json!({"plan": plan, "base_revision": a.revision, "session": a.instance()})).unwrap_err();
+    assert_eq!(stale.code, "stale_plan");
+    assert!(b.project.board.tracks.is_empty());
+    // Without the session the plan cannot be bound, so it is refused too.
+    assert!(b.call("route.apply", &json!({"plan": plan, "base_revision": b.revision})).is_err());
+    let mut a = a;
+    let (rev, inst) = (a.revision, a.instance());
+    a.call("route.apply", &json!({"plan": plan, "base_revision": rev, "session": inst})).unwrap();
+    assert!(!a.project.board.tracks.is_empty());
+
+    // Opening another file in the same session gives it a new identity.
+    let dir = std::env::temp_dir().join(format!("vf-pcb-instance-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("b.vfpcb");
+    b.call("file.save", &json!({"path": path.to_str().unwrap()})).unwrap();
+    let before = a.instance();
+    a.call("file.open", &json!({"path": path.to_str().unwrap()})).unwrap();
+    assert_ne!(a.instance(), before);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn delete_component_removes_wires_and_footprint() {
     let (mut s, a, _) = two_resistors();
     s.call("object.delete", &json!({"id": a})).unwrap();
