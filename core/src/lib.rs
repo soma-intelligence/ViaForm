@@ -13,8 +13,6 @@ pub mod commands;
 pub mod flow;
 pub mod generative;
 pub mod link;
-#[cfg(feature = "pcbcraft-migration")]
-pub mod migrate;
 pub mod project;
 pub mod scene;
 pub mod stress;
@@ -28,9 +26,6 @@ pub use viaform_generative;
 pub struct Workspace {
     pub cad: solidcraft_engine::Session,
     pub pcb: viaform_pcb::Session,
-    /// The bytes of an old `board.pcbcraft` the migration could not read, kept so a save writes
-    /// them back and a later build can try again (only while the board stays empty).
-    pub legacy_board: Option<Vec<u8>>,
 }
 
 impl Workspace {
@@ -38,7 +33,7 @@ impl Workspace {
     /// controller) when `sample` is set.
     pub fn new(sample: bool) -> Self {
         let pcb = if sample { viaform_pcb::Session::sample() } else { viaform_pcb::Session::default() };
-        Self { cad: solidcraft_engine::Session::default(), pcb, legacy_board: None }
+        Self { cad: solidcraft_engine::Session::default(), pcb }
     }
 
     /// Runs one design command.

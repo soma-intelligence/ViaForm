@@ -9,15 +9,7 @@ publish = false
 [dependencies]
 solidcraft-engine.workspace = true
 viaform-pcb.workspace = true
-# PCBCraft only reads old board.pcbcraft entries (the migration on open), behind the
-# pcbcraft-migration feature so a later build can drop it.
-pcbcraft-engine = { workspace = true, optional = true }
-pcbcraft-io = { workspace = true, optional = true }
 viaform-generative.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 zip = { version = "9", default-features = false, features = ["deflate"] }
-
-[features]
-default = ["pcbcraft-migration"]
-pcbcraft-migration = ["dep:pcbcraft-engine", "dep:pcbcraft-io"]

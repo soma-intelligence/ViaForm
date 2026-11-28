@@ -6,7 +6,7 @@ printed circuit board to the 3D model so an enclosure and its board stay in step
 licensed GPL-3.0-or-later, runs as native SwiftUI apps on macOS, iPad and iPhone over a Rust
 backend, and is built on open source Rust engines:
 SolidCraft (parametric 3D CAD) and `viaform-pcb` (PCB design, in `pcb/`, which replaced
-PCBCraft in November 2026). On the Mac and the iPad a project goes from idea to a fabrication
+PCBCraft in November 2026; PCBCraft was removed entirely on 2026-11-27). On the Mac and the iPad a project goes from idea to a fabrication
 bundle: parts, an assembly driven by its joints, a routed board, rendered images, drawings and
 a Make bundle with STEP, 3MF, Gerber, drill, BOM and an assembly guide. Status: early, version
 0.2.0, built from source (no published release yet).
@@ -51,7 +51,7 @@ one Rust core (`core/`) for everything that joins the two engines.
 | Version | 0.2.0 (`Cargo.toml`); Apple targets carry 0.1.0 |
 | Platforms | macOS 26+ on Apple silicon, iPadOS and iOS 26+ (SwiftUI) |
 | Stack | Rust (core and C ABI bridge), Swift 6 + Metal (Apple) |
-| Engines | [SolidCraft](https://github.com/tangency-labs/solidcraft) (3D CAD, git submodule), `viaform-pcb` (PCB, `pcb/` in this repo); [PCBCraft](https://github.com/soma-intelligence/pcbcraft) stays only to migrate old projects |
+| Engines | [SolidCraft](https://github.com/tangency-labs/solidcraft) (3D CAD, git submodule), `viaform-pcb` (PCB, `pcb/` in this repo) |
 | File format | `.viaform` version 2: a zip of the design, the board (`board.vfpcb`), the assembly, the drawings and the Make settings ([details](docs/guides/viaform-file-format.md)) |
 | Install | Build from source: `git submodule update --init --recursive && scripts/build-bridge.sh && cd apple && xcodegen generate` |
 | Homepage | https://github.com/soma-intelligence/ViaForm |
@@ -80,8 +80,9 @@ one Rust core (`core/`) for everything that joins the two engines.
 - Fabrication: Gerber (copper, mask, silkscreen with a built-in stroke font, outline),
   Excellon drill, pick and place CSV, BOM and a `.kicad_pcb` KiCad board. ODB++ is dropped and
   IPC-2581 deferred (decision A-D4, `pcb/CLEANROOM.md`).
-- Old projects with a PCBCraft `board.pcbcraft` migrate one way on open; a failed migration
-  opens the design without a board, with a banner and Try Again, and keeps the old bytes.
+- Old projects with a PCBCraft `board.pcbcraft` (format 1) are refused with "This project uses
+  the old PCBCraft board format; open it in an older ViaForm to convert": the one-way migration
+  left with PCBCraft on 2026-11-27, and the file is never opened without its board.
 - Parity and open gates: `pcb/PARITY.md`.
 
 **Board to 3D link (viaform-core)**
@@ -140,7 +141,6 @@ one Rust core (`core/`) for everything that joins the two engines.
 
 ```
 engines/solidcraft   submodule: tangency-labs/solidcraft, parametric 3D CAD in Rust
-engines/pcbcraft     submodule: soma-intelligence/pcbcraft (branch viaform), read only by the board.pcbcraft migration
 pcb/                 viaform-pcb: schematic, board, ERC, DRC, autorouter, zones, Gerber, Excellon, KiCad
 core/                viaform-core: the design and the board in one workspace, link, assembly (asm/), .viaform file
 drawing/             viaform-drawing: sheets, views, hidden lines, dimensions, PDF and DXF
@@ -396,8 +396,8 @@ Schematics (`.kicad_sch`) are not read. See [ViaForm vs KiCad](docs/guides/viafo
 **What is a .viaform file?**
 A zip holding `viaform.json` (format and version, 2 since track A), `design.solidcraft`,
 `board.vfpcb`, `assembly.json`, `make.json` and one `drawings/*.json` per drawing. Renders
-live beside it in `Name.viaform-data/renders`. A version 1 file with `board.pcbcraft` migrates
-on open.
+live beside it in `Name.viaform-data/renders`. A version 1 file with `board.pcbcraft` is refused
+with a message to convert it in an older ViaForm.
 See [the file format](docs/guides/viaform-file-format.md).
 
 **How do I put my PCB into the 3D model?**
@@ -466,10 +466,12 @@ Reference:
 ## Related projects
 
 - [SolidCraft](https://github.com/tangency-labs/solidcraft): the parametric 3D CAD engine in Rust under ViaForm's design workspace.
-- [PCBCraft](https://github.com/soma-intelligence/pcbcraft): the PCB engine ViaForm used before `viaform-pcb`; it is now read only to migrate old projects.
+- [PCBCraft](https://github.com/soma-intelligence/pcbcraft): the PCB engine ViaForm used before `viaform-pcb`, removed from ViaForm on 2026-11-27.
 
 ## Licence
 
-GPL-3.0-or-later (see `LICENSE`). The engines are separate projects with their own
-licenses: SolidCraft is MIT or Apache-2.0 and PCBCraft is GPL-3.0-or-later upstream. GPL rules out App Store
-distribution.
+GPL-3.0-or-later (see `LICENSE`). SolidCraft, the one engine submodule, is MIT or Apache-2.0;
+the `pcb/`, `drawing/` and `make/` crates carry MIT or Apache-2.0. Since PCBCraft left on
+2026-11-27 no GPL dependency is linked, so the GPL comes from ViaForm's own licence only; a
+relicence to MIT OR Apache-2.0 waits on counsel (`docs/specs/LICENSING.md`). While the project
+is GPL, GPL rules out App Store distribution.

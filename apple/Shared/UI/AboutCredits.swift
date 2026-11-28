@@ -32,7 +32,7 @@ enum AboutCredits {
                         role: String(localized: "This app, by Soma Labs")),
             CreditEntry(name: "SolidCraft", licence: "MIT OR Apache-2.0", link: "https://github.com/tangency-labs/solidcraft",
                         role: String(localized: "Solid modelling engine")),
-            CreditEntry(name: "PCBCraft", licence: "GPL-3.0-or-later", link: "https://github.com/soma-intelligence/pcbcraft",
+            CreditEntry(name: "viaform-pcb", licence: "MIT OR Apache-2.0", link: "https://github.com/soma-intelligence/ViaForm/tree/main/pcb",
                         role: String(localized: "Circuit board engine")),
             CreditEntry(name: "solidcore-record", licence: "Apache-2.0", link: "https://github.com/tangency-labs/solidcore",
                         role: String(localized: "Model history records")),

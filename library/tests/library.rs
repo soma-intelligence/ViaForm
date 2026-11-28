@@ -1,4 +1,5 @@
-//! The library without the network: the KiCad fixtures of the PCB engine, the design engine's
+//! The library without the network: KiCad fixtures (`tests/fixtures`, extracts of the KiCad
+//! libraries under their CC-BY-SA 4.0 licence with the design exception), the design engine's
 //! hardware tables, and a fake HTTP that answers like the shops.
 
 use std::collections::HashMap;
@@ -11,7 +12,7 @@ use viaform_library::links::from_link;
 use viaform_library::shops::{self, Http, Request, Sig, sigv4};
 
 fn fixtures() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../engines/pcbcraft/crates/library/tests/fixtures")
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures")
 }
 
 fn scratch(name: &str) -> PathBuf {

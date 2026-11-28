@@ -10941,16 +10941,6 @@
         }
       }
     },
-    "PCBCraft engine": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Moteur PCBCraft"
-          }
-        }
-      }
-    },
     "PID": {
       "localizations": {
         "fr": {

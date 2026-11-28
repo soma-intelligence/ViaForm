@@ -191,6 +191,11 @@ non-commercial licence. Rerun with `license-checker` on an installed tree before
 
 ### 4.5 Verdict
 
+**Update 2026-11-27.** PCBCraft is removed (submodule, migration, Swift banner) and the Electron
+app with its `node/` addon is gone, so item 1 below is done and section 4.4 no longer applies.
+ViaForm links no GPL dependency; it stays GPL-3.0-or-later by its own licence until counsel
+(item 5) clears the relicence (BOARD VF-9).
+
 **Yes, the owner can relicense ViaForm's own code to MIT OR Apache-2.0 once PCBCraft is removed**,
 because every commit on every branch comes from the owner, the owner's company or the owner's
 bot, and no dependency other than PCBCraft is copyleft. What blocks it today:

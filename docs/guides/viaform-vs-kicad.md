@@ -2,7 +2,7 @@
 
 KiCad is a mature, open source (GPL-3.0) schematic and PCB suite for Windows, macOS and Linux.
 ViaForm is a young open source (GPL-3.0-or-later) app that combines 3D CAD with a small PCB
-workspace on the PCBCraft engine and links the board to the 3D model. ViaForm exports boards
+workspace on the in-house `viaform-pcb` engine and links the board to the 3D model. ViaForm exports boards
 to KiCad's `.kicad_pcb` format, so the two work together: sketch and fit the board in ViaForm,
 then continue in KiCad if you need its libraries and fabrication outputs.
 
@@ -35,7 +35,7 @@ ViaForm facts are from the code on `main`; KiCad facts are from its public site.
 3. Open the `.kicad_pcb` in KiCad's PCB editor.
 
 Under the hood the export is the core's `file.export_kicad` command
-(`core/src/lib.rs`), which writes `pcbcraft_io::kicad_board` output atomically. The app's
+(`core/src/lib.rs`), which writes the `viaform-pcb` KiCad board (`pcb/src/kicad.rs`) atomically. The app's
 end-to-end test checks the file starts with `(kicad_pcb`.
 
 ## When to pick which

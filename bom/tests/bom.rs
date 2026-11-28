@@ -382,7 +382,7 @@ fn the_bom_travels_in_the_viaform_project_and_old_projects_still_open() {
     assert!(names.iter().any(|n| n == "Cube"), "{names:?}");
     // And the BOM comes back whole.
     let mut again = viaform_core::Workspace::default();
-    let read = project::open(&mut again, &path).unwrap().0.unwrap();
+    let read = project::open(&mut again, &path).unwrap().unwrap();
     assert_eq!(read, bom);
     // Writing again replaces the entry (one bom.json).
     bom.builds = 5;

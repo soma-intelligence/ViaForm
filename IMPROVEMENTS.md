@@ -10,7 +10,7 @@ items, track B (`docs/specs/2026-11-27-track-b-cad-core.md`) or track C
 
 | # | Decision |
 |---|---|
-| A-D1 | The in-house crate `pcb/` (`viaform-pcb`) replaces PCBCraft in the core and the bridge. One PCB engine. PCBCraft stays only in the one-way migration of old `board.pcbcraft` entries (`core::migrate`, feature `pcbcraft-migration`). |
+| A-D1 | The in-house crate `pcb/` (`viaform-pcb`) replaces PCBCraft in the core and the bridge. One PCB engine. PCBCraft stayed only in the one-way migration of old `board.pcbcraft` entries, then left entirely on 2026-11-27 (submodule, `core::migrate`, feature `pcbcraft-migration`); a format 1 file is now refused with a clear error. |
 | A-D2 | Joints live in the design, made with the Joint dialog (Fusion on the Mac, Shapr3D on the iPad) over SolidCraft's `joint.*` commands. The physical `assembly.json` is derived from them by `mate_cad`. |
 | A-D3 | Full drawings: views, sections, details, associative dimensions, parts list, title block, PDF and DXF export. |
 | A-D4 | No fabrication format beyond Gerber, Excellon drill, pick and place and KiCad in track A. ODB++ is dropped: Siemens' public terms do not clearly allow an open source writer. IPC-2581 is deferred: the standard text is paid, implementing it is allowed in practice. Details in `pcb/CLEANROOM.md`. |
@@ -18,8 +18,8 @@ items, track B (`docs/specs/2026-11-27-track-b-cad-core.md`) or track C
 ## Done in track A
 
 - **A1, PCB engine.** Core, bridge and BOM run on `viaform-pcb`. `.viaform` format version 2
-  stores `board.vfpcb`; version 1 files migrate on open, a failed migration opens the design
-  without a board, says why and keeps the original bytes. Send to 3D builds the real outline,
+  stores `board.vfpcb`; version 1 files migrated on open until PCBCraft left on 2026-11-27; they
+  are now refused with a clear error. Send to 3D builds the real outline,
   merged copper per side, holes at their true size and front and back part boxes from
   `link.geometry`. Silkscreen with a built-in stroke font. Autoroute as a `core::flow` job with
   progress, cancel and a stale-plan check. Mac ribbon and iPad tools for outline, cutouts,
@@ -67,10 +67,10 @@ items, track B (`docs/specs/2026-11-27-track-b-cad-core.md`) or track C
    controller in the app on the Mac and the iPad by hand. Only the self tests ran; no
    hand-driven click checks were made.
 5. **French strings.** The Make workspace and stage strings have no French translation yet.
-6. **Drone migration is partial.** `samples/drone.viaform` migrates 9 of its 12 parts. U1, U2 and
-   U3 are PCBCraft library parts with no `viaform-pcb` counterpart, so they, their nets and the
-   108 track segments come back as warnings. PCBCraft leaves the binary only once Quentin
-   confirms his projects are migrated.
+6. **Drone board is partial.** `samples/drone.viaform` was migrated once to format 2 before
+   PCBCraft left (2026-11-27) and kept 9 of its 12 parts. U1, U2 and U3 were PCBCraft library
+   parts with no `viaform-pcb` counterpart, so they, their nets and the 108 track segments are
+   gone; place and route them again in the app.
 7. **IPC-2581 writer** (A-D4), when Quentin reopens it: `pcb/src/ipc2581.rs`, revision C,
    checked in a public viewer.
 8. **PCB engine limits** carried into later work (`pcb/PARITY.md`, Known gaps): `route.auto`

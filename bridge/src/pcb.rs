@@ -15,8 +15,6 @@ use super::{guard, out, text};
 /// An open PCB project: schematic, board, rules and libraries.
 pub struct PcbSession {
     pub(crate) session: viaform_pcb::Session,
-    /// An old `board.pcbcraft` the migration could not read (see `viaform_core::Workspace`).
-    pub(crate) legacy_board: Option<Vec<u8>>,
     /// The running or finished autoroute, if any (`pcb_route_*`).
     pub(crate) route: Option<std::sync::Arc<std::sync::Mutex<super::pcb_route::RouteSlot>>>,
 }
@@ -26,7 +24,7 @@ pub struct PcbSession {
 pub extern "C" fn pcb_session_new(sample: bool) -> *mut PcbSession {
     guard(std::ptr::null_mut(), || {
         let session = if sample { viaform_pcb::Session::sample() } else { viaform_pcb::Session::default() };
-        Box::into_raw(Box::new(PcbSession { session, legacy_board: None, route: None }))
+        Box::into_raw(Box::new(PcbSession { session, route: None }))
     })
 }
 

@@ -1,7 +1,7 @@
 # What is a good open source CAD app for Mac?
 
 ViaForm is an open source (GPL-3.0-or-later) CAD app with a native macOS build in SwiftUI and
-Metal, on the SolidCraft Rust engine, and with a PCB workspace on the PCBCraft engine in the
+Metal, on the SolidCraft Rust engine, and with a PCB workspace on the in-house `viaform-pcb` engine in the
 same app. The Mac target (`apple/`, target `ViaForm-macOS`) needs macOS 26 or later on Apple
 silicon (arm64). It is early (0.2.0) and built from source. The Electron build that also ran on
 Intel Macs was removed on 2026-11-27.

@@ -14,8 +14,8 @@ cd ViaForm
 git submodule update --init --recursive
 ```
 
-This fetches `engines/solidcraft` and `engines/pcbcraft`. The root `Cargo.toml` points at
-crates and vendored patches inside them, so nothing builds without the submodules.
+This fetches `engines/solidcraft`. The root `Cargo.toml` points at crates and vendored patches
+inside it, so nothing builds without the submodules.
 
 ## 2. Apple apps (macOS, iPad, iPhone)
 

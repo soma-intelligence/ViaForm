@@ -37,11 +37,10 @@ pub unsafe extern "C" fn vf_bom_free(b: *mut VfBom) {
 /// A route planned on a board that `f` replaced is dropped (see `pcb_route::drop_route`).
 fn with_workspace<T>(sc: &mut ScSession, pcb: &mut PcbSession, f: impl FnOnce(&mut Workspace) -> Result<T, String>) -> Result<T, String> {
     let instance = pcb.session.instance();
-    let mut ws = Workspace { cad: std::mem::take(&mut sc.session), pcb: std::mem::take(&mut pcb.session), legacy_board: pcb.legacy_board.take() };
+    let mut ws = Workspace { cad: std::mem::take(&mut sc.session), pcb: std::mem::take(&mut pcb.session) };
     let r = catch_unwind(AssertUnwindSafe(|| f(&mut ws)));
     sc.session = ws.cad;
     pcb.session = ws.pcb;
-    pcb.legacy_board = ws.legacy_board;
     if pcb.session.instance() != instance {
         super::pcb_route::drop_route(pcb);
     }
@@ -54,8 +53,8 @@ fn with_workspace<T>(sc: &mut ScSession, pcb: &mut PcbSession, f: impl FnOnce(&m
 /// Besides the BOM's own calls (viaform_bom::call): `sync_design` reads `assembly.bom` from
 /// `sc`, `sync_pcb` reads the PCB project of `pcb`, `save_project {path}` writes the whole
 /// `.viaform` (design, board, bom.json) and `open_project {path}` replaces both sessions and the
-/// BOM with the project's (a project without bom.json keeps an empty BOM) and answers the board's
-/// migration status as `board`.
+/// BOM with the project's (a project without bom.json keeps an empty BOM). A project in the old
+/// PCBCraft board format is refused with `viaform_core::project::LEGACY_FORMAT`.
 ///
 /// # Safety
 /// `b` is a live BOM; `sc` and `pcb` are null or live sessions; `method` and `params` are
@@ -91,10 +90,10 @@ pub unsafe extern "C" fn vf_bom_call(b: *mut VfBom, sc: *mut ScSession, pcb: *mu
                     let bom = b.bom.clone();
                     with_workspace(sc, pcb, |ws| project::save(ws, path, &bom))?
                 } else {
-                    let (found, board) = with_workspace(sc, pcb, |ws| project::open(ws, path))?;
+                    let found = with_workspace(sc, pcb, |ws| project::open(ws, path))?;
                     let had = found.is_some();
                     b.bom = found.unwrap_or_default();
-                    json!({"opened": path, "bom": had, "board": board})
+                    json!({"opened": path, "bom": had})
                 };
                 return Ok(json!({"result": result, "state": viaform_bom::state(&b.bom, &today)}));
             }

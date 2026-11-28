@@ -8,7 +8,8 @@ ViaForm: 3D CAD and PCB design in one app. A Rust backend and native Swift apps 
 and iPhone (SwiftUI in `apple/`), which call one Rust core (`core/`, crate `viaform-core`)
 through a C ABI bridge (`bridge/`, crate `viaform-ffi`). The Electron app (`electron/`) and its
 N-API addon (`node/`) were removed on 2026-11-27. The
-engines are git submodules in `engines/solidcraft` and `engines/pcbcraft`.
+engine is a git submodule in `engines/solidcraft`; the PCB engine is `pcb/` (`viaform-pcb`) in
+this repo. PCBCraft (`engines/pcbcraft`) was removed on 2026-11-27.
 
 ## Setup
 
@@ -64,7 +65,7 @@ docs/                screenshots, research/cad-ui/, guides/
 
 ## Do not touch
 
-- `engines/`: submodules. Changes go upstream as pull requests to SolidCraft or PCBCraft
+- `engines/`: submodules. Changes go upstream as pull requests to SolidCraft
   (see `IMPROVEMENTS.md`); move them only with `scripts/engine-sync.sh`.
 - `apple/ViaForm.xcodeproj`: generated; edit `apple/project.yml`.
 - Release signing secrets.

@@ -6,7 +6,7 @@ set -e
 cd "$(dirname "$0")/.."
 changed=false
 summary=""
-for engine in solidcraft pcbcraft; do
+for engine in solidcraft; do
     dir="engines/$engine"
     git -C "$dir" fetch --quiet --tags origin
     branch=$(git -C "$dir" symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null || echo origin/main)

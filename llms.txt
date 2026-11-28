@@ -1,8 +1,8 @@
 # ViaForm
 
-> ViaForm is an open source (GPL-3.0-or-later) CAD and PCB design app that puts parametric 3D design and electronics (schematic and board) in one project and links the board to the 3D model. It runs as native SwiftUI apps on macOS, iPad and iPhone, on a shared Rust core over the SolidCraft (3D CAD) and PCBCraft (PCB) engines. Version 0.2.0, early, built from source.
+> ViaForm is an open source (GPL-3.0-or-later) CAD and PCB design app that puts parametric 3D design and electronics (schematic and board) in one project and links the board to the 3D model. It runs as native SwiftUI apps on macOS, iPad and iPhone, on a shared Rust core over the SolidCraft (3D CAD) and in-house viaform-pcb (PCB) engines. Version 0.2.0, early, built from source.
 
-- Projects save as `.viaform`: a zip of `viaform.json`, `design.solidcraft` and `board.pcbcraft`.
+- Projects save as `.viaform` (format 2): a zip of `viaform.json`, `design.solidcraft`, `board.vfpcb` and the assembly, drawings and Make settings. Format 1 files (`board.pcbcraft`) are refused since PCBCraft was removed.
 - Boards export to KiCad as `.kicad_pcb`; designs export to STEP.
 - Electronics uses four built-in part kinds today (resistor, capacitor, LED, connector).
 - Not affiliated with Autodesk, Shapr3D or KiCad.
@@ -32,4 +32,4 @@
 - [Core library](https://github.com/soma-intelligence/ViaForm/blob/main/core/src/lib.rs): the Workspace holding both engines
 - [CI workflow](https://github.com/soma-intelligence/ViaForm/blob/main/.github/workflows/ci.yml): what runs on every push
 - [SolidCraft engine](https://github.com/tangency-labs/solidcraft): parametric 3D CAD in Rust
-- [PCBCraft engine](https://github.com/soma-intelligence/pcbcraft): PCB engine in Rust
+- [viaform-pcb](https://github.com/soma-intelligence/ViaForm/tree/main/pcb): the in-house PCB engine in Rust

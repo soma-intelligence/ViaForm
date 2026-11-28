@@ -1773,70 +1773,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "57c0d7b74b563b49d38dae00a0c37d4d6de9b432382b2892f0574ddcae73fd0a"
 
 [[package]]
-name = "pcbcraft-doc"
-version = "0.1.0"
-dependencies = [
- "pcbcraft-geom",
- "pcbcraft-library",
- "serde",
- "serde_json",
- "thiserror",
-]
-
-[[package]]
-name = "pcbcraft-engine"
-version = "0.1.0"
-dependencies = [
- "pcbcraft-doc",
- "pcbcraft-geom",
- "pcbcraft-io",
- "pcbcraft-library",
- "pcbcraft-rules",
- "serde",
- "serde_json",
- "thiserror",
-]
-
-[[package]]
-name = "pcbcraft-geom"
-version = "0.1.0"
-dependencies = [
- "serde",
- "thiserror",
-]
-
-[[package]]
-name = "pcbcraft-io"
-version = "0.1.0"
-dependencies = [
- "image",
- "pcbcraft-doc",
- "pcbcraft-geom",
- "pcbcraft-library",
- "serde_json",
- "tempfile",
- "thiserror",
-]
-
-[[package]]
-name = "pcbcraft-library"
-version = "0.1.0"
-dependencies = [
- "pcbcraft-geom",
- "serde",
- "thiserror",
-]
-
-[[package]]
-name = "pcbcraft-rules"
-version = "0.1.0"
-dependencies = [
- "pcbcraft-doc",
- "pcbcraft-geom",
- "serde",
-]
-
-[[package]]
 name = "percent-encoding"
 version = "2.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2988,8 +2924,6 @@ dependencies = [
 name = "viaform-core"
 version = "0.2.0"
 dependencies = [
- "pcbcraft-engine",
- "pcbcraft-io",
  "serde",
  "serde_json",
  "solidcraft-engine",

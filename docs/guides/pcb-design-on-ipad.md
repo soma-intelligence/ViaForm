@@ -2,7 +2,7 @@
 
 Yes, with ViaForm's open source iPad and iPhone app: its Electronics space lets you place parts
 on a schematic, wire pins, update the board, route connections on front or back copper, read
-ERC and DRC findings and export a `.kicad_pcb` file for KiCad. It runs on the PCBCraft Rust
+ERC and DRC findings and export a `.kicad_pcb` file for KiCad. It runs on the in-house `viaform-pcb` Rust
 engine, and the same app can send the board into a 3D design. It is early: only four built-in
 part kinds, and you build the app from source with Xcode.
 

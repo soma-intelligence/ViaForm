@@ -58,8 +58,8 @@ enum ProjectSelfTest {
                     "P0-10 a delete toast's Undo refuses once a newer step exists"))
 
         #if os(macOS)
-        // A1 Task 7: an old project whose board.pcbcraft cannot be read opens its design, says why
-        // with Try Again, and keeps the board's bytes.
+        // An old project in the PCBCraft board format (format 1) is refused with a clear error, and
+        // the open project stays as it was (PCBCraft and its migration left on 2026-11-27).
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("viaform-migrate-\(UUID().uuidString)")
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let old = DesignModel()
@@ -76,9 +76,9 @@ enum ProjectSelfTest {
         zip.waitUntilExit()
         let opened = spin { await ProjectFiles.open(file, in: c) }
         let failure = ProjectFiles.activity(for: design)?.failure ?? ""
-        out.append((opened && failure.contains("could not be migrated") && ProjectFiles.activity(for: design)?.retry != nil
-                    && design.snapshot.bodies.contains { $0.name == "Kept" } && (pcb.project?.components.isEmpty ?? true),
-                    "A1 a board that cannot be migrated opens the design with a banner and Try Again (\(failure))"))
+        out.append((!opened && failure.contains("old PCBCraft board format") && failure.contains("older ViaForm")
+                    && !design.snapshot.bodies.contains { $0.name == "Kept" },
+                    "A1 a format 1 project (PCBCraft board) is refused with a clear error (\(failure))"))
         try? FileManager.default.removeItem(at: dir)
         #endif
         return out

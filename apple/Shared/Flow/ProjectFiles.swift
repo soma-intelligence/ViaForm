@@ -265,16 +265,7 @@ enum ProjectFiles {
             markSaved(c)
             return true
         }
-        if ok, let e = c.bom.boardMigration?.error {
-            // The design opened without its board: the old board's bytes are kept in the file,
-            // Try Again reopens it (a later build may read it).
-            activity?.end(failure: String(localized: "The board could not be migrated: \(e)"),
-                          retry: { [weak design = c.design] in
-                              guard let design, let c = context(for: design) else { return }
-                              Task { await open(url, in: c) }
-                          })
-            pathChanged(c.design, from: from, to: url.path, kind: "open")
-        } else if ok {
+        if ok {
             // The project opened; drawings that could not be read say so (they stay in the file).
             activity?.end(failure: drawingProblem)
             pathChanged(c.design, from: from, to: url.path, kind: "open")
