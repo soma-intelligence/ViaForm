@@ -1,4 +1,4 @@
-//! Where everything sits (R5): the 11 muscle units at their human muscles' places, the tendon
+//! Where everything sits (R5): the 12 muscle units at their human muscles' places, the tendon
 //! lanes through the muscle bank, the idlers, the wrist (carpus, carpal tunnel, extensor
 //! retinaculum) and every tendon route from spool to insertion.
 //!
@@ -34,6 +34,10 @@ pub const DORSAL_ROD: [f64; 2] = [16.0, 0.0];
 pub const EYELET_Z: f64 = -27.0;
 /// Palm side of the carpal tunnel (tendons enter the palm channels here).
 pub const PALM_ENTRY_Z: f64 = 17.0;
+/// TAB drum on the trapezium: groove bottom radius and the two grooves' offset along the
+/// abduction pin (either side of the trapezium bar).
+pub const TAB_DRUM_R: f64 = 7.0;
+pub const TAB_GROOVE_Y: f64 = 4.65;
 
 // ---------------------------------------------------------------- muscle units
 
@@ -78,14 +82,14 @@ pub fn bank_end(a: &Actuator) -> f64 {
 /// Series elastic springs (FDP x 4, FPL): a palmar row between the bank and the tunnel
 /// entrance, x by tendon (radial to ulnar), y, and the z span.
 pub const SEA_Y: f64 = -10.0;
-pub const SEA_LEN: f64 = 20.0;
+pub const SEA_LEN: f64 = 25.0;
 pub fn sea_x(tendon: &str) -> f64 {
     match tendon {
-        "fpl" => 15.2,
-        "fdp_index" => 7.6,
+        "fpl" => 17.2,
+        "fdp_index" => 8.6,
         "fdp_middle" => 0.0,
-        "fdp_ring" => -7.6,
-        _ => -15.2,
+        "fdp_ring" => -8.6,
+        _ => -17.2,
     }
 }
 pub fn sea_z(a: &Actuator) -> [f64; 2] {
@@ -200,7 +204,7 @@ pub fn strands() -> Vec<Strand> {
         Strand { tendon: "opp_opponens", unit: "OPP", lane: 3, k: 1, side: 1.0, eyelet: [21.0, 7.0, e] },
         Strand { tendon: "opp_reposition", unit: "OPP", lane: 3, k: -1, side: -1.0, eyelet: [19.0, 10.0, e] },
         Strand { tendon: "tab_abductor", unit: "TAB", lane: 2, k: 0, side: 1.0, eyelet: [14.0, 11.0, e] },
-        Strand { tendon: "tab_adductor", unit: "TAB", lane: 3, k: 0, side: -1.0, eyelet: [16.5, 13.5, e] },
+        Strand { tendon: "tab_adductor", unit: "TAB", lane: 3, k: 3, side: -1.0, eyelet: [16.5, 13.5, e] },
     ]
 }
 
@@ -412,8 +416,14 @@ pub fn tendons(m: &Model, a: &Actuator) -> Vec<Tendon> {
         let entry = if k == 0 { [14.0, 8.0, PALM_ENTRY_Z] } else { [16.5, 11.0, PALM_ENTRY_Z] };
         let mut r = lane_sites(Route::new(&homes), s, &u, a).site("bank_to_wrist", "radius", [s.eyelet[0], s.eyelet[1] + 4.0, bank_end(a) + 5.0]).site("first_compartment", "radius", s.eyelet);
         r = r.site("radial_entry", "palm", entry);
-        // Tangent on the drum side `side` (x-z plane of thumb_cmc), anchor 165 deg further round.
+        // Channel end in the palm, on the drum's tangent line where the palm wall is solid (11
+        // and 17 mm before the tangent point; at 6.4 mm it hung in the trapezium slot and the
+        // pull landed on a 0.3 mm sliver, FEA SF 0). The tangent line, so the drum lever, stays.
         let c45 = std::f64::consts::FRAC_1_SQRT_2;
+        let tp = [-side * c45 * TAB_DRUM_R, yg, side * c45 * TAB_DRUM_R];
+        let back = if k == 0 { 11.0 } else { 17.0 };
+        r = r.site("tab_channel", "palm", homes["thumb_cmc"].point([tp[0] - back * c45, yg, tp[2] - back * c45]));
+        // Tangent on the drum side `side` (x-z plane of thumb_cmc), anchor 165 deg further round.
         r = r.wrap_local("tab_drum", "thumb_cmc", [0.0, yg, 0.0], [0.0, 1.0, 0.0], TAB_DRUM_R, [-side * c45, 0.0, side * c45]);
         let ang: f64 = if *side > 0.0 { -30.0f64 } else { 120.0f64 };
         r = r.site_local("drum_anchor", "thumb_cmc", [TAB_DRUM_R * ang.to_radians().cos(), yg, TAB_DRUM_R * ang.to_radians().sin()]);

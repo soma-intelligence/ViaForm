@@ -95,3 +95,45 @@ the sim now reads the R5 joint frames, limits and link masses (thumb chain palm 
    Sim what-if (HK5_THUMB_REP_DEG=-45, controller not retuned): 20 % and 17 % on the same
    throws, no gain yet; the retuned result follows in the README once the R5 training
    run ends.
+
+## 2026-11-27, mesh pass (CAD part STLs as MuJoCo collision geometry)
+
+The sim now collides the ball with the CAD part meshes themselves (hk5/meshes.py: palm pad
+in 3.5 mm columns, phalanges, pads, shells; validation in r5/cad_mesh.json). The seat
+matches palm_seat.json where the STL has it (first contact 40 / 67 / 100 mm balls at
+-38.5 / -52.1 / -70.6 mm against the CAD -38.3 / -51.9 / -70.3, 4 / 4 / 1 quadrants as in
+checks.json; a ball dropped in the seat rests within 0.4 / 0.6 / 1.9 mm of the seat axis).
+The rest of palm_pad.stl departs from palm_seat.json, and the bounces come from there.
+Coordinates are in the palm frame (x radial, y dorsal, z distal, mm; the pad faces -y).
+
+9. **Hypothenar eminence missing in palm_pad.stl.** palm_seat.json puts its top at
+   y -28.5 (x -24.9, z 10.5); the STL surface there is at y -12.7, 15.8 mm lower. Ask:
+   restore it in the STL (it looks cut by the wrist sweep), or update palm_seat.json so the
+   two agree. Check: STL height at (x -24.9, z 10.5) within 1 mm of the json top.
+10. **Heel lip missing.** palm_seat.json gives a lip top at y -25.5 (z 7); the STL is at
+   y -15.7. In the sim traces the closing fingers push the ball proximally down the palm at
+   2 to 3 m/s and, with no lip, it rolls out over the wrist (the main bounce path: 110 of
+   120 training throws bounce on the r5t controller, most after a first touch on pad_palm).
+   Ask: a proximal stop at least 8 mm proud of the seat rim across x -25..+20 at z 0..10,
+   in TPU 85A. Check: STL height at z 5, x -20..15 at y -23 or lower.
+11. **Unexplained radial heel lump.** The STL has a lump 16.6 mm proud of the rim at
+   x 11..26, z 10..21 (top y -39.1). palm_seat.json does not describe it. It deflects
+   balls over 70 mm radially before they reach the seat. Ask: say what it is (thenar
+   eminence?) and put it in palm_seat.json, or remove it.
+12. **Radial seat groove.** At x -12..0, z 30..50 the pad is cut to near the core
+   (y -11 to -16, against about -22 for the seat ring around it). A ball rolling there
+   meets the PETG palm shell (velocity factor of a rigid hit, not the pad's). Ask: fill it
+   to the seat surface. Check: no point of that window above y -20.
+13. **Seat and wrap disagree by 20 mm.** The seat centre is at palm z 44; the CAD wrap
+   check (checks.json ball_contact) places the ball centre at palm z 64 (hand z 70). The
+   fingers can only wrap a ball 20 mm distal of the seat, so a ball that seats is not
+   wrapped and a wrapped ball is off the seat. The best sim controllers aim 20 mm distal of
+   the seat (height_mm 20). Ask: move the seat centre to z 60..65, or show a wrap pose
+   with the ball in the seat. Check: ball_contact pose ball centre within 5 mm of
+   palm_seat.json centre_mm.
+14. **No pads on the proximal and middle phalanges.** The palmar faces of the proximal and
+   middle phalanges are bare PETG; TPU exists only on the tips and the thenar. In the
+   traces the PETG little and ring phalanges kick the ball out at up to 4.7 m/s (rigid
+   contact, velocity factor about 0.8). Ask: TPU 85A pads 4 to 5 mm thick on the palmar
+   faces of every proximal and middle phalanx (as the tip pads). Check: a tpu part in
+   assembly.json on each of those links, 4 mm minimum thickness in the STL.

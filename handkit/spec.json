@@ -8,17 +8,17 @@
     "no_load_rpm": 21165.73502012688,
     "peak_nm": 0.15156862745098038,
     "ratio": 6.0,
-    "source": "handkit/actuator.json (sha256 c3bc185e5b4b)",
+    "source": "handkit/actuator.json (sha256 1a54d64a6f3d)",
     "spool_r": 8.5,
     "spool_r_wrist": 6.0,
     "spool_w": 9.0,
     "stage_l": 11.0,
     "unit_mass_g": 51.1
   },
-  "assembly_sha256": "0ef5c195b7d9c4447511a7d4f14257d8dd077edec98746d49155987a4610ac1c",
-  "bought_mass_g": 1088.3070193716499,
+  "assembly_sha256": "53b210eb4f5bcf3110001a3be2ff3554d807e7164b2c6de15fcb5340c77525d2",
+  "bought_mass_g": 1170.0321499627528,
   "checks": {
-    "ball_contact": false,
+    "ball_contact": true,
     "counts": true,
     "dfm_bed": true,
     "forearm_sections": true,
@@ -206,11 +206,11 @@
     {
       "coupled_to": null,
       "limits_deg": [
-        -15.0,
-        15.0
+        -65.0,
+        20.0
       ],
       "name": "thumb_cmc_abd",
-      "passive": 0.08
+      "passive": null
     },
     {
       "coupled_to": null,
@@ -250,7 +250,7 @@
       "no_load_rpm": 21165.73502012688,
       "peak_nm": 0.15156862745098038,
       "ratio": 6.0,
-      "source": "handkit/actuator.json (sha256 c3bc185e5b4b)",
+      "source": "handkit/actuator.json (sha256 1a54d64a6f3d)",
       "spool_r": 8.5,
       "spool_r_wrist": 6.0,
       "spool_w": 9.0,
@@ -263,7 +263,7 @@
     "pro_no_load_deg_s": 21165.73502012688,
     "pro_output_peak_nm": 0.7729999999999999
   },
-  "printed_mass_g": 668.7665564650018,
+  "printed_mass_g": 699.0883587900269,
   "revision": "R5",
   "series_elastic_n_per_mm": 5.7,
   "source": "handkit/cad",
@@ -278,5 +278,5 @@
     "termination_efficiency": 0.85
   },
   "tendon_peak_n": 110.0,
-  "total_mass_g": 1757.0735758366518
+  "total_mass_g": 1869.1205087527796
 }

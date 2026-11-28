@@ -49,7 +49,8 @@ def run(world: World, th: Throw, params=None, policy=None, record=False, fw=None
     contact.set_timestep(p, th.mass)
     p.reset()
     info = contact.configure(p, th.D / 2, th.mass, th.e_ball, th.mu, th.inertia_k)
-    p.strength = np.array(th.strength)
+    # Throws draw 11 unit strengths (their seeds predate TAB): TAB runs at nominal strength.
+    p.strength = np.array(list(th.strength) + [1.0] * (len(p.strength) - len(th.strength)))
     p.scale_stiffness(th.k_tendon)
     d = p.d
     q0 = p.ball_q
@@ -82,6 +83,12 @@ def run(world: World, th: Throw, params=None, policy=None, record=False, fw=None
     t = 0.0
     contacts = []
     t_wall = time.time()
+    # Bounce diagnostics (2026-11-27): first touch, first separation, the finger state then.
+    diag = {"first_geom": None, "v_in": None, "vn_in": None, "t_sep": None, "v_out": None, "vn_out": None,
+            "mcp_first": None, "mcp_sep": None, "touches": 0, "ball_palm_first": None}
+    in_contact = False
+    def palm_n():
+        return -d.xmat[p.palm_body].reshape(3, 3)[:, 1]
     while True:
         bp = d.qpos[q0:q0 + 3].copy()
         visible = first is None or t < first  # the camera loses the ball inside the hand
@@ -92,6 +99,17 @@ def run(world: World, th: Throw, params=None, policy=None, record=False, fw=None
         p.step(cmd, ext)
         t = p.t
         contacts = p.ball_contacts()
+        if contacts and not in_contact:
+            diag["touches"] += 1
+        if not contacts and in_contact and diag["t_sep"] is None:
+            pv = np.zeros(6)
+            mujoco.mj_objectVelocity(p.m, d, mujoco.mjtObj.mjOBJ_BODY, p.palm_body, pv, 0)
+            vv = d.qvel[p.ball_v:p.ball_v + 3] - pv[3:]
+            diag["t_sep"] = (t - first) * 1000
+            diag["v_out"] = float(np.linalg.norm(vv))
+            diag["vn_out"] = float(np.dot(vv, palm_n()))
+            diag["mcp_sep"] = float(np.mean([p.q(f"{f}_mcp") for f in ("index", "middle", "ring", "little")]) * 57.2958)
+        in_contact = bool(contacts)
         if contacts:
             n_contact_ticks += 1
             last_contact = t
@@ -100,6 +118,13 @@ def run(world: World, th: Throw, params=None, policy=None, record=False, fw=None
                 cup0 = d.site_xpos[p.cup_site].copy()
                 vin = d.qvel[p.ball_v:p.ball_v + 3].copy()
                 vhat = vin / max(np.linalg.norm(vin), 1e-6)
+                gbest = max(contacts, key=lambda c: c[2])[0]
+                diag["first_geom"] = p.m.geom(gbest).name.rsplit("_", 1)[0]
+                diag["v_in"] = float(np.linalg.norm(vin))
+                diag["vn_in"] = float(np.dot(vin, palm_n()))
+                diag["mcp_first"] = float(np.mean([p.q(f"{f}_mcp") for f in ("index", "middle", "ring", "little")]) * 57.2958)
+                rel = d.xmat[p.palm_body].reshape(3, 3).T @ (bp - d.xpos[p.palm_body])
+                diag["ball_palm_first"] = [round(float(x) * 1000, 1) for x in rel]
                 t_end = first + max_after
             for g, dist, fn, pos in contacts:
                 contact_geoms.add(int(g))
@@ -159,7 +184,7 @@ def run(world: World, th: Throw, params=None, policy=None, record=False, fw=None
         "plan_miss_mm": None if ctl.plan is None else ctl.plan[1] * 1000, "align": None if ctl.plan is None else float(ctl.plan[2]),
         "ap_at_fire": None, "ap_max": None, "ap_max_before_ms": None,
         "obs": None if ctl.obs is None else ctl.obs.tolist(), "params": [float(ctl.par[k]) for k in ctl.par],
-        "wall_s": time.time() - t_wall, "e_contact": info["e_contact"],
+        "wall_s": time.time() - t_wall, "e_contact": info["e_contact"], "diag": diag,
     }
     if ctl.ap_log:
         a = np.array(ctl.ap_log)

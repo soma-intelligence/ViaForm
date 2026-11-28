@@ -9,6 +9,7 @@
 
 use super::UnitParams;
 use super::encoder;
+use super::muscle::{CHAIN_K, SeriesSpring};
 use super::foc::{clarke, inv_park, park};
 use super::math::{abs, clamp, sign, sin_cos, wrap_2pi};
 
@@ -36,8 +37,13 @@ impl Load {
 pub struct Plant {
     pub p: UnitParams,
     pub load: Load,
-    /// Tendon (UHMWPE 0.5 mm, about 300 mm long) stiffness N/m and damping N s/m.
+    /// Linear stiffness from the rotor to the finger, N/m: UHMWPE 0.7 mm line (about 300 mm,
+    /// 80 kN/m) in series with the printed stage, `CHAIN_K` (20 kN/m; 0 = no tendon), and the
+    /// tendon damping N s/m.
     pub k_tendon: f32,
+    /// Series spring in the tendon (R5 CAD law, [`SeriesSpring`]): flexors 5.7 N/mm with a
+    /// 5 N preload, coil bind at 68 N; closed loops line only.
+    pub spring: SeriesSpring,
     pub c_tendon: f32,
     /// Coulomb friction of the stage at the motor, N m.
     pub friction: f32,
@@ -60,7 +66,7 @@ pub struct Plant {
 
 impl Plant {
     pub fn new(p: UnitParams, load: Load) -> Self {
-        Self { p, load, k_tendon: 20_000.0, c_tendon: 5.0, friction: 0.002, id: 0.0, iq: 0.0, theta: 0.0, w: 0.0, x: 0.0, v: 0.0, elec_offset: 0.0, tension: 0.0, i_bus: 0.0 }
+        Self { p, load, k_tendon: CHAIN_K, spring: SeriesSpring::for_params(&p), c_tendon: 5.0, friction: 0.002, id: 0.0, iq: 0.0, theta: 0.0, w: 0.0, x: 0.0, v: 0.0, elec_offset: 0.0, tension: 0.0, i_bus: 0.0 }
     }
 
     /// Tendon pulled in at the spool, m.
@@ -133,7 +139,7 @@ impl Plant {
         let j = p.j_rotor * 1.25;
         let stretch = self.x_spool() - self.x;
         let rate = self.w / p.ratio * p.spool_r - self.v;
-        let t = if stretch > 0.0 { (self.k_tendon * stretch + self.c_tendon * rate).max(0.0) } else { 0.0 };
+        let t = if stretch > 0.0 { (self.spring.force(stretch, self.k_tendon) + self.c_tendon * rate).max(0.0) } else { 0.0 };
         self.tension = t;
         // Spool soft stop at x = 0 (tendon anchor against its end stop, homing reference).
         let xs = self.x_spool();

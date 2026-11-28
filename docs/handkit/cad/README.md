@@ -12,43 +12,43 @@ HK_PARTS=palm,carpus HK_DUMP=/tmp/x ./target/release/handkit-cad   # debug: surf
 HK_SDF='palm;x,y,z;x,y,z;n' ./target/release/handkit-cad          # debug: sample a part's field on a line
 ```
 
-Muscle unit envelope read from handkit/actuator.json (sha256 c3bc185e5b4b): 31 mm diameter x 44.0 mm long (driver end 4.9, motor 19.1, stage 11.0, spool 9.0), spool radius 8.5 mm (fingers, thumb) and 6 mm (WFX, WDV, PRO). The layout, the checks and the exports follow the file on every run.
+Muscle unit envelope read from handkit/actuator.json (sha256 1a54d64a6f3d): 31 mm diameter x 44.0 mm long (driver end 4.9, motor 19.1, stage 11.0, spool 9.0), spool radius 8.5 mm (fingers, thumb) and 6 mm (WFX, WDV, PRO). The layout, the checks and the exports follow the file on every run.
 
 ## Forearm fit against the unit envelope
 
-Recomputed from the layout rules on every run (rows A and B: four units in a diamond, row C: two side by side, PRO in the elbow cap, rows 8 mm apart).
+Recomputed from the layout rules on every run (rows A and B: four units in a diamond, row C: three in a triangle (FPL, OPP and TAB on the dorsal centre), PRO in the elbow cap, rows 8 mm apart).
 
 | unit length mm | row bases z | bank end z | row C top: section width / needed mm | springs end to tunnel eyelets mm | PRO base over the bay spider mm | 11 units fit |
 |---|---|---|---|---|---|---|
-| 44.0 (actuator.json) | -211, -159, -107 | -59.0 | 71.0 / 75.6 | 9.0 | 0.8 | no |
-| 48.0 | -211, -155, -99 | -47.0 | 67.6 / 75.6 | -3.0 | -3.2 | no |
-| 53.0 | -211, -150, -89 | -32.0 | 64.6 / 75.6 | -18.0 | -8.2 | no |
+| 44.0 (actuator.json) | -211, -159, -107 | -59.0 | 72.9 / 75.6 | 4.0 | 0.8 | no |
+| 48.0 | -211, -155, -99 | -47.0 | 69.4 / 75.6 | -8.0 | -3.2 | no |
+| 53.0 | -211, -150, -89 | -32.0 | 65.4 / 75.6 | -23.0 | -8.2 | no |
 
-With the 31 x 44 mm units of actuator.json (drivers in the elbow cap) all 11 units fit the 265 mm forearm and the 95 x 75 belly, OPP included: it stays in row C of the forearm, not in the thenar. The electronics packer (greedy, 4 mm between all units) found 10; this layout keeps the diamond neighbours 3.0 mm apart in row A and 2.5 mm in row B (packed tighter so the forearm tapers to the 90 x 70 mid-forearm section over it) and runs every tendon in a lane between the units and the skin instead, with at least 1.5 mm between each 3.2 mm PTFE guide tube and the nearest unit body it passes. A 31 x 44 mm unit in the thenar would make the palm about 45 mm thick, which is not a human hand. At 53 mm (drivers on the units, the earlier review) 11 units would not fit: three rows cost 3 mm of forearm per mm of unit, the springs reach the tunnel eyelets, row C sits where the forearm is too narrow for two units and PRO would push the spider and the bay 9 mm further toward the end (table).
+With the 31 x 44 mm units of actuator.json (drivers in the elbow cap) all 12 units fit the 265 mm forearm and the 95 x 75 belly, OPP and TAB included: they stay in row C of the forearm, not in the thenar (TAB on the dorsal centre of row C raises the distal dorsal skin to y 52 over s 60 to 107, a hump a human forearm does not have). The electronics packer (greedy, 4 mm between all units) found 10; this layout keeps the diamond neighbours 3.0 mm apart in row A and 2.5 mm in row B (packed tighter so the forearm tapers to the 90 x 70 mid-forearm section over it) and runs every tendon in a lane between the units and the skin instead, with at least 1.5 mm between each 3.2 mm PTFE guide tube and the nearest unit body it passes. A 31 x 44 mm unit in the thenar would make the palm about 45 mm thick, which is not a human hand. At 53 mm (drivers on the units, the earlier review) 11 units would not fit: three rows cost 3 mm of forearm per mm of unit, the springs reach the tunnel eyelets, row C sits where the forearm is too narrow for two units and PRO would push the spider and the bay 9 mm further toward the end (table).
 
 ## Elbow cap and the drivers
 
-Envelope from handkit/actuator.json `elbow_cap` (read): 95 x 75 mm oval outside, 2.5 mm wall, 80 mm inside: drivers 45 mm (11 HK-MD stacks, 30 x 12.5 mm, 4 per layer at 15 mm pitch, z -264.5 to -309.5), bank / hub / fuses 27 mm (z -309.5 to -336.5), end plate zone 8 mm. The bay starts under the PRO spider (z -264.5), so the cap ends at z -347.0: 82 mm past the human elbow (z -265) where actuator.json counts 65 mm (its cap had no PRO in it). The forearm itself stays 265 mm.
+Envelope from handkit/actuator.json `elbow_cap` (read): 95 x 75 mm oval outside, 2.5 mm wall, 95 mm inside: drivers 60 mm (12 HK-MD stacks, 30 x 12.5 mm, 3 per layer at 15 mm pitch, z -264.5 to -324.5), bank / hub / fuses 27 mm (z -324.5 to -351.5), end plate zone 8 mm. The bay starts under the PRO spider (z -264.5), so the cap ends at z -362.0: 97 mm past the human elbow (z -265) where actuator.json counts 65 mm (its cap had no PRO in it). The forearm itself stays 265 mm.
 
 Leads (parts `lead_*`, 4 mm OD per unit: 3 x 18 AWG and the 6-way ribbon): from under each motor base along the 8 mm gap below its row, out to a bank corner (r 33.5 mm, 1 mm less for FPL, 10 deg off the tendon lane), down past the rows below, in to r 28 mm over the race plate and through its opening; longest 149 mm (actuator.json allows 250 mm for the phase leads, 300 for the ribbon, plus the loop and drop). On the elbow side one bundle (`lead_bundle_elbow`, 6 mm OD, 167 mm) makes a 270 deg service loop at r 28 mm over the fans, so the radius-side ends stay on it from -80 to +80 deg, and drops between two spider spokes to the top driver layer. The frame is cut 0.4 mm round every lead. Not modelled: the PTFE guide tubes of the tendons where the leads cross the lanes (the leads keep at least 5 mm from a lane centre by construction), and the phase leads inside the bay from the spider to each stack.
 
-Cooling (estimate, not measured): the two 25 x 25 x 7 mm fans in the PRO chamber now exhaust through the cap grilles, so the chamber is the low-pressure plenum. Two streams feed it: forearm air in through the dorsal Voronoi, along the bank between the units and through the race plate opening; bay air in through the 16 holes of the end plate, past the bank layer and the driver stacks and up through the spider. Together about 1.9 L/s, 2.3 W/K: with six units holding (32.4 W in the forearm) and the drivers' 12 W in the bay, the exhaust is about 20 K over ambient (25 K at 45 W in the forearm). actuator.json's thermal model assumes two 40 mm fans (5.5 W/K): they do not fit beside PRO (the annulus is about 20 mm deep), so the hub's thermal model should use 2.3 W/K for this arm until it is measured. Cable: one M20 gland in the end plate (6-12 mm clamp) for the 10 mm supply bundle.
+Cooling (estimate, not measured): the two 25 x 25 x 7 mm fans in the PRO chamber now exhaust through the cap grilles, so the chamber is the low-pressure plenum. Two streams feed it: forearm air in through the dorsal Voronoi, along the bank between the units and through the race plate opening; bay air in through the 16 holes of the end plate, past the bank layer and the driver stacks and up through the spider. Together about 1.9 L/s, 2.3 W/K: with six units holding (32.4 W in the forearm) and the drivers' 19 W in the bay, the exhaust is about 23 K over ambient (28 K at 45 W in the forearm). actuator.json's thermal model assumes two 40 mm fans (5.5 W/K): they do not fit beside PRO (the annulus is about 20 mm deep), so the hub's thermal model should use 2.3 W/K for this arm until it is measured. Cable: one M20 gland in the end plate (6-12 mm clamp) for the 10 mm supply bundle.
 
 ## Outputs
 
 - `parts/<name>.stl|3mf`: every printed part on the bed in its print pose (stable names, see `assembly.json` parts).
 - `plates/plate_petg_NN.3mf`, `plates/plate_tpu_NN.3mf`: 256 x 256 plates, the fit coupon on PETG plate 1 (5 plates).
-- `assembly_home.glb`, `assembly_power_grasp.glb`: light assemblies with bought parts and tendons (assembly_home.glb 19.5 MB 930070 tris, assembly_power_grasp.glb 19.5 MB 927368 tris).
-- `handkit_assembly.step`: planar B-rep (AP214), printed and bought parts at home (115.1 MB).
+- `assembly_home.glb`, `assembly_power_grasp.glb`: light assemblies with bought parts and tendons (assembly_home.glb 20.2 MB 977106 tris, assembly_power_grasp.glb 20.1 MB 974404 tris).
+- `handkit_assembly.step`: planar B-rep (AP214), printed and bought parts at home (128.3 MB).
 - `assembly.json`: the contract (schema below). `tendons.json`: the tendon routes alone. `checks.json`: every check.
 - `handkit/spec.json`: the numbers other workstreams read.
 - `../assembly/steps.json`: assembly order hints only.
 
 ## Budget and masses
 
-- Printed parts: **40** (33 designs, fit coupon extra), limit 40.
-- Screws: **29**, limit 40. Steel pins and rods: 52. Glue: none (tendon ends wrap a drum then loop over a steel pin).
-- Printed mass 669 g, bought 1088 g, total **1757 g**.
+- Printed parts: **40** (32 designs, fit coupon extra), limit 40.
+- Screws: **31**, limit 40. Steel pins and rods: 55. Glue: none (tendon ends wrap a drum then loop over a steel pin).
+- Printed mass 699 g, bought 1170 g, total **1869 g**.
 
 ## Checks (checks.json)
 
@@ -63,7 +63,7 @@ Generic checks (moving into ViaForm as generic code): mesh health, static interf
 | tendons | handkit | green |
 | opposition | handkit | green |
 | forearm_sections | handkit | green |
-| ball_contact | handkit | red |
+| ball_contact | handkit | green |
 | pin_fits | handkit | green |
 | dfm_bed | generic | green |
 
@@ -72,39 +72,41 @@ Forearm sections (outer skin vs human target):
 | from wrist mm | width | depth | target |
 |---|---|---|---|
 | 177.0 | 96.0 | 76.0 | 95.0 x 75.0 |
-| 130.0 | 93.6 | 74.5 | 90.0 x 70.0 |
-| 0.0 | 60.4 | 40.6 | 60.0 x 40.0 |
+| 130.0 | 93.6 | 73.6 | 90.0 x 70.0 |
+| 0.0 | 60.3 | 40.2 | 60.0 x 40.0 |
 
 Thumb opposition (pad centre distance, pads facing):
 
-- index: 0.0 mm, normals dot -0.70, 0 rigid collisions, pass
-- middle: 0.0 mm, normals dot -0.72, 0 rigid collisions, pass
-- ring: 0.0 mm, normals dot -0.42, 0 rigid collisions, pass
-- little: 1.2 mm, normals dot -0.60, 0 rigid collisions, pass
+- index: 0.0 mm, normals dot -0.65, 0 rigid collisions, pass
+- middle: 0.0 mm, normals dot -0.62, 0 rigid collisions, pass
+- ring: 0.0 mm, normals dot -0.72, 0 rigid collisions, pass
+- little: 0.0 mm, normals dot -0.61, 0 rigid collisions, pass
 
 Tendons (excursion over 88 poses, spool radius 8.5 mm):
 
 | tendon | unit | excursion mm | spool turns | peak pull N | full stroke ms | path inside parts mm |
 |---|---|---|---|---|---|---|
-| fdp_index | FDP2 | 45.5 | 0.85 | 91 | 14 | 1.31 |
+| fdp_index | FDP2 | 45.5 | 0.85 | 91 | 14 | 3.39 |
 | fdp_middle | FDP3 | 51.7 | 0.97 | 91 | 16 | 1.31 |
 | fdp_ring | FDP4 | 49.5 | 0.93 | 91 | 16 | 1.38 |
-| fdp_little | FDP5 | 46.5 | 0.87 | 91 | 15 | 0.76 |
-| edc | EDC | 46.1 | 0.86 | 91 | 15 | 0.84 |
-| fpl | FPL | 36.5 | 0.68 | 91 | 12 | 3.85 |
-| epl | EPL | 54.4 | 1.02 | 91 | 17 | 1.81 |
-| opp_opponens | OPP | 38.8 | 0.73 | 91 | 12 | 0.40 |
-| opp_reposition | OPP | 33.4 | 0.62 | 91 | 11 | 0.65 |
-| wfx_flexor | WFX | 24.7 | 0.65 | 129 | 11 | 0.86 |
-| wfx_extensor | WFX | 24.9 | 0.66 | 129 | 11 | 0.96 |
-| wdv_radial | WDV | 20.7 | 0.55 | 129 | 9 | 0.91 |
+| fdp_little | FDP5 | 46.5 | 0.87 | 91 | 15 | 0.95 |
+| edc | EDC | 46.1 | 0.86 | 91 | 15 | 0.81 |
+| fpl | FPL | 39.2 | 0.73 | 91 | 12 | 3.85 |
+| epl | EPL | 55.0 | 1.03 | 91 | 18 | 1.81 |
+| opp_opponens | OPP | 43.3 | 0.81 | 91 | 14 | 0.40 |
+| opp_reposition | OPP | 38.4 | 0.72 | 91 | 12 | 0.93 |
+| tab_abductor | TAB | 26.1 | 0.49 | 91 | 8 | 1.40 |
+| tab_adductor | TAB | 29.6 | 0.55 | 91 | 9 | 1.35 |
+| wfx_flexor | WFX | 24.7 | 0.65 | 129 | 11 | 0.98 |
+| wfx_extensor | WFX | 24.9 | 0.66 | 129 | 11 | 0.91 |
+| wdv_radial | WDV | 20.7 | 0.55 | 129 | 9 | 0.40 |
 | wdv_ulnar | WDV | 21.4 | 0.57 | 129 | 10 | 1.09 |
 | orl_index | passive | 4.9 | 0.09 | 0 | 0 | 1.00 |
 | orl_middle | passive | 4.7 | 0.09 | 0 | 0 | 1.00 |
 | orl_ring | passive | 4.7 | 0.09 | 0 | 0 | 1.00 |
 | orl_little | passive | 5.2 | 0.10 | 0 | 0 | 1.00 |
 
-Ball (67 mm) in the cupped palm: rigid inside 9.70 mm (ring_proximal), pads squeezed 0.56 mm; tip gaps: index 21.4, middle 0.0, ring 0.0, little 0.0, thumb 0.0.
+Ball (67 mm) in the cupped palm: rigid inside 0.31 mm (little_distal), pads squeezed 2.68 mm; tip gaps: index 0.0, middle 0.0, ring 0.0, little 0.0, thumb 0.0.
 
 Static interference at home: 0 pairs over 0.3 mm.
 
@@ -126,9 +128,10 @@ Mesh health: every part one closed body.
 | OPP | abductor pollicis longus with the opponens action (thumb CMC) | deep dorsal radial, distal belly | loop: two strands over a CMC drum on the metacarpal (opponens / reposition), palm redirect pins |
 | WFX | flexor carpi radialis + ulnaris against extensor carpi radialis + ulnaris | superficial palmar, proximal | loop: flexor strand to the carpal roof rod, extensor strand to the dorsal carpal rod (wrist flexion) |
 | WDV | extensor carpi radialis longus + flexor carpi radialis against extensor + flexor carpi ulnaris | radial, proximal (the mobile wad) | loop: radial and ulnar strands to palm anchors either side of the flexion axis (deviation) |
+| TAB | abductor pollicis brevis against adductor pollicis (thumb CMC abduction, the second thumb base axis) | dorsal, distal belly, centre (row C) | direct drive on the pronation axis in the elbow cap (no tendon) |
 | PRO | pronator teres / supinator | at the elbow, on the pronation axis (elbow cap) | direct drive on the pronation axis in the elbow cap (no tendon) |
 | ORL (passive) | oblique retinacular ligament | finger, PIP to DIP | crossed loop on the proximal and distal tongues (radii 3.15 and 4.5): q_dip = 0.7 q_pip |
-| collaterals (passive) | MCP collateral and deep transverse ligaments | palm, knuckles | TPU `mcp_ligament` band, centres abduction (0.05 N m/rad) |
+| collaterals (passive) | MCP collateral and deep transverse ligaments | palm, knuckles | silicone cord `mcp_ligament` (bought), centres abduction (0.05 N m/rad) |
 
 ## assembly.json schema (handkit-assembly/r5)
 
@@ -167,11 +170,11 @@ Hand frame: +Z distal, +Y dorsal, +X radial; with right-handed axes this is a LE
 
 ## Red or not done
 
-- Red checks: ball_contact.
-- Unit length: the layout fits the 44.0 mm units in actuator.json (11 units, OPP in the forearm); it would not fit the earlier 53 mm draft (fit table above).
+- Red checks: none.
+- Unit length: the layout fits the 44.0 mm units in actuator.json (12 units, OPP and TAB in the forearm); it would not fit the earlier 53 mm draft (fit table above).
 - Cooling: two 25 mm fans give about 2.3 W/K, not the 5.5 W/K of actuator.json's two 40 mm fans (estimate above), and they now also pull the drivers' heat; the hub's thermal model must use the lower figure until it is measured.
 - Elbow cap length: the drivers' envelope makes the arm end about 82 mm past the human elbow (actuator.json counted 65 mm without PRO in the cap).
-- FEA: results.json is `R5 CAD (2026-11-27, before FROZEN)` (10 parts under SF 2 of 10), run on the export before this one. The R5 FEA run had 10 parts, 10 under SF 2 (worst first): middle_proximal (primary 0.24) 0.06 (ball 150 g 9 m/s), index_proximal (primary 0.28) 0.07 (ball 150 g 9 m/s), ring_proximal (primary 0.28) 0.07 (ball 150 g 9 m/s), middle_distal (primary 0.66) 0.24 (ball tennis 58 g 9 m/s), middle_middle (primary 0.35) 0.28 (ball tennis 58 g 9 m/s), index_distal (primary 0.69) 0.30 (ball tennis 58 g 9 m/s), ring_middle (primary 0.34) 0.31 (ball tennis 58 g 9 m/s), index_middle (primary 0.35) 0.35 (tendon fdp_index 138 N (power_grasp)), middle_tip_pad (primary n/a) 0.58 (fall 1 m on the fingertips), index_tip_pad (primary n/a) 1.00 (fall 1 m on the fingertips). Not fixed in this pass: the governing cases are the 150 g and 58 g balls at 9 m/s and the 138 N impact tendon transient on human-size phalanges; meeting SF 2 there needs thicker phalanges or a lower impact tendon cap in fw-core, a decision for the lead.
+- FEA: results.json is `R5 CAD parts as exported 2026-11-27 11:36 (before FROZEN)` (30 parts under SF 2 of 32), run on the export before this one. The R5 FEA run had 32 parts, 30 under SF 2 (worst first): elbow_cap (primary 0.17) 0.03 (drop 1 m on the elbow cap), palm_pad (primary n/a) 0.03 (ball 150 g 9 m/s), palm (primary 0.31) 0.05 (ball 150 g 9 m/s), thumb_metacarpal (primary 0.31) 0.05 (ball 150 g 9 m/s), little_proximal (primary 0.25) 0.05 (ball 150 g 9 m/s), middle_proximal (primary 0.24) 0.06 (ball 150 g 9 m/s), index_proximal (primary 0.28) 0.07 (ball 150 g 9 m/s), ring_proximal (primary 0.28) 0.07 (ball 150 g 9 m/s), forearm_frame (primary 0.10) 0.10 (tendon wdv_radial 129 N (home)), thumb_proximal (primary 0.88) 0.10 (ball 150 g 9 m/s), little_middle (primary 0.10) 0.10 (tendon edc 34 N (power_grasp)), thenar_pad (primary n/a) 0.22 (ball 150 g 9 m/s), middle_distal (primary 0.66) 0.24 (ball tennis 58 g 9 m/s), ring_distal (primary 0.63) 0.25 (ball tennis 58 g 9 m/s), little_distal (primary 0.41) 0.27 (ball tennis 58 g 9 m/s), middle_middle (primary 0.75) 0.28 (ball tennis 58 g 9 m/s), thumb_distal (primary 0.34) 0.28 (ball tennis 58 g 9 m/s), index_distal (primary 0.69) 0.30 (ball tennis 58 g 9 m/s), ring_middle (primary 0.34) 0.31 (ball tennis 58 g 9 m/s), carpus (primary 0.31) 0.31 (tendon epl 138 N (power_grasp)), index_middle (primary 0.61) 0.35 (ball tennis 58 g 9 m/s), ring_tip_pad (primary n/a) 0.57 (fall 1 m on the fingertips), middle_tip_pad (primary n/a) 0.58 (fall 1 m on the fingertips), little_tip_pad (primary n/a) 0.98 (ball tennis 58 g 9 m/s), index_tip_pad (primary n/a) 1.00 (fall 1 m on the fingertips), thumb_tip_pad (primary n/a) 1.05 (ball tennis 58 g 9 m/s), spool_pro_coupler (primary 1.60) 1.60 (pronation torque at stall 1.8 N m), spool_single (primary 1.64) 1.64 (tendon fdp_index 138 N (home)), spool_wrist (primary 1.71) 1.71 (tendon wfx_flexor 129 N (home)), spool_loop (primary 1.82) 1.82 (tendon opp_reposition 138 N (home)), forearm_sleeve (primary 2.15) 2.15 (screw_forearm_sleeve_2 preload), wrist_skin (primary n/a) 3.04 (press 20 N). Not fixed in this pass: the governing cases are the 150 g and 58 g balls at 9 m/s and the 138 N impact tendon transient on human-size phalanges; meeting SF 2 there needs thicker phalanges or a lower impact tendon cap in fw-core, a decision for the lead.
 - Tendon `path inside parts` (table above) is reported, not gated: it samples the tendon centreline against printed parts, so a path in a 1.15 mm channel reads up to about 1.2 mm; larger values at the power grasp are the tendon of one digit under another digit's pad.
 - STEP is a planar B-rep from the meshes (no exact surfaces): good for placement and measurement, not for CAD editing.
 - Printed masses are estimates (skin plus infill); weigh the first prints.

@@ -14,7 +14,11 @@ pub fn write(path: &Path, bytes: &[u8]) {
     if let Some(d) = path.parent() {
         std::fs::create_dir_all(d).unwrap();
     }
-    std::fs::write(path, bytes).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    // Written beside the target and renamed over it: a reader sees the old file or the new
+    // one, never a half-written one.
+    let tmp = path.with_file_name(format!(".{}.tmp-{}", path.file_name().unwrap().to_string_lossy(), std::process::id()));
+    std::fs::write(&tmp, bytes).unwrap_or_else(|e| panic!("{}: {e}", tmp.display()));
+    std::fs::rename(&tmp, path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
 }
 
 pub fn stl(m: &TriMesh, name: &str) -> Vec<u8> {

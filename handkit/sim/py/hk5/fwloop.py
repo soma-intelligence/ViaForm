@@ -1,4 +1,4 @@
-"""Firmware in the loop: the fw-core R5 driver code for the 11 muscle units (handkit/sim/fwloop,
+"""Firmware in the loop: the fw-core R5 driver code for the 12 muscle units (handkit/sim/fwloop,
 Rust, calls fw-core without editing it) between the controller and the MuJoCo spools.
 
 The Python controller's per-unit command (x, kp, kd, ff in the MuJoCo spool frame) is sent as
@@ -71,8 +71,8 @@ class FwHand:
 
     @staticmethod
     def fw_travel(u):
-        # fw-core r5::UnitParams: FINGER spool_max 3.2, spool_r 8.5 mm; WRIST 4.5, 6 mm; ratio 6.
-        return 3.2 * 0.0085 / 6.0 if u not in LOOPS else 4.5 * 0.006 / 6.0
+        # fw-core r5::UnitParams: FINGER spool_max 4.6, spool_r 8.5 mm; WRIST 4.5, 6 mm; ratio 6.
+        return 4.6 * 0.0085 / 6.0 if u not in LOOPS else 4.5 * 0.006 / 6.0
 
     def tick(self, t, cmd: Cmd, contacts):
         p = self.p

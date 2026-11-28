@@ -34,18 +34,10 @@
       "order": 2
     },
     {
-      "group": "units",
-      "items": [
-        "spool_pro_coupler"
-      ],
-      "order": 2
-    },
-    {
       "group": "bought",
       "items": [
         "bearing_race_balls",
-        "lead_bundle_elbow",
-        "screw_spool_pro_coupler_1"
+        "lead_bundle_elbow"
       ],
       "order": 3
     },
@@ -62,6 +54,7 @@
         "lead_OPP",
         "lead_WFX",
         "lead_WDV",
+        "lead_TAB",
         "insert_m6_loading"
       ],
       "order": 4
@@ -94,6 +87,7 @@
         "actuator_OPP",
         "actuator_WFX",
         "actuator_WDV",
+        "actuator_TAB",
         "screw_forearm_frame_1",
         "screw_forearm_frame_2",
         "screw_forearm_frame_3",
@@ -103,7 +97,9 @@
         "screw_forearm_frame_7",
         "screw_forearm_frame_8",
         "screw_forearm_frame_9",
-        "screw_forearm_frame_10"
+        "screw_forearm_frame_10",
+        "screw_forearm_frame_11",
+        "screw_forearm_frame_12"
       ],
       "order": 6
     },
@@ -135,7 +131,11 @@
         "bearing_mr63_opp_opponens",
         "pin_idler_opp_opponens",
         "bearing_mr63_opp_reposition",
-        "pin_idler_opp_reposition"
+        "pin_idler_opp_reposition",
+        "bearing_mr63_tab_abductor",
+        "pin_idler_tab_abductor",
+        "bearing_mr63_tab_adductor",
+        "pin_idler_tab_adductor"
       ],
       "order": 7
     },
@@ -167,6 +167,7 @@
         "screw_spool_single_6",
         "screw_spool_single_7",
         "screw_spool_loop_1",
+        "screw_spool_loop_2",
         "screw_spool_wrist_1",
         "screw_spool_wrist_2"
       ],
@@ -237,7 +238,8 @@
         "driver_stack_08",
         "driver_stack_09",
         "driver_stack_10",
-        "driver_stack_11"
+        "driver_stack_11",
+        "driver_stack_12"
       ],
       "order": 28
     },
@@ -319,7 +321,7 @@
       "order": 33
     },
     {
-      "group": "palm",
+      "group": "bought",
       "items": [
         "mcp_ligament"
       ],
@@ -334,6 +336,20 @@
         "little_tip_pad"
       ],
       "order": 36
+    },
+    {
+      "group": "bought",
+      "items": [
+        "pin_thumb_cmc_abd"
+      ],
+      "order": 39
+    },
+    {
+      "group": "thumb",
+      "items": [
+        "thumb_trapezium"
+      ],
+      "order": 39
     },
     {
       "group": "bought",

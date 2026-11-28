@@ -1,4 +1,4 @@
-"""Human-like catch controller (the "human synergy" layer) over the 11 muscle units.
+"""Human-like catch controller (the "human synergy" layer) over the 12 muscle units.
 
 Phases, as in a human one-handed catch (hk5.human):
   1. track: the camera sees the ball (latency, noise), the EKF predicts its path;
@@ -41,13 +41,21 @@ PARAMS = [
     ("opp", 0.0, 1.0, 1.0),
     ("height_mm", -15.0, 30.0, 25.0),
     ("ramp_ms", 0.0, 80.0, 35.0),
-    ("thumb_lag_ms", -20.0, 140.0, 40.0),
+    ("thumb_lag_ms", -60.0, 140.0, 40.0),
     ("opp_frac", 0.0, 1.0, 0.3),
     ("epl_close", 0.5, 12.0, 1.0),
     # Closure speed limit at the tendon, m/s: the flexors close on a speed-limited reference
     # and press with the force cap only once the finger stops on the ball (fast R5 motors at
     # full force slam the fingertips into the ball and swat it out, 2026-11-27).
     ("vclose", 0.1, 2.0, 1.5),
+    # TAB (second thumb axis): CMC abduction held in the preshape (negative swings the thumb
+    # out beside the palm) and the abduction it moves to as the thumb closes.
+    ("tab_pre_deg", -65.0, 20.0, -45.0),
+    ("tab_close_deg", -65.0, 20.0, 0.0),
+    # Palm-frame radial offset of the aim point from the throws' catch point (mm, + radial):
+    # the CAD seat is 19 mm ulnar of the palm centre, so the old ulnar rule (catch_ulnar, made
+    # for the flat placeholder palm) puts the ball beside the seat; 2026-11-27 mesh pass.
+    ("ulnar_mm", -15.0, 25.0, 0.0),
 ]
 PNAMES = [p[0] for p in PARAMS]
 PLO = np.array([p[1] for p in PARAMS])
@@ -102,6 +110,8 @@ class Preshape:
                 x[FDP] = s
                 kp = np.zeros(NU); kp[FDP] = KP_POS
                 kd = 2 * np.sqrt(kp * plant.act.reflected_mass)
+                x[U["TAB"]] = plant.hand.r_tab * PDEF[PNAMES.index("tab_pre_deg")] * DEG
+                kp[U["TAB"]] = KP_WRIST; kd[U["TAB"]] = 2 * math.sqrt(KP_WRIST * plant.act.reflected_mass)
                 ff = np.zeros(NU); ff[U["EDC"]] = 8.0; ff[U["EPL"]] = 4.0; ff[U["OPP"]] = o * OPP_TONE; ff[U["FPL"]] = 0.5
                 for wj, uj in (("wrist_flex", "WFX"), ("wrist_dev", "WDV"), ("pro", "PRO")):
                     kp[U[uj]] = KP_WRIST; kd[U[uj]] = 2 * math.sqrt(KP_WRIST * plant.act.reflected_mass)
@@ -184,11 +194,26 @@ class Controller:
         self.tgt_f = None
         self.x_fdp = np.zeros(4)
         self.x_fire = None  # unit spool positions when the closure fired
+        b = getattr(plant, "builder", None)
+        self.seat_cup = b is not None and getattr(b, "meshes", None) is not None and b.seat is not None
 
     # -- perception and planning ---------------------------------------------------------
     def perceive(self, t, ball_pos, visible):
         for ts, z in self.cam.sample(t, ball_pos, visible):
             self.ekf.update(ts, z)
+
+    def aim_x(self):
+        """Radial offset of the aim point from the cup site (m). On the CAD seat the cup site is
+        the seat apex and the aim is the seat axis (plus `ulnar_mm`); on the placeholder palm
+        the old ulnar placement rule (throws.catch_ulnar)."""
+        from .throws import catch_ulnar
+        base = 0.0 if self.seat_cup else catch_ulnar(self.D_est / 2)
+        return base + self.par.get("ulnar_mm", 0.0) / 1000.0
+
+    def aim_z(self):
+        from .throws import catch_height
+        base = 0.0 if self.seat_cup else catch_height(self.D_est / 2)
+        return base + self.par["height_mm"] / 1000.0
 
     def replan(self, t):
         pr = self.ekf.predict(t, horizon=0.7)
@@ -197,8 +222,8 @@ class Controller:
         ts, Pp, Vp = pr
         from .throws import catch_height, catch_ulnar
         R = self.D_est / 2 + self.par["depth_mm"] / 1000.0
-        hgt = catch_height(self.D_est / 2) + self.par["height_mm"] / 1000.0
-        C = self.P_cup + self.P_n * R + self.P_z * hgt + self.P_x * catch_ulnar(self.D_est / 2)
+        hgt = self.aim_z()
+        C = self.P_cup + self.P_n * R + self.P_z * hgt + self.P_x * self.aim_x()
         # Distance of every catch point to every path sample (coarse, 8 ms).
         Ps = Pp[::2]; Vs = Vp[::2]; tss = ts[::2]
         dd = np.linalg.norm(C[:, None, :] - Ps[None, :, :], axis=2)
@@ -245,7 +270,7 @@ class Controller:
         n = -Rm[:, 1]
         z = Rm[:, 2]
         x = np.cross(-n, z)
-        return d.site_xpos[p.cup_site] + n * R + z * hgt + x * catch_ulnar(self.D_est / 2), n
+        return d.site_xpos[p.cup_site] + n * R + z * hgt + x * self.aim_x(), n
 
     def refine(self, q, Pp, Vp, ts, R, hgt, iters=3):
         lo = np.array([self.env.pro[0], self.env.flex[0], self.env.dev[0]])
@@ -385,6 +410,9 @@ class Controller:
             kd[U["OPP"]] = kd[U["FPL"]] = 20.0
             ff[U["EDC"]] = par["edc"]
             ff[U["EPL"]] = 4.0
+            x[U["TAB"]] = p.hand.r_tab * par["tab_pre_deg"] * DEG
+            kp[U["TAB"]] = KP_WRIST
+            kd[U["TAB"]] = 2 * math.sqrt(KP_WRIST * p.act.reflected_mass)
         else:
             fpk = p.act.f_peak
             level = par["close"] if self.hold_from is None else par["hold"]
@@ -417,6 +445,12 @@ class Controller:
             ff[U["OPP"]] = max(th * fpk * par["opp_frac"], self.o_pre)
             ff[U["EDC"]] = par["edc"] if self.hold_from is None else 2.0
             ff[U["EPL"]] = 4.0 if tl < 0 and self.hold_from is None else par["epl_close"]
+            # TAB swings the thumb from its preshape abduction to the closing one with the
+            # thumb ramp (it starts with the thumb, after thumb_lag).
+            ab = par["tab_pre_deg"] + (rt if self.hold_from is None else 1.0) * (par["tab_close_deg"] - par["tab_pre_deg"])
+            x[U["TAB"]] = p.hand.r_tab * ab * DEG
+            kp[U["TAB"]] = KP_WRIST
+            kd[U["TAB"]] = 2 * math.sqrt(KP_WRIST * p.act.reflected_mass)
             kd[FDP] = 0.0
         if len(self.ap_log) < 4000:
             self.ap_log.append((t, aperture(p)))

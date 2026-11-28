@@ -133,19 +133,31 @@ def load_actuator() -> Actuator:
 
 # Muscle units (SPEC 4T table). Order is the actuator order everywhere (model, fw bridge,
 # episodes).
-UNITS = ["FDP2", "FDP3", "FDP4", "FDP5", "EDC", "FPL", "EPL", "OPP", "WFX", "WDV", "PRO"]
+# TAB (unit 12, thumb CMC abduction, owner decision 2026-11-27) is last so the indices of the
+# first eleven units stay as they were.
+UNITS = ["FDP2", "FDP3", "FDP4", "FDP5", "EDC", "FPL", "EPL", "OPP", "WFX", "WDV", "PRO", "TAB"]
 FINGERS = ["index", "middle", "ring", "little"]
 
 
 @dataclass
 class Hand:
-    # Series elastic in every flexor (SPEC 4T): TPU spring in series with the tendon.
-    # 8 N/mm: 60 N stretches it 7.5 mm (assumption, CAD to confirm the part).
-    k_se_flexor: float = 8000.0
+    # Series elastic in every flexor (SPEC 4T): the CAD spring (handkit/cad model.rs
+    # SEA_K_N_PER_MM, 1.1 mm music wire, 7.8 OD): 5.7 N/mm in series with the line, 5.3 N/mm
+    # for the chain, coil bound at 68 N, then the line alone (80 N/mm). Same law as fw-core
+    # r5::muscle::SeriesSpring::FLEXOR. The sim omits the 5 N preload (the chain stretch is
+    # 0.9 mm long above 5 N) and puts the bind where the linear chain reaches 68 N, so the
+    # force at the bind is right. Was 8 N/mm, linear (assumption) before 2026-11-27.
+    k_se_flexor: float = 5700.0
+    se_f_solid: float = 68.0
+    se_coil_bind: bool = os.environ.get("HK5_COIL_BIND", "1") != "0"
     # Extensor hood slack take-up springs (per finger, EDC whiffletree), 2 N/mm.
     k_se_extensor: float = 2000.0
     # Dyneema 0.5 mm, about 0.3 m long: EA ~ 25 kN -> 80 kN/m; in series with the TPU spring.
     k_cable: float = 80000.0
+
+    def se_x_solid(self):
+        """Chain stretch (m) where the flexor spring goes solid."""
+        return self.se_f_solid * (1.0 / self.k_se_flexor + 1.0 / self.k_cable)
     # Wrist and pronation drives: closed cable loops, stiffness at the joint (N m/rad), both
     # strands of the loop in parallel (2 x 80 kN/m on a 12 mm moment arm: 23 N m/rad), no
     # TPU coupling. The give at impact is impedance control (controller), not a spring: a
@@ -158,6 +170,10 @@ class Hand:
     r_edc: tuple = (0.007, 0.005)
     r_wrist: float = 0.012
     r_pro: float = 0.012
+    # TAB: closed loop round the 7 mm trapezium drum (CAD layout TAB_DRUM_R), both strands
+    # in parallel: 2 x 80 kN/m x 0.007^2 = 7.8 N m/rad at the abduction pin.
+    r_tab: float = 0.007
+    k_tab_rad: float = 7.8
     # DIP coupled to PIP through the oblique retinacular link (SPEC 4T): DIP = 0.7 PIP.
     dip_ratio: float = 0.7
     # Passive abduction ligaments: TPU collateral, centre the finger, N m/rad.
@@ -200,6 +216,17 @@ class Hand:
     pad_restitution_factor: float = 0.71
     pad_e_palm: float = float(__import__('os').environ.get('HK5_PAD_PALM', '0.35'))
     pad_e_finger: float = float(__import__('os').environ.get('HK5_PAD_FINGER', '0.55'))
+    # CAD meshes (meshes.py, 2026-11-27): the material of every piece comes from the CAD part.
+    # TPU 85A finger, thumb and thenar pads at 20 % gyroid: E* = E_s rho^1.5 with E_s about
+    # 12 MPa secant (85A) gives 1.1 MPa; measured pad thickness over the PETG phalanx 4.3 mm
+    # (index tip) to 5 mm (little), thenar 4.5 mm. PETG shells (phalanges, palm core, carpus,
+    # forearm): rigid, the ball's own restitution (factor 1.0) and its own deformation as the
+    # allowance (HK5_RIGID_ALLOW, 2 mm: a hard ball flattens about that much at 9 m/s).
+    tip_E: float = float(__import__('os').environ.get('HK5_TIP_E', '1.1e6'))
+    pad_t_tip: float = 0.0043
+    pad_t_thenar: float = 0.0045
+    pad_e_shell: float = float(__import__('os').environ.get('HK5_PAD_SHELL', '1.0'))
+    rigid_allow: float = float(__import__('os').environ.get('HK5_RIGID_ALLOW', '0.002'))
     mu_pad: float = 1.1
     mu_shell: float = 0.45
     # Forearm: SPEC 4T, elbow to wrist crease 265 mm, 95 x 75 belly, 60 x 40 wrist.

@@ -1,4 +1,4 @@
-"""R5 hand + forearm MJCF: 11 muscle units on spatial tendons over the CAD routing, series
+"""R5 hand + forearm MJCF: 12 muscle units on spatial tendons over the CAD routing, series
 elastic flexors, passive abduction ligaments, DIP = 0.7 PIP, soft TPU pads, forearm fixed at
 the elbow (no arm, no stand).
 
@@ -62,6 +62,17 @@ class Builder:
         # placeholder pads, and the palm pad thickness and modulus follow it unless the
         # what-if env vars set them.
         self.seat = None
+        # CAD part meshes as the contact geometry (meshes.py), default on; HK5_MESH=0 keeps
+        # the primitive stand-ins (capsules, boxes, ellipsoids) of the earlier passes.
+        self.meshes = None
+        self.assets = []
+        # geom name -> (material, contact segment): read by plant.py / contact.py.
+        self.geom_info = {}
+        if os.environ.get("HK5_MESH", "1") != "0":
+            from .meshes import load_parts
+            got = load_parts(self.cad.a)
+            if "palm_pad" in got and "index_proximal" in got:
+                self.meshes = got
         sp = os.path.join(os.path.dirname(self.cad.path), "palm_seat.json")
         if os.path.exists(sp) and os.environ.get("HK5_NO_SEAT") is None:
             import json as _json
@@ -118,6 +129,8 @@ class Builder:
         P('  <default class="wrap"><geom contype="0" conaffinity="0" group="3" rgba="0.3 0.3 0.9 0.3"/></default>')
         P('  <default class="ghost"><geom contype="0" conaffinity="0" group="2" rgba="0.2 0.2 0.22 0.4"/></default>')
         P("</default>")
+        asset_at = len(out)
+        P("")
         P("<worldbody>")
         P('<light pos="0.6 -0.6 2.0" dir="-0.3 0.3 -1" diffuse="0.8 0.8 0.8"/>')
         P('<geom name="floor" type="plane" size="3 3 0.05" contype="1" conaffinity="2" friction="0.8 0.005 0.0001" rgba="0.8 0.8 0.78 1"/>')
@@ -125,7 +138,8 @@ class Builder:
         Rz90 = [[0, -1, 0], [1, 0, 0], [0, 0, 1]]
         P(self.body_open("elbow", (0, 0, h.elbow_height), Rz90))
         P('<inertial pos="0 0 0" mass="0.15" diaginertia="2e-4 2e-4 2e-4"/>')
-        P('<geom name="elbow_cap" class="shell" type="ellipsoid" size="0.045 0.038 0.03" pos="0 0 0"/>')
+        if not self.mesh_geoms(P, "elbow", (0.0, 0.0, h.forearm_len)):
+            P('<geom name="elbow_cap" class="shell" type="ellipsoid" size="0.045 0.038 0.03" pos="0 0 0"/>')
         # PRO slider (motor in the elbow cap), drives the pronation loop.
         self.unit_body(P, "PRO", (0.0, 0.0, -0.01), (1, 0, 0))
         P("</body>")
@@ -139,13 +153,15 @@ class Builder:
         P('<inertial pos="0 0 0.11" mass="0.95" diaginertia="6.5e-3 6.5e-3 9e-4"/>')
         L = h.forearm_len
         # Human forearm: 95 x 75 belly one third from the elbow, 60 x 40 at the wrist.
-        P(f'<geom name="forearm_belly" class="shell" type="ellipsoid" size="0.0475 0.0375 {0.40*L:.4f}" pos="0 0 {0.36*L:.4f}"/>')
-        P(f'<geom name="forearm_distal" class="shell" type="ellipsoid" size="0.030 0.020 {0.32*L:.4f}" pos="0 0 {0.74*L:.4f}"/>')
+        # CAD radius link frame = 222 mm proximal of the wrist pin (assembly.json forearm_pro).
+        if not self.mesh_geoms(P, "radius", (0.0, 0.0, L - 0.222)):
+            P(f'<geom name="forearm_belly" class="shell" type="ellipsoid" size="0.0475 0.0375 {0.40*L:.4f}" pos="0 0 {0.36*L:.4f}"/>')
+            P(f'<geom name="forearm_distal" class="shell" type="ellipsoid" size="0.030 0.020 {0.32*L:.4f}" pos="0 0 {0.74*L:.4f}"/>')
         # Muscle units at the place of their muscle (SPEC 4T): deep palmar layer (FDP, FPL),
         # dorsal (EDC, EPL), wrist pair on both sides.
         for name, pos in [("FDP2", (0.012, -0.022, 0.10)), ("FDP3", (0.0, -0.024, 0.10)), ("FDP4", (-0.012, -0.022, 0.10)), ("FDP5", (-0.024, -0.016, 0.10)),
                           ("FPL", (0.024, -0.016, 0.12)), ("EDC", (0.0, 0.022, 0.10)), ("EPL", (0.020, 0.018, 0.13)),
-                          ("WFX", (0.0, -0.010, 0.05)), ("WDV", (0.0, 0.010, 0.05))]:
+                          ("WFX", (0.0, -0.010, 0.05)), ("WDV", (0.0, 0.010, 0.05)), ("TAB", (0.0, 0.026, 0.17))]:
             self.unit_body(P, name, pos, (0, 0, -1))
         # Tendon guide sites in the forearm: carpal tunnel (palmar) and extensor retinaculum
         # (dorsal), 20 mm proximal of the wrist pin.
@@ -160,6 +176,7 @@ class Builder:
         P(self.body_open("wrist_cross", (0, 0, L), R))
         P(self.inertial("wrist_cross", 0.005, (0, 0, 0.003), (3e-7, 3e-7, 3e-7)))
         P(f'<joint name="wrist_flex" axis="{v(axf)}" range="{h.wrist_flex_deg[0]*DEG:.5f} {h.wrist_flex_deg[1]*DEG:.5f}" damping="0.01" armature="0.0002"/>')
+        self.mesh_geoms(P, "carpus")
         o, axd, lim, R = self.jframe("wrist_dev", [0, 0, 0.006], [0, -1, 0], [-20, 30])
         P(self.body_open("palm", o, R))
         P(self.inertial("palm", 0.09, (0, 0, 0.03), (1e-4, 1e-4, 5e-5)))
@@ -182,6 +199,8 @@ class Builder:
         P(self.actuators_xml())
         P(self.sensors_xml())
         P("</mujoco>")
+        if self.assets:
+            out[asset_at] = "<asset>\n" + "\n".join(self.assets) + "\n</asset>"
         return "\n".join(out)
 
     def unit_body(self, P, name, pos, axis):
@@ -194,7 +213,34 @@ class Builder:
         P(f'<site name="o_{name}" pos="0 0 0"/>')
         P("</body>")
 
+    def mesh_geoms(self, P, link, offset=(0.0, 0.0, 0.0), only=None):
+        """The convex pieces of every CAD part on `link` as mesh geoms of the current body
+        (vertices in the link frame, shifted by `offset` when the hk5 body frame is not the
+        CAD link frame)."""
+        from .meshes import geom_prefix
+        if self.meshes is None:
+            return 0
+        n = 0
+        off = np.asarray(offset, float)
+        for part, info in self.meshes.items():
+            if info["link"] != link or (only is not None and part not in only):
+                continue
+            mat = info["material"]
+            cls = "pad" if mat.startswith("tpu") else "shell"
+            pre = geom_prefix(part)
+            for i, pc in enumerate(info["pieces"]):
+                name = f"{pre}_{i}"
+                mname = f"m_{part}_{i}"
+                vv = (pc + off).ravel()
+                self.assets.append(f'<mesh name="{mname}" vertex="{" ".join(f"{x:.6g}" for x in vv)}"/>')
+                P(f'<geom name="{name}" class="{cls}" type="mesh" mesh="{mname}"/>')
+                self.geom_info[name] = (mat, part)
+                n += 1
+        return n
+
     def palm(self, P):
+        if self.meshes is not None:
+            return self.palm_mesh(P)
         if self.seat is not None:
             return self.palm_seat(P)
         return self.palm_placeholder(P)
@@ -279,11 +325,29 @@ class Builder:
         strip("pad_rim_distal", -0.045, 0.028, cz + R, 0.076)
         strip("pad_rim_ulnar", -0.045, cx - R, 0.003, cz + R)
         strip("pad_rim_radial", cx + R, 0.028, 0.003, cz + R)
+        # Thenar and hypothenar eminences (CAD 2026-11-27): soft ellipsoids standing proud of
+        # the rim beside the seat.
+        for i, e in enumerate(st.get("eminences", [])):
+            ec = [c * mm for c in e["centre_mm"]]
+            er = [r * mm for r in e["radii_mm"]]
+            P(f'<geom name="pad_eminence_{i}" class="pad" type="ellipsoid" size="{v(er)}" pos="{v(ec)}"/>')
         lip = st["lip"]
         ly = lip["centre_y_mm"] * mm
         P(f'<geom name="pad_heel_lip" class="pad" type="capsule" size="{lip["radius_mm"]*mm:.4f}" fromto="{lip["x_mm"][0]*mm:.4f} {ly:.4f} {lip["z_mm"]*mm:.4f} {lip["x_mm"][1]*mm:.4f} {ly:.4f} {lip["z_mm"]*mm:.4f}"/>')
         # Cup point: the seat apex surface.
         P(f'<site name="cup" pos="{cx:.4f} {ya:.4f} {cz:.4f}" size="0.002" rgba="0.2 0.8 0.2 1"/>')
+        self.palm_common(P)
+
+    def palm_mesh(self, P):
+        """The CAD palm: palm core (PETG) and palm pad (TPU 85A cushion with the seat) as
+        their real meshes; cup site at the seat apex of palm_seat.json."""
+        self.mesh_geoms(P, "palm")
+        st = self.seat
+        if st is not None:
+            c = [x / 1000.0 for x in st["centre_mm"]]
+            P(f'<site name="cup" pos="{c[0]:.4f} {c[1]:.4f} {c[2]:.4f}" size="0.002" rgba="0.2 0.8 0.2 1"/>')
+        else:
+            P('<site name="cup" pos="-0.006 -0.015 0.032" size="0.002" rgba="0.2 0.8 0.2 1"/>')
         self.palm_common(P)
 
     def palm_common(self, P):
@@ -357,7 +421,8 @@ class Builder:
         P(self.body_open(f"{f}_proximal", (0, 0, zm)))
         P(self.inertial(f"{f}_proximal", 0.015, (0, 0, pp / 2), (3e-6, 3e-6, 6e-7)))
         P(f'<joint name="{f}_mcp" axis="1 0 0" range="{-10*DEG:.5f} {90*DEG:.5f}" stiffness="{h.k_joint}" damping="{h.b_joint}"/>')
-        P(f'<geom name="{f}_pp" class="pad" type="capsule" size="{r:.4f}" fromto="0 0 0.004 0 0 {pp-0.004:.4f}"/>')
+        if not self.mesh_geoms(P, f"{f}_proximal"):
+            P(f'<geom name="{f}_pp" class="pad" type="capsule" size="{r:.4f}" fromto="0 0 0.004 0 0 {pp-0.004:.4f}"/>')
         P(f'<site name="{f}_a2" pos="0 {-rf[0]} 0.010"/>')
         P(f'<site name="{f}_a2b" pos="0 {-rf[1]} {pp-0.010:.4f}"/>')
         P(f'<site name="{f}_hood1" pos="0 {re[1]+0.001} {pp-0.010:.4f}"/>')
@@ -368,7 +433,8 @@ class Builder:
         P(self.body_open(f"{f}_middle", (0, 0, pp)))
         P(self.inertial(f"{f}_middle", 0.008, (0, 0, mp / 2), (8e-7, 8e-7, 2e-7)))
         P(f'<joint name="{f}_pip" axis="1 0 0" range="0 {105*DEG:.5f}" stiffness="{h.k_pip}" springref="{-h.pip_preload_deg*DEG:.5f}" damping="{h.b_joint}"/>')
-        P(f'<geom name="{f}_mp" class="pad" type="capsule" size="{r*0.95:.4f}" fromto="0 0 0.003 0 0 {mp-0.003:.4f}"/>')
+        if not self.mesh_geoms(P, f"{f}_middle"):
+            P(f'<geom name="{f}_mp" class="pad" type="capsule" size="{r*0.95:.4f}" fromto="0 0 0.003 0 0 {mp-0.003:.4f}"/>')
         P(f'<site name="{f}_a4" pos="0 {-rf[2]} {mp*0.5:.4f}"/>')
         P(f'<site name="{f}_slip" pos="0 {r*0.6:.4f} 0.006"/>')
         P(f'<geom name="w_{f}_dip_f" class="wrap" type="cylinder" size="{rf[2]} 0.004" pos="0 0 {mp}" zaxis="1 0 0"/>')
@@ -376,7 +442,8 @@ class Builder:
         P(self.body_open(f"{f}_distal", (0, 0, mp)))
         P(self.inertial(f"{f}_distal", 0.006, (0, 0, dp / 2), (4e-7, 4e-7, 1e-7)))
         P(f'<joint name="{f}_dip" axis="1 0 0" range="0 {80*DEG:.5f}" stiffness="{h.k_joint}" damping="{h.b_joint}"/>')
-        P(f'<geom name="{f}_dp" class="pad" type="capsule" size="{r*0.9:.4f}" fromto="0 0 0.003 0 {-0.001} {dp-r*0.9:.4f}"/>')
+        if not self.mesh_geoms(P, f"{f}_distal"):
+            P(f'<geom name="{f}_dp" class="pad" type="capsule" size="{r*0.9:.4f}" fromto="0 0 0.003 0 {-0.001} {dp-r*0.9:.4f}"/>')
         P(f'<site name="{f}_ins" pos="0 {-rf[2]} 0.008"/>')
         P(f'<site name="{f}_tip" pos="0 {-r*0.9:.4f} {dp-r*0.9:.4f}" rgba="0.1 0.6 0.9 1"/>')
         P("</body></body></body></body>")
@@ -390,10 +457,12 @@ class Builder:
             # -> thumb_metacarpal (CMC flexion, driven by the OPP loop: opponens strand flexes,
             # reposition strand extends). Frames, axes and limits as the CAD gives them.
             o, ax, lim, R = self.jframe("thumb_cmc_abd", None, None, None)
-            kab = ja.get("stiffness_n_m_per_rad") or 0.08
+            # Motorised by TAB since 2026-11-27 (the CAD gives no passive stiffness then).
+            kab = ja.get("stiffness_n_m_per_rad") or 0.0
             P(self.body_open("thumb_cmc", o, R))
             P(self.inertial("thumb_cmc", 0.002, (0, 0, 0.003), (1e-7, 1e-7, 1e-7)))
             P(f'<joint name="thumb_cmc_abd" axis="{v(ax)}" range="{lim[0]*DEG:.5f} {lim[1]*DEG:.5f}" stiffness="{kab}" springref="0" damping="0.004"/>')
+            self.mesh_geoms(P, "thumb_cmc")
             o2, ax2, lim2, R2 = self.jframe("thumb_cmc_flex", None, None, None)
             # What-if (cad_requests item 8): a deeper reposition limit, HK5_THUMB_REP_DEG.
             rep = os.environ.get("HK5_THUMB_REP_DEG")
@@ -416,7 +485,8 @@ class Builder:
             self.thumb_r5 = False
         o3, _, _, _ = self.jframe("thumb_mcp", [0, 0, 0.0387], [1, 0, 0], [-10, 60])
         zm = o3[2]
-        P(f'<geom name="thumb_mc" class="pad" type="capsule" size="{r*1.05:.4f}" fromto="0 0 0.006 0 0 {zm-0.006:.4f}"/>')
+        if not self.mesh_geoms(P, "thumb_metacarpal"):
+            P(f'<geom name="thumb_mc" class="pad" type="capsule" size="{r*1.05:.4f}" fromto="0 0 0.006 0 0 {zm-0.006:.4f}"/>')
         P(f'<site name="thumb_opp_ins" pos="0.009 -0.006 {zm*0.6:.4f}"/>')
         P(f'<site name="thumb_mc_f" pos="0 -0.009 {zm*0.3:.4f}"/>')
         P(f'<site name="thumb_mc_e" pos="0 0.010 {zm*0.3:.4f}"/>')
@@ -428,7 +498,8 @@ class Builder:
         P(self.body_open("thumb_proximal", (0, 0, zm)))
         P(self.inertial("thumb_proximal", 0.012, (0, 0, 0.018), (1.5e-6, 1.5e-6, 4e-7)))
         P(f'<joint name="thumb_mcp" axis="1 0 0" range="{-10*DEG:.5f} {60*DEG:.5f}" stiffness="{h.k_joint}" damping="{h.b_joint}"/>')
-        P(f'<geom name="thumb_pp" class="pad" type="capsule" size="{r:.4f}" fromto="0 0 0.004 0 0 {pp-0.004:.4f}"/>')
+        if not self.mesh_geoms(P, "thumb_proximal"):
+            P(f'<geom name="thumb_pp" class="pad" type="capsule" size="{r:.4f}" fromto="0 0 0.004 0 0 {pp-0.004:.4f}"/>')
         P(f'<site name="thumb_pp_f" pos="0 -0.008 {pp*0.5:.4f}"/>')
         P(f'<site name="thumb_pp_e" pos="0 0.009 {pp*0.5:.4f}"/>')
         oi = self.cad.joint("thumb_ip")
@@ -440,7 +511,8 @@ class Builder:
         P(self.body_open("thumb_distal", (0, 0, pp)))
         P(self.inertial("thumb_distal", 0.008, (0, 0, 0.013), (6e-7, 6e-7, 2e-7)))
         P(f'<joint name="thumb_ip" axis="{v(axi)}" range="{-10*DEG:.5f} {80*DEG:.5f}" stiffness="{h.k_joint}" damping="{h.b_joint}"/>')
-        P(f'<geom name="thumb_dp" class="pad" type="capsule" size="{r*0.95:.4f}" fromto="0 0 0.003 0 -0.001 {dp-r*0.95:.4f}"/>')
+        if not self.mesh_geoms(P, "thumb_distal"):
+            P(f'<geom name="thumb_dp" class="pad" type="capsule" size="{r*0.95:.4f}" fromto="0 0 0.003 0 -0.001 {dp-r*0.95:.4f}"/>')
         P('<site name="thumb_ins_f" pos="0 -0.006 0.008"/>')
         P('<site name="thumb_ins_e" pos="0 0.008 0.006"/>')
         P(f'<site name="thumb_tip" pos="0 {-r*0.95:.4f} {dp-r*0.95:.4f}" rgba="0.1 0.6 0.9 1"/>')
@@ -459,16 +531,20 @@ class Builder:
         h = self.h
         k_f = 1.0 / (1.0 / h.k_se_flexor + 1.0 / h.k_cable)
         k_e = 1.0 / (1.0 / h.k_se_extensor + 1.0 / h.k_cable)
+        # Coil bind (FDP and FPL): a second tendon on the same path, k_cable - k_f, slack until
+        # the chain stretch reaches h.se_x_solid(); past it the chain is the line alone.
+        k_cb = h.k_cable - k_f
         s = ["<tendon>"]
         for i, f in enumerate(FINGERS):
             u = f"FDP{i+2}"
+            path = (f'<site site="o_{u}"/><site site="ct_{f}"/><site site="pc_{f}"/><site site="{f}_a1"/>'
+                    f'<geom geom="w_{f}_mcp_f" sidesite="{f}_mcp_fs"/><site site="{f}_a2"/><site site="{f}_a2b"/>'
+                    f'<geom geom="w_{f}_pip_f" sidesite="{f}_pip_fs"/><site site="{f}_a4"/>'
+                    f'<geom geom="w_{f}_dip_f" sidesite="{f}_dip_fs"/><site site="{f}_ins"/>')
             # springlength set at run time to the dead band [0, rest length + slack].
-            s.append(f'<spatial name="t_{u}" stiffness="{k_f:.6g}" damping="5" springlength="0 1">')
-            s.append(f'<site site="o_{u}"/><site site="ct_{f}"/><site site="pc_{f}"/><site site="{f}_a1"/>')
-            s.append(f'<geom geom="w_{f}_mcp_f" sidesite="{f}_mcp_fs"/><site site="{f}_a2"/><site site="{f}_a2b"/>')
-            s.append(f'<geom geom="w_{f}_pip_f" sidesite="{f}_pip_fs"/><site site="{f}_a4"/>')
-            s.append(f'<geom geom="w_{f}_dip_f" sidesite="{f}_dip_fs"/><site site="{f}_ins"/>')
-            s.append("</spatial>")
+            s.append(f'<spatial name="t_{u}" stiffness="{k_f:.6g}" damping="5" springlength="0 1">{path}</spatial>')
+            if h.se_coil_bind:
+                s.append(f'<spatial name="t_{u}_cb" stiffness="{k_cb:.6g}" damping="0" springlength="0 1">{path}</spatial>')
         for f in FINGERS:
             # EDC: one unit, four tendons (whiffletree), each with its hood slack spring.
             s.append(f'<spatial name="t_EDC_{f}" stiffness="{k_e:.6g}" damping="3" springlength="0 1">')
@@ -476,11 +552,12 @@ class Builder:
             s.append(f'<geom geom="w_{f}_mcp_e" sidesite="{f}_mcp_es"/><site site="{f}_hood1"/>')
             s.append(f'<geom geom="w_{f}_pip_e" sidesite="{f}_pip_es"/><site site="{f}_slip"/>')
             s.append("</spatial>")
-        s.append(f'<spatial name="t_FPL" stiffness="{k_f:.6g}" damping="5" springlength="0 1">')
-        s.append('<site site="o_FPL"/><site site="ct_fpl"/><site site="pc_fpl"/><site site="thumb_mc_f"/>')
-        s.append('<geom geom="w_thumb_mcp_f" sidesite="thumb_mcp_fs"/><site site="thumb_pp_f"/>')
-        s.append('<geom geom="w_thumb_ip_f" sidesite="thumb_ip_fs"/><site site="thumb_ins_f"/>')
-        s.append("</spatial>")
+        path = ('<site site="o_FPL"/><site site="ct_fpl"/><site site="pc_fpl"/><site site="thumb_mc_f"/>'
+                '<geom geom="w_thumb_mcp_f" sidesite="thumb_mcp_fs"/><site site="thumb_pp_f"/>'
+                '<geom geom="w_thumb_ip_f" sidesite="thumb_ip_fs"/><site site="thumb_ins_f"/>')
+        s.append(f'<spatial name="t_FPL" stiffness="{k_f:.6g}" damping="5" springlength="0 1">{path}</spatial>')
+        if h.se_coil_bind:
+            s.append(f'<spatial name="t_FPL_cb" stiffness="{k_cb:.6g}" damping="0" springlength="0 1">{path}</spatial>')
         s.append(f'<spatial name="t_EPL" stiffness="{k_e:.6g}" damping="3" springlength="0 1">')
         s.append('<site site="o_EPL"/><site site="ret_epl"/><site site="epl_pulley"/><site site="thumb_mc_rd"/><site site="thumb_mc_e"/>')
         s.append('<geom geom="w_thumb_mcp_e" sidesite="thumb_mcp_es"/><site site="thumb_pp_e"/>')
@@ -490,7 +567,7 @@ class Builder:
         s.append('<site site="o_OPP"/><site site="opp_pulley"/><site site="thumb_opp_ins"/>')
         s.append("</spatial>")
         # Wrist and pronation: closed cable loops (bilateral, pretensioned).
-        for u, j, r, kr in [("WFX", "wrist_flex", h.r_wrist, h.k_wrist_rad), ("WDV", "wrist_dev", h.r_wrist, h.k_wrist_rad), ("PRO", "pro", h.r_pro, h.k_pro_rad)]:
+        for u, j, r, kr in [("WFX", "wrist_flex", h.r_wrist, h.k_wrist_rad), ("WDV", "wrist_dev", h.r_wrist, h.k_wrist_rad), ("PRO", "pro", h.r_pro, h.k_pro_rad), ("TAB", "thumb_cmc_abd", h.r_tab, h.k_tab_rad)]:
             k = kr / r ** 2
             s.append(f'<fixed name="t_{u}" stiffness="{k:.6g}" damping="{0.02/r**2:.6g}" springlength="0">')
             s.append(f'<joint joint="s_{u}" coef="1"/><joint joint="{j}" coef="{-r}"/>')

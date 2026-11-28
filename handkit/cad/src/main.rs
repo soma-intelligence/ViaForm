@@ -46,9 +46,9 @@ fn main() {
     let args: Vec<String> = std::env::args().collect();
     if std::env::var("HK_THUMB_PADS").is_ok() {
         let m = model::model();
-        for ab in [-15.0, 0.0, 15.0] {
-            for fl in [-15.0, 0.0, 20.0, 40.0, 60.0] {
-                for sh in [0.0, 0.7] {
+        for ab in [-65.0, -30.0, 0.0, 20.0] {
+            for fl in [-15.0, 20.0, 60.0] {
+                for sh in [0.0] {
                     let mut a = model::zero();
                     a.insert("thumb_cmc_abd".into(), ab);
                     a.insert("thumb_cmc_flex".into(), fl);
@@ -150,9 +150,25 @@ fn debug_parts(hand: &parts::Hand) {
             let t0 = std::time::Instant::now();
             let m = surface(&d.shape, d.res * res_scale());
             eprintln!("{:<24} {:>7} tris vol {:>9.1} bodies {} {:?} {:.1}s", d.name, m.f.len(), m.volume(), m.bodies(), m.pieces().iter().map(|(v, c)| format!("{v:.0}@{:.0},{:.0},{:.0}", c[0], c[1], c[2])).collect::<Vec<_>>(), t0.elapsed().as_secs_f64());
+            let bad = m.bad_edge_points();
+            if !bad.is_empty() {
+                let mut seen: Vec<[f64; 3]> = Vec::new();
+                for p in &bad {
+                    if seen.iter().all(|q| ((p[0] - q[0]).powi(2) + (p[1] - q[1]).powi(2) + (p[2] - q[2]).powi(2)).sqrt() > 3.0) {
+                        seen.push(*p);
+                    }
+                }
+                eprintln!("{} bad edges {} at {:?}", d.name, bad.len(), seen.iter().take(12).map(|p| format!("{:.1},{:.1},{:.1}", p[0], p[1], p[2])).collect::<Vec<_>>());
+            }
             m
         })
         .collect();
+    if let Ok(dir) = std::env::var("HK_STL") {
+        // Debug: each selected part's mesh in its link frame (for wall and FEA probes).
+        for (d, m) in sel.iter().zip(&meshes) {
+            io::write(&std::path::Path::new(&dir).join(format!("{}.stl", d.name)), &io::stl(m, &d.name));
+        }
+    }
     if let Ok(dir) = std::env::var("HK_DUMP") {
         let a = if std::env::var("HK_POSE").as_deref() == Ok("grasp") { model::power_grasp() } else { model::zero() };
         let poses = hand.model.poses(&a);

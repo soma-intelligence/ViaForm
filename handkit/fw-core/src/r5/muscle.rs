@@ -29,9 +29,113 @@ pub const IMPACT_JUMP: f32 = 10.0;
 pub const DOB_GAIN: f32 = 0.8;
 /// Damping in `Force` mode, N s/m (about 0.5 of critical on the rotor-tendon mode).
 pub const FORCE_DAMPING: f32 = 150.0;
-/// Tendon (UHMWPE line plus the printed stage) stiffness at the spool, N/m. Model value, the
-/// same as the SIL plant; measured at bring-up (spool held, tendon pulled on a scale).
-pub const TENDON_K: f32 = 20_000.0;
+/// Line stiffness at the spool, N/m: 0.7 mm UHMWPE 12-strand braid over about 0.3 m (CAD R5,
+/// handkit/spec.json `tendon`), about 80 N/mm. Model value, the same as the SIL plant;
+/// measured at bring-up (spool held, tendon pulled on a scale).
+pub const LINE_K: f32 = 80_000.0;
+/// The printed cycloid stage's compliance reflected to the tendon, N/m: the stage sits between
+/// the rotor (where the encoder is) and the spool. 26.7 kN/m is what the earlier 20 kN/m
+/// rotor-to-finger tendon model of the SIL (line plus stage) leaves once the line is taken out
+/// at 80 kN/m; measured at bring-up with the line (spool held, then motor held).
+pub const STAGE_K: f32 = 26_700.0;
+/// Linear part of the chain from the rotor to the finger: line and stage in series, N/m
+/// (20 kN/m). The plant and the observer's excursion correction use it with the spring law;
+/// the law "at the spool" of the CAD (k_eff 5.3 N/mm) uses `LINE_K`.
+pub const CHAIN_K: f32 = 1.0 / (1.0 / LINE_K + 1.0 / STAGE_K);
+
+/// Series elastic law of one unit's tendon at the spool (R5 CAD, 2026-11-27,
+/// docs/handkit/review/mechanics-r5-catch.md "Spring law for the firmware and the sim"):
+/// a preloaded coil spring in series with the line. Spring stroke s = 0 below the preload,
+/// then F = preload + k_spring s up to `f_solid`, where the spring is coil-bound and only the
+/// line is left. With the line in series, at the spool (x = stretch past the slack):
+/// - x up to preload / k_line: F = k_line x (line alone, the spring has not moved);
+/// - then F = preload + k_eff (x - preload / k_line), k_eff = 1 / (1/k_spring + 1/k_line)
+///   (5.3 N/mm for the flexors) up to `f_solid` (68 N);
+/// - past it F = f_solid + k_line (x - x_solid) (coil bind, about 80 N/mm).
+/// `k_spring` = 0: no spring (wrist, PRO, OPP and TAB loops: line only).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SeriesSpring {
+    /// Spring rate, N/m (0 = no spring).
+    pub k_spring: f32,
+    /// Spring preload, N.
+    pub preload: f32,
+    /// Force at which the spring goes solid (coil bind), N; `f32::INFINITY` = no stop.
+    pub f_solid: f32,
+}
+
+impl SeriesSpring {
+    /// FDP x 4 and FPL: 1.1 mm music wire, 7.8 mm OD, 8.5 coils, 5.7 N/mm, 5 N preload,
+    /// solid at 68 N (12 mm travel).
+    pub const FLEXOR: SeriesSpring = SeriesSpring { k_spring: 5_700.0, preload: 5.0, f_solid: 68.0 };
+    /// EDC extensor hood: 2 N/mm slack take-up spring, no solid stop in the useful range.
+    pub const EXTENSOR: SeriesSpring = SeriesSpring { k_spring: 2_000.0, preload: 0.0, f_solid: f32::INFINITY };
+    /// Wrist, PRO, OPP and TAB loops (and EPL): line only.
+    pub const LINE: SeriesSpring = SeriesSpring { k_spring: 0.0, preload: 0.0, f_solid: f32::INFINITY };
+
+    /// Law of unit `i` (0-based, `super::UNIT_NAMES` order).
+    pub fn for_unit(i: usize) -> SeriesSpring {
+        match i {
+            0..=3 | 5 => SeriesSpring::FLEXOR,
+            4 => SeriesSpring::EXTENSOR,
+            _ => SeriesSpring::LINE,
+        }
+    }
+
+    /// Default for a unit known only by its parameters: closed loops are line only, the
+    /// others take the flexor law (the units that carry a spring are flexors but EDC).
+    pub fn for_params(p: &UnitParams) -> SeriesSpring {
+        if p.closed_loop { SeriesSpring::LINE } else { SeriesSpring::FLEXOR }
+    }
+
+    fn k_eff(&self, k_line: f32) -> f32 {
+        if self.k_spring <= 0.0 { k_line } else { 1.0 / (1.0 / self.k_spring + 1.0 / k_line) }
+    }
+
+    /// Spool stretch past the slack at which the spring goes solid, m (INFINITY if never).
+    pub fn x_solid(&self, k_line: f32) -> f32 {
+        if self.k_spring <= 0.0 || !self.f_solid.is_finite() {
+            return f32::INFINITY;
+        }
+        self.f_solid / k_line + (self.f_solid - self.preload) / self.k_spring
+    }
+
+    /// Tendon tension, N, at spool stretch `x` (m) past the slack, line stiffness `k_line`.
+    pub fn force(&self, x: f32, k_line: f32) -> f32 {
+        if x <= 0.0 || k_line <= 0.0 {
+            return 0.0;
+        }
+        if self.k_spring <= 0.0 {
+            return k_line * x;
+        }
+        let x1 = self.preload / k_line;
+        if x <= x1 {
+            return k_line * x;
+        }
+        let xs = self.x_solid(k_line);
+        if x <= xs {
+            self.preload + self.k_eff(k_line) * (x - x1)
+        } else {
+            self.f_solid + k_line * (x - xs)
+        }
+    }
+
+    /// Spool stretch past the slack, m, at tension `f` (inverse of [`Self::force`]).
+    pub fn stretch(&self, f: f32, k_line: f32) -> f32 {
+        if f <= 0.0 || k_line <= 0.0 {
+            return 0.0;
+        }
+        let line = f / k_line;
+        if self.k_spring <= 0.0 || f <= self.preload {
+            return line;
+        }
+        line + (f.min(self.f_solid) - self.preload) / self.k_spring
+    }
+
+    /// Local stiffness dF/dx at tension `f`, N/m.
+    pub fn stiffness_at(&self, f: f32, k_line: f32) -> f32 {
+        if self.k_spring <= 0.0 || f < self.preload || f >= self.f_solid { k_line } else { self.k_eff(k_line) }
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 #[repr(u8)]
@@ -121,6 +225,9 @@ pub struct Muscle {
     f_int: f32,
     /// Finger mass assumed at the tendon for the feed-forward, kg.
     pub m_load: f32,
+    /// Series elastic law of this unit's tendon (set per unit by the hub or the sim with
+    /// [`SeriesSpring::for_unit`]; defaults from the parameters).
+    pub spring: SeriesSpring,
     last_sp: Setpoint,
 }
 
@@ -133,7 +240,7 @@ pub struct MuscleOut {
 
 impl Muscle {
     pub fn new(p: UnitParams) -> Self {
-        Self { p, x_ref: 0.0, v_ref: 0.0, a_ref: 0.0, obs: ForceObserver::default(), impact: false, f_int: 0.0, m_load: 0.03, last_sp: Setpoint::default() }
+        Self { p, x_ref: 0.0, v_ref: 0.0, a_ref: 0.0, obs: ForceObserver::default(), impact: false, f_int: 0.0, m_load: 0.03, spring: SeriesSpring::for_params(&p), last_sp: Setpoint::default() }
     }
 
     /// Re-anchors the profile at the measured state (mode change, homing, fault clear).
@@ -173,9 +280,9 @@ impl Muscle {
                 // Acceleration the cap allows on the motor inertia plus the finger.
                 let a_max = 0.9 * f_cap / (m + self.m_load);
                 // The target is the finger's excursion: add the tendon stretch at the observed
-                // tension (series-elastic tendon, `TENDON_K`) so the finger, not the spool, gets
-                // there.
-                let stretch = clamp(f_hat, 0.0, f_cap) / TENDON_K;
+                // tension (series spring and line, `SeriesSpring`) so the finger, not the spool,
+                // gets there.
+                let stretch = self.spring.stretch(clamp(f_hat, 0.0, f_cap), CHAIN_K);
                 let target = clamp(sp.x + stretch, p.spool_min * p.spool_r, p.spool_max * p.spool_r);
                 let d = target - self.x_ref;
                 let v_stop = sqrt(2.0 * a_max * abs(d)) * sign(d);
@@ -248,6 +355,31 @@ impl Muscle {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn flexor_spring_law_matches_the_cad() {
+        let s = SeriesSpring::FLEXOR;
+        // 5.3 N/mm in the spring range, 80 N/mm past coil bind at 68 N.
+        let k = s.stiffness_at(30.0, LINE_K);
+        assert!((k - 5_300.0).abs() < 50.0, "{k}");
+        assert_eq!(s.stiffness_at(70.0, LINE_K), LINE_K);
+        let xs = s.x_solid(LINE_K);
+        assert!((s.force(xs, LINE_K) - 68.0).abs() < 1e-3);
+        assert!((xs * 1000.0 - 11.9).abs() < 0.1, "{}", xs * 1000.0);
+        // Continuous, monotonic, and stretch() inverts force().
+        let mut last = 0.0;
+        for i in 1..400 {
+            let x = i as f32 * 5e-5;
+            let f = s.force(x, LINE_K);
+            assert!(f >= last);
+            last = f;
+            assert!((s.stretch(f, LINE_K) - x).abs() < 2e-6, "{x} {f}");
+        }
+        assert_eq!(SeriesSpring::for_unit(super::super::WFX), SeriesSpring::LINE);
+        assert_eq!(SeriesSpring::for_unit(super::super::EDC), SeriesSpring::EXTENSOR);
+        assert_eq!(SeriesSpring::for_unit(5), SeriesSpring::FLEXOR);
+        assert!((SeriesSpring::LINE.force(1e-3, LINE_K) - 80.0).abs() < 1e-3);
+    }
 
     #[test]
     fn observer_reads_a_constant_tension() {

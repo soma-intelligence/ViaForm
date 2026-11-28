@@ -45,7 +45,7 @@ pub fn bodies(h: &Hand, meshes: &BTreeMap<String, TriMesh>, bought: &[(Bought, T
         }
     }
     for (b, m) in bought.iter().filter(|(b, _)| matches!(b.kind, Kind::Actuator | Kind::Bearing | Kind::Spring | Kind::Board | Kind::Gland | Kind::Ring | Kind::Cable)) {
-        v.push(Body { name: b.name.clone(), link: b.link.clone(), shape: b.shape.clone(), pts: sample(m, 1500), flexible: false, printed: false, group: "bought".into() });
+        v.push(Body { name: b.name.clone(), link: b.link.clone(), shape: b.shape.clone(), pts: sample(m, 1500), flexible: b.name.starts_with("mcp_ligament"), printed: false, group: "bought".into() });
     }
     v
 }
@@ -86,7 +86,7 @@ fn by_design(a: &Body, b: &Body) -> bool {
     let pair = |x: &str, y: &str| (n[0].starts_with(x) && n[1].starts_with(y)) || (n[1].starts_with(x) && n[0].starts_with(y));
     pair("palm_pad", "palm") || pair("mcp_ligament", "palm") || pair("wrist_skin", "")
         || (a.link == b.link && (a.name.contains("pad") || b.name.contains("pad")))
-        || pair("spool_", "actuator_") || pair("spool_pro_coupler", "forearm_frame") || pair("bearing_race_balls", "forearm_frame") || pair("bearing_race_balls", "elbow_cap")
+        || pair("spool_", "actuator_") || pair("forearm_frame", "actuator_PRO") || pair("bearing_race_balls", "forearm_frame") || pair("bearing_race_balls", "elbow_cap")
         || pair("lead_", "lead_")
 }
 
@@ -250,7 +250,9 @@ pub fn best_opposition(m: &Model, d: &Digit, samples: usize) -> (f64, f64, Angle
         let (pf, nf) = pad_point(&ps, d);
         let dist = norm(sub(pt, pf));
         let face = dot(nt, nf);
-        (dist + 20.0 * (face + 0.6).max(0.0), dist, face, a)
+        // The search aims 0.03 inside the facing limit (the pass rule stays at -0.6), so a
+        // pose on the limit is not traded for a few hundredths of a millimetre.
+        (dist + 20.0 * (face + 0.63).max(0.0), dist, face, a)
     };
     let mut rng = crate::voronoi::Rng(0x0990 + n.len() as u64);
     let mut best: (f64, Vec<f64>) = (f64::MAX, vec![]);
@@ -289,7 +291,7 @@ fn opposition(h: &Hand, bs: &[Body]) -> Value {
     let m = &h.model;
     let mut rows = Vec::new();
     for d in FINGERS.iter() {
-        let (dist, face, a) = best_opposition(m, d, 6000);
+        let (dist, face, a) = best_opposition(m, d, 30000);
         let hits: Vec<Value> = interference(h, bs, &a, true, 0.5).into_iter().filter(|x| !(x["a"].as_str().unwrap().contains("pad") || x["b"].as_str().unwrap().contains("pad"))).collect();
         // Pads are 3 mm soft TPU each: centres within 6.5 mm of each other means the pads meet.
         // Index and middle: pulp to pulp (dot < -0.6). Ring and little: the thumb meets them
@@ -340,7 +342,7 @@ fn sections(h: &Hand) -> Value {
 /// (curl, MCP share and abduction for the fingers; CMC abduction, flexion and the MCP / IP
 /// share for the thumb) until its tip pad meets the ball. The ball centre is searched over
 /// the palm for the best wrap; gaps and penetrations are reported.
-fn ball_wrap(m: &Model, c: V3, r: f64) -> (Angles, Vec<Value>, f64) {
+fn ball_wrap(m: &Model, bs: &[Body], c: V3, r: f64) -> (Angles, Vec<Value>, f64) {
     let mut a = zero();
     let mut rows = Vec::new();
     let mut score = 0.0;
@@ -355,27 +357,39 @@ fn ball_wrap(m: &Model, c: V3, r: f64) -> (Angles, Vec<Value>, f64) {
     for (fi, d) in FINGERS.iter().enumerate() {
         let n = d.name;
         let lim = abd_limits(fi);
-        let mut best: Option<(f64, f64, f64, f64, f64)> = None; // |gap|, t, share, abd, gap
+        // Candidates over abduction, MCP share and squeeze (the tip pad may stop up to 0.8 mm
+        // short of or past the nominal 1.5 mm squeeze, inside the 1 mm rule); the closest six
+        // are then weighed by how far the digit's own rigid parts sink into the ball, so a
+        // lighter squeeze wins where the distal phalanx would touch first.
+        let pose = |ab: f64, share: f64, t: f64| -> Angles {
+            let mut q = a.clone();
+            q.insert(format!("{n}_abd"), ab);
+            q.insert(format!("{n}_mcp"), (share * t).min(MCP[1]));
+            q.insert(format!("{n}_pip"), t);
+            q
+        };
+        let mut cands: Vec<(f64, f64, f64, f64, f64)> = Vec::new(); // |gap|, t, share, abd, gap
         for ab in linspace(lim[0], lim[1], 7) {
-            for share in [0.5, 0.75, 1.0] {
-                let gap_at = |t: f64| -> f64 {
-                    let mut q = a.clone();
-                    q.insert(format!("{n}_abd"), ab);
-                    q.insert(format!("{n}_mcp"), (share * t).min(MCP[1]));
-                    q.insert(format!("{n}_pip"), t);
-                    let ps = m.poses(&q);
-                    let (p, _) = pad_point(&ps, d);
-                    norm(sub(p, c)) - r - 1.5
-                };
-                let t = bisect(&gap_at, 0.0, PIP[1]);
-                let g = gap_at(t);
-                let k = g.abs() + 0.01 * ab.abs();
-                if best.map_or(true, |b| k < b.0) {
-                    best = Some((k, t, share, ab, g));
+            for share in [0.3, 0.5, 0.75, 1.0, 1.3] {
+                for off in [-0.8, 0.0, 0.8] {
+                    let gap_at = |t: f64| -> f64 {
+                        let ps = m.poses(&pose(ab, share, t));
+                        let (p, _) = pad_point(&ps, d);
+                        norm(sub(p, c)) - r - 1.5 - off
+                    };
+                    let t = bisect(&gap_at, 0.0, PIP[1]);
+                    let g = gap_at(t) + off;
+                    cands.push((g.abs() + 0.01 * ab.abs(), t, share, ab, g));
                 }
             }
         }
-        let (_, t, share, ab, g) = best.unwrap();
+        cands.sort_by(|x, y| x.0.partial_cmp(&y.0).unwrap());
+        let own: Vec<&Body> = bs.iter().filter(|b| b.printed && b.link.starts_with(n)).collect();
+        let sink = |q: &Angles| -> f64 {
+            let ps = m.poses(q);
+            own.iter().flat_map(|b| { let lim = if b.name.contains("pad") { 2.6 } else { 0.4 }; b.pts.iter().step_by(3).map(move |p| (b, lim, *p)) }).map(|(b, lim, p)| r - norm(sub(ps[&b.link].point(p), c)) - lim).fold(0.0, f64::max)
+        };
+        let (_, t, share, ab, g) = cands.iter().take(6).map(|cd| (cd.0 + 4.0 * sink(&pose(cd.3, cd.2, cd.1)), cd.1, cd.2, cd.3, cd.4)).filter(|cd| cd.4.abs() <= 1.0).min_by(|x, y| x.0.partial_cmp(&y.0).unwrap()).unwrap_or((0.0, cands[0].1, cands[0].2, cands[0].3, cands[0].4));
         a.insert(format!("{n}_abd"), ab);
         a.insert(format!("{n}_mcp"), (share * t).min(MCP[1]));
         a.insert(format!("{n}_pip"), t);
@@ -383,33 +397,65 @@ fn ball_wrap(m: &Model, c: V3, r: f64) -> (Angles, Vec<Value>, f64) {
         rows.push(json!({"digit": n, "curl_pip_deg": r2(t), "mcp_deg": r2((share * t).min(MCP[1])), "abd_deg": r2(ab), "tip_pad_gap_mm": r2(g)}));
     }
     {
-        let mut best: Option<(f64, f64, f64, f64, f64)> = None;
-        for ab in linspace(CMC_ABD[0], CMC_ABD[1], 7) {
-            for share in [0.0, 0.2, 0.4, 0.7] {
-                let gap_at = |t: f64| -> f64 {
-                    let mut q = a.clone();
-                    q.insert("thumb_cmc_abd".into(), ab);
-                    q.insert("thumb_cmc_flex".into(), t);
-                    q.insert("thumb_mcp".into(), (share * t).clamp(THUMB_MCP[0], THUMB_MCP[1]));
-                    q.insert("thumb_ip".into(), (share * t).clamp(THUMB_IP[0], THUMB_IP[1]));
-                    let ps = m.poses(&q);
-                    let (p, _) = pad_point(&ps, &THUMB);
-                    norm(sub(p, c)) - r - 1.5
-                };
-                let t = bisect(&gap_at, CMC_FLEX[0], CMC_FLEX[1]);
-                let g = gap_at(t);
-                if best.map_or(true, |b| g.abs() < b.0) {
-                    best = Some((g.abs(), t, share, ab, g));
+        // Two motorised CMC axes since 2026-11-27: the thumb wraps over the whole abduction
+        // range with its MCP and IP flexed independently of the CMC (a fixed MCP / IP pair,
+        // CMC flexion closing onto the ball).
+        let best: Option<(f64, f64, f64, f64, f64, f64)>; // |gap|, t, mcp, ip, abd, gap
+        let mut tc: Vec<(f64, f64, f64, f64, f64, f64)> = Vec::new();
+        for ab in linspace(CMC_ABD[0], CMC_ABD[1], 13) {
+            for mcp in [0.0, 15.0, 30.0, 45.0, 60.0] {
+                for ip in [0.0, 20.0, 40.0, 60.0] {
+                    let gap_at = |t: f64| -> f64 {
+                        let mut q = a.clone();
+                        q.insert("thumb_cmc_abd".into(), ab);
+                        q.insert("thumb_cmc_flex".into(), t);
+                        q.insert("thumb_mcp".into(), mcp);
+                        q.insert("thumb_ip".into(), ip);
+                        let ps = m.poses(&q);
+                        let (p, _) = pad_point(&ps, &THUMB);
+                        norm(sub(p, c)) - r - 1.5
+                    };
+                    let t = bisect(&gap_at, CMC_FLEX[0], CMC_FLEX[1]);
+                    let g = gap_at(t);
+                    tc.push((g.abs(), t, mcp, ip, ab, g));
                 }
             }
         }
-        let (_, t, share, ab, g) = best.unwrap();
+        // As for the fingers: the closest eight, weighed by how far the thumb's rigid parts
+        // (and, beyond the 3 mm rule, its pads) sink into the ball.
+        tc.sort_by(|x, y| x.0.partial_cmp(&y.0).unwrap());
+        let own: Vec<&Body> = bs.iter().filter(|b| b.printed && b.link.starts_with("thumb")).collect();
+        let tpose = |t: f64, mcp: f64, ip: f64, ab: f64| -> Angles {
+            let mut q = a.clone();
+            q.insert("thumb_cmc_abd".into(), ab);
+            q.insert("thumb_cmc_flex".into(), t);
+            q.insert("thumb_mcp".into(), mcp);
+            q.insert("thumb_ip".into(), ip);
+            q
+        };
+        let sink = |q: &Angles| -> f64 {
+            let ps = m.poses(q);
+            let mut k = 0.0f64;
+            for b in &own {
+                let lim = if b.name.contains("pad") { 2.6 } else { 0.4 };
+                for p in b.pts.iter().step_by(3) {
+                    k = k.max(r - norm(sub(ps[&b.link].point(*p), c)) - lim);
+                }
+            }
+            k
+        };
+        if let Some(cd) = tc.iter().take(8).filter(|cd| cd.5.abs() <= 1.0).map(|cd| (cd.0 + 4.0 * sink(&tpose(cd.1, cd.2, cd.3, cd.4)).max(0.0), cd.1, cd.2, cd.3, cd.4, cd.5)).min_by(|x, y| x.0.partial_cmp(&y.0).unwrap()) {
+            best = Some(cd);
+        } else {
+            best = tc.first().copied();
+        }
+        let (_, t, mcp, ip, ab, g) = best.unwrap();
         a.insert("thumb_cmc_abd".into(), ab);
         a.insert("thumb_cmc_flex".into(), t);
-        a.insert("thumb_mcp".into(), (share * t).clamp(THUMB_MCP[0], THUMB_MCP[1]));
-        a.insert("thumb_ip".into(), (share * t).clamp(THUMB_IP[0], THUMB_IP[1]));
+        a.insert("thumb_mcp".into(), mcp);
+        a.insert("thumb_ip".into(), ip);
         score += g.abs();
-        rows.push(json!({"digit": "thumb", "cmc_flex_deg": r2(t), "cmc_abd_deg": r2(ab), "mcp_ip_share": share, "tip_pad_gap_mm": r2(g)}));
+        rows.push(json!({"digit": "thumb", "cmc_flex_deg": r2(t), "cmc_abd_deg": r2(ab), "mcp_deg": mcp, "ip_deg": ip, "tip_pad_gap_mm": r2(g)}));
     }
     (a, rows, score)
 }
@@ -422,6 +468,7 @@ fn ball(h: &Hand, bs: &[Body]) -> Value {
     // ball lands on the palm side with the thumb open, then flexion wraps it.
     let mut open = zero();
     open.insert("thumb_cmc_flex".into(), CMC_FLEX[0]);
+    open.insert("thumb_cmc_abd".into(), CMC_ABD[0]);
     let ps0 = m.poses(&open);
     let rigid_in = |a: &Angles, c: V3| -> (f64, String, f64) {
         let ps = m.poses(a);
@@ -440,8 +487,8 @@ fn ball(h: &Hand, bs: &[Body]) -> Value {
         (rigid, at, pad)
     };
     let mut best: Option<(f64, V3, Angles, Vec<Value>)> = None;
-    for bx_ in linspace(-30.0, 0.0, 7) {
-        for bz in linspace(30.0, 90.0, 7) {
+    for bx_ in linspace(-30.0, 0.0, 13) {
+        for bz in linspace(30.0, 95.0, 14) {
             // Ball over (x, z), moved palmar until it touches the pad.
             // It rests on whatever of the palm side meets it first (pads, palm, thenar).
             let touch = |y: f64| -> f64 {
@@ -460,7 +507,7 @@ fn ball(h: &Hand, bs: &[Body]) -> Value {
                 if touch(mid) > 0.0 { lo = mid } else { hi = mid }
             }
             let c = [bx_, lo, bz];
-            let (a, rows, sc) = ball_wrap(m, c, r);
+            let (a, rows, sc) = ball_wrap(m, bs, c, r);
             let (rg, _, _) = rigid_in(&a, c);
             let k = sc + 4.0 * (rg - 0.5).max(0.0);
             if std::env::var("HK_BALL_DEBUG").is_ok() {
@@ -473,6 +520,14 @@ fn ball(h: &Hand, bs: &[Body]) -> Value {
     }
     let (_, c, a, rows) = best.unwrap();
     let (rigid, rigid_at, pad_pen) = rigid_in(&a, c);
+    if std::env::var("HK_BALL_DEBUG").is_ok() {
+        let ps = m.poses(&a);
+        for b in bs.iter().filter(|b| b.printed) {
+            let k = b.pts.iter().map(|p| r - norm(sub(ps[&b.link].point(*p), c))).fold(f64::MIN, f64::max);
+            if k > 0.0 { eprintln!("sink {} {:.2}", b.name, k); }
+        }
+        eprintln!("best rows {}", serde_json::to_string(&rows).unwrap());
+    }
     let gaps_ok = rows.iter().all(|r| r["tip_pad_gap_mm"].as_f64().unwrap().abs() <= 1.0);
     // The seat: a ball pushed onto the palm along the palm normal over the seat centre meets
     // the pad on a ring (first contact in at least 3 of the 4 quadrants round the seat axis,
@@ -504,6 +559,26 @@ fn ball(h: &Hand, bs: &[Body]) -> Value {
             }
         }
         let nq = quad.iter().filter(|&&k| k > 0).count();
+        if std::env::var("HK_BALL_DEBUG").is_ok() {
+            let mut sec = [f64::MAX; 12];
+            let mut rho_at = [0.0f64; 12];
+            for p in &pad_pts {
+                let ang = (p[2] - sc[1]).atan2(p[0] - sc[0]).to_degrees().rem_euclid(360.0);
+                let k = ((ang / 30.0) as usize).min(11);
+                let g = norm(sub(*p, bc)) - rb;
+                if g < sec[k] { sec[k] = g; rho_at[k] = ((p[0] - sc[0]).powi(2) + (p[2] - sc[1]).powi(2)).sqrt(); }
+            }
+            let mut lo = [[f64::MAX; 12]; 4];
+            for p in &pad_pts {
+                let ang = (p[2] - sc[1]).atan2(p[0] - sc[0]).to_degrees().rem_euclid(360.0);
+                let k = ((ang / 30.0) as usize).min(11);
+                let rho = ((p[0] - sc[0]).powi(2) + (p[2] - sc[1]).powi(2)).sqrt();
+                let b = ((rho - 14.0) / 6.0).floor();
+                if (0.0..4.0).contains(&b) { let b = b as usize; lo[b][k] = lo[b][k].min(p[1]); }
+            }
+            for (b, row) in lo.iter().enumerate() { eprintln!("seat min y rho {}-{}: {:?}", 14 + 6 * b, 20 + 6 * b, row.iter().map(|g| if *g > 1e9 { 99.0 } else { r2(*g) }).collect::<Vec<_>>()); }
+            eprintln!("ring {} gap by 30deg sector: {:?} rho {:?}", 2.0 * rb, sec.iter().map(|g| r2(*g)).collect::<Vec<_>>(), rho_at.iter().map(|g| r2(*g)).collect::<Vec<_>>());
+        }
         // A 100 mm ball spans the whole 60 mm seat and lands on the rim and the finger
         // bases; it is reported, not gated.
         if rb < 40.0 {

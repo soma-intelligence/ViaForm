@@ -1,0 +1,761 @@
+{
+ "note": "Checks of the CAD mesh contact geometry (meshes.py) against the CAD.",
+ "geoms": {
+  "pad_palm": 276,
+  "palm_shell": 56,
+  "palm_carpus": 22,
+  "thumb_thenar": 58,
+  "index_": 38,
+  "forearm": 179,
+  "elbow": 56,
+  "hand_total": 837
+ },
+ "hull_fit_palm_pad": {
+  "seat_rho_lt_30mm": {
+   "points": 491,
+   "overfill_max_mm": 8.139,
+   "overfill_mean_mm": 0.563,
+   "underfill_max_mm": 0.034
+  },
+  "whole_pad": {
+   "points": 683,
+   "overfill_max_mm": 20.511,
+   "overfill_mean_mm": 1.019,
+   "underfill_max_mm": 0.16
+  }
+ },
+ "profile": {
+  "rim_y_mm (json)": -22.5,
+  "apex_y_mm (json)": -18.26,
+  "apex_y_mm (stl)": -18.29,
+  "eminence_0_top_y_mm (json)": -28.5,
+  "eminence_0_top_y_mm (stl at x -24.9, z 10.5)": -12.66,
+  "eminence_1_top_y_mm (json)": -28.5,
+  "eminence_1_top_y_mm (stl at x -2.0, z 14.600000000000001)": -34.0,
+  "heel_lip_top_y_mm (json)": -25.5,
+  "heel_lip_top_y_mm (stl, min over x span at z)": -15.69,
+  "most_palmar_point_mm (stl)": [
+   20.0,
+   -38.56,
+   16.0
+  ]
+ },
+ "height_map_palm_pad": {
+  "xs_mm": [
+   -50.0,
+   -46.0,
+   -42.0,
+   -38.0,
+   -34.0,
+   -30.0,
+   -26.0,
+   -22.0,
+   -18.0,
+   -14.0,
+   -10.0,
+   -6.0,
+   -2.0,
+   2.0,
+   6.0,
+   10.0,
+   14.0,
+   18.0,
+   22.0,
+   26.0,
+   30.0
+  ],
+  "zs_mm": [
+   4.0,
+   8.0,
+   12.0,
+   16.0,
+   20.0,
+   24.0,
+   28.0,
+   32.0,
+   36.0,
+   40.0,
+   44.0,
+   48.0,
+   52.0,
+   56.0,
+   60.0,
+   64.0,
+   68.0,
+   72.0,
+   76.0
+  ],
+  "y_mm": [
+   [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    -10.6,
+    null,
+    null,
+    null,
+    null,
+    -14.1,
+    -14.8,
+    -15.0,
+    -14.5,
+    null,
+    -13.4,
+    null,
+    -12.6,
+    -12.1,
+    null
+   ],
+   [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    -11.8,
+    -12.5,
+    -13.1,
+    -13.8,
+    null,
+    -15.2,
+    -15.9,
+    -16.2,
+    -15.7,
+    null,
+    null,
+    -14.3,
+    -13.8,
+    -13.3,
+    null
+   ],
+   [
+    null,
+    null,
+    null,
+    null,
+    null,
+    -12.2,
+    -12.9,
+    -13.6,
+    -14.2,
+    -14.9,
+    -15.6,
+    -16.3,
+    -34.0,
+    -34.0,
+    null,
+    null,
+    -37.7,
+    -37.0,
+    -35.4,
+    -34.0,
+    null
+   ],
+   [
+    null,
+    null,
+    null,
+    -22.5,
+    -22.5,
+    -13.3,
+    -14.0,
+    -14.7,
+    -15.4,
+    -16.0,
+    -16.7,
+    -26.9,
+    -29.1,
+    null,
+    null,
+    null,
+    null,
+    null,
+    -37.7,
+    -35.0,
+    null
+   ],
+   [
+    null,
+    null,
+    -22.5,
+    -22.5,
+    -22.5,
+    -22.5,
+    -22.5,
+    -22.4,
+    -22.4,
+    -22.5,
+    -22.5,
+    -23.6,
+    -16.6,
+    -14.2,
+    null,
+    null,
+    null,
+    null,
+    null,
+    -36.4,
+    null
+   ],
+   [
+    null,
+    -22.5,
+    -22.5,
+    -22.5,
+    -22.5,
+    -21.9,
+    -21.7,
+    -21.6,
+    -21.6,
+    -21.6,
+    -16.5,
+    -17.1,
+    -16.5,
+    -15.0,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   [
+    null,
+    -22.5,
+    -22.5,
+    -22.5,
+    -21.7,
+    -21.5,
+    -21.2,
+    -21.0,
+    -21.0,
+    -18.3,
+    -14.4,
+    -12.6,
+    -13.6,
+    -15.0,
+    -13.0,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   [
+    -22.5,
+    -22.5,
+    -22.5,
+    -21.8,
+    -21.5,
+    -21.0,
+    -20.6,
+    -20.3,
+    -20.2,
+    -16.6,
+    -13.9,
+    -12.0,
+    null,
+    null,
+    -11.8,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   [
+    -22.5,
+    -22.5,
+    -22.4,
+    -21.6,
+    -21.1,
+    -20.5,
+    -19.9,
+    -19.5,
+    -19.4,
+    -15.9,
+    -13.8,
+    -12.3,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   [
+    -22.5,
+    -22.5,
+    -22.2,
+    -21.5,
+    -20.9,
+    -20.2,
+    -19.4,
+    -18.8,
+    -18.6,
+    -17.1,
+    -14.1,
+    -12.4,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   [
+    -22.5,
+    -22.5,
+    -22.0,
+    -21.4,
+    -20.8,
+    -20.0,
+    -19.2,
+    -18.5,
+    -18.3,
+    -17.2,
+    -15.7,
+    -12.2,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   [
+    -22.5,
+    -22.5,
+    -22.1,
+    -21.5,
+    -20.9,
+    -20.1,
+    -19.4,
+    -18.8,
+    -18.7,
+    -17.6,
+    -15.8,
+    -13.3,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   [
+    -22.5,
+    null,
+    -16.8,
+    -21.6,
+    -21.1,
+    -20.5,
+    -19.9,
+    -19.5,
+    -19.4,
+    -19.3,
+    -15.8,
+    -12.7,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   [
+    null,
+    null,
+    null,
+    null,
+    -16.3,
+    -21.0,
+    -20.6,
+    -20.3,
+    -20.2,
+    -20.4,
+    -20.7,
+    -16.9,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   [
+    null,
+    null,
+    null,
+    null,
+    null,
+    -21.5,
+    -21.2,
+    -21.0,
+    -21.0,
+    -21.0,
+    -18.7,
+    -15.9,
+    -14.4,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    -21.5,
+    -17.9,
+    -14.6,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    -20.8,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ]
+  ]
+ },
+ "seat_first_contact": [
+  {
+   "ball_diameter_mm": 40.0,
+   "centre_y_mm (sim)": -38.47,
+   "centre_y_mm (cad check)": -38.26,
+   "pieces_in_contact_per_quadrant [radial, distal, ulnar, proximal]": [
+    2,
+    4,
+    3,
+    5
+   ],
+   "quadrants (sim)": 4,
+   "quadrants (cad check)": 4,
+   "contact_points_mm": [
+    [
+     -19.1,
+     -19.1,
+     38.9
+    ],
+    [
+     -19.5,
+     -18.7,
+     40.8
+    ],
+    [
+     -17.7,
+     -18.7,
+     41.0
+    ],
+    [
+     -21.9,
+     -18.9,
+     40.8
+    ],
+    [
+     -24.0,
+     -19.1,
+     43.2
+    ],
+    [
+     -19.5,
+     -18.5,
+     42.7
+    ],
+    [
+     -17.6,
+     -18.5,
+     43.2
+    ],
+    [
+     -22.4,
+     -18.8,
+     43.9
+    ],
+    [
+     -17.2,
+     -18.6,
+     45.7
+    ],
+    [
+     -19.7,
+     -18.6,
+     46.3
+    ],
+    [
+     -21.9,
+     -18.8,
+     46.3
+    ],
+    [
+     -21.8,
+     -19.1,
+     48.3
+    ]
+   ]
+  },
+  {
+   "ball_diameter_mm": 67.0,
+   "centre_y_mm (sim)": -52.08,
+   "centre_y_mm (cad check)": -51.92,
+   "pieces_in_contact_per_quadrant [radial, distal, ulnar, proximal]": [
+    1,
+    12,
+    12,
+    11
+   ],
+   "quadrants (sim)": 4,
+   "quadrants (cad check)": 4,
+   "contact_points_mm": [
+    [
+     -18.0,
+     -20.0,
+     34.6
+    ],
+    [
+     -22.6,
+     -19.4,
+     37.4
+    ],
+    [
+     -20.8,
+     -19.6,
+     35.9
+    ],
+    [
+     -19.4,
+     -19.4,
+     36.9
+    ],
+    [
+     -20.8,
+     -19.4,
+     36.9
+    ],
+    [
+     -27.6,
+     -20.0,
+     40.0
+    ],
+    [
+     -20.0,
+     -19.4,
+     36.9
+    ],
+    [
+     -25.2,
+     -19.6,
+     38.9
+    ],
+    [
+     -17.8,
+     -19.3,
+     37.2
+    ],
+    [
+     -25.0,
+     -19.3,
+     40.9
+    ],
+    [
+     -19.8,
+     -19.0,
+     38.9
+    ],
+    [
+     -17.7,
+     -19.0,
+     39.2
+    ]
+   ]
+  },
+  {
+   "ball_diameter_mm": 100.0,
+   "centre_y_mm (sim)": -70.64,
+   "centre_y_mm (cad check)": -70.3,
+   "pieces_in_contact_per_quadrant [radial, distal, ulnar, proximal]": [
+    0,
+    0,
+    0,
+    5
+   ],
+   "quadrants (sim)": 1,
+   "quadrants (cad check)": 1,
+   "contact_points_mm": [
+    [
+     -1.8,
+     -34.0,
+     14.6
+    ],
+    [
+     -4.6,
+     -33.9,
+     13.2
+    ],
+    [
+     0.2,
+     -34.2,
+     15.6
+    ],
+    [
+     -1.7,
+     -34.0,
+     14.7
+    ],
+    [
+     -4.6,
+     -33.9,
+     13.2
+    ]
+   ]
+  }
+ ],
+ "rest_in_seat": [
+  {
+   "ball_diameter_mm": 40.0,
+   "rest_centre_mm": [
+    -18.56,
+    -38.46,
+    44.02
+   ],
+   "offset_from_seat_axis_mm": 0.44,
+   "speed_m_s": 0.0,
+   "contacts": [
+    "pad_palm"
+   ]
+  },
+  {
+   "ball_diameter_mm": 67.0,
+   "rest_centre_mm": [
+    -18.43,
+    -52.05,
+    44.04
+   ],
+   "offset_from_seat_axis_mm": 0.57,
+   "speed_m_s": 0.0048,
+   "contacts": [
+    "pad_palm"
+   ]
+  },
+  {
+   "ball_diameter_mm": 100.0,
+   "rest_centre_mm": [
+    -18.8,
+    -69.22,
+    45.85
+   ],
+   "offset_from_seat_axis_mm": 1.86,
+   "speed_m_s": 0.0002,
+   "contacts": [
+    "pad_palm"
+   ]
+  }
+ ]
+}

@@ -1,121 +1,122 @@
 {
   "ball_contact": {
     "ball_centre_hand_mm": [
-      -30.0,
-      -48.76,
-      90.0
+      -10.0,
+      -55.42,
+      70.0
     ],
     "ball_diameter_mm": 67.0,
     "digits": [
       {
-        "abd_deg": -3.0,
-        "curl_pip_deg": 105.0,
+        "abd_deg": 8.5,
+        "curl_pip_deg": 57.1,
         "digit": "index",
-        "mcp_deg": 52.5,
-        "tip_pad_gap_mm": 21.35
-      },
-      {
-        "abd_deg": 0.0,
-        "curl_pip_deg": 64.1,
-        "digit": "middle",
-        "mcp_deg": 32.05,
+        "mcp_deg": 57.1,
         "tip_pad_gap_mm": 0.0
       },
       {
         "abd_deg": 0.0,
-        "curl_pip_deg": 35.55,
+        "curl_pip_deg": 41.25,
+        "digit": "middle",
+        "mcp_deg": 53.62,
+        "tip_pad_gap_mm": 0.0
+      },
+      {
+        "abd_deg": 0.0,
+        "curl_pip_deg": 73.44,
         "digit": "ring",
-        "mcp_deg": 35.55,
+        "mcp_deg": 22.03,
         "tip_pad_gap_mm": 0.0
       },
       {
         "abd_deg": 1.67,
-        "curl_pip_deg": 29.18,
+        "curl_pip_deg": 47.12,
         "digit": "little",
-        "mcp_deg": 14.59,
+        "mcp_deg": 47.12,
         "tip_pad_gap_mm": 0.0
       },
       {
-        "cmc_abd_deg": 10.0,
-        "cmc_flex_deg": 23.1,
+        "cmc_abd_deg": 5.83,
+        "cmc_flex_deg": -13.84,
         "digit": "thumb",
-        "mcp_ip_share": 0.4,
+        "ip_deg": 60.0,
+        "mcp_deg": 30.0,
         "tip_pad_gap_mm": 0.0
       }
     ],
     "heel_lip_pass": true,
-    "heel_lip_rise_mm": 11.69,
-    "pad_compression_mm": 0.56,
-    "pass": false,
-    "rigid_inside_ball_mm": 9.7,
-    "rigid_inside_part": "ring_proximal",
+    "heel_lip_rise_mm": 12.33,
+    "pad_compression_mm": 2.68,
+    "pass": true,
+    "rigid_inside_ball_mm": 0.31,
+    "rigid_inside_part": "little_distal",
     "rule": "ball on the palm pad; every tip pad within 1 mm of the ball (1.5 mm pad squeeze allowed), no rigid part more than 0.5 mm inside, pads squeezed at most 3 mm; seat: first contact in at least 3 of 4 quadrants for 40 and 67 mm balls (100 mm reported); a 67 mm ball must rise at least 3 mm to roll from the seat to the wrist",
     "scope": "handkit",
     "seat_first_contact": [
       {
-        "ball_centre_y_mm": -37.18,
+        "ball_centre_y_mm": -38.26,
         "ball_diameter_mm": 40.0,
         "contact_points_per_quadrant": [
-          0,
           6,
-          7,
-          2
+          11,
+          6,
+          13
         ],
-        "quadrants_in_contact": 3
+        "quadrants_in_contact": 4
       },
       {
-        "ball_centre_y_mm": -50.81,
+        "ball_centre_y_mm": -51.92,
         "ball_diameter_mm": 67.0,
         "contact_points_per_quadrant": [
-          0,
-          13,
-          12,
-          12
+          15,
+          16,
+          14,
+          15
         ],
-        "quadrants_in_contact": 3
+        "quadrants_in_contact": 4
       },
       {
-        "ball_centre_y_mm": -76.87,
+        "ball_centre_y_mm": -70.3,
         "ball_diameter_mm": 100.0,
         "contact_points_per_quadrant": [
           0,
           0,
           0,
-          6
+          3
         ],
         "quadrants_in_contact": 1
       }
     ],
     "seat_ring_pass": true,
     "wrap_pose_deg": {
-      "index_abd": -3.0,
-      "index_mcp": 52.499999951105565,
-      "index_pip": 104.99999990221113,
+      "index_abd": 8.5,
+      "index_mcp": 57.097473135218024,
+      "index_pip": 57.097473135218024,
       "little_abd": 1.666666666666667,
-      "little_mcp": 14.589369117747992,
-      "little_pip": 29.178738235495985,
+      "little_mcp": 47.11922060698271,
+      "little_pip": 47.11922060698271,
       "middle_abd": 0.0,
-      "middle_mcp": 32.048815079033375,
-      "middle_pip": 64.09763015806675,
+      "middle_mcp": 53.6214892831631,
+      "middle_pip": 41.247299448587,
       "ring_abd": 0.0,
-      "ring_mcp": 35.55360144004226,
-      "ring_pip": 35.55360144004226,
-      "thumb_cmc_abd": 10.0,
-      "thumb_cmc_flex": 23.10266882646829,
-      "thumb_ip": 9.241067530587316,
-      "thumb_mcp": 9.241067530587316
+      "ring_mcp": 22.03244497720152,
+      "ring_pip": 73.4414832573384,
+      "thumb_cmc_abd": 5.833333333333329,
+      "thumb_cmc_flex": -13.84350320789963,
+      "thumb_ip": 60.0,
+      "thumb_mcp": 30.0
     }
   },
   "counts": {
     "fit_coupon_extra": 1,
     "glue": 0,
     "pass": true,
-    "pins_and_rods": 52,
-    "printed_designs": 33,
+    "pins_and_rods": 55,
+    "printed_designs": 32,
     "printed_parts": 40,
     "rule": "at most 40 printed parts and 40 screws, no glue",
     "scope": "handkit",
-    "screws": 29
+    "screws": 31
   },
   "dfm": {
     "pass": true,
@@ -298,12 +299,23 @@
       },
       {
         "fits_256_bed": true,
-        "overhang_over_45deg_mm2": 1142.87,
+        "overhang_over_45deg_mm2": 508.22,
+        "part": "thumb_trapezium",
+        "print_note": "abduction pin axis vertical (round end on the bed); the flexion pin bore is horizontal: print it 2.8 and drill 3.1",
+        "print_size_mm": [
+          17.0,
+          33.0,
+          17.01
+        ]
+      },
+      {
+        "fits_256_bed": true,
+        "overhang_over_45deg_mm2": 1134.58,
         "part": "thumb_metacarpal",
         "print_note": "on its side: CMC and MCP pin axes vertical",
         "print_size_mm": [
-          18.07,
-          63.58,
+          18.14,
+          63.59,
           22.88
         ]
       },
@@ -353,40 +365,29 @@
       },
       {
         "fits_256_bed": true,
-        "overhang_over_45deg_mm2": 2725.69,
+        "overhang_over_45deg_mm2": 2930.54,
         "part": "palm",
         "print_note": "palmar face down (hidden under the pad): the dorsal face prints without support; MCP rocking bores and the CMC bore drilled 3.1 at the waist",
         "print_size_mm": [
-          76.21,
-          59.16,
-          41.26
+          81.64,
+          61.23,
+          32.96
         ]
       },
       {
         "fits_256_bed": true,
-        "overhang_over_45deg_mm2": 3528.13,
+        "overhang_over_45deg_mm2": 2979.76,
         "part": "palm_pad",
         "print_note": "TPU 85A (Shore 85A class, or a foaming TPU such as varioShore for more damping), inner face down, 12 % gyroid, 2 walls: the soft gyroid cushion is the damper; the conical ball seat and the heel lip print face up, no support",
         "print_size_mm": [
-          85.68,
-          73.17,
-          35.24
+          81.79,
+          74.22,
+          36.11
         ]
       },
       {
         "fits_256_bed": true,
-        "overhang_over_45deg_mm2": 137.71,
-        "part": "mcp_ligament",
-        "print_note": "flat on the bed; its four loops hook the phalanx bases (passive abduction centring)",
-        "print_size_mm": [
-          68.79,
-          6.31,
-          16.81
-        ]
-      },
-      {
-        "fits_256_bed": true,
-        "overhang_over_45deg_mm2": 313.85,
+        "overhang_over_45deg_mm2": 313.6,
         "part": "carpus",
         "print_note": "tunnel ears down? no: dorsal face down, rod and pin holes along x horizontal: teardrop and drill 2.9 / 3.1",
         "print_size_mm": [
@@ -397,46 +398,46 @@
       },
       {
         "fits_256_bed": true,
-        "overhang_over_45deg_mm2": 13364.76,
+        "overhang_over_45deg_mm2": 14118.11,
         "part": "forearm_frame",
         "print_note": "standing, elbow end (race ring) down; unit windows open to the sides; drill the fork pin holes 2.9",
         "print_size_mm": [
-          88.14,
-          79.27,
-          228.1
+          88.09,
+          91.35,
+          228.09
         ]
       },
       {
         "fits_256_bed": true,
-        "overhang_over_45deg_mm2": 3050.66,
+        "overhang_over_45deg_mm2": 2915.58,
         "part": "forearm_sleeve",
         "print_note": "standing, elbow end down (the widest section); a thin tapered tube, no support; Voronoi only on the dorsal bank",
         "print_size_mm": [
           96.07,
-          85.58,
+          97.54,
           208.94
         ]
       },
       {
         "fits_256_bed": true,
-        "overhang_over_45deg_mm2": 36.89,
+        "overhang_over_45deg_mm2": 35.56,
         "part": "wrist_skin",
         "print_note": "standing, 2 walls, no infill: a soft sleeve with three creases; bends with the wrist",
         "print_size_mm": [
-          70.05,
-          45.58,
-          38.01
+          70.0,
+          45.89,
+          38.0
         ]
       },
       {
         "fits_256_bed": true,
-        "overhang_over_45deg_mm2": 5311.99,
+        "overhang_over_45deg_mm2": 5400.33,
         "part": "elbow_cap",
         "print_note": "open end down (the plate pocket on the bed), lip up; support only inside: under the race groove and under the PRO spider, pulled out through the open end",
         "print_size_mm": [
           95.0,
           88.4,
-          132.96
+          147.95
         ]
       },
       {
@@ -474,17 +475,6 @@
       },
       {
         "fits_256_bed": true,
-        "overhang_over_45deg_mm2": 0.02,
-        "part": "spool_pro_coupler",
-        "print_note": "flange down, 100 % infill",
-        "print_size_mm": [
-          18.0,
-          18.0,
-          6.5
-        ]
-      },
-      {
-        "fits_256_bed": true,
         "overhang_over_45deg_mm2": 254.94,
         "part": "fit_coupon",
         "print_note": "print first; find the 3 mm dowel's press and running holes, write the offsets to handkit/cad/fits.json",
@@ -510,7 +500,7 @@
         "z_hand_mm": -177.0
       },
       {
-        "depth_mm": 74.55,
+        "depth_mm": 73.59,
         "pass": true,
         "station_from_wrist_mm": 130.0,
         "target_depth_mm": 70.0,
@@ -519,12 +509,12 @@
         "z_hand_mm": -130.0
       },
       {
-        "depth_mm": 40.57,
+        "depth_mm": 40.24,
         "pass": true,
         "station_from_wrist_mm": 0.0,
         "target_depth_mm": 40.0,
         "target_width_mm": 60.0,
-        "width_mm": 60.36,
+        "width_mm": 60.33,
         "z_hand_mm": -1.0
       }
     ],
@@ -667,8 +657,16 @@
         "bad_vertices": 0,
         "bodies": 1,
         "manifold": true,
+        "part": "thumb_trapezium",
+        "triangles": 57346
+      },
+      {
+        "bad_edges": 0,
+        "bad_vertices": 0,
+        "bodies": 1,
+        "manifold": true,
         "part": "thumb_metacarpal",
-        "triangles": 95924
+        "triangles": 97932
       },
       {
         "bad_edges": 0,
@@ -708,7 +706,7 @@
         "bodies": 1,
         "manifold": true,
         "part": "palm",
-        "triangles": 104894
+        "triangles": 199716
       },
       {
         "bad_edges": 0,
@@ -716,15 +714,7 @@
         "bodies": 1,
         "manifold": true,
         "part": "palm_pad",
-        "triangles": 81472
-      },
-      {
-        "bad_edges": 0,
-        "bad_vertices": 0,
-        "bodies": 1,
-        "manifold": true,
-        "part": "mcp_ligament",
-        "triangles": 4834
+        "triangles": 72302
       },
       {
         "bad_edges": 0,
@@ -732,7 +722,7 @@
         "bodies": 1,
         "manifold": true,
         "part": "carpus",
-        "triangles": 196848
+        "triangles": 196656
       },
       {
         "bad_edges": 0,
@@ -740,7 +730,7 @@
         "bodies": 1,
         "manifold": true,
         "part": "forearm_frame",
-        "triangles": 630640
+        "triangles": 666100
       },
       {
         "bad_edges": 0,
@@ -748,7 +738,7 @@
         "bodies": 1,
         "manifold": true,
         "part": "forearm_sleeve",
-        "triangles": 316700
+        "triangles": 330524
       },
       {
         "bad_edges": 0,
@@ -756,7 +746,7 @@
         "bodies": 1,
         "manifold": true,
         "part": "wrist_skin",
-        "triangles": 25914
+        "triangles": 24932
       },
       {
         "bad_edges": 0,
@@ -764,7 +754,7 @@
         "bodies": 1,
         "manifold": true,
         "part": "elbow_cap",
-        "triangles": 809332
+        "triangles": 846340
       },
       {
         "bad_edges": 0,
@@ -795,14 +785,6 @@
         "bad_vertices": 0,
         "bodies": 1,
         "manifold": true,
-        "part": "spool_pro_coupler",
-        "triangles": 159550
-      },
-      {
-        "bad_edges": 0,
-        "bad_vertices": 0,
-        "bodies": 1,
-        "manifold": true,
         "part": "fit_coupon",
         "triangles": 928748
       }
@@ -815,65 +797,65 @@
       {
         "collisions": [],
         "finger": "index",
-        "pad_centre_distance_mm": 0.01,
-        "pad_normals_dot": -0.7,
+        "pad_centre_distance_mm": 0.03,
+        "pad_normals_dot": -0.65,
         "pass": true,
         "pose_deg": {
-          "index_abd": -0.46,
-          "index_mcp": 60.61,
-          "index_pip": 5.35,
-          "thumb_cmc_abd": -5.89,
-          "thumb_cmc_flex": 3.35,
-          "thumb_ip": -3.06,
-          "thumb_mcp": 12.68
+          "index_abd": -2.13,
+          "index_mcp": 66.9,
+          "index_pip": 5.33,
+          "thumb_cmc_abd": -1.2,
+          "thumb_cmc_flex": 6.19,
+          "thumb_ip": 33.37,
+          "thumb_mcp": -10.0
         }
       },
       {
         "collisions": [],
         "finger": "middle",
-        "pad_centre_distance_mm": 0.02,
-        "pad_normals_dot": -0.72,
+        "pad_centre_distance_mm": 0.03,
+        "pad_normals_dot": -0.62,
         "pass": true,
         "pose_deg": {
-          "middle_abd": 2.94,
-          "middle_mcp": 68.27,
-          "middle_pip": 6.66,
-          "thumb_cmc_abd": 9.65,
-          "thumb_cmc_flex": 17.53,
-          "thumb_ip": -3.24,
-          "thumb_mcp": -6.0
+          "middle_abd": -5.0,
+          "middle_mcp": 69.18,
+          "middle_pip": 13.73,
+          "thumb_cmc_abd": 11.48,
+          "thumb_cmc_flex": -1.15,
+          "thumb_ip": 7.84,
+          "thumb_mcp": 22.06
         }
       },
       {
         "collisions": [],
         "finger": "ring",
-        "pad_centre_distance_mm": 0.01,
-        "pad_normals_dot": -0.42,
+        "pad_centre_distance_mm": 0.02,
+        "pad_normals_dot": -0.72,
         "pass": true,
         "pose_deg": {
-          "ring_abd": -1.25,
-          "ring_mcp": 30.29,
-          "ring_pip": 43.04,
-          "thumb_cmc_abd": 9.85,
-          "thumb_cmc_flex": 33.5,
-          "thumb_ip": -9.81,
-          "thumb_mcp": 8.2
+          "ring_abd": -3.0,
+          "ring_mcp": 71.26,
+          "ring_pip": 5.24,
+          "thumb_cmc_abd": 20.0,
+          "thumb_cmc_flex": 21.33,
+          "thumb_ip": 12.72,
+          "thumb_mcp": -6.0
         }
       },
       {
         "collisions": [],
         "finger": "little",
-        "pad_centre_distance_mm": 1.2,
-        "pad_normals_dot": -0.6,
+        "pad_centre_distance_mm": 0.03,
+        "pad_normals_dot": -0.61,
         "pass": true,
         "pose_deg": {
-          "little_abd": -3.0,
-          "little_mcp": 2.59,
-          "little_pip": 42.61,
-          "thumb_cmc_abd": 15.0,
-          "thumb_cmc_flex": 60.0,
-          "thumb_ip": -10.0,
-          "thumb_mcp": -1.25
+          "little_abd": -2.88,
+          "little_mcp": 21.46,
+          "little_pip": 32.47,
+          "thumb_cmc_abd": 18.0,
+          "thumb_cmc_flex": 47.71,
+          "thumb_ip": -5.63,
+          "thumb_mcp": 6.71
         }
       }
     ],
@@ -886,7 +868,7 @@
       "slip_offset": 0.3
     },
     "not_vertical": 0,
-    "not_vertical_explained": 23,
+    "not_vertical_explained": 26,
     "pass": true,
     "press_hole_d_mm": 3.0,
     "rows": [
@@ -965,6 +947,18 @@
       {
         "axis_z_in_print": 0.0,
         "pin": "pin_idler_opp_reposition",
+        "printed_in": "forearm_frame",
+        "vertical": false
+      },
+      {
+        "axis_z_in_print": 0.0,
+        "pin": "pin_idler_tab_abductor",
+        "printed_in": "forearm_frame",
+        "vertical": false
+      },
+      {
+        "axis_z_in_print": 0.0,
+        "pin": "pin_idler_tab_adductor",
         "printed_in": "forearm_frame",
         "vertical": false
       },
@@ -1119,6 +1113,12 @@
         "vertical": true
       },
       {
+        "axis_z_in_print": 0.29,
+        "pin": "pin_thumb_cmc_abd",
+        "printed_in": "palm",
+        "vertical": false
+      },
+      {
         "axis_z_in_print": 1.0,
         "pin": "pin_thumb_mcp",
         "printed_in": "thumb_proximal",
@@ -1238,17 +1238,17 @@
       },
       {
         "at_pose": "thumb_cmc_flex_max",
-        "max_depth_mm": 1.15,
-        "pair": "thenar_pad / palm"
-      },
-      {
-        "at_pose": "thumb_cmc_flex_max",
-        "max_depth_mm": 2.42,
+        "max_depth_mm": 1.54,
         "pair": "thenar_pad / palm_pad"
       },
       {
         "at_pose": "thumb_cmc_flex_max",
-        "max_depth_mm": 0.59,
+        "max_depth_mm": 0.79,
+        "pair": "thumb_metacarpal / palm_pad"
+      },
+      {
+        "at_pose": "thumb_cmc_flex_max",
+        "max_depth_mm": 2.01,
         "pair": "thumb_proximal / palm_pad"
       }
     ],
@@ -1256,219 +1256,214 @@
     "poses": 88,
     "random_contacts_explained": [
       {
-        "at_pose": "random_12",
-        "max_depth_mm": 0.82,
+        "at_pose": "random_22",
+        "max_depth_mm": 0.93,
         "pair": "index_distal / thenar_pad"
       },
       {
-        "at_pose": "random_22",
-        "max_depth_mm": 4.53,
+        "at_pose": "random_03",
+        "max_depth_mm": 4.59,
         "pair": "index_distal / thumb_metacarpal"
       },
       {
-        "at_pose": "random_24",
-        "max_depth_mm": 0.32,
-        "pair": "index_distal / thumb_tip_pad"
-      },
-      {
-        "at_pose": "random_17",
-        "max_depth_mm": 1.49,
+        "at_pose": "random_31",
+        "max_depth_mm": 2.79,
         "pair": "index_middle / thumb_distal"
       },
       {
-        "at_pose": "random_44",
-        "max_depth_mm": 3.21,
+        "at_pose": "random_03",
+        "max_depth_mm": 2.05,
         "pair": "index_middle / thumb_metacarpal"
       },
       {
-        "at_pose": "random_44",
-        "max_depth_mm": 1.89,
+        "at_pose": "random_23",
+        "max_depth_mm": 1.93,
+        "pair": "index_middle / thumb_tip_pad"
+      },
+      {
+        "at_pose": "random_40",
+        "max_depth_mm": 1.04,
+        "pair": "index_proximal / thenar_pad"
+      },
+      {
+        "at_pose": "random_31",
+        "max_depth_mm": 4.78,
+        "pair": "index_proximal / thumb_distal"
+      },
+      {
+        "at_pose": "random_21",
+        "max_depth_mm": 4.58,
+        "pair": "index_proximal / thumb_metacarpal"
+      },
+      {
+        "at_pose": "random_33",
+        "max_depth_mm": 4.86,
         "pair": "index_proximal / thumb_proximal"
       },
       {
-        "at_pose": "random_12",
-        "max_depth_mm": 1.5,
+        "at_pose": "random_23",
+        "max_depth_mm": 0.6,
+        "pair": "index_proximal / thumb_tip_pad"
+      },
+      {
+        "at_pose": "random_22",
+        "max_depth_mm": 1.48,
         "pair": "index_tip_pad / thenar_pad"
       },
       {
-        "at_pose": "random_08",
-        "max_depth_mm": 4.73,
+        "at_pose": "random_03",
+        "max_depth_mm": 4.86,
         "pair": "index_tip_pad / thumb_metacarpal"
       },
       {
-        "at_pose": "random_24",
-        "max_depth_mm": 1.59,
-        "pair": "index_tip_pad / thumb_tip_pad"
-      },
-      {
-        "at_pose": "random_04",
-        "max_depth_mm": 4.73,
-        "pair": "little_distal / palm_pad"
+        "at_pose": "random_29",
+        "max_depth_mm": 1.92,
+        "pair": "little_middle / thumb_tip_pad"
       },
       {
         "at_pose": "random_13",
-        "max_depth_mm": 3.67,
+        "max_depth_mm": 4.09,
         "pair": "little_proximal / thumb_distal"
       },
       {
         "at_pose": "random_13",
-        "max_depth_mm": 3.46,
+        "max_depth_mm": 3.62,
         "pair": "little_proximal / thumb_tip_pad"
       },
       {
-        "at_pose": "random_02",
-        "max_depth_mm": 5.22,
-        "pair": "little_tip_pad / palm_pad"
-      },
-      {
         "at_pose": "random_06",
-        "max_depth_mm": 2.3,
+        "max_depth_mm": 2.36,
         "pair": "middle_distal / thenar_pad"
       },
       {
-        "at_pose": "random_17",
-        "max_depth_mm": 2.59,
-        "pair": "middle_distal / thumb_distal"
-      },
-      {
-        "at_pose": "random_06",
-        "max_depth_mm": 1.98,
+        "at_pose": "random_14",
+        "max_depth_mm": 3.15,
         "pair": "middle_distal / thumb_metacarpal"
       },
       {
-        "at_pose": "random_03",
-        "max_depth_mm": 4.84,
+        "at_pose": "random_25",
+        "max_depth_mm": 4.17,
         "pair": "middle_distal / thumb_proximal"
       },
       {
-        "at_pose": "random_17",
-        "max_depth_mm": 2.91,
-        "pair": "middle_distal / thumb_tip_pad"
-      },
-      {
-        "at_pose": "random_08",
-        "max_depth_mm": 3.21,
+        "at_pose": "random_35",
+        "max_depth_mm": 3.07,
         "pair": "middle_middle / thumb_distal"
       },
       {
-        "at_pose": "random_09",
-        "max_depth_mm": 0.65,
+        "at_pose": "random_14",
+        "max_depth_mm": 2.0,
         "pair": "middle_middle / thumb_metacarpal"
       },
       {
-        "at_pose": "random_03",
-        "max_depth_mm": 4.69,
+        "at_pose": "random_25",
+        "max_depth_mm": 4.76,
         "pair": "middle_middle / thumb_proximal"
       },
       {
-        "at_pose": "random_23",
-        "max_depth_mm": 2.97,
+        "at_pose": "random_06",
+        "max_depth_mm": 2.07,
         "pair": "middle_middle / thumb_tip_pad"
       },
       {
-        "at_pose": "random_06",
-        "max_depth_mm": 1.91,
+        "at_pose": "random_46",
+        "max_depth_mm": 4.83,
         "pair": "middle_proximal / thumb_distal"
       },
       {
-        "at_pose": "random_37",
-        "max_depth_mm": 2.69,
+        "at_pose": "random_04",
+        "max_depth_mm": 2.93,
         "pair": "middle_proximal / thumb_metacarpal"
       },
       {
-        "at_pose": "random_37",
+        "at_pose": "random_45",
         "max_depth_mm": 4.87,
         "pair": "middle_proximal / thumb_proximal"
       },
       {
-        "at_pose": "random_06",
-        "max_depth_mm": 1.57,
+        "at_pose": "random_33",
+        "max_depth_mm": 4.81,
         "pair": "middle_proximal / thumb_tip_pad"
       },
       {
-        "at_pose": "random_06",
-        "max_depth_mm": 1.55,
+        "at_pose": "random_14",
+        "max_depth_mm": 1.49,
         "pair": "middle_tip_pad / thenar_pad"
       },
       {
-        "at_pose": "random_17",
-        "max_depth_mm": 2.6,
-        "pair": "middle_tip_pad / thumb_distal"
-      },
-      {
-        "at_pose": "random_09",
-        "max_depth_mm": 3.41,
+        "at_pose": "random_14",
+        "max_depth_mm": 4.06,
         "pair": "middle_tip_pad / thumb_metacarpal"
       },
       {
-        "at_pose": "random_08",
-        "max_depth_mm": 4.71,
+        "at_pose": "random_03",
+        "max_depth_mm": 2.69,
         "pair": "middle_tip_pad / thumb_proximal"
       },
       {
-        "at_pose": "random_17",
-        "max_depth_mm": 1.6,
-        "pair": "middle_tip_pad / thumb_tip_pad"
-      },
-      {
-        "at_pose": "random_09",
-        "max_depth_mm": 3.07,
+        "at_pose": "random_28",
+        "max_depth_mm": 2.85,
         "pair": "ring_distal / thumb_distal"
       },
       {
-        "at_pose": "random_09",
-        "max_depth_mm": 2.04,
+        "at_pose": "random_08",
+        "max_depth_mm": 0.3,
         "pair": "ring_distal / thumb_proximal"
       },
       {
         "at_pose": "random_28",
-        "max_depth_mm": 1.57,
+        "max_depth_mm": 1.53,
         "pair": "ring_distal / thumb_tip_pad"
       },
       {
         "at_pose": "random_09",
-        "max_depth_mm": 2.99,
+        "max_depth_mm": 3.08,
         "pair": "ring_middle / thumb_distal"
       },
       {
-        "at_pose": "random_39",
-        "max_depth_mm": 3.39,
+        "at_pose": "random_29",
+        "max_depth_mm": 4.75,
         "pair": "ring_middle / thumb_proximal"
       },
       {
         "at_pose": "random_09",
-        "max_depth_mm": 3.04,
+        "max_depth_mm": 3.02,
         "pair": "ring_middle / thumb_tip_pad"
       },
       {
         "at_pose": "random_19",
-        "max_depth_mm": 4.65,
+        "max_depth_mm": 3.71,
         "pair": "ring_proximal / thumb_distal"
       },
       {
-        "at_pose": "random_04",
-        "max_depth_mm": 4.69,
+        "at_pose": "random_38",
+        "max_depth_mm": 4.75,
         "pair": "ring_proximal / thumb_proximal"
       },
       {
-        "at_pose": "random_39",
-        "max_depth_mm": 1.6,
+        "at_pose": "random_36",
+        "max_depth_mm": 2.56,
         "pair": "ring_proximal / thumb_tip_pad"
       },
       {
-        "at_pose": "random_21",
-        "max_depth_mm": 3.03,
+        "at_pose": "random_28",
+        "max_depth_mm": 2.04,
         "pair": "ring_tip_pad / thumb_distal"
-      },
-      {
-        "at_pose": "random_09",
-        "max_depth_mm": 2.12,
-        "pair": "ring_tip_pad / thumb_proximal"
       },
       {
         "at_pose": "random_28",
         "max_depth_mm": 1.6,
         "pair": "ring_tip_pad / thumb_tip_pad"
+      },
+      {
+        "at_pose": "random_04",
+        "max_depth_mm": 2.73,
+        "pair": "thenar_pad / palm"
+      },
+      {
+        "at_pose": "random_30",
+        "max_depth_mm": 4.83,
+        "pair": "thumb_metacarpal / palm"
       }
     ],
     "random_failures": [],
@@ -1485,7 +1480,7 @@
     "tolerance_mm": 0.3
   },
   "summary": {
-    "ball_contact": false,
+    "ball_contact": true,
     "counts": true,
     "dfm_bed": true,
     "forearm_sections": true,
@@ -1505,8 +1500,8 @@
       {
         "excursion_mm": 45.54,
         "full_stroke_ms_no_load": 14.5,
-        "length_max_mm": 326.17,
-        "length_min_mm": 280.64,
+        "length_max_mm": 326.63,
+        "length_min_mm": 281.09,
         "moment_arms_home": [
           {
             "joint": "wrist_flex",
@@ -1525,8 +1520,8 @@
             "moment_arm_mm": 9.96
           }
         ],
-        "path_inside_parts_mm": 1.31,
-        "path_inside_where": "index_proximal at power_grasp [24.05, -58.2, 84.43]",
+        "path_inside_parts_mm": 3.39,
+        "path_inside_where": "thumb_trapezium at home [6.0, -10.93, 18.73]",
         "peak_pull_n": 90.94,
         "pull_ok": true,
         "spool_ok": true,
@@ -1537,8 +1532,8 @@
       {
         "excursion_mm": 51.73,
         "full_stroke_ms_no_load": 16.48,
-        "length_max_mm": 338.11,
-        "length_min_mm": 286.37,
+        "length_max_mm": 338.22,
+        "length_min_mm": 286.48,
         "moment_arms_home": [
           {
             "joint": "wrist_flex",
@@ -1569,8 +1564,8 @@
       {
         "excursion_mm": 49.46,
         "full_stroke_ms_no_load": 15.75,
-        "length_max_mm": 353.14,
-        "length_min_mm": 303.68,
+        "length_max_mm": 354.7,
+        "length_min_mm": 305.23,
         "moment_arms_home": [
           {
             "joint": "wrist_flex",
@@ -1601,8 +1596,8 @@
       {
         "excursion_mm": 46.54,
         "full_stroke_ms_no_load": 14.82,
-        "length_max_mm": 358.05,
-        "length_min_mm": 311.51,
+        "length_max_mm": 360.51,
+        "length_min_mm": 313.97,
         "moment_arms_home": [
           {
             "joint": "wrist_flex",
@@ -1621,8 +1616,8 @@
             "moment_arm_mm": 9.96
           }
         ],
-        "path_inside_parts_mm": 0.76,
-        "path_inside_where": "forearm_frame at home [-24.4, -17.46, -72.93]",
+        "path_inside_parts_mm": 0.95,
+        "path_inside_where": "forearm_sleeve at home [-24.4, -17.46, -59.0]",
         "peak_pull_n": 90.94,
         "pull_ok": true,
         "spool_ok": true,
@@ -1677,8 +1672,8 @@
             "moment_arm_mm": 1.61
           }
         ],
-        "path_inside_parts_mm": 0.84,
-        "path_inside_where": "forearm_sleeve at home [-24.54, 19.6, -59.0]",
+        "path_inside_parts_mm": 0.81,
+        "path_inside_where": "index_proximal at home [26.59, 6.25, 121.85]",
         "peak_pull_n": 90.94,
         "pull_ok": true,
         "spool_ok": true,
@@ -1687,10 +1682,10 @@
         "unit": "EDC"
       },
       {
-        "excursion_mm": 36.51,
-        "full_stroke_ms_no_load": 11.63,
-        "length_max_mm": 228.61,
-        "length_min_mm": 192.1,
+        "excursion_mm": 39.21,
+        "full_stroke_ms_no_load": 12.49,
+        "length_max_mm": 234.89,
+        "length_min_mm": 195.68,
         "moment_arms_home": [
           {
             "joint": "wrist_flex",
@@ -1714,18 +1709,18 @@
           }
         ],
         "path_inside_parts_mm": 3.85,
-        "path_inside_where": "thumb_proximal at power_grasp [13.84, -93.21, 61.89]",
+        "path_inside_where": "thumb_proximal at power_grasp [11.78, -93.54, 61.02]",
         "peak_pull_n": 90.94,
         "pull_ok": true,
         "spool_ok": true,
-        "spool_turns": 0.68,
+        "spool_turns": 0.73,
         "tendon": "fpl",
         "unit": "FPL"
       },
       {
-        "excursion_mm": 54.42,
-        "full_stroke_ms_no_load": 17.33,
-        "length_max_mm": 319.89,
+        "excursion_mm": 55.04,
+        "full_stroke_ms_no_load": 17.53,
+        "length_max_mm": 320.51,
         "length_min_mm": 265.47,
         "moment_arms_home": [
           {
@@ -1750,19 +1745,19 @@
           }
         ],
         "path_inside_parts_mm": 1.81,
-        "path_inside_where": "thumb_proximal at power_grasp [16.26, -98.08, 60.21]",
+        "path_inside_where": "thumb_proximal at power_grasp [14.62, -98.93, 58.95]",
         "peak_pull_n": 90.94,
         "pull_ok": true,
         "spool_ok": true,
-        "spool_turns": 1.02,
+        "spool_turns": 1.03,
         "tendon": "epl",
         "unit": "EPL"
       },
       {
-        "excursion_mm": 38.77,
-        "full_stroke_ms_no_load": 12.35,
-        "length_max_mm": 200.26,
-        "length_min_mm": 161.48,
+        "excursion_mm": 43.34,
+        "full_stroke_ms_no_load": 13.8,
+        "length_max_mm": 203.79,
+        "length_min_mm": 160.45,
         "moment_arms_home": [
           {
             "joint": "wrist_flex",
@@ -1782,19 +1777,19 @@
           }
         ],
         "path_inside_parts_mm": 0.4,
-        "path_inside_where": "spool_loop at home [-11.29, 7.09, -67.5]",
+        "path_inside_where": "spool_loop_01 at home [-11.29, 7.09, -67.5]",
         "peak_pull_n": 90.94,
         "pull_ok": true,
         "spool_ok": true,
-        "spool_turns": 0.73,
+        "spool_turns": 0.81,
         "tendon": "opp_opponens",
         "unit": "OPP"
       },
       {
-        "excursion_mm": 33.36,
-        "full_stroke_ms_no_load": 10.62,
-        "length_max_mm": 190.23,
-        "length_min_mm": 156.87,
+        "excursion_mm": 38.36,
+        "full_stroke_ms_no_load": 12.22,
+        "length_max_mm": 192.98,
+        "length_min_mm": 154.62,
         "moment_arms_home": [
           {
             "joint": "wrist_flex",
@@ -1813,14 +1808,70 @@
             "moment_arm_mm": 6.98
           }
         ],
-        "path_inside_parts_mm": 0.65,
-        "path_inside_where": "palm at power_grasp [19.0, 4.21, 16.0]",
+        "path_inside_parts_mm": 0.93,
+        "path_inside_where": "palm_pad at power_grasp [24.1, -18.09, 18.67]",
         "peak_pull_n": 90.94,
         "pull_ok": true,
         "spool_ok": true,
-        "spool_turns": 0.62,
+        "spool_turns": 0.72,
         "tendon": "opp_reposition",
         "unit": "OPP"
+      },
+      {
+        "excursion_mm": 26.13,
+        "full_stroke_ms_no_load": 8.32,
+        "length_max_mm": 143.23,
+        "length_min_mm": 117.1,
+        "moment_arms_home": [
+          {
+            "joint": "wrist_flex",
+            "moment_arm_mm": 9.14
+          },
+          {
+            "joint": "wrist_dev",
+            "moment_arm_mm": 13.97
+          },
+          {
+            "joint": "thumb_cmc_abd",
+            "moment_arm_mm": 1.91
+          }
+        ],
+        "path_inside_parts_mm": 1.4,
+        "path_inside_where": "palm at power_grasp [14.0, 5.45, 14.21]",
+        "peak_pull_n": 90.94,
+        "pull_ok": true,
+        "spool_ok": true,
+        "spool_turns": 0.49,
+        "tendon": "tab_abductor",
+        "unit": "TAB"
+      },
+      {
+        "excursion_mm": 29.57,
+        "full_stroke_ms_no_load": 9.42,
+        "length_max_mm": 173.85,
+        "length_min_mm": 144.28,
+        "moment_arms_home": [
+          {
+            "joint": "wrist_flex",
+            "moment_arm_mm": 11.95
+          },
+          {
+            "joint": "wrist_dev",
+            "moment_arm_mm": 16.47
+          },
+          {
+            "joint": "thumb_cmc_abd",
+            "moment_arm_mm": 1.91
+          }
+        ],
+        "path_inside_parts_mm": 1.35,
+        "path_inside_where": "thumb_trapezium at home [15.56, -6.25, 18.6]",
+        "peak_pull_n": 90.94,
+        "pull_ok": true,
+        "spool_ok": true,
+        "spool_turns": 0.55,
+        "tendon": "tab_adductor",
+        "unit": "TAB"
       },
       {
         "excursion_mm": 24.68,
@@ -1833,8 +1884,8 @@
             "moment_arm_mm": 14.61
           }
         ],
-        "path_inside_parts_mm": 0.86,
-        "path_inside_where": "forearm_sleeve at home [18.6, -23.54, -76.92]",
+        "path_inside_parts_mm": 0.98,
+        "path_inside_where": "forearm_sleeve at home [18.6, -23.54, -80.9]",
         "peak_pull_n": 128.83,
         "pull_ok": true,
         "spool_ok": true,
@@ -1853,8 +1904,8 @@
             "moment_arm_mm": 14.52
           }
         ],
-        "path_inside_parts_mm": 0.96,
-        "path_inside_where": "forearm_sleeve at home [24.4, -17.46, -62.98]",
+        "path_inside_parts_mm": 0.91,
+        "path_inside_where": "forearm_sleeve at home [24.4, -17.46, -72.93]",
         "peak_pull_n": 128.83,
         "pull_ok": true,
         "spool_ok": true,
@@ -1873,8 +1924,8 @@
             "moment_arm_mm": 24.0
           }
         ],
-        "path_inside_parts_mm": 0.91,
-        "path_inside_where": "forearm_sleeve at home [24.54, 19.6, -66.96]",
+        "path_inside_parts_mm": 0.4,
+        "path_inside_where": "spool_wrist_02 at home [33.67, 4.04, -171.5]",
         "peak_pull_n": 128.83,
         "pull_ok": true,
         "spool_ok": true,

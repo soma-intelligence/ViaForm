@@ -67,8 +67,29 @@ def configure(plant, R, mass, e_ball, mu, inertia_k=0.4):
     # Stability cap of the direct stiffness: omega dt <= 0.5.
     k_cap = (0.5 / m.opt.timestep) ** 2
     K = math.pi * h.pad_E * R * h.pad_strain_max
+    gm = getattr(plant, "geom_mat", {})
     for g in plant.hand_geoms:
         name = m.geom(g).name
+        if g in gm:
+            # CAD mesh pieces: material from the part (meshes.PARTS, params.Hand).
+            mat, sg = gm[g]
+            seg = M_SEG_PALM if sg == "palm" else M_SEG_FINGER
+            meff = mass * seg / (mass + seg)
+            if mat == "tpu_palm":
+                k = min(math.pi * h.palm_E * R * h.pad_strain_max / meff, k_cap)
+                e_g = e_palm
+            elif mat == "tpu":
+                k = min(math.pi * h.tip_E * R * h.pad_strain_max / meff, k_cap)
+                e_g = e_fing
+            else:
+                k = k_cap
+                e_g = e_ball * h.pad_e_shell
+            b = 2 * zeta_for(e_g) * math.sqrt(k)
+            m.geom_solref[g] = [-k, -b]
+            allow = max(plant.allow[g], 0.0005)
+            m.geom_solimp[g] = [0.9, 0.9999, allow, 0.5, 2]
+            m.geom_friction[g] = fr if mat != "petg" else [min(mu, h.mu_shell * 1.5), fr[1], fr[2]]
+            continue
         seg = M_SEG_PALM if name.startswith(("pad_", "palm_", "forearm", "elbow")) else M_SEG_FINGER
         meff = mass * seg / (mass + seg)
         Kg = math.pi * h.palm_E * R * h.pad_strain_max if name.startswith("pad_") else K

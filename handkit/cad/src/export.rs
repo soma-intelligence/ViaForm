@@ -340,6 +340,22 @@ pub fn step_brep(nodes: &[(String, TriMesh, Pose)], title: &str) -> String {
 /// written here, decimated to `max_err`.
 #[allow(dead_code)]
 
+/// Replace `dst` by the finished folder `tmp`: the old folder is renamed aside first, then
+/// `tmp` takes its name (one rename each, so `dst` is missing only between the two renames),
+/// then the old copy is deleted.
+fn swap_dir(tmp: &Path, dst: &Path) {
+    let old = dst.with_file_name(format!(".{}.old-{}", dst.file_name().unwrap().to_string_lossy(), std::process::id()));
+    let _ = std::fs::remove_dir_all(&old);
+    let had = dst.exists();
+    if had {
+        std::fs::rename(dst, &old).unwrap();
+    }
+    std::fs::rename(tmp, dst).unwrap();
+    if had {
+        let _ = std::fs::remove_dir_all(&old);
+    }
+}
+
 fn rot_rows(p: &Pose) -> Value {
     json!(p.r.map(|row| row.map(r3)))
 }
@@ -352,7 +368,11 @@ fn tensor(i: [f64; 6]) -> Value {
 pub fn all(h: &Hand, meshes: &BTreeMap<String, TriMesh>, bought: &[(Bought, TriMesh)], checks: &Value, out: &Path) -> Value {
     let t = std::time::Instant::now();
     let mats = materials();
-    let parts_dir = out.join("parts");
+    // parts/ and plates/ are built in a temporary folder next to them and swapped in with a
+    // rename, so a reader (the FEA run) never sees a half-written or missing folder.
+    let final_parts = out.join("parts");
+    let parts_dir = out.join(format!(".parts.tmp-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&parts_dir);
     std::fs::create_dir_all(&parts_dir).unwrap();
     let m = &h.model;
     let home = m.poses(&zero());
@@ -366,9 +386,11 @@ pub fn all(h: &Hand, meshes: &BTreeMap<String, TriMesh>, bought: &[(Bought, TriM
         let obj = [io::Object3mf { name: p.name.clone(), mesh: &mm, color: Some(hex(mats[look_mat(p.look)].rgb)), transform: None }];
         io::write(&parts_dir.join(format!("{}.3mf", p.name)), &io::three_mf(&obj, &p.name));
     });
+    swap_dir(&parts_dir, &final_parts);
     eprintln!("  export: parts {:.1}s", t.elapsed().as_secs_f64());
     // 2. Plates: PETG and TPU, every copy, shelf packed; the fit coupon on the first PETG plate.
-    let plates_dir = out.join("plates");
+    let final_plates = out.join("plates");
+    let plates_dir = out.join(format!(".plates.tmp-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&plates_dir);
     std::fs::create_dir_all(&plates_dir).unwrap();
     let mut plate_rows = Vec::new();
@@ -407,6 +429,7 @@ pub fn all(h: &Hand, meshes: &BTreeMap<String, TriMesh>, bought: &[(Bought, TriM
             plate_rows.push(json!({"file": format!("plates/{file}"), "material": if tpu { "TPU 95A" } else { "PETG" }, "objects": objs.iter().map(|o| o.name.clone()).collect::<Vec<_>>()}));
         }
     }
+    swap_dir(&plates_dir, &final_plates);
     eprintln!("  export: {} plates {:.1}s", plate_rows.len(), t.elapsed().as_secs_f64());
     // 3. Light GLB at home and at the power grasp (printed + bought + tendons).
     let light_parts: BTreeMap<String, TriMesh> = meshes.par_iter().map(|(n, mm)| (n.clone(), light(mm, 0.10, 4_000, 40_000))).collect();
@@ -580,6 +603,7 @@ pub fn all(h: &Hand, meshes: &BTreeMap<String, TriMesh>, bought: &[(Bought, TriM
             "slope_deg": st.slope_deg,
             "apex_round_mm": st.apex_r,
             "apex_depth_mm": st.depth(),
+            "eminences": crate::parts::EMINENCES.iter().map(|(c, r)| json!({"centre_mm": [c[0] - po[0], st.rim_y() + r[1] - crate::parts::EMINENCE_H - po[1], c[1] - po[2]], "radii_mm": r, "proud_of_rim_mm": crate::parts::EMINENCE_H})).collect::<Vec<_>>(),
             "pad_left_at_apex_mm": st.rim_t - st.depth(),
             "lip": {"x_mm": [st.lip_x[0] - po[0], st.lip_x[1] - po[0]], "z_mm": st.lip_z - po[2], "radius_mm": st.lip_r, "proud_mm": st.lip_proud, "centre_y_mm": st.rim_y() + st.lip_r - st.lip_proud - po[1]},
             "material": {"palm_pad": "TPU 85A, 12 % gyroid (or foaming varioShore TPU)", "finger_pads": "TPU 85A, 20 % gyroid"},
@@ -592,7 +616,7 @@ pub fn all(h: &Hand, meshes: &BTreeMap<String, TriMesh>, bought: &[(Bought, TriM
         "printed_mass_g": printed_total, "bought_mass_g": bought_total, "total_mass_g": printed_total + bought_total,
         "joints": m.joints.iter().map(|j| json!({"name": j.name, "limits_deg": j.limits, "coupled_to": j.coupled.as_ref().map(|c| &c.0), "passive": j.passive})).collect::<Vec<_>>(),
         "muscle_units": units_json, "actuator": h.act,
-        "tendon_peak_n": TENDON_PEAK_N, "series_elastic_n_per_mm": SEA_K_N_PER_MM,
+        "tendon_peak_n": TENDON_PEAK_N, "series_elastic_n_per_mm": SEA_K_N_PER_MM, "series_elastic": {"applies_to": ["fdp_index", "fdp_middle", "fdp_ring", "fdp_little", "fpl"], "k_n_per_mm": SEA_K_N_PER_MM, "preload_n": SEA_PRELOAD_N, "travel_to_stop_mm": SEA_TRAVEL_MM, "stop_n": SEA_STOP_N, "law": "F = 0 until the preload, then preload + k s up to the stop; past the stop only the line (about 80 N/mm) is in series"},
         "tendon": {"material": "UHMWPE 12-strand braid, 200 lb class", "diameter_mm": TENDON_D, "line_break_n": TENDON_BREAK_N, "termination": "spliced eye or 3+ turns round a 3 mm pin, no bare knots", "termination_efficiency": TENDON_TERMINATION_EFF, "break_at_termination_n": TENDON_BREAK_N * TENDON_TERMINATION_EFF, "impact_design_n": TENDON_IMPACT_N, "safety_factor_impact": TENDON_BREAK_N * TENDON_TERMINATION_EFF / TENDON_IMPACT_N},
         "checks": checks["summary"],
     });

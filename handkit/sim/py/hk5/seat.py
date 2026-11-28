@@ -4,7 +4,7 @@ palm pads, the finger roots and the thumb). Landing the ball there means the fir
 oppose its motion instead of glancing it off a pad's rounded edge.
 
 Table over ball radius and thumb opposition, in the palm frame (x radial, -y palmar, z
-distal), cached in runs/seat_table.npz.
+distal), cached in runs/seat_table_<model hash>.npz.
 """
 from __future__ import annotations
 
@@ -78,7 +78,10 @@ def _depth_map(plant, R, xs, zs, y_far=-0.20):
 
 class Seat:
     def __init__(self, plant, pre):
-        path = os.path.join(RUNS, "seat_table.npz")
+        # Keyed by the model text, as the preshape and envelope tables: a CAD change rebuilds it.
+        import hashlib
+        key = hashlib.sha1(plant.xml.encode()).hexdigest()[:10]
+        path = os.path.join(RUNS, f"seat_table_{key}.npz")
         if os.path.exists(path):
             z = np.load(path)
             self.T = z["T"]

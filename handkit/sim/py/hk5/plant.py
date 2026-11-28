@@ -24,7 +24,7 @@ U = {u: i for i, u in enumerate(UNITS)}
 UNIT_TENDONS = {
     "FDP2": ["t_FDP2"], "FDP3": ["t_FDP3"], "FDP4": ["t_FDP4"], "FDP5": ["t_FDP5"],
     "EDC": [f"t_EDC_{f}" for f in FINGERS], "FPL": ["t_FPL"], "EPL": ["t_EPL"], "OPP": ["t_OPP"],
-    "WFX": ["t_WFX"], "WDV": ["t_WDV"], "PRO": ["t_PRO"],
+    "WFX": ["t_WFX"], "WDV": ["t_WDV"], "PRO": ["t_PRO"], "TAB": ["t_TAB"],
 }
 HAND_GEOM_PREFIX = ("pad_", "palm_", "index_", "middle_", "ring_", "little_", "thumb_", "forearm", "elbow")
 
@@ -55,22 +55,41 @@ class Plant:
         self.slide_q = np.array([self.qadr[f"s_{u}"] for u in UNITS])
         self.slide_v = np.array([self.vadr[f"s_{u}"] for u in UNITS])
         self.ten = {m.tendon(i).name: i for i in range(m.ntendon)}
-        self.unit_ten = [[self.ten[t] for t in UNIT_TENDONS[u]] for u in UNITS]
+        # Main tendon first (k_series reads it), then the coil-bind stop where the model has one.
+        self.unit_ten = [[self.ten[t] for t in UNIT_TENDONS[u]] + ([self.ten[f"t_{u}_cb"]] if f"t_{u}_cb" in self.ten else []) for u in UNITS]
+        self.cb_ten = {self.ten[n] for n in self.ten if n.endswith("_cb")}
         self.ball_body = m.body("ball").id
         self.ball_geom = m.geom("ball").id
         self.ball_q = self.qadr["ball"]
         self.ball_v = self.vadr["ball"]
-        self.loop_ten = {u: mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_TENDON, f"t_{u}") for u in ("WFX", "WDV", "PRO")}
+        self.loop_ten = {u: mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_TENDON, f"t_{u}") for u in ("WFX", "WDV", "PRO", "TAB")}
         self.hand_geoms = np.array([g for g in range(m.ngeom) if m.geom(g).name.startswith(HAND_GEOM_PREFIX) and m.geom_contype[g] != 0])
         self.is_hand_geom = np.zeros(m.ngeom, bool)
         self.is_hand_geom[self.hand_geoms] = True
-        self.pad_geoms = np.array([g for g in self.hand_geoms if m.geom_priority[g] >= 1 and "shell" not in m.geom(g).name and not m.geom(g).name.startswith(("forearm", "elbow"))])
+        self.pad_geoms = np.array([g for g in self.hand_geoms if m.geom_priority[g] >= 1 and "shell" not in m.geom(g).name and not m.geom(g).name.startswith(("forearm", "elbow"))
+                                   and (self.builder.geom_info.get(m.geom(g).name, ("tpu",))[0].startswith("tpu") if hasattr(self, "builder") else True)])
         self.floor_geom = m.geom("floor").id
         # Per-geom pad thickness (compression allowance = thickness x strain).
         h = self.hand
         self.allow = np.zeros(m.ngeom)
+        self.geom_info = getattr(getattr(self, "builder", None), "geom_info", {}) or {}
+        # Per-geom contact class for contact.py: (material, segment) with segment "palm" (the
+        # palm and forearm behind the contact) or "finger" (one phalanx chain).
+        self.geom_mat = {}
         for g in self.hand_geoms:
             n = m.geom(g).name
+            gi = self.geom_info.get(n)
+            if gi is not None:
+                mat, part = gi
+                seg = "palm" if part in ("palm", "palm_pad", "carpus", "forearm_sleeve", "wrist_skin", "elbow_cap") else "finger"
+                self.geom_mat[g] = (mat, seg)
+                if mat == "tpu_palm":
+                    self.allow[g] = h.pad_t_palm * h.pad_strain_max
+                elif mat == "tpu":
+                    self.allow[g] = (h.pad_t_thenar if part == "thenar_pad" else h.pad_t_tip) * h.pad_strain_max
+                else:
+                    self.allow[g] = h.rigid_allow
+                continue
             if n.startswith("pad_"):
                 self.allow[g] = h.pad_t_palm * h.pad_strain_max
             elif n.startswith(("forearm", "elbow", "palm_shell")):
@@ -106,6 +125,8 @@ class Plant:
                 if m.tendon_lengthspring[t][1] == 0 and m.tendon_lengthspring[t][0] == 0:
                     continue  # fixed loops: bilateral spring at 0
                 s = extensor_slack if u in ("EDC", "EPL") else flexor_slack
+                if t in self.cb_ten:
+                    s += self.hand.se_x_solid()  # coil bind: slack until the spring is solid
                 m.tendon_lengthspring[t] = [0.0, self.rest_len[t] + s]
 
     def scale_stiffness(self, k_scale: float):

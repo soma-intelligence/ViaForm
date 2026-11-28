@@ -118,12 +118,22 @@ pub const TENDON_IMPACT_N: f64 = 170.0;
 pub const TENDON_PEAK_N: f64 = 110.0;
 pub const TENDON_HOLD_N: f64 = 55.0;
 
-/// Series elastic on each flexor (R5): a compression spring on the tendon, music wire
-/// 1.0 mm, 7 mm OD, 8 active coils. k = G d^4 / (8 D^3 n) = 79,300 * 1 / (8 * 216 * 8) =
-/// 5.7 N/mm (calc), solid at about 13 mm travel = 74 N; preload 5 N.
-pub const SEA_K_N_PER_MM: f64 = 5.7;
+/// Series elastic on each flexor (R5, re-sized 2026-11-27 for fatigue): a compression
+/// spring on the tendon, shot-peened music wire 1.4 mm (ASTM A228, Sut = 2211 d^-0.145 =
+/// 2.10 GPa), 8.0 mm OD (D 6.6, C 4.7, Wahl 1.33), 10.9 active coils, squared and ground,
+/// solid 18.1 mm, free 25 mm. k = G d^4 / (8 D^3 n) = 81,700 * 3.84 / (8 * 287.5 * 10.9) =
+/// 12.5 N/mm; preload 5 N. A stop on the PTFE sleeve (a shoulder that meets the spring seat)
+/// ends the travel at 5.5 mm, 1 mm before coil bind: 74 N, shear 8 F D Kw / (pi d^3) =
+/// 600 MPa there (0.29 Sut, under the 0.45 Sut static limit without preset). Fatigue,
+/// 5 N to 74 N every catch: Goodman with the Zimmerli peened values (Ssa 398, Ssm 534 MPa,
+/// Ssu 0.67 Sut) gives a safety factor of 1.5 for infinite life. Past the stop the line is
+/// the only compliance. The first R5 spring (1.1 mm, 7.8 OD, 5.7 N/mm) reached 1.1 to 1.2 GPa
+/// at coil bind and had no fatigue margin.
+pub const SEA_K_N_PER_MM: f64 = 12.5;
 pub const SEA_PRELOAD_N: f64 = 5.0;
-pub const SEA_TRAVEL_MM: f64 = 11.0;
+/// Spring travel from preload to the stop, mm (the stop takes any force past SEA_STOP_N).
+pub const SEA_TRAVEL_MM: f64 = 5.5;
+pub const SEA_STOP_N: f64 = SEA_PRELOAD_N + SEA_K_N_PER_MM * SEA_TRAVEL_MM;
 
 /// The muscle unit (R5 placeholder until handkit/actuator.json): brushless motor + 6:1 stage +
 /// spool + 14-bit encoder.
@@ -480,8 +490,10 @@ pub struct Section {
 pub const PROFILE: [(f64, f64, f64, f64, f64); 9] = [
     (-4.0, 60.0, 40.0, -2.0, 0.0),
     (20.0, 62.0, 43.0, -2.0, 0.0),
-    (60.0, 70.0, 52.0, -1.5, 0.5),
-    (100.0, 86.0, 66.0, -1.0, 1.0),
+    // Row C (s 63 to 107) carries TAB on its dorsal centre since the second thumb axis
+    // (2026-11-27): the dorsal skin rises to y 52 over it.
+    (60.0, 72.0, 78.0, -1.5, 13.0),
+    (100.0, 86.0, 84.0, -1.0, 10.0),
     // Mid forearm over row B (its tighter diamond, layout::SLOT_B): 93 x 74.
     (125.0, 93.0, 74.0, 0.0, 1.0),
     (177.0, 96.0, 76.0, 0.0, 1.0),

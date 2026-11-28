@@ -217,6 +217,26 @@ impl TriMesh {
     }
     /// Every edge used by exactly two triangles in opposite directions (closed, oriented,
     /// manifold edges), and every vertex's fan a single disc (manifold vertices).
+    /// Debug: midpoints of the edges that are not shared by exactly two opposite triangles.
+    pub fn bad_edge_points(&self) -> Vec<V3> {
+        let mut edges: FxMap<u64, i32> = FxMap::default();
+        let nv = self.v.len() as u64;
+        for t in &self.f {
+            for k in 0..3 {
+                let (a, b) = (t[k] as u64, t[(k + 1) % 3] as u64);
+                *edges.entry(a * nv + b).or_default() += 1;
+            }
+        }
+        let mut out = Vec::new();
+        for (&k, &c) in &edges {
+            let (a, b) = (k / nv, k % nv);
+            if c != 1 || edges.get(&(b * nv + a)).copied() != Some(1) {
+                let (p, q) = (self.v[a as usize], self.v[b as usize]);
+                out.push([0.5 * (p[0] + q[0]), 0.5 * (p[1] + q[1]), 0.5 * (p[2] + q[2])]);
+            }
+        }
+        out
+    }
     pub fn check_manifold(&self) -> (bool, usize, usize) {
         let mut edges: FxMap<u64, i32> = FxMap::default();
         let nv = self.v.len() as u64;

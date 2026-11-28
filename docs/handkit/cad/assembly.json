@@ -8,7 +8,7 @@
     "no_load_rpm": 21165.73502012688,
     "peak_nm": 0.15156862745098038,
     "ratio": 6.0,
-    "source": "handkit/actuator.json (sha256 c3bc185e5b4b)",
+    "source": "handkit/actuator.json (sha256 1a54d64a6f3d)",
     "spool_r": 8.5,
     "spool_r_wrist": 6.0,
     "spool_w": 9.0,
@@ -92,11 +92,6 @@
       "order": 2
     },
     {
-      "group": "units",
-      "item": "spool_pro_coupler",
-      "order": 2
-    },
-    {
       "group": "bought",
       "item": "bearing_race_balls",
       "order": 3
@@ -104,11 +99,6 @@
     {
       "group": "bought",
       "item": "lead_bundle_elbow",
-      "order": 3
-    },
-    {
-      "group": "bought",
-      "item": "screw_spool_pro_coupler_1",
       "order": 3
     },
     {
@@ -154,6 +144,11 @@
     {
       "group": "bought",
       "item": "lead_OPP",
+      "order": 4
+    },
+    {
+      "group": "bought",
+      "item": "lead_TAB",
       "order": 4
     },
     {
@@ -223,6 +218,11 @@
     },
     {
       "group": "bought",
+      "item": "actuator_TAB",
+      "order": 6
+    },
+    {
+      "group": "bought",
       "item": "actuator_WDV",
       "order": 6
     },
@@ -239,6 +239,16 @@
     {
       "group": "bought",
       "item": "screw_forearm_frame_10",
+      "order": 6
+    },
+    {
+      "group": "bought",
+      "item": "screw_forearm_frame_11",
+      "order": 6
+    },
+    {
+      "group": "bought",
+      "item": "screw_forearm_frame_12",
       "order": 6
     },
     {
@@ -328,6 +338,16 @@
     },
     {
       "group": "bought",
+      "item": "bearing_mr63_tab_abductor",
+      "order": 7
+    },
+    {
+      "group": "bought",
+      "item": "bearing_mr63_tab_adductor",
+      "order": 7
+    },
+    {
+      "group": "bought",
       "item": "bearing_mr63_wdv_radial",
       "order": 7
     },
@@ -393,6 +413,16 @@
     },
     {
       "group": "bought",
+      "item": "pin_idler_tab_abductor",
+      "order": 7
+    },
+    {
+      "group": "bought",
+      "item": "pin_idler_tab_adductor",
+      "order": 7
+    },
+    {
+      "group": "bought",
       "item": "pin_idler_wdv_radial",
       "order": 7
     },
@@ -444,6 +474,11 @@
     {
       "group": "bought",
       "item": "screw_spool_loop_1",
+      "order": 9
+    },
+    {
+      "group": "bought",
+      "item": "screw_spool_loop_2",
       "order": 9
     },
     {
@@ -653,6 +688,11 @@
     },
     {
       "group": "bought",
+      "item": "driver_stack_12",
+      "order": 28
+    },
+    {
+      "group": "bought",
       "item": "nut_quarter20_pem",
       "order": 29
     },
@@ -827,7 +867,7 @@
       "order": 33
     },
     {
-      "group": "palm",
+      "group": "bought",
       "item": "mcp_ligament",
       "order": 35
     },
@@ -850,6 +890,16 @@
       "group": "finger",
       "item": "ring_tip_pad",
       "order": 36
+    },
+    {
+      "group": "bought",
+      "item": "pin_thumb_cmc_abd",
+      "order": 39
+    },
+    {
+      "group": "thumb",
+      "item": "thumb_trapezium",
+      "order": 39
     },
     {
       "group": "bought",
@@ -945,7 +995,7 @@
       "length_mm": 35.0,
       "link": "radius",
       "mass_g": 51.1,
-      "mass_source": "handkit/actuator.json (sha256 c3bc185e5b4b)",
+      "mass_source": "handkit/actuator.json (sha256 1a54d64a6f3d)",
       "name": "actuator_FDP2",
       "spec": "muscle unit FDP2 (flexor digitorum profundus, index): 31 mm motor x 19.1 mm, 6:1 stage, 8.5 mm spool radius"
     },
@@ -966,7 +1016,7 @@
       "length_mm": 35.0,
       "link": "radius",
       "mass_g": 51.1,
-      "mass_source": "handkit/actuator.json (sha256 c3bc185e5b4b)",
+      "mass_source": "handkit/actuator.json (sha256 1a54d64a6f3d)",
       "name": "actuator_FDP3",
       "spec": "muscle unit FDP3 (flexor digitorum profundus, middle): 31 mm motor x 19.1 mm, 6:1 stage, 8.5 mm spool radius"
     },
@@ -987,7 +1037,7 @@
       "length_mm": 35.0,
       "link": "radius",
       "mass_g": 51.1,
-      "mass_source": "handkit/actuator.json (sha256 c3bc185e5b4b)",
+      "mass_source": "handkit/actuator.json (sha256 1a54d64a6f3d)",
       "name": "actuator_FDP4",
       "spec": "muscle unit FDP4 (flexor digitorum profundus, ring): 31 mm motor x 19.1 mm, 6:1 stage, 8.5 mm spool radius"
     },
@@ -1008,7 +1058,7 @@
       "length_mm": 35.0,
       "link": "radius",
       "mass_g": 51.1,
-      "mass_source": "handkit/actuator.json (sha256 c3bc185e5b4b)",
+      "mass_source": "handkit/actuator.json (sha256 1a54d64a6f3d)",
       "name": "actuator_FDP5",
       "spec": "muscle unit FDP5 (flexor digitorum profundus, little): 31 mm motor x 19.1 mm, 6:1 stage, 8.5 mm spool radius"
     },
@@ -1029,7 +1079,7 @@
       "length_mm": 35.0,
       "link": "radius",
       "mass_g": 51.1,
-      "mass_source": "handkit/actuator.json (sha256 c3bc185e5b4b)",
+      "mass_source": "handkit/actuator.json (sha256 1a54d64a6f3d)",
       "name": "actuator_EDC",
       "spec": "muscle unit EDC (extensor digitorum): 31 mm motor x 19.1 mm, 6:1 stage, 8.5 mm spool radius"
     },
@@ -1050,7 +1100,7 @@
       "length_mm": 35.0,
       "link": "radius",
       "mass_g": 51.1,
-      "mass_source": "handkit/actuator.json (sha256 c3bc185e5b4b)",
+      "mass_source": "handkit/actuator.json (sha256 1a54d64a6f3d)",
       "name": "actuator_FPL",
       "spec": "muscle unit FPL (flexor pollicis longus): 31 mm motor x 19.1 mm, 6:1 stage, 8.5 mm spool radius"
     },
@@ -1071,7 +1121,7 @@
       "length_mm": 35.0,
       "link": "radius",
       "mass_g": 51.1,
-      "mass_source": "handkit/actuator.json (sha256 c3bc185e5b4b)",
+      "mass_source": "handkit/actuator.json (sha256 1a54d64a6f3d)",
       "name": "actuator_EPL",
       "spec": "muscle unit EPL (extensor pollicis longus): 31 mm motor x 19.1 mm, 6:1 stage, 8.5 mm spool radius"
     },
@@ -1092,7 +1142,7 @@
       "length_mm": 35.0,
       "link": "radius",
       "mass_g": 51.1,
-      "mass_source": "handkit/actuator.json (sha256 c3bc185e5b4b)",
+      "mass_source": "handkit/actuator.json (sha256 1a54d64a6f3d)",
       "name": "actuator_OPP",
       "spec": "muscle unit OPP (abductor pollicis longus with the opponens action (thumb CMC)): 31 mm motor x 19.1 mm, 6:1 stage, 8.5 mm spool radius"
     },
@@ -1113,7 +1163,7 @@
       "length_mm": 35.0,
       "link": "radius",
       "mass_g": 51.1,
-      "mass_source": "handkit/actuator.json (sha256 c3bc185e5b4b)",
+      "mass_source": "handkit/actuator.json (sha256 1a54d64a6f3d)",
       "name": "actuator_WFX",
       "spec": "muscle unit WFX (flexor carpi radialis + ulnaris against extensor carpi radialis + ulnaris): 31 mm motor x 19.1 mm, 6:1 stage, 8.5 mm spool radius"
     },
@@ -1134,9 +1184,30 @@
       "length_mm": 35.0,
       "link": "radius",
       "mass_g": 51.1,
-      "mass_source": "handkit/actuator.json (sha256 c3bc185e5b4b)",
+      "mass_source": "handkit/actuator.json (sha256 1a54d64a6f3d)",
       "name": "actuator_WDV",
       "spec": "muscle unit WDV (extensor carpi radialis longus + flexor carpi radialis against extensor + flexor carpi ulnaris): 31 mm motor x 19.1 mm, 6:1 stage, 8.5 mm spool radius"
+    },
+    {
+      "assembly_order_hint": 6,
+      "axis_link": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "com_link_mm": [
+        -0.00023258961334195937,
+        29.699970085129355,
+        132.50046505886937
+      ],
+      "count": 1,
+      "kind": "actuator",
+      "length_mm": 35.0,
+      "link": "radius",
+      "mass_g": 51.1,
+      "mass_source": "handkit/actuator.json (sha256 1a54d64a6f3d)",
+      "name": "actuator_TAB",
+      "spec": "muscle unit TAB (abductor pollicis brevis against adductor pollicis (thumb CMC abduction, the second thumb base axis)): 31 mm motor x 19.1 mm, 6:1 stage, 8.5 mm spool radius"
     },
     {
       "assembly_order_hint": 2,
@@ -1155,7 +1226,7 @@
       "length_mm": 35.0,
       "link": "elbow",
       "mass_g": 51.1,
-      "mass_source": "handkit/actuator.json (sha256 c3bc185e5b4b)",
+      "mass_source": "handkit/actuator.json (sha256 1a54d64a6f3d)",
       "name": "actuator_PRO",
       "spec": "muscle unit PRO (pronator teres / supinator): 31 mm motor x 19.1 mm, 6:1 stage, 8.5 mm spool radius"
     },
@@ -1706,6 +1777,90 @@
       "spec": "3 x 6.4 mm (cut from 3 x 8)"
     },
     {
+      "assembly_order_hint": 7,
+      "axis_link": [
+        -0.12368125587890146,
+        -0.9923219976117721,
+        0.0
+      ],
+      "com_link_mm": [
+        15.069209811585832,
+        19.255419111068473,
+        157.50054282070352
+      ],
+      "count": 1,
+      "kind": "bearing",
+      "length_mm": 2.5,
+      "link": "radius",
+      "mass_g": 0.5,
+      "mass_source": "MR63ZZ 3 x 6 x 2.5 mm, catalogue 0.5 g",
+      "name": "bearing_mr63_tab_abductor",
+      "spec": "MR63ZZ"
+    },
+    {
+      "assembly_order_hint": 7,
+      "axis_link": [
+        -0.12368125587890146,
+        -0.9923219976117721,
+        0.0
+      ],
+      "com_link_mm": [
+        15.07011883623046,
+        19.25574213780094,
+        157.4998641987339
+      ],
+      "count": 1,
+      "kind": "pin",
+      "length_mm": 6.4,
+      "link": "radius",
+      "mass_g": 0.35512563356179017,
+      "mass_source": "ISO 8734 3 mm steel dowel, 7.85 g/cm3 by volume",
+      "name": "pin_idler_tab_abductor",
+      "spec": "3 x 6.4 mm (cut from 3 x 8)"
+    },
+    {
+      "assembly_order_hint": 7,
+      "axis_link": [
+        -0.2995344736277676,
+        0.9540854778836833,
+        0.0
+      ],
+      "com_link_mm": [
+        -12.418415895828545,
+        16.892482387681664,
+        157.49958117503135
+      ],
+      "count": 1,
+      "kind": "bearing",
+      "length_mm": 2.5,
+      "link": "radius",
+      "mass_g": 0.5,
+      "mass_source": "MR63ZZ 3 x 6 x 2.5 mm, catalogue 0.5 g",
+      "name": "bearing_mr63_tab_adductor",
+      "spec": "MR63ZZ"
+    },
+    {
+      "assembly_order_hint": 7,
+      "axis_link": [
+        -0.2995344736277676,
+        0.9540854778836833,
+        0.0
+      ],
+      "com_link_mm": [
+        -12.419225261632228,
+        16.89218757764127,
+        157.50053390339656
+      ],
+      "count": 1,
+      "kind": "pin",
+      "length_mm": 6.4,
+      "link": "radius",
+      "mass_g": 0.35512563356179017,
+      "mass_source": "ISO 8734 3 mm steel dowel, 7.85 g/cm3 by volume",
+      "name": "pin_idler_tab_adductor",
+      "spec": "3 x 6.4 mm (cut from 3 x 8)"
+    },
+    {
       "assembly_order_hint": 31,
       "axis_link": [
         1.0,
@@ -2228,7 +2383,28 @@
       "mass_g": 1.3317211258567132,
       "mass_source": "ISO 8734 3 mm steel dowel, 7.85 g/cm3 by volume",
       "name": "pin_thumb_cmc",
-      "spec": "rocking CMC pin"
+      "spec": "thumb CMC flexion pin (pressed in the metacarpal fork, running in the trapezium)"
+    },
+    {
+      "assembly_order_hint": 39,
+      "axis_link": [
+        0.6520260960324467,
+        -0.2949989198253707,
+        -0.6984537260223838
+      ],
+      "com_link_mm": [
+        9.63970390258369,
+        -7.845685488544809,
+        14.401286097095442
+      ],
+      "count": 1,
+      "kind": "pin",
+      "length_mm": 20.0,
+      "link": "palm",
+      "mass_g": 1.1097676048805944,
+      "mass_source": "ISO 8734 3 mm steel dowel, 7.85 g/cm3 by volume",
+      "name": "pin_thumb_cmc_abd",
+      "spec": "thumb CMC abduction pin (pressed in the palm, running in the trapezium; the TAB drum turns on it)"
     },
     {
       "assembly_order_hint": 41,
@@ -2313,6 +2489,23 @@
       "mass_source": "ISO 8734 3 mm steel dowel, 7.85 g/cm3 by volume",
       "name": "pin_thumb_fpl_anchor",
       "spec": "FPL termination pin"
+    },
+    {
+      "assembly_order_hint": 35,
+      "axis_link": null,
+      "com_link_mm": [
+        -10.28169367228254,
+        -11.264451082651114,
+        68.41158185684013
+      ],
+      "count": 1,
+      "kind": "cable",
+      "length_mm": 110.0,
+      "link": "palm",
+      "mass_g": 0.6,
+      "mass_source": "2 mm silicone cord, Shore 70A, about 110 mm with the four loops (passive abduction centring)",
+      "name": "mcp_ligament",
+      "spec": "MCP ligament cord (2 mm silicone, four loops on the phalanx hooks)"
     },
     {
       "assembly_order_hint": 16,
@@ -2549,18 +2742,18 @@
         1.0
       ],
       "com_link_mm": [
-        7.601090270681455,
-        -9.999451403164302,
-        175.9996591098443
+        8.599475575374193,
+        -10.001487270308168,
+        178.4978554948927
       ],
       "count": 1,
       "kind": "spring",
-      "length_mm": 20.0,
+      "length_mm": 25.0,
       "link": "radius",
-      "mass_g": 1.6,
-      "mass_source": "compression spring 1.0 wire, 7 OD, 8 coils, 5.7 N/mm (series elastic, on a sliding PTFE sleeve)",
+      "mass_g": 2.0,
+      "mass_source": "compression spring 1.1 music wire, 7.8 OD, 8.5 active coils, 24.5 free, preset, 5.7 N/mm (series elastic, on a sliding PTFE sleeve)",
       "name": "spring_sea_fdp_index",
-      "spec": "5.7 N/mm, 5 N preload, 11 mm travel"
+      "spec": "5.7 N/mm, 5 N preload, 12 mm travel"
     },
     {
       "assembly_order_hint": 9,
@@ -2570,18 +2763,18 @@
         1.0
       ],
       "com_link_mm": [
-        -0.00032894362405961204,
-        -10.000817725117942,
-        176.00060833924127
+        -0.0010118539351803154,
+        -10.00366599289576,
+        178.49559393190637
       ],
       "count": 1,
       "kind": "spring",
-      "length_mm": 20.0,
+      "length_mm": 25.0,
       "link": "radius",
-      "mass_g": 1.6,
-      "mass_source": "compression spring 1.0 wire, 7 OD, 8 coils, 5.7 N/mm (series elastic, on a sliding PTFE sleeve)",
+      "mass_g": 2.0,
+      "mass_source": "compression spring 1.1 music wire, 7.8 OD, 8.5 active coils, 24.5 free, preset, 5.7 N/mm (series elastic, on a sliding PTFE sleeve)",
       "name": "spring_sea_fdp_middle",
-      "spec": "5.7 N/mm, 5 N preload, 11 mm travel"
+      "spec": "5.7 N/mm, 5 N preload, 12 mm travel"
     },
     {
       "assembly_order_hint": 9,
@@ -2591,18 +2784,18 @@
         1.0
       ],
       "com_link_mm": [
-        -7.601243339228962,
-        -9.999824903817277,
-        176.0015650056441
+        -8.602625565334447,
+        -10.00063713609787,
+        178.4987242119923
       ],
       "count": 1,
       "kind": "spring",
-      "length_mm": 20.0,
+      "length_mm": 25.0,
       "link": "radius",
-      "mass_g": 1.6,
-      "mass_source": "compression spring 1.0 wire, 7 OD, 8 coils, 5.7 N/mm (series elastic, on a sliding PTFE sleeve)",
+      "mass_g": 2.0,
+      "mass_source": "compression spring 1.1 music wire, 7.8 OD, 8.5 active coils, 24.5 free, preset, 5.7 N/mm (series elastic, on a sliding PTFE sleeve)",
       "name": "spring_sea_fdp_ring",
-      "spec": "5.7 N/mm, 5 N preload, 11 mm travel"
+      "spec": "5.7 N/mm, 5 N preload, 12 mm travel"
     },
     {
       "assembly_order_hint": 9,
@@ -2612,18 +2805,18 @@
         1.0
       ],
       "com_link_mm": [
-        -15.197336801713988,
-        -10.00059291990085,
-        176.00140025202654
+        -17.202043705827148,
+        -10.001088051469171,
+        178.4994596576814
       ],
       "count": 1,
       "kind": "spring",
-      "length_mm": 20.0,
+      "length_mm": 25.0,
       "link": "radius",
-      "mass_g": 1.6,
-      "mass_source": "compression spring 1.0 wire, 7 OD, 8 coils, 5.7 N/mm (series elastic, on a sliding PTFE sleeve)",
+      "mass_g": 2.0,
+      "mass_source": "compression spring 1.1 music wire, 7.8 OD, 8.5 active coils, 24.5 free, preset, 5.7 N/mm (series elastic, on a sliding PTFE sleeve)",
       "name": "spring_sea_fdp_little",
-      "spec": "5.7 N/mm, 5 N preload, 11 mm travel"
+      "spec": "5.7 N/mm, 5 N preload, 12 mm travel"
     },
     {
       "assembly_order_hint": 9,
@@ -2633,18 +2826,18 @@
         1.0
       ],
       "com_link_mm": [
-        15.200394536420045,
-        -10.000147197889195,
-        175.9975135286294
+        17.197545064992624,
+        -10.000368223312663,
+        178.4985750374087
       ],
       "count": 1,
       "kind": "spring",
-      "length_mm": 20.0,
+      "length_mm": 25.0,
       "link": "radius",
-      "mass_g": 1.6,
-      "mass_source": "compression spring 1.0 wire, 7 OD, 8 coils, 5.7 N/mm (series elastic, on a sliding PTFE sleeve)",
+      "mass_g": 2.0,
+      "mass_source": "compression spring 1.1 music wire, 7.8 OD, 8.5 active coils, 24.5 free, preset, 5.7 N/mm (series elastic, on a sliding PTFE sleeve)",
       "name": "spring_sea_fpl",
-      "spec": "5.7 N/mm, 5 N preload, 11 mm travel"
+      "spec": "5.7 N/mm, 5 N preload, 12 mm travel"
     },
     {
       "assembly_order_hint": 9,
@@ -2705,9 +2898,9 @@
         1.0
       ],
       "com_link_mm": [
-        21.999945351831514,
-        0.0005222201665603733,
-        -354.0148230518643
+        22.0004516261959,
+        0.00010006715478980888,
+        -369.0150905345653
       ],
       "count": 1,
       "kind": "gland",
@@ -2726,9 +2919,9 @@
         1.0
       ],
       "com_link_mm": [
-        -1.5914601613330834,
-        -0.000797954047580418,
-        -344.49986943336455
+        -1.591166954134871,
+        -0.0004526649201520876,
+        -359.4998600412577
       ],
       "count": 1,
       "kind": "board",
@@ -2747,9 +2940,9 @@
         1.0
       ],
       "com_link_mm": [
-        -24.001489266845695,
-        -0.0012057704573073362,
-        -343.0005213497685
+        -24.001821175190365,
+        -0.0010362425558432889,
+        -357.9994100091309
       ],
       "count": 1,
       "kind": "insert",
@@ -2768,9 +2961,9 @@
         1.0
       ],
       "com_link_mm": [
-        43.00012097274961,
-        -1.1271065794581061e-6,
-        -339.9999723936588
+        43.00011357546788,
+        -0.00022958862428592425,
+        -355.0000668149096
       ],
       "count": 1,
       "kind": "insert",
@@ -2789,9 +2982,9 @@
         1.0
       ],
       "com_link_mm": [
-        -43.00008832106199,
-        -0.0000649101705854556,
-        -339.9999430242346
+        -42.99998502570862,
+        0.00004279511799818199,
+        -355.00002526149154
       ],
       "count": 1,
       "kind": "insert",
@@ -2810,9 +3003,9 @@
         1.0
       ],
       "com_link_mm": [
-        0.00012412341360689303,
-        33.0002557973338,
-        -340.0001628644157
+        -0.00017071435576144312,
+        32.999735938272735,
+        -354.99975895306136
       ],
       "count": 1,
       "kind": "insert",
@@ -2831,9 +3024,9 @@
         1.0
       ],
       "com_link_mm": [
-        0.0000856442473577399,
-        -33.000095445627046,
-        -340.000088448379
+        -3.6614525659318538e-6,
+        -32.99989379211165,
+        -355.0000791084717
       ],
       "count": 1,
       "kind": "insert",
@@ -2852,9 +3045,9 @@
         1.0
       ],
       "com_link_mm": [
-        -15.999230703228603,
-        -16.000238544415712,
-        -271.7503826345095
+        -12.999853488869638,
+        -16.498967562661722,
+        -271.7504748512404
       ],
       "count": 1,
       "kind": "board",
@@ -2873,9 +3066,9 @@
         1.0
       ],
       "com_link_mm": [
-        16.000122660962305,
-        -15.999275641681118,
-        -271.7501042883
+        -12.999283945465239,
+        16.500427117122193,
+        -271.7506191157742
       ],
       "count": 1,
       "kind": "board",
@@ -2894,9 +3087,9 @@
         1.0
       ],
       "com_link_mm": [
-        -15.998809430517927,
-        15.999968393051224,
-        -271.7501869197973
+        17.50094422780954,
+        0.00034512257395030244,
+        -271.75047138839096
       ],
       "count": 1,
       "kind": "board",
@@ -2915,9 +3108,9 @@
         1.0
       ],
       "com_link_mm": [
-        16.000812602078717,
-        16.000824870705074,
-        -271.75043920599563
+        13.00086437128346,
+        -16.499141342028224,
+        -286.7505054716295
       ],
       "count": 1,
       "kind": "board",
@@ -2936,9 +3129,9 @@
         1.0
       ],
       "com_link_mm": [
-        -15.999850883355629,
-        -16.000077280612373,
-        -286.7504018682731
+        13.000039868045896,
+        16.500536522641095,
+        -286.7505318592396
       ],
       "count": 1,
       "kind": "board",
@@ -2957,9 +3150,9 @@
         1.0
       ],
       "com_link_mm": [
-        16.001295478946652,
-        -15.99879174607811,
-        -286.75010068390486
+        -17.499560165574582,
+        0.00046657945784128784,
+        -286.75060964112333
       ],
       "count": 1,
       "kind": "board",
@@ -2978,9 +3171,9 @@
         1.0
       ],
       "com_link_mm": [
-        -15.999927122150286,
-        16.000939093977895,
-        -286.75060171565013
+        -12.999595423271135,
+        -16.500052761291364,
+        -301.7505279152226
       ],
       "count": 1,
       "kind": "board",
@@ -2999,9 +3192,9 @@
         1.0
       ],
       "com_link_mm": [
-        16.000150283965116,
-        16.00083472314549,
-        -286.75030457461
+        -12.999319134395458,
+        16.501175572536983,
+        -301.75017367772165
       ],
       "count": 1,
       "kind": "board",
@@ -3020,9 +3213,9 @@
         1.0
       ],
       "com_link_mm": [
-        -15.998297381827372,
-        -15.999435587499207,
-        -301.7506385631489
+        17.500484372199523,
+        0.0004229579454737546,
+        -301.75028670570435
       ],
       "count": 1,
       "kind": "board",
@@ -3041,9 +3234,9 @@
         1.0
       ],
       "com_link_mm": [
-        16.000197781614894,
-        -15.999284414183697,
-        -301.75040554639435
+        13.000203404313467,
+        -16.50011405192955,
+        -316.75067205710576
       ],
       "count": 1,
       "kind": "board",
@@ -3062,9 +3255,9 @@
         1.0
       ],
       "com_link_mm": [
-        -15.999443548183777,
-        16.0008667507496,
-        -301.7505014180613
+        12.9997372802138,
+        16.501047236572592,
+        -316.7504719274062
       ],
       "count": 1,
       "kind": "board",
@@ -3076,6 +3269,27 @@
       "spec": "HK-MD-L + HK-MD-P, 30 mm x 12.5 mm"
     },
     {
+      "assembly_order_hint": 28,
+      "axis_link": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "com_link_mm": [
+        -17.499696415973254,
+        0.0008292244218220745,
+        -316.75043130395585
+      ],
+      "count": 1,
+      "kind": "board",
+      "length_mm": 12.5,
+      "link": "elbow",
+      "mass_g": 6.0,
+      "mass_source": "HK-MD stack (handkit/pcb), actuator.json elbow_cap",
+      "name": "driver_stack_12",
+      "spec": "HK-MD-L + HK-MD-P, 30 mm x 12.5 mm"
+    },
+    {
       "assembly_order_hint": 29,
       "axis_link": [
         0.0,
@@ -3083,18 +3297,18 @@
         1.0
       ],
       "com_link_mm": [
-        -0.0008833530849862583,
-        0.00039789103077978995,
-        -322.99944794001004
+        -0.0012717040062429454,
+        -0.0003897350136816654,
+        -337.9996111500574
       ],
       "count": 1,
       "kind": "board",
       "length_mm": 27.0,
       "link": "elbow",
-      "mass_g": 181.0,
+      "mass_g": 188.0,
       "mass_source": "actuator.json elbow_cap mass_g_estimate (bank, chopper, hub and fuses, bus board and wiring)",
       "name": "reserve_bank_hub_fuses",
-      "spec": "bank / hub / fuse layer envelope, 27 mm (6 x 3300 uF, 1 ohm chopper, 11 x 10 A fuses, Pico 2 hub)"
+      "spec": "bank / hub / fuse layer envelope, 27 mm (6 x 3300 uF, 1 ohm chopper, 12 x 10 A fuses, Pico 2 hub)"
     },
     {
       "assembly_order_hint": 1,
@@ -3309,6 +3523,23 @@
       "spec": "unit WDV leads, motor base to the race opening, 37 mm (plus the shared service loop)"
     },
     {
+      "assembly_order_hint": 4,
+      "axis_link": null,
+      "com_link_mm": [
+        -17.374643113786632,
+        27.1090821039165,
+        59.624364082200344
+      ],
+      "count": 1,
+      "kind": "cable",
+      "length_mm": 139.8470759307275,
+      "link": "radius",
+      "mass_g": 4.8946476575754625,
+      "mass_source": "3 x 18 AWG silicone phase lead (2.0 mm OD) + 6-way 1.27 mm ribbon, about 35 g/m together",
+      "name": "lead_TAB",
+      "spec": "unit TAB leads, motor base to the race opening, 140 mm (plus the shared service loop)"
+    },
+    {
       "assembly_order_hint": 3,
       "axis_link": null,
       "com_link_mm": [
@@ -3320,7 +3551,7 @@
       "kind": "cable",
       "length_mm": 166.870401757812,
       "link": "elbow",
-      "mass_g": 64.24510467675762,
+      "mass_g": 70.08556873828104,
       "mass_source": "the unit leads, gathered: service loop and drop to the driver stacks",
       "name": "lead_bundle_elbow",
       "spec": "lead bundle, pronation service loop (270 deg at r 28 mm) and drop to the drivers, 167 mm"
@@ -3599,6 +3830,48 @@
       "spec": "ISO 4026 M3x6 set screw (unit lock, radial in the cradle boss onto the stage housing; no head under the sleeve)"
     },
     {
+      "assembly_order_hint": 6,
+      "axis_link": [
+        -0.0,
+        -1.0,
+        -0.0
+      ],
+      "com_link_mm": [
+        -0.0008737278377698535,
+        44.70002849550202,
+        130.05059919952257
+      ],
+      "count": 1,
+      "kind": "screw",
+      "length_mm": 6.0,
+      "link": "radius",
+      "mass_g": 0.6799999999999999,
+      "mass_source": "ISO steel screw, catalogue mass",
+      "name": "screw_forearm_frame_11",
+      "spec": "ISO 4026 M3x6 set screw (unit lock, radial in the cradle boss onto the stage housing; no head under the sleeve)"
+    },
+    {
+      "assembly_order_hint": 6,
+      "axis_link": [
+        0.05397034469670572,
+        -0.01349258617417643,
+        -0.9984513768890557
+      ],
+      "com_link_mm": [
+        -0.1382388665413915,
+        0.03484773346181111,
+        2.572836896920309
+      ],
+      "count": 1,
+      "kind": "screw",
+      "length_mm": 8.0,
+      "link": "radius",
+      "mass_g": 0.79,
+      "mass_source": "ISO steel screw, catalogue mass",
+      "name": "screw_forearm_frame_12",
+      "spec": "ISO 4762 M3x8 (frame hub on the PRO output, face spline lock)"
+    },
+    {
       "assembly_order_hint": 71,
       "axis_link": [
         0.0,
@@ -3669,9 +3942,9 @@
         1.0
       ],
       "com_link_mm": [
-        42.99939775610034,
-        -0.0004923433324805336,
-        -346.0759767212274
+        43.000069227454595,
+        -0.0007479798139393567,
+        -361.0759275634371
       ],
       "count": 1,
       "kind": "screw",
@@ -3690,9 +3963,9 @@
         1.0
       ],
       "com_link_mm": [
-        -43.00039443948657,
-        -0.00031611707100836936,
-        -346.0759669295237
+        -42.99993135467673,
+        -0.00019281537856785834,
+        -361.0754864085557
       ],
       "count": 1,
       "kind": "screw",
@@ -3711,9 +3984,9 @@
         1.0
       ],
       "com_link_mm": [
-        -0.0005401654304412237,
-        32.998847827652305,
-        -346.0766274674771
+        -0.0005574498305655729,
+        32.99950141874964,
+        -361.07467722409126
       ],
       "count": 1,
       "kind": "screw",
@@ -3732,9 +4005,9 @@
         1.0
       ],
       "com_link_mm": [
-        -0.0008643512166324392,
-        -32.99983659285443,
-        -346.07742208614013
+        -0.0001267474000440142,
+        -33.001075540846344,
+        -361.0762535982801
       ],
       "count": 1,
       "kind": "screw",
@@ -3942,6 +4215,27 @@
         -1.0
       ],
       "com_link_mm": [
+        0.0006732544960624631,
+        29.700277362442154,
+        157.27284248010636
+      ],
+      "count": 1,
+      "kind": "screw",
+      "length_mm": 10.0,
+      "link": "radius",
+      "mass_g": 0.9,
+      "mass_source": "ISO steel screw, catalogue mass",
+      "name": "screw_spool_loop_2",
+      "spec": "ISO 4762 M3x10 (spool on the stage output, face spline lock)"
+    },
+    {
+      "assembly_order_hint": 9,
+      "axis_link": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "com_link_mm": [
         0.0003101934649286019,
         -17.50010947821845,
         53.27366311314255
@@ -3975,31 +4269,10 @@
       "mass_source": "ISO steel screw, catalogue mass",
       "name": "screw_spool_wrist_2",
       "spec": "ISO 4762 M3x10 (spool on the stage output, face spline lock)"
-    },
-    {
-      "assembly_order_hint": 3,
-      "axis_link": [
-        0.05397034469670572,
-        -0.01349258617417643,
-        -0.9984513768890557
-      ],
-      "com_link_mm": [
-        -0.20253343706231078,
-        0.05134656743016487,
-        -218.23295706495912
-      ],
-      "count": 1,
-      "kind": "screw",
-      "length_mm": 10.0,
-      "link": "elbow",
-      "mass_g": 0.9,
-      "mass_source": "ISO steel screw, catalogue mass",
-      "name": "screw_spool_pro_coupler_1",
-      "spec": "ISO 4762 M3x10 (coupler on the PRO output)"
     }
   ],
   "checks_summary": {
-    "ball_contact": false,
+    "ball_contact": true,
     "counts": true,
     "dfm_bed": true,
     "forearm_sections": true,
@@ -4243,6 +4516,42 @@
       "length_mm": 6.4,
       "link": "radius",
       "name": "pin_idler_opp_reposition",
+      "spec": "3 x 6.4 mm (cut from 3 x 8)"
+    },
+    {
+      "assembly_order_hint": 7,
+      "centre_link_mm": [
+        15.066,
+        19.256,
+        157.499
+      ],
+      "insertion_direction_link": [
+        -0.12368125587890146,
+        -0.9923219976117721,
+        0.0
+      ],
+      "kind": "pin",
+      "length_mm": 6.4,
+      "link": "radius",
+      "name": "pin_idler_tab_abductor",
+      "spec": "3 x 6.4 mm (cut from 3 x 8)"
+    },
+    {
+      "assembly_order_hint": 7,
+      "centre_link_mm": [
+        -12.398,
+        16.887,
+        157.5
+      ],
+      "insertion_direction_link": [
+        -0.2995344736277676,
+        0.9540854778836833,
+        0.0
+      ],
+      "kind": "pin",
+      "length_mm": 6.4,
+      "link": "radius",
+      "name": "pin_idler_tab_adductor",
       "spec": "3 x 6.4 mm (cut from 3 x 8)"
     },
     {
@@ -4693,7 +5002,25 @@
       "length_mm": 24.0,
       "link": "thumb_metacarpal",
       "name": "pin_thumb_cmc",
-      "spec": "rocking CMC pin"
+      "spec": "thumb CMC flexion pin (pressed in the metacarpal fork, running in the trapezium)"
+    },
+    {
+      "assembly_order_hint": 39,
+      "centre_link_mm": [
+        9.626,
+        -7.852,
+        14.417
+      ],
+      "insertion_direction_link": [
+        0.6520260960324467,
+        -0.2949989198253707,
+        -0.6984537260223838
+      ],
+      "kind": "pin",
+      "length_mm": 20.0,
+      "link": "palm",
+      "name": "pin_thumb_cmc_abd",
+      "spec": "thumb CMC abduction pin (pressed in the palm, running in the trapezium; the TAB drum turns on it)"
     },
     {
       "assembly_order_hint": 41,
@@ -4950,9 +5277,9 @@
     {
       "assembly_order_hint": 29,
       "centre_link_mm": [
-        -24.001,
-        0.002,
-        -342.999
+        -23.993,
+        0.003,
+        -357.999
       ],
       "insertion_direction_link": [
         0.0,
@@ -4969,8 +5296,8 @@
       "assembly_order_hint": 2,
       "centre_link_mm": [
         43.0,
-        -0.0,
-        -340.0
+        0.0,
+        -355.0
       ],
       "insertion_direction_link": [
         0.0,
@@ -4988,7 +5315,7 @@
       "centre_link_mm": [
         -43.0,
         0.0,
-        -340.0
+        -355.0
       ],
       "insertion_direction_link": [
         0.0,
@@ -5006,7 +5333,7 @@
       "centre_link_mm": [
         0.0,
         33.0,
-        -340.0
+        -355.0
       ],
       "insertion_direction_link": [
         0.0,
@@ -5024,7 +5351,7 @@
       "centre_link_mm": [
         0.0,
         -33.0,
-        -340.0
+        -355.0
       ],
       "insertion_direction_link": [
         0.0,
@@ -5272,6 +5599,42 @@
       "spec": "ISO 4026 M3x6 set screw (unit lock, radial in the cradle boss onto the stage housing; no head under the sleeve)"
     },
     {
+      "assembly_order_hint": 6,
+      "centre_link_mm": [
+        -0.0,
+        44.7,
+        130.05
+      ],
+      "insertion_direction_link": [
+        -0.0,
+        -1.0,
+        -0.0
+      ],
+      "kind": "screw",
+      "length_mm": 6.0,
+      "link": "radius",
+      "name": "screw_forearm_frame_11",
+      "spec": "ISO 4026 M3x6 set screw (unit lock, radial in the cradle boss onto the stage housing; no head under the sleeve)"
+    },
+    {
+      "assembly_order_hint": 6,
+      "centre_link_mm": [
+        -0.27,
+        0.069,
+        1.032
+      ],
+      "insertion_direction_link": [
+        0.05397034469670572,
+        -0.01349258617417643,
+        -0.9984513768890557
+      ],
+      "kind": "screw",
+      "length_mm": 8.0,
+      "link": "radius",
+      "name": "screw_forearm_frame_12",
+      "spec": "ISO 4762 M3x8 (frame hub on the PRO output, face spline lock)"
+    },
+    {
       "assembly_order_hint": 71,
       "centre_link_mm": [
         0.0,
@@ -5330,7 +5693,7 @@
       "centre_link_mm": [
         43.0,
         0.0,
-        -344.5
+        -359.5
       ],
       "insertion_direction_link": [
         0.0,
@@ -5348,7 +5711,7 @@
       "centre_link_mm": [
         -43.0,
         0.0,
-        -344.5
+        -359.5
       ],
       "insertion_direction_link": [
         0.0,
@@ -5366,7 +5729,7 @@
       "centre_link_mm": [
         0.0,
         33.0,
-        -344.5
+        -359.5
       ],
       "insertion_direction_link": [
         0.0,
@@ -5384,7 +5747,7 @@
       "centre_link_mm": [
         -0.0,
         -33.0,
-        -344.5
+        -359.5
       ],
       "insertion_direction_link": [
         0.0,
@@ -5562,6 +5925,24 @@
     {
       "assembly_order_hint": 9,
       "centre_link_mm": [
+        0.0,
+        29.7,
+        155.5
+      ],
+      "insertion_direction_link": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "kind": "screw",
+      "length_mm": 10.0,
+      "link": "radius",
+      "name": "screw_spool_loop_2",
+      "spec": "ISO 4762 M3x10 (spool on the stage output, face spline lock)"
+    },
+    {
+      "assembly_order_hint": 9,
+      "centre_link_mm": [
         -0.0,
         -17.5,
         51.5
@@ -5594,24 +5975,6 @@
       "link": "radius",
       "name": "screw_spool_wrist_2",
       "spec": "ISO 4762 M3x10 (spool on the stage output, face spline lock)"
-    },
-    {
-      "assembly_order_hint": 3,
-      "centre_link_mm": [
-        -0.379,
-        0.097,
-        -219.968
-      ],
-      "insertion_direction_link": [
-        0.05397034469670572,
-        -0.01349258617417643,
-        -0.9984513768890557
-      ],
-      "kind": "screw",
-      "length_mm": 10.0,
-      "link": "elbow",
-      "name": "screw_spool_pro_coupler_1",
-      "spec": "ISO 4762 M3x10 (coupler on the PRO output)"
     }
   ],
   "frame": "hand frame: +Z distal, +Y dorsal, +X radial for a LEFT hand (right-handed axes); a right hand is its mirror. Wrist crease at z = 0, elbow at z = -265 mm",
@@ -6611,22 +6974,22 @@
       "child": "thumb_cmc",
       "coupled_to": null,
       "limits_deg": [
-        -15.0,
-        15.0
+        -65.0,
+        20.0
       ],
       "name": "thumb_cmc_abd",
       "origin_hand_at_home_m": [
-        0.0134,
-        -0.0206,
-        0.0293
+        0.009639191339197545,
+        -0.007845257435491247,
+        0.020402086742952488
       ],
       "origin_in_parent_m": [
-        0.0134,
-        -0.0206,
-        0.0233
+        0.009639191339197545,
+        -0.007845257435491247,
+        0.014402086742952487
       ],
       "parent": "palm",
-      "passive": 0.08,
+      "passive": null,
       "rotation_in_parent": [
         [
           -0.721,
@@ -6645,7 +7008,7 @@
         ]
       ],
       "servo_id": null,
-      "stiffness_n_m_per_rad": 0.08,
+      "stiffness_n_m_per_rad": null,
       "type": "revolute"
     },
     {
@@ -6674,7 +7037,7 @@
       "origin_in_parent_m": [
         0.0,
         0.0,
-        0.0
+        0.016
       ],
       "parent": "thumb_cmc",
       "passive": null,
@@ -6805,9 +7168,9 @@
   "links": [
     {
       "com_m": [
-        -0.000925138816934874,
-        -0.00014249003846156103,
-        -0.2884333465768238
+        -0.0008402738025264545,
+        9.98654319280046e-6,
+        -0.2968599873545795
       ],
       "frame_at_home_hand_m": {
         "origin": [
@@ -6834,19 +7197,18 @@
         ]
       },
       "inertia_about_com_kg_m2": {
-        "ixx": 0.0014671244530694112,
-        "ixy": 2.0190259471028267e-6,
-        "ixz": 0.00002566293514207585,
-        "iyy": 0.001537866309212259,
-        "iyz": -4.989471917610697e-7,
-        "izz": 0.0005770527636667218
+        "ixx": 0.0019110117800337663,
+        "ixy": 3.9587112570254423e-7,
+        "ixz": 0.000037086240703419446,
+        "iyy": 0.001989567259607007,
+        "iyz": 7.528047020309147e-7,
+        "izz": 0.0006033372325014309
       },
-      "mass_kg": 0.6232214341583638,
+      "mass_kg": 0.6523728231953001,
       "name": "elbow",
       "parent": null,
       "parts": [
         "elbow_cap",
-        "spool_pro_coupler",
         "actuator_PRO",
         "bearing_race_balls",
         "gland_m20",
@@ -6867,6 +7229,7 @@
         "driver_stack_09",
         "driver_stack_10",
         "driver_stack_11",
+        "driver_stack_12",
         "reserve_bank_hub_fuses",
         "fan_2507_palmar",
         "fan_2507_dorsal",
@@ -6877,15 +7240,14 @@
         "screw_elbow_cap_3",
         "screw_elbow_cap_4",
         "screw_elbow_cap_5",
-        "screw_elbow_cap_6",
-        "screw_spool_pro_coupler_1"
+        "screw_elbow_cap_6"
       ]
     },
     {
       "com_m": [
-        -0.0005397527751068985,
-        0.00014241767074580155,
-        0.08331727878770684
+        -0.0006182655141361682,
+        0.002971003821859851,
+        0.08672719284464209
       ],
       "frame_at_home_hand_m": {
         "origin": [
@@ -6912,14 +7274,14 @@
         ]
       },
       "inertia_about_com_kg_m2": {
-        "ixx": 0.003498818909844859,
-        "ixy": 6.51543874529569e-7,
-        "ixz": 0.00001825756680416642,
-        "iyy": 0.003706905640395623,
-        "iyz": 8.09693684001186e-6,
-        "izz": 0.0007732563906101418
+        "ixx": 0.0038166054411424492,
+        "ixy": 2.690729480103613e-6,
+        "ixz": 0.000015049652956095225,
+        "iyy": 0.003942586620555249,
+        "iyz": -0.00013649061201225827,
+        "izz": 0.0008850677507712087
       },
-      "mass_kg": 0.9556994764823938,
+      "mass_kg": 1.0306329387472135,
       "name": "radius",
       "parent": "elbow",
       "parts": [
@@ -6939,6 +7301,7 @@
         "actuator_OPP",
         "actuator_WFX",
         "actuator_WDV",
+        "actuator_TAB",
         "bearing_mr63_fdp_index",
         "pin_idler_fdp_index",
         "bearing_mr63_fdp_middle",
@@ -6965,6 +7328,10 @@
         "pin_idler_opp_opponens",
         "bearing_mr63_opp_reposition",
         "pin_idler_opp_reposition",
+        "bearing_mr63_tab_abductor",
+        "pin_idler_tab_abductor",
+        "bearing_mr63_tab_adductor",
+        "pin_idler_tab_adductor",
         "pin_wrist_flex_radial",
         "pin_wrist_flex_ulnar",
         "spring_sea_fdp_index",
@@ -6985,6 +7352,7 @@
         "lead_OPP",
         "lead_WFX",
         "lead_WDV",
+        "lead_TAB",
         "insert_m3_sleeve_1",
         "insert_m3_sleeve_2",
         "screw_forearm_frame_1",
@@ -6997,6 +7365,8 @@
         "screw_forearm_frame_8",
         "screw_forearm_frame_9",
         "screw_forearm_frame_10",
+        "screw_forearm_frame_11",
+        "screw_forearm_frame_12",
         "screw_forearm_sleeve_1",
         "screw_forearm_sleeve_2",
         "screw_spool_single_1",
@@ -7007,15 +7377,16 @@
         "screw_spool_single_6",
         "screw_spool_single_7",
         "screw_spool_loop_1",
+        "screw_spool_loop_2",
         "screw_spool_wrist_1",
         "screw_spool_wrist_2"
       ]
     },
     {
       "com_m": [
-        9.093590991360609e-6,
-        0.0014220547765747026,
-        0.0015339835562719903
+        -9.674897742933785e-6,
+        0.0014306139509932302,
+        0.0015221465894456286
       ],
       "frame_at_home_hand_m": {
         "origin": [
@@ -7042,14 +7413,14 @@
         ]
       },
       "inertia_about_com_kg_m2": {
-        "ixx": 1.5722444797521187e-6,
-        "ixy": -7.380491024433154e-10,
-        "ixz": -1.7138506338031092e-9,
-        "iyy": 1.0590091888234132e-6,
-        "iyz": 2.487613479299014e-9,
-        "izz": 2.2250491233865307e-6
+        "ixx": 1.5721162185059445e-6,
+        "ixy": -1.8022950653584956e-9,
+        "ixz": -7.326087272583674e-11,
+        "iyy": 1.056625764697183e-6,
+        "iyz": 1.895572171936447e-9,
+        "izz": 2.2238554735549596e-6
       },
-      "mass_kg": 0.012772590303282679,
+      "mass_kg": 0.012767129870198827,
       "name": "carpus",
       "parent": "radius",
       "parts": [
@@ -7062,9 +7433,9 @@
     },
     {
       "com_m": [
-        -0.006193978899549989,
-        -0.00584896924615077,
-        0.03346707779719087
+        -0.013781986999497398,
+        -0.0050487184314080835,
+        0.03377153536653127
       ],
       "frame_at_home_hand_m": {
         "origin": [
@@ -7091,24 +7462,25 @@
         ]
       },
       "inertia_about_com_kg_m2": {
-        "ixx": 0.000018834147707715992,
-        "ixy": 6.28990819096568e-7,
-        "ixz": 2.682562337508343e-6,
-        "iyy": 0.00003650239601705089,
-        "iyz": 3.153163616280887e-7,
-        "izz": 0.00002703019853807366
+        "ixx": 0.00001980813342863117,
+        "ixy": -2.243423318202672e-6,
+        "ixz": 3.969232551057445e-6,
+        "iyy": 0.00003569354292481646,
+        "iyz": -8.56150338357098e-7,
+        "izz": 0.000025926659019971016
       },
-      "mass_kg": 0.051585450743017264,
+      "mass_kg": 0.055388169242301104,
       "name": "palm",
       "parent": "carpus",
       "parts": [
         "palm",
         "palm_pad",
-        "mcp_ligament",
         "pin_index_sagittal",
         "pin_middle_sagittal",
         "pin_ring_sagittal",
         "pin_little_sagittal",
+        "pin_thumb_cmc_abd",
+        "mcp_ligament",
         "pin_opp_opponens_redirect_pin",
         "pin_opp_reposition_redirect_pin",
         "pin_wdv_radial_palm_anchor",
@@ -7853,15 +8225,15 @@
     },
     {
       "com_m": [
-        0.0,
-        0.0,
-        0.0
+        -3.340718899253836e-7,
+        1.0672207199351202e-7,
+        0.007156940076896713
       ],
       "frame_at_home_hand_m": {
         "origin": [
-          0.0134,
-          -0.0206,
-          0.0293
+          0.009639191339197545,
+          -0.007845257435491247,
+          0.020402086742952488
         ],
         "rotation": [
           [
@@ -7882,23 +8254,25 @@
         ]
       },
       "inertia_about_com_kg_m2": {
-        "ixx": 1e-9,
-        "ixy": 0.0,
-        "ixz": 0.0,
-        "iyy": 1e-9,
-        "iyz": 0.0,
-        "izz": 1e-9
+        "ixx": 3.8973164295456945e-7,
+        "ixy": -5.750384842643833e-12,
+        "ixz": 1.964455837450652e-11,
+        "iyy": 3.8331729086180233e-7,
+        "iyz": -1.6401971409836777e-11,
+        "izz": 1.0946836748428523e-7
       },
-      "mass_kg": 0.0001,
+      "mass_kg": 0.003996956801213539,
       "name": "thumb_cmc",
       "parent": "palm",
-      "parts": []
+      "parts": [
+        "thumb_trapezium"
+      ]
     },
     {
       "com_m": [
-        0.00006522269417871044,
-        -0.0019469448631700484,
-        0.021983093123104938
+        0.0000699079944935982,
+        -0.001934307068564134,
+        0.021855496489079966
       ],
       "frame_at_home_hand_m": {
         "origin": [
@@ -7925,14 +8299,14 @@
         ]
       },
       "inertia_about_com_kg_m2": {
-        "ixx": 3.2031792383378518e-6,
-        "ixy": -2.4453199373611612e-9,
-        "ixz": 1.9545759228381038e-8,
-        "iyy": 3.417022408335228e-6,
-        "iyz": 1.1265933988733273e-8,
-        "izz": 1.1036378506886683e-6
+        "ixx": 3.252478525097047e-6,
+        "ixy": -2.511773492941672e-9,
+        "ixz": 2.1717989134830426e-8,
+        "iyy": 3.463843714213113e-6,
+        "iyz": 1.236990356202787e-8,
+        "izz": 1.1122667210075314e-6
       },
-      "mass_kg": 0.014449575332458966,
+      "mass_kg": 0.01461744207941629,
       "name": "thumb_metacarpal",
       "parent": "thumb_cmc",
       "parts": [
@@ -8220,12 +8594,6 @@
     },
     {
       "note": "TPU part held by its pegs or loops, no glue",
-      "onto_link": "palm",
-      "part": "mcp_ligament",
-      "type": "snap_on_pegs"
-    },
-    {
-      "note": "TPU part held by its pegs or loops, no glue",
       "onto_link": "radius",
       "part": "wrist_skin",
       "type": "snap_on_pegs"
@@ -8288,6 +8656,12 @@
       "link": "radius",
       "note": "slid into its cradle, locked by one radial M3",
       "part": "actuator_WDV",
+      "type": "cradle"
+    },
+    {
+      "link": "radius",
+      "note": "slid into its cradle, locked by one radial M3",
+      "part": "actuator_TAB",
       "type": "cradle"
     },
     {
@@ -8860,18 +9234,52 @@
     },
     {
       "bed_file_to_hand": [
+        -0.7208420167603935,
+        -0.2350505413001535,
+        0.6520260960324467,
+        128.3298663834988,
+        -0.5267764041139229,
+        0.7971714102817972,
+        -0.2949989198253707,
+        -46.327094589268995,
+        -0.4504369067268061,
+        -0.5561195785654696,
+        -0.6984537260223838,
+        159.6258709318956
+      ],
+      "link": "thumb_cmc",
+      "link_to_hand": [
+        -0.7208420167603935,
+        0.6520260960324467,
+        0.2350505413001535,
+        9.639191339197545,
+        -0.5267764041139229,
+        -0.2949989198253707,
+        -0.7971714102817972,
+        -7.845257435491247,
+        -0.4504369067268061,
+        -0.6984537260223838,
+        0.5561195785654696,
+        20.402086742952488
+      ],
+      "name": "thumb_trapezium",
+      "part": "thumb_trapezium",
+      "pose": "home"
+    },
+    {
+      "bed_file_to_hand": [
         0.6520260960324467,
         0.2350505413001535,
         -0.7208420167603935,
-        -86.76588230676415,
+        -86.78019773270067,
         -0.2949989198253707,
         -0.7971714102817972,
         -0.5267764041139229,
-        107.82610242524501,
+        107.84138844072865,
         -0.6984537260223838,
         0.5561195785654696,
         -0.4504369067268061,
-        64.79177279938348
+        64.79680535377524
       ],
       "link": "thumb_metacarpal",
       "link_to_hand": [
@@ -9033,15 +9441,15 @@
         1.0,
         0.0,
         0.0,
-        -138.34998175471304,
+        -135.63426196109208,
         0.0,
         6.123233995736766e-17,
         -1.0,
-        12.165597495318954,
+        12.172147156362831,
         0.0,
         1.0,
         6.123233995736766e-17,
-        -92.23330031416083
+        -91.2305701760772
       ],
       "link": "palm",
       "link_to_hand": [
@@ -9067,15 +9475,15 @@
         1.0,
         0.0,
         0.0,
-        -135.83905817868904,
+        -140.10280142154483,
         0.0,
         6.123233995736766e-17,
         1.0,
-        -38.21403643215074,
+        -39.08978891779032,
         0.0,
         -1.0,
         6.123233995736766e-17,
-        173.41513117056007
+        173.99040424554204
       ],
       "link": "palm",
       "link_to_hand": [
@@ -9101,45 +9509,11 @@
         1.0,
         0.0,
         0.0,
-        -137.49995630096362,
-        0.0,
-        1.0,
-        0.0,
-        -139.8476935766379,
-        0.0,
-        0.0,
-        1.0,
-        63.20716883937203
-      ],
-      "link": "palm",
-      "link_to_hand": [
-        1.0,
-        0.0,
-        0.0,
-        0.0,
-        0.0,
-        1.0,
-        0.0,
-        0.0,
-        0.0,
-        0.0,
-        1.0,
-        6.0
-      ],
-      "name": "mcp_ligament",
-      "part": "mcp_ligament",
-      "pose": "home"
-    },
-    {
-      "bed_file_to_hand": [
-        1.0,
-        0.0,
-        0.0,
         -127.99999999999999,
         0.0,
         1.0,
         0.0,
-        -128.00387964384555,
+        -128.00092139072694,
         0.0,
         0.0,
         1.0,
@@ -9169,15 +9543,15 @@
         1.0,
         0.0,
         0.0,
-        -127.9764809341555,
+        -127.972793731034,
         0.0,
         1.0,
         0.0,
-        -127.92878075455042,
+        -121.88986480384287,
         0.0,
         0.0,
         1.0,
-        -231.00425838865488
+        -230.994199500591
       ],
       "link": "radius",
       "link_to_hand": [
@@ -9207,11 +9581,11 @@
         0.0,
         1.0,
         0.0,
-        -127.72675143254378,
+        -121.74359216429937,
         0.0,
         0.0,
         1.0,
-        -222.93344556493028
+        -222.93539434167093
       ],
       "link": "radius",
       "link_to_hand": [
@@ -9237,15 +9611,15 @@
         1.0,
         0.0,
         0.0,
-        -131.93105544833747,
+        -131.91863967796144,
         0.0,
         1.0,
         0.0,
-        -128.00315065066908,
+        -127.83813910383418,
         0.0,
         0.0,
         1.0,
-        -22.001457515005285
+        -22.00115051767679
       ],
       "link": "radius",
       "link_to_hand": [
@@ -9271,15 +9645,15 @@
         1.0,
         0.0,
         0.0,
-        -128.00044384166145,
+        -128.0028755546707,
         0.0,
         1.0,
         0.0,
-        -127.89908677726069,
+        -127.89846596637736,
         0.0,
         0.0,
         1.0,
-        -346.9902987438311
+        -361.98885283771307
       ],
       "link": "elbow",
       "link_to_hand": [
@@ -9568,7 +9942,41 @@
         1.0,
         -72.0
       ],
-      "name": "spool_loop",
+      "name": "spool_loop_01",
+      "part": "spool_loop",
+      "pose": "home"
+    },
+    {
+      "bed_file_to_hand": [
+        1.0,
+        0.0,
+        0.0,
+        -128.00000036938494,
+        0.0,
+        1.0,
+        0.0,
+        -98.29999898313649,
+        0.0,
+        0.0,
+        1.0,
+        -72.00963214082745
+      ],
+      "link": "radius",
+      "link_to_hand": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        29.7,
+        0.0,
+        0.0,
+        1.0,
+        -72.0
+      ],
+      "name": "spool_loop_02",
       "part": "spool_loop",
       "pose": "home"
     },
@@ -9638,40 +10046,6 @@
       ],
       "name": "spool_wrist_02",
       "part": "spool_wrist",
-      "pose": "home"
-    },
-    {
-      "bed_file_to_hand": [
-        0.9985422732775084,
-        0.0007282658200408006,
-        -0.05397034469670572,
-        -127.85264730170385,
-        0.0,
-        0.9999089709160193,
-        0.01349258617417643,
-        -128.0018287062268,
-        0.05397525801500046,
-        -0.013472917670754812,
-        0.9984513768890557,
-        -228.18273874145115
-      ],
-      "link": "elbow",
-      "link_to_hand": [
-        0.9985422732775084,
-        0.0007282658200408006,
-        -0.05397034469670572,
-        0.0539703446967057,
-        0.0,
-        0.9999089709160193,
-        0.01349258617417643,
-        -0.013492586174176424,
-        0.05397525801500046,
-        -0.013472917670754812,
-        0.9984513768890557,
-        -222.99845137688905
-      ],
-      "name": "spool_pro_coupler",
-      "part": "spool_pro_coupler",
       "pose": "home"
     },
     {
@@ -10220,33 +10594,67 @@
     },
     {
       "bed_file_to_hand": [
+        -0.7465395445201778,
+        -0.13244122681511228,
+        0.6520260960324467,
+        117.66421718742944,
+        -0.3135693343994293,
+        0.9343633128736217,
+        -0.16923200666578742,
+        -96.76774920957783,
+        -0.5868159685897311,
+        -0.3307937741184655,
+        -0.7390686693484966,
+        145.11068413482116
+      ],
+      "link": "thumb_cmc",
+      "link_to_hand": [
+        -0.7465395445201778,
+        0.6520260960324467,
+        0.13244122681511228,
+        9.639191339197545,
+        -0.3135693343994293,
+        -0.16923200666578742,
+        -0.9343633128736217,
+        -11.26885553036479,
+        -0.5868159685897311,
+        -0.7390686693484966,
+        0.3307937741184655,
+        18.729818545086207
+      ],
+      "name": "thumb_trapezium",
+      "part": "thumb_trapezium",
+      "pose": "power_grasp"
+    },
+    {
+      "bed_file_to_hand": [
         0.6520260960324467,
         0.13244122681511228,
         -0.7465395445201778,
-        -75.57656780412275,
+        -77.23132381645848,
         -0.16923200666578742,
         -0.9343633128736217,
         -0.3135693343994293,
-        99.08439493555422,
+        98.25551005342214,
         -0.7390686693484966,
         0.3307937741184655,
         -0.5868159685897311,
-        91.45308919611145
+        90.20650428024072
       ],
       "link": "thumb_metacarpal",
       "link_to_hand": [
         -0.7465395445201778,
         0.6520260960324467,
         0.13244122681511228,
-        13.4,
+        11.758250968239341,
         -0.3135693343994293,
         -0.16923200666578742,
         -0.9343633128736217,
-        -25.374931317692546,
+        -26.21866853634274,
         -0.5868159685897311,
         -0.7390686693484966,
         0.3307937741184655,
-        25.277714703318928
+        24.022518930981654
       ],
       "name": "thumb_metacarpal",
       "part": "thumb_metacarpal",
@@ -10257,30 +10665,30 @@
         0.630891776502047,
         -0.21131558108595921,
         -0.7465395445201778,
-        -29.838186099592146,
+        -31.479935131352804,
         -0.6137408733428001,
         -0.7245663619798505,
         -0.3135693343994293,
-        91.62249259141244,
+        90.77875537276225,
         -0.4746553557377269,
         0.6560101464745707,
         -0.5868159685897311,
-        35.480368657583234
+        34.22517288524596
       ],
       "link": "thumb_proximal",
       "link_to_hand": [
         -0.7465395445201778,
         0.630891776502047,
         -0.21131558108595921,
-        19.717446519080855,
+        18.0756974873202,
         -0.3135693343994293,
         -0.6137408733428001,
         -0.7245663619798505,
-        -69.94406134176431,
+        -70.7877985604145,
         -0.5868159685897311,
         -0.4746553557377269,
         0.6560101464745707,
-        41.05657772876973
+        39.80138195643246
       ],
       "name": "thumb_proximal",
       "part": "thumb_proximal",
@@ -10291,30 +10699,30 @@
         0.055014078521840454,
         -0.604371728063413,
         -0.7948007709369921,
-        83.40851512353075,
+        81.76676609177008,
         -0.9627807943041826,
         0.17885431561476256,
         -0.20264322319037026,
-        7.19584281766771,
+        6.352105599017506,
         0.2646253829159255,
         0.7763671477488078,
         -0.5720379870366836,
-        -54.05302466180383
+        -55.308220434141106
       ],
       "link": "thumb_distal",
       "link_to_hand": [
         -0.7948007709369921,
         0.055014078521840454,
         -0.604371728063413,
-        11.856506902683172,
+        10.214757870922515,
         -0.20264322319037026,
         -0.9627807943041826,
         0.17885431561476256,
-        -96.89793000741474,
+        -97.74166722606495,
         -0.5720379870366836,
         0.2646253829159255,
         0.7763671477488078,
-        65.46015517762376
+        64.20495940528649
       ],
       "name": "thumb_distal",
       "part": "thumb_distal",
@@ -10325,30 +10733,30 @@
         -0.7948007709369921,
         0.604371728063413,
         0.05501407852184042,
-        24.05196623525078,
+        22.410217203490124,
         -0.20264322319037026,
         -0.17885431561476262,
         -0.9627807943041826,
-        -37.975860205387114,
+        -38.81959742403732,
         -0.5720379870366836,
         -0.7763671477488078,
         0.2646253829159256,
-        251.39445813285275
+        250.1392623605155
       ],
       "link": "thumb_distal",
       "link_to_hand": [
         -0.7948007709369921,
         0.055014078521840454,
         -0.604371728063413,
-        11.856506902683172,
+        10.214757870922515,
         -0.20264322319037026,
         -0.9627807943041826,
         0.17885431561476256,
-        -96.89793000741474,
+        -97.74166722606495,
         -0.5720379870366836,
         0.2646253829159255,
         0.7763671477488078,
-        65.46015517762376
+        64.20495940528649
       ],
       "name": "thumb_tip_pad",
       "part": "thumb_tip_pad",
@@ -10359,30 +10767,30 @@
         -0.7465395445201778,
         0.1324412268151123,
         -0.6520260960324467,
-        94.77926295102388,
+        93.13751391926321,
         -0.3135693343994293,
         -0.9343633128736217,
         0.16923200666578736,
-        110.36783555988863,
+        109.52409834123844,
         -0.5868159685897311,
         0.33079377411846544,
         0.7390686693484966,
-        67.33854933275492
+        66.08335356041763
       ],
       "link": "thumb_metacarpal",
       "link_to_hand": [
         -0.7465395445201778,
         0.6520260960324467,
         0.13244122681511228,
-        13.4,
+        11.758250968239341,
         -0.3135693343994293,
         -0.16923200666578742,
         -0.9343633128736217,
-        -25.374931317692546,
+        -26.21866853634274,
         -0.5868159685897311,
         -0.7390686693484966,
         0.3307937741184655,
-        25.277714703318928
+        24.022518930981654
       ],
       "name": "thenar_pad",
       "part": "thenar_pad",
@@ -10393,15 +10801,15 @@
         1.0,
         0.0,
         0.0,
-        -138.34998175471304,
+        -135.63426196109208,
         0.0,
         -0.17364817766693028,
         -0.984807753012208,
-        27.99691925317675,
+        27.829247148982425,
         0.0,
         0.984807753012208,
         -0.17364817766693028,
-        -88.7195353999974
+        -87.73090164912902
       ],
       "link": "palm",
       "link_to_hand": [
@@ -10427,15 +10835,15 @@
         1.0,
         0.0,
         0.0,
-        -135.83905817868904,
+        -140.10280142154483,
         0.0,
         0.1736481776669304,
         0.984807753012208,
-        -67.74670085991248,
+        -68.70904381862151,
         0.0,
         -0.984807753012208,
         0.1736481776669304,
-        164.14476787865593
+        164.55922843977874
       ],
       "link": "palm",
       "link_to_hand": [
@@ -10461,49 +10869,15 @@
         1.0,
         0.0,
         0.0,
-        -137.49995630096362,
-        0.0,
-        0.984807753012208,
-        -0.17364817766693033,
-        -148.69890255959152,
-        0.0,
-        0.17364817766693033,
-        0.984807753012208,
-        37.96261277845878
-      ],
-      "link": "palm",
-      "link_to_hand": [
-        1.0,
-        0.0,
-        0.0,
-        0.0,
-        0.0,
-        0.984807753012208,
-        -0.17364817766693033,
-        -1.041889066001582,
-        0.0,
-        0.17364817766693033,
-        0.984807753012208,
-        5.908846518073248
-      ],
-      "name": "mcp_ligament",
-      "part": "mcp_ligament",
-      "pose": "power_grasp"
-    },
-    {
-      "bed_file_to_hand": [
-        1.0,
-        0.0,
-        0.0,
         -127.99999999999999,
         0.0,
         0.984807753012208,
         -0.17364817766693033,
-        -124.84367584523214,
+        -124.84076253462557,
         0.0,
         0.17364817766693033,
         0.984807753012208,
-        -29.121294705536314
+        -29.12078101027319
       ],
       "link": "carpus",
       "link_to_hand": [
@@ -10529,15 +10903,15 @@
         1.0,
         0.0,
         0.0,
-        -127.9764809341555,
+        -127.972793731034,
         0.0,
         1.0,
         0.0,
-        -127.92878075455042,
+        -121.88986480384287,
         0.0,
         0.0,
         1.0,
-        -231.00425838865488
+        -230.994199500591
       ],
       "link": "radius",
       "link_to_hand": [
@@ -10567,11 +10941,11 @@
         0.0,
         1.0,
         0.0,
-        -127.72675143254378,
+        -121.74359216429937,
         0.0,
         0.0,
         1.0,
-        -222.93344556493028
+        -222.93539434167093
       ],
       "link": "radius",
       "link_to_hand": [
@@ -10597,15 +10971,15 @@
         1.0,
         0.0,
         0.0,
-        -131.93105544833747,
+        -131.91863967796144,
         0.0,
         1.0,
         0.0,
-        -128.00315065066908,
+        -127.83813910383418,
         0.0,
         0.0,
         1.0,
-        -22.001457515005285
+        -22.00115051767679
       ],
       "link": "radius",
       "link_to_hand": [
@@ -10631,15 +11005,15 @@
         1.0,
         0.0,
         0.0,
-        -128.00044384166145,
+        -128.0028755546707,
         0.0,
         1.0,
         0.0,
-        -127.89908677726069,
+        -127.89846596637736,
         0.0,
         0.0,
         1.0,
-        -346.9902987438311
+        -361.98885283771307
       ],
       "link": "elbow",
       "link_to_hand": [
@@ -10928,7 +11302,41 @@
         1.0,
         -72.0
       ],
-      "name": "spool_loop",
+      "name": "spool_loop_01",
+      "part": "spool_loop",
+      "pose": "power_grasp"
+    },
+    {
+      "bed_file_to_hand": [
+        1.0,
+        0.0,
+        0.0,
+        -128.00000036938494,
+        0.0,
+        1.0,
+        0.0,
+        -98.29999898313649,
+        0.0,
+        0.0,
+        1.0,
+        -72.00963214082745
+      ],
+      "link": "radius",
+      "link_to_hand": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        29.7,
+        0.0,
+        0.0,
+        1.0,
+        -72.0
+      ],
+      "name": "spool_loop_02",
       "part": "spool_loop",
       "pose": "power_grasp"
     },
@@ -10998,40 +11406,6 @@
       ],
       "name": "spool_wrist_02",
       "part": "spool_wrist",
-      "pose": "power_grasp"
-    },
-    {
-      "bed_file_to_hand": [
-        0.9985422732775084,
-        0.0007282658200408006,
-        -0.05397034469670572,
-        -127.85264730170385,
-        0.0,
-        0.9999089709160193,
-        0.01349258617417643,
-        -128.0018287062268,
-        0.05397525801500046,
-        -0.013472917670754812,
-        0.9984513768890557,
-        -228.18273874145115
-      ],
-      "link": "elbow",
-      "link_to_hand": [
-        0.9985422732775084,
-        0.0007282658200408006,
-        -0.05397034469670572,
-        0.0539703446967057,
-        0.0,
-        0.9999089709160193,
-        0.01349258617417643,
-        -0.013492586174176424,
-        0.05397525801500046,
-        -0.013472917670754812,
-        0.9984513768890557,
-        -222.99845137688905
-      ],
-      "name": "spool_pro_coupler",
-      "part": "spool_pro_coupler",
       "pose": "power_grasp"
     }
   ],
@@ -12318,11 +12692,91 @@
     },
     {
       "assembled": true,
+      "assembly_order_hint": 39,
+      "com_link_mm": [
+        -0.00033407188992538357,
+        0.00010672207199351202,
+        7.156940076896713
+      ],
+      "copies": 1,
+      "files": {
+        "3mf": "parts/thumb_trapezium.3mf",
+        "stl": "parts/thumb_trapezium.stl"
+      },
+      "flexible": false,
+      "group": "thumb",
+      "inertia_about_com_kg_m2": [
+        3.8973164295456945e-7,
+        3.8331729086180233e-7,
+        1.0946836748428523e-7,
+        -5.750384842643833e-12,
+        1.964455837450652e-11,
+        -1.6401971409836777e-11
+      ],
+      "link": "thumb_cmc",
+      "look": "Mech",
+      "mass_g": 3.9969568012135395,
+      "mass_g_solid": 5.431100640184151,
+      "material": "PETG",
+      "name": "thumb_trapezium",
+      "places_in_link": [
+        {
+          "origin_mm": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "rotation": [
+            [
+              1.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              1.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              1.0
+            ]
+          ]
+        }
+      ],
+      "print_note": "abduction pin axis vertical (round end on the bed); the flexion pin bore is horizontal: print it 2.8 and drill 3.1",
+      "print_size_mm": [
+        17.004840953923633,
+        32.99970587970358,
+        17.007422018170452
+      ],
+      "print_to_bed": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          -1.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ]
+      ],
+      "volume_mm3": 4276.457196995394
+    },
+    {
+      "assembled": true,
       "assembly_order_hint": 40,
       "com_link_mm": [
-        0.10502488405020104,
-        0.09366769408494917,
-        23.435070261692207
+        0.11178891386579937,
+        0.07639595684733405,
+        23.204274277119143
       ],
       "copies": 1,
       "files": {
@@ -12332,17 +12786,17 @@
       "flexible": false,
       "group": "thumb",
       "inertia_about_com_kg_m2": [
-        1.8658682586179428e-6,
-        1.995152684708131e-6,
-        4.923402640499355e-7,
-        -5.141038378712526e-10,
-        2.0901849956780335e-8,
-        6.4472223751895814e-9
+        1.920633673280064e-6,
+        2.0474901465397975e-6,
+        5.009085400994778e-7,
+        -4.490162940636397e-10,
+        2.3084057959032708e-8,
+        3.5760170885686875e-9
       ],
       "link": "thumb_metacarpal",
       "look": "Shell",
-      "mass_g": 8.969532632848702,
-      "mass_g_solid": 16.305109543816013,
+      "mass_g": 9.137399379806027,
+      "mass_g_solid": 16.51604802696974,
       "material": "PETG",
       "name": "thumb_metacarpal",
       "places_in_link": [
@@ -12373,9 +12827,9 @@
       ],
       "print_note": "on its side: CMC and MCP pin axes vertical",
       "print_size_mm": [
-        18.071926871898256,
-        63.58069023832092,
-        22.882193699481153
+        18.1374625071224,
+        63.59104633589419,
+        22.883623370671614
       ],
       "print_to_bed": [
         [
@@ -12394,7 +12848,7 @@
           0.0
         ]
       ],
-      "volume_mm3": 12838.668932138591
+      "volume_mm3": 13004.762225960427
     },
     {
       "assembled": true,
@@ -12720,9 +13174,9 @@
       "assembled": true,
       "assembly_order_hint": 20,
       "com_link_mm": [
-        -7.070990197710754,
-        -0.12094704130606124,
-        28.14874815665417
+        -10.418394636113463,
+        0.513249445407329,
+        33.37150617783925
       ],
       "copies": 1,
       "files": {
@@ -12732,17 +13186,17 @@
       "flexible": false,
       "group": "palm",
       "inertia_about_com_kg_m2": [
-        5.543292218765241e-6,
-        0.00001153895489850493,
-        8.814842807688549e-6,
-        4.804958567843952e-7,
-        2.545750656042669e-6,
-        -6.055737974075178e-7
+        7.802770716893884e-6,
+        0.000014464922836981581,
+        8.932265211185961e-6,
+        -3.266202081900686e-7,
+        1.1653476484369804e-6,
+        -8.568569420580154e-8
       ],
       "link": "palm",
       "look": "Shell",
-      "mass_g": 26.041563435393773,
-      "mass_g_solid": 58.40822095737098,
+      "mass_g": 30.821076823384843,
+      "mass_g_solid": 57.88688164669203,
       "material": "PETG",
       "name": "palm",
       "places_in_link": [
@@ -12773,9 +13227,9 @@
       ],
       "print_note": "palmar face down (hidden under the pad): the dorsal face prints without support; MCP rocking bores and the CMC bore drilled 3.1 at the waist",
       "print_size_mm": [
-        76.21484053308549,
-        59.15989141745849,
-        41.26205816995484
+        81.63881146987612,
+        61.23202459956994,
+        32.960753690629346
       ],
       "print_to_bed": [
         [
@@ -12794,15 +13248,15 @@
           0.0
         ]
       ],
-      "volume_mm3": 45990.72516328423
+      "volume_mm3": 45580.22176904884
     },
     {
       "assembled": true,
       "assembly_order_hint": 60,
       "com_link_mm": [
-        -5.835325456781178,
-        -14.337895787494528,
-        37.889768256297245
+        -23.29871907286891,
+        -15.310096250267229,
+        33.081881144756075
       ],
       "copies": 1,
       "files": {
@@ -12812,17 +13266,17 @@
       "flexible": false,
       "group": "palm",
       "inertia_about_com_kg_m2": [
-        6.2688329589069355e-6,
-        0.000018149091147981393,
-        0.000012756939352875037,
-        -1.206011096740402e-7,
-        -2.06969186129404e-7,
-        -2.9206446072090468e-8
+        5.073291757549286e-6,
+        0.000011866883473510555,
+        7.816047261703863e-6,
+        5.303522902253834e-7,
+        2.2114581241431075e-6,
+        -6.597677983763522e-8
       ],
       "link": "palm",
       "look": "Pad",
-      "mass_g": 21.026280073955277,
-      "mass_g_solid": 31.951080988011384,
+      "mass_g": 18.862161436465527,
+      "mass_g_solid": 30.808776113890243,
       "material": "TPU 85A",
       "name": "palm_pad",
       "places_in_link": [
@@ -12853,9 +13307,9 @@
       ],
       "print_note": "TPU 85A (Shore 85A class, or a foaming TPU such as varioShore for more damping), inner face down, 12 % gyroid, 2 walls: the soft gyroid cushion is the damper; the conical ball seat and the heel lip print face up, no support",
       "print_size_mm": [
-        85.67803635737812,
-        73.16965765887988,
-        35.23580988535539
+        81.79447715691035,
+        74.22155277535501,
+        36.10732157565419
       ],
       "print_to_bed": [
         [
@@ -12874,95 +13328,15 @@
           0.0
         ]
       ],
-      "volume_mm3": 26405.852056207757
-    },
-    {
-      "assembled": true,
-      "assembly_order_hint": 35,
-      "com_link_mm": [
-        -10.27261540408217,
-        -11.270773174333376,
-        68.37683053066004
-      ],
-      "copies": 1,
-      "files": {
-        "3mf": "parts/mcp_ligament.3mf",
-        "stl": "parts/mcp_ligament.stl"
-      },
-      "flexible": true,
-      "group": "palm",
-      "inertia_about_com_kg_m2": [
-        9.428850505960008e-9,
-        2.1113556478880862e-7,
-        2.034158645334579e-7,
-        -9.894884359450478e-9,
-        -3.314576169658407e-8,
-        -2.1942587950000434e-9
-      ],
-      "link": "palm",
-      "look": "Pad",
-      "mass_g": 0.5224438560980763,
-      "mass_g_solid": 0.5224438560980763,
-      "material": "TPU 95A",
-      "name": "mcp_ligament",
-      "places_in_link": [
-        {
-          "origin_mm": [
-            0.0,
-            0.0,
-            0.0
-          ],
-          "rotation": [
-            [
-              1.0,
-              0.0,
-              0.0
-            ],
-            [
-              0.0,
-              1.0,
-              0.0
-            ],
-            [
-              0.0,
-              0.0,
-              1.0
-            ]
-          ]
-        }
-      ],
-      "print_note": "flat on the bed; its four loops hook the phalanx bases (passive abduction centring)",
-      "print_size_mm": [
-        68.78574971932866,
-        6.30897571352596,
-        16.807355239093766
-      ],
-      "print_to_bed": [
-        [
-          1.0,
-          0.0,
-          0.0
-        ],
-        [
-          0.0,
-          1.0,
-          0.0
-        ],
-        [
-          0.0,
-          0.0,
-          1.0
-        ]
-      ],
-      "volume_mm3": 431.77178189923666
+      "volume_mm3": 25461.798441231607
     },
     {
       "assembled": true,
       "assembly_order_hint": 15,
       "com_link_mm": [
-        0.015682027354323103,
-        3.1270020973081984,
-        1.475264829276815
+        -0.018027433186898607,
+        3.1436871381029308,
+        1.4539565404781394
       ],
       "copies": 1,
       "files": {
@@ -12972,17 +13346,17 @@
       "flexible": false,
       "group": "wrist",
       "inertia_about_com_kg_m2": [
-        5.795008794582686e-7,
-        7.267369105650729e-7,
-        9.55294769546482e-7,
-        -5.061533302890325e-10,
-        -1.688297338271126e-9,
-        4.757428749739452e-9
+        5.789638776898856e-7,
+        7.24333860068925e-7,
+        9.53711162088114e-7,
+        -1.9801035376147034e-9,
+        -3.2366446354710366e-11,
+        3.899532251765957e-9
       ],
       "link": "carpus",
       "look": "Mech",
-      "mass_g": 7.112775518391649,
-      "mass_g_solid": 10.159306436641058,
+      "mass_g": 7.107315085307796,
+      "mass_g_solid": 10.128754110487394,
       "material": "PETG",
       "name": "carpus",
       "places_in_link": [
@@ -13014,8 +13388,8 @@
       "print_note": "tunnel ears down? no: dorsal face down, rod and pin holes along x horizontal: teardrop and drill 2.9 / 3.1",
       "print_size_mm": [
         27.400093200675187,
-        36.003556381549984,
-        18.004707656561706
+        35.99815721854611,
+        18.0
       ],
       "print_to_bed": [
         [
@@ -13034,15 +13408,15 @@
           1.0
         ]
       ],
-      "volume_mm3": 7999.4538871189425
+      "volume_mm3": 7975.396937391648
     },
     {
       "assembled": true,
       "assembly_order_hint": 5,
       "com_link_mm": [
-        -1.044080413614382,
-        0.6330741234342767,
-        81.99189341429883
+        -1.1035682430191023,
+        3.5347139739359457,
+        84.12464332395373
       ],
       "copies": 1,
       "files": {
@@ -13052,17 +13426,17 @@
       "flexible": false,
       "group": "forearm",
       "inertia_about_com_kg_m2": [
-        0.0009444691991919317,
-        0.0009696110919380885,
-        0.00018122122549912568,
-        -1.7026056747537434e-8,
-        5.36568773430192e-6,
-        1.408449654555365e-6
+        0.0009920202135586316,
+        0.0010032548905284482,
+        0.0002069061126327373,
+        4.328391152925572e-8,
+        6.538083898659875e-6,
+        -0.00003797059341514818
       ],
       "link": "radius",
       "look": "Mech",
-      "mass_g": 191.34938678204156,
-      "mass_g_solid": 191.34938678204156,
+      "mass_g": 198.79098267420645,
+      "mass_g_solid": 198.79098267420645,
       "material": "PETG",
       "name": "forearm_frame",
       "places_in_link": [
@@ -13093,9 +13467,9 @@
       ],
       "print_note": "standing, elbow end (race ring) down; unit windows open to the sides; drill the fork pin holes 2.9",
       "print_size_mm": [
-        88.13537312952542,
-        79.27377251175527,
-        228.10425839226914
+        88.08538499241365,
+        91.35324953257702,
+        228.09419950420536
       ],
       "print_to_bed": [
         [
@@ -13114,15 +13488,15 @@
           1.0
         ]
       ],
-      "volume_mm3": 150668.8084897965
+      "volume_mm3": 156528.33281433576
     },
     {
       "assembled": true,
       "assembly_order_hint": 70,
       "com_link_mm": [
-        -0.9535942235747505,
-        -3.4947557271494185,
-        100.4266662984852
+        -1.081795803362807,
+        0.8496372975956026,
+        101.36710250548144
       ],
       "copies": 1,
       "files": {
@@ -13132,17 +13506,17 @@
       "flexible": false,
       "group": "forearm",
       "inertia_about_com_kg_m2": [
-        0.0005214134091908295,
-        0.0005755006297381843,
-        0.0001853040177099035,
-        4.0219358032878637e-7,
-        1.6256128388333126e-6,
-        -0.00001909204005273892
+        0.0005589644614372274,
+        0.0005883000257150922,
+        0.00021705433792703824,
+        8.028428632485206e-7,
+        1.0580677265769875e-6,
+        -0.00004465810143225028
       ],
       "link": "radius",
       "look": "Shell",
-      "mass_g": 126.98762085232724,
-      "mass_g_solid": 126.98762085232724,
+      "mass_g": 129.9417725211553,
+      "mass_g_solid": 129.9417725211553,
       "material": "PETG",
       "name": "forearm_sleeve",
       "places_in_link": [
@@ -13174,8 +13548,8 @@
       "print_note": "standing, elbow end down (the widest section); a thin tapered tube, no support; Voronoi only on the dorsal bank",
       "print_size_mm": [
         96.0650327434983,
-        85.57523470036986,
-        208.9396064309587
+        97.54177783916954,
+        208.938017932131
       ],
       "print_to_bed": [
         [
@@ -13194,15 +13568,15 @@
           1.0
         ]
       ],
-      "volume_mm3": 99990.25263962774
+      "volume_mm3": 102316.3563158703
     },
     {
       "assembled": true,
       "assembly_order_hint": 75,
       "com_link_mm": [
-        -2.4128922395074053,
-        -0.01102688458090599,
-        219.28054958114186
+        -2.4154596949859948,
+        -0.30330375330295595,
+        219.32740349952573
       ],
       "copies": 1,
       "files": {
@@ -13212,17 +13586,17 @@
       "flexible": true,
       "group": "wrist",
       "inertia_about_com_kg_m2": [
-        8.751726902864325e-6,
-        0.000014051501553126774,
-        0.000013981495803750886,
-        4.703867831511038e-10,
-        1.9884476609366956e-7,
-        -1.7041517426920079e-9
+        8.582344238161895e-6,
+        0.000013942345658425095,
+        0.000013736008861678654,
+        2.299412011462841e-9,
+        1.979593481389383e-7,
+        -3.173619941847781e-8
       ],
       "link": "radius",
       "look": "Skin",
-      "mass_g": 35.03183352147474,
-      "mass_g_solid": 106.03190095092096,
+      "mass_g": 34.73643090490259,
+      "mass_g_solid": 104.42929514178375,
       "material": "TPU 95A",
       "name": "wrist_skin",
       "places_in_link": [
@@ -13253,9 +13627,9 @@
       ],
       "print_note": "standing, 2 walls, no infill: a soft sleeve with three creases; bends with the wrist",
       "print_size_mm": [
-        70.05475603641685,
-        45.5771948846235,
-        38.005703746362514
+        70.00407476660497,
+        45.89377139940335,
+        38.004181220505615
       ],
       "print_to_bed": [
         [
@@ -13274,15 +13648,15 @@
           1.0
         ]
       ],
-      "volume_mm3": 87629.67020737269
+      "volume_mm3": 86305.2025965155
     },
     {
       "assembled": true,
       "assembly_order_hint": 1,
       "com_link_mm": [
-        0.3651046708550794,
-        0.14734162710691875,
-        -273.92892024692185
+        0.34017985400867584,
+        0.1325959480081049,
+        -280.482903531439
       ],
       "copies": 1,
       "files": {
@@ -13292,17 +13666,17 @@
       "flexible": false,
       "group": "forearm",
       "inertia_about_com_kg_m2": [
-        0.00031435711312147977,
-        0.00032840912416244334,
-        0.00022881433888330817,
-        3.9022636006615507e-7,
-        -3.1470294733908013e-6,
-        2.263494815023438e-7
+        0.00040232245887597535,
+        0.00042017337609139525,
+        0.00024965604654564067,
+        3.906550452093795e-7,
+        -3.491099029629797e-6,
+        1.129947293424673e-7
       ],
       "link": "elbow",
       "look": "Shell",
-      "mass_g": 144.03124616177163,
-      "mass_g_solid": 147.67298847309513,
+      "mass_g": 156.27879627333078,
+      "mass_g_solid": 160.0188042558308,
       "material": "PETG",
       "name": "elbow_cap",
       "places_in_link": [
@@ -13333,9 +13707,9 @@
       ],
       "print_note": "open end down (the plate pocket on the bed), lip up; support only inside: under the race groove and under the PRO spider, pulled out through the open end",
       "print_size_mm": [
-        94.99683415357524,
-        88.40490219100695,
-        132.96272115795932
+        95.00271093145201,
+        88.40306806352001,
+        147.9520097867903
       ],
       "print_to_bed": [
         [
@@ -13354,7 +13728,7 @@
           1.0
         ]
       ],
-      "volume_mm3": 116277.94367960247
+      "volume_mm3": 125999.05846915809
     },
     {
       "assembled": true,
@@ -13588,7 +13962,7 @@
         0.0006103947862179066,
         4.737694898944871
       ],
-      "copies": 1,
+      "copies": 2,
       "files": {
         "3mf": "parts/spool_loop.3mf",
         "stl": "parts/spool_loop.stl"
@@ -13614,6 +13988,30 @@
           "origin_mm": [
             -17.0,
             0.8,
+            150.0
+          ],
+          "rotation": [
+            [
+              1.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              1.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              1.0
+            ]
+          ]
+        },
+        {
+          "origin_mm": [
+            0.0,
+            29.7,
             150.0
           ],
           "rotation": [
@@ -13765,86 +14163,6 @@
       "volume_mm3": 1108.2991766153311
     },
     {
-      "assembled": true,
-      "assembly_order_hint": 2,
-      "com_link_mm": [
-        0.00007035748243549007,
-        -0.0007461515455892673,
-        2.296505652151946
-      ],
-      "copies": 1,
-      "files": {
-        "3mf": "parts/spool_pro_coupler.3mf",
-        "stl": "parts/spool_pro_coupler.stl"
-      },
-      "flexible": false,
-      "group": "units",
-      "inertia_about_com_kg_m2": [
-        1.95762651469525e-8,
-        1.9575947149101928e-8,
-        3.209710640156363e-8,
-        4.1738464645865147e-13,
-        -1.2225947734495599e-12,
-        -2.1382763456395307e-12
-      ],
-      "link": "elbow",
-      "look": "Mech",
-      "mass_g": 1.036625136146383,
-      "mass_g_solid": 1.036625136146383,
-      "material": "PETG",
-      "name": "spool_pro_coupler",
-      "places_in_link": [
-        {
-          "origin_mm": [
-            0.054,
-            -0.013,
-            -222.998
-          ],
-          "rotation": [
-            [
-              0.999,
-              0.001,
-              -0.054
-            ],
-            [
-              -0.0,
-              1.0,
-              0.013
-            ],
-            [
-              0.054,
-              -0.013,
-              0.998
-            ]
-          ]
-        }
-      ],
-      "print_note": "flange down, 100 % infill",
-      "print_size_mm": [
-        18.0,
-        18.0,
-        6.502047454170784
-      ],
-      "print_to_bed": [
-        [
-          1.0,
-          0.0,
-          0.0
-        ],
-        [
-          0.0,
-          1.0,
-          0.0
-        ],
-        [
-          0.0,
-          0.0,
-          1.0
-        ]
-      ],
-      "volume_mm3": 816.2402646821913
-    },
-    {
       "assembled": false,
       "assembly_order_hint": 0,
       "com_link_mm": [
@@ -13907,7 +14225,8 @@
       "objects": [
         "palm",
         "carpus",
-        "spool_loop",
+        "spool_loop_01",
+        "spool_loop_02",
         "spool_single_01",
         "spool_single_02",
         "spool_single_03",
@@ -13917,7 +14236,7 @@
         "spool_single_07",
         "fit_coupon",
         "thumb_metacarpal",
-        "spool_pro_coupler",
+        "thumb_trapezium",
         "middle_proximal",
         "index_proximal",
         "thumb_proximal",
@@ -13968,8 +14287,7 @@
         "middle_tip_pad",
         "ring_tip_pad",
         "index_tip_pad",
-        "little_tip_pad",
-        "mcp_ligament"
+        "little_tip_pad"
       ]
     }
   ],
@@ -14062,7 +14380,7 @@
               "link": "radius",
               "name": "sea_in",
               "pos_link_mm": [
-                7.6,
+                8.6,
                 -10.0,
                 166.0
               ],
@@ -14072,9 +14390,9 @@
               "link": "radius",
               "name": "sea_out",
               "pos_link_mm": [
-                7.6,
+                8.6,
                 -10.0,
-                186.0
+                191.0
               ],
               "type": "site"
             },
@@ -14327,7 +14645,7 @@
       "note": "PTFE-lined palm channel and A1 to A4 pulleys; series elastic at the spool exit; index finger",
       "poses": {
         "home": {
-          "length_mm": 313.82262822863163,
+          "length_mm": 314.28154719431916,
           "polylines_hand_mm": [
             [
               [
@@ -14406,14 +14724,14 @@
                 -59.0
               ],
               [
-                7.6,
+                8.6,
                 -10.0,
                 -56.0
               ],
               [
-                7.6,
+                8.6,
                 -10.0,
-                -36.0
+                -31.0
               ],
               [
                 4.5,
@@ -14494,7 +14812,7 @@
           ]
         },
         "power_grasp": {
-          "length_mm": 294.0028410627197,
+          "length_mm": 294.46176002840724,
           "polylines_hand_mm": [
             [
               [
@@ -14573,14 +14891,14 @@
                 -59.0
               ],
               [
-                7.6,
+                8.6,
                 -10.0,
                 -56.0
               ],
               [
-                7.6,
+                8.6,
                 -10.0,
-                -36.0
+                -31.0
               ],
               [
                 4.5,
@@ -14747,7 +15065,7 @@
               "pos_link_mm": [
                 0.0,
                 -10.0,
-                186.0
+                191.0
               ],
               "type": "site"
             },
@@ -14976,9 +15294,9 @@
       ],
       "crosses_at_home": [
         {
-          "dL_dq_mm_per_rad": -10.999918777538507,
+          "dL_dq_mm_per_rad": -10.999918777535251,
           "joint": "wrist_flex",
-          "moment_arm_mm": 10.999918777538507
+          "moment_arm_mm": 10.999918777535251
         },
         {
           "dL_dq_mm_per_rad": 0.8899917489425493,
@@ -14986,9 +15304,9 @@
           "moment_arm_mm": 0.8899917489425493
         },
         {
-          "dL_dq_mm_per_rad": -8.986369934467188,
+          "dL_dq_mm_per_rad": -8.986369934470444,
           "joint": "middle_mcp",
-          "moment_arm_mm": 8.986369934467188
+          "moment_arm_mm": 8.986369934470444
         },
         {
           "dL_dq_mm_per_rad": -9.961042811767514,
@@ -15000,7 +15318,7 @@
       "note": "PTFE-lined palm channel and A1 to A4 pulleys; series elastic at the spool exit; middle finger",
       "poses": {
         "home": {
-          "length_mm": 323.85647222368067,
+          "length_mm": 323.9658176817899,
           "polylines_hand_mm": [
             [
               [
@@ -15086,7 +15404,7 @@
               [
                 0.0,
                 -10.0,
-                -36.0
+                -31.0
               ],
               [
                 0.8,
@@ -15167,7 +15485,7 @@
           ]
         },
         "power_grasp": {
-          "length_mm": 303.04480581018424,
+          "length_mm": 303.1541512682934,
           "polylines_hand_mm": [
             [
               [
@@ -15253,7 +15571,7 @@
               [
                 0.0,
                 -10.0,
-                -36.0
+                -31.0
               ],
               [
                 0.8,
@@ -15408,7 +15726,7 @@
               "link": "radius",
               "name": "sea_in",
               "pos_link_mm": [
-                -7.6,
+                -8.6,
                 -10.0,
                 166.0
               ],
@@ -15418,9 +15736,9 @@
               "link": "radius",
               "name": "sea_out",
               "pos_link_mm": [
-                -7.6,
+                -8.6,
                 -10.0,
-                186.0
+                191.0
               ],
               "type": "site"
             },
@@ -15673,7 +15991,7 @@
       "note": "PTFE-lined palm channel and A1 to A4 pulleys; series elastic at the spool exit; ring finger",
       "poses": {
         "home": {
-          "length_mm": 345.88898285943037,
+          "length_mm": 347.4414446671735,
           "polylines_hand_mm": [
             [
               [
@@ -15752,14 +16070,14 @@
                 -59.0
               ],
               [
-                -7.6,
+                -8.6,
                 -10.0,
                 -56.0
               ],
               [
-                -7.6,
+                -8.6,
                 -10.0,
-                -36.0
+                -31.0
               ],
               [
                 -2.9,
@@ -15840,7 +16158,7 @@
           ]
         },
         "power_grasp": {
-          "length_mm": 324.14499694061743,
+          "length_mm": 325.69745874836065,
           "polylines_hand_mm": [
             [
               [
@@ -15919,14 +16237,14 @@
                 -59.0
               ],
               [
-                -7.6,
+                -8.6,
                 -10.0,
                 -56.0
               ],
               [
-                -7.6,
+                -8.6,
                 -10.0,
-                -36.0
+                -31.0
               ],
               [
                 -2.9,
@@ -16081,7 +16399,7 @@
               "link": "radius",
               "name": "sea_in",
               "pos_link_mm": [
-                -15.2,
+                -17.2,
                 -10.0,
                 166.0
               ],
@@ -16091,9 +16409,9 @@
               "link": "radius",
               "name": "sea_out",
               "pos_link_mm": [
-                -15.2,
+                -17.2,
                 -10.0,
-                186.0
+                191.0
               ],
               "type": "site"
             },
@@ -16346,7 +16664,7 @@
       "note": "PTFE-lined palm channel and A1 to A4 pulleys; series elastic at the spool exit; little finger",
       "poses": {
         "home": {
-          "length_mm": 349.2446919121071,
+          "length_mm": 351.7047532942449,
           "polylines_hand_mm": [
             [
               [
@@ -16425,14 +16743,14 @@
                 -59.0
               ],
               [
-                -15.2,
+                -17.2,
                 -10.0,
                 -56.0
               ],
               [
-                -15.2,
+                -17.2,
                 -10.0,
-                -36.0
+                -31.0
               ],
               [
                 -6.6,
@@ -16513,7 +16831,7 @@
           ]
         },
         "power_grasp": {
-          "length_mm": 317.7658397732171,
+          "length_mm": 320.22590115535496,
           "polylines_hand_mm": [
             [
               [
@@ -16592,14 +16910,14 @@
                 -59.0
               ],
               [
-                -15.2,
+                -17.2,
                 -10.0,
                 -56.0
               ],
               [
-                -15.2,
+                -17.2,
                 -10.0,
-                -36.0
+                -31.0
               ],
               [
                 -6.6,
@@ -18924,7 +19242,7 @@
               "link": "radius",
               "name": "sea_in",
               "pos_link_mm": [
-                15.2,
+                17.2,
                 -10.0,
                 166.0
               ],
@@ -18934,9 +19252,9 @@
               "link": "radius",
               "name": "sea_out",
               "pos_link_mm": [
-                15.2,
+                17.2,
                 -10.0,
-                186.0
+                191.0
               ],
               "type": "site"
             },
@@ -19155,9 +19473,9 @@
       ],
       "crosses_at_home": [
         {
-          "dL_dq_mm_per_rad": -11.183065060978612,
+          "dL_dq_mm_per_rad": -11.183065060975354,
           "joint": "wrist_flex",
-          "moment_arm_mm": 11.183065060978612
+          "moment_arm_mm": 11.183065060975354
         },
         {
           "dL_dq_mm_per_rad": 9.54135238270161,
@@ -19184,7 +19502,7 @@
       "note": "through the radial side of the carpal tunnel and the thenar channel",
       "poses": {
         "home": {
-          "length_mm": 220.38961867654518,
+          "length_mm": 223.42663369226017,
           "polylines_hand_mm": [
             [
               [
@@ -19263,14 +19581,14 @@
                 -59.0
               ],
               [
-                15.2,
+                17.2,
                 -10.0,
                 -56.0
               ],
               [
-                15.2,
+                17.2,
                 -10.0,
-                -36.0
+                -31.0
               ],
               [
                 8.2,
@@ -19351,7 +19669,7 @@
           ]
         },
         "power_grasp": {
-          "length_mm": 219.21180561416278,
+          "length_mm": 222.37150944407472,
           "polylines_hand_mm": [
             [
               [
@@ -19430,14 +19748,14 @@
                 -59.0
               ],
               [
-                15.2,
+                17.2,
                 -10.0,
                 -56.0
               ],
               [
-                15.2,
+                17.2,
                 -10.0,
-                -36.0
+                -31.0
               ],
               [
                 8.2,
@@ -19455,79 +19773,79 @@
                 26.728
               ],
               [
-                8.412,
-                -24.716,
-                30.186
+                7.528,
+                -25.236,
+                29.526
               ],
               [
-                8.423,
-                -24.762,
-                30.202
+                7.535,
+                -25.289,
+                29.54
               ],
               [
-                10.354,
-                -32.684,
-                33.059
+                8.712,
+                -33.528,
+                31.804
               ],
               [
-                14.354,
-                -60.902,
-                43.049
+                12.712,
+                -61.746,
+                41.794
               ],
               [
-                14.137,
-                -71.027,
-                48.734
+                12.496,
+                -71.87,
+                47.479
               ],
               [
-                9.341,
-                -87.474,
-                63.625
+                7.699,
+                -88.318,
+                62.37
               ],
               [
-                14.221,
-                -93.794,
-                61.58
+                12.58,
+                -94.638,
+                60.325
               ],
               [
-                13.843,
-                -93.211,
-                61.893
+                12.201,
+                -94.054,
+                60.638
               ],
               [
-                13.425,
-                -92.698,
-                62.274
+                11.784,
+                -93.542,
+                61.019
               ],
               [
-                12.977,
-                -92.266,
-                62.714
+                11.335,
+                -93.11,
+                61.459
               ],
               [
-                12.507,
-                -91.922,
-                63.207
+                10.866,
+                -92.766,
+                61.952
               ],
               [
-                12.027,
-                -91.673,
-                63.744
+                10.385,
+                -92.517,
+                62.489
               ],
               [
-                11.544,
-                -91.523,
-                64.316
+                9.903,
+                -92.367,
+                63.061
               ],
               [
-                11.071,
-                -91.474,
-                64.912
+                9.43,
+                -92.318,
+                63.657
               ],
               [
-                7.983,
-                -91.492,
-                68.928
+                6.341,
+                -92.336,
+                67.672
               ]
             ]
           ]
@@ -19823,14 +20141,14 @@
       ],
       "crosses_at_home": [
         {
-          "dL_dq_mm_per_rad": 17.401182217550936,
+          "dL_dq_mm_per_rad": 17.401182217547678,
           "joint": "wrist_flex",
-          "moment_arm_mm": 17.401182217550936
+          "moment_arm_mm": 17.401182217547678
         },
         {
-          "dL_dq_mm_per_rad": 11.723300442634084,
+          "dL_dq_mm_per_rad": 11.72330044263734,
           "joint": "wrist_dev",
-          "moment_arm_mm": 11.723300442634084
+          "moment_arm_mm": 11.72330044263734
         },
         {
           "dL_dq_mm_per_rad": 7.676289753385864,
@@ -20059,7 +20377,7 @@
           ]
         },
         "power_grasp": {
-          "length_mm": 298.062363483049,
+          "length_mm": 298.1992686959827,
           "polylines_hand_mm": [
             [
               [
@@ -20183,149 +20501,149 @@
                 14.943
               ],
               [
-                18.83,
-                -34.884,
-                23.451
+                17.188,
+                -35.728,
+                22.196
               ],
               [
-                23.029,
-                -64.504,
-                33.937
+                21.387,
+                -65.347,
+                32.682
               ],
               [
-                24.893,
-                -67.806,
-                33.33
+                23.251,
+                -68.65,
+                32.075
               ],
               [
-                24.991,
-                -67.998,
-                33.308
+                23.349,
+                -68.842,
+                32.053
               ],
               [
-                25.072,
-                -68.198,
-                33.312
+                23.43,
+                -69.042,
+                32.057
               ],
               [
-                25.136,
-                -68.403,
-                33.341
+                23.494,
+                -69.247,
+                32.085
               ],
               [
-                25.18,
-                -68.608,
-                33.394
+                23.538,
+                -69.452,
+                32.139
               ],
               [
-                25.204,
-                -68.809,
-                33.471
+                23.562,
+                -69.653,
+                32.215
               ],
               [
-                25.207,
-                -69.002,
-                33.569
+                23.565,
+                -69.846,
+                32.314
               ],
               [
-                25.19,
-                -69.182,
-                33.688
+                23.548,
+                -70.026,
+                32.433
               ],
               [
-                25.152,
-                -69.347,
-                33.824
+                23.51,
+                -70.19,
+                32.568
               ],
               [
-                25.036,
-                -73.045,
-                35.948
+                23.394,
+                -73.889,
+                34.693
               ],
               [
-                24.952,
-                -73.99,
-                36.559
+                23.31,
+                -74.833,
+                35.304
               ],
               [
-                24.765,
-                -74.854,
-                37.259
+                23.123,
+                -75.698,
+                36.004
               ],
               [
-                24.477,
-                -75.62,
-                38.035
+                22.835,
+                -76.464,
+                36.78
               ],
               [
-                24.094,
-                -76.274,
-                38.871
+                22.452,
+                -77.118,
+                37.616
               ],
               [
-                22.213,
-                -78.883,
-                42.658
+                20.571,
+                -79.726,
+                41.403
               ],
               [
-                17.121,
-                -95.508,
-                58.02
+                15.479,
+                -96.352,
+                56.765
               ],
               [
-                15.405,
-                -100.654,
-                62.393
+                13.763,
+                -101.498,
+                61.137
               ],
               [
-                15.173,
-                -101.215,
-                62.923
+                13.531,
+                -102.059,
+                61.667
               ],
               [
-                14.878,
-                -101.699,
-                63.495
+                13.236,
+                -102.543,
+                62.24
               ],
               [
-                14.527,
-                -102.098,
-                64.1
+                12.885,
+                -102.942,
+                62.845
               ],
               [
-                14.125,
-                -102.405,
-                64.727
+                12.483,
+                -103.248,
+                63.472
               ],
               [
-                13.682,
-                -102.613,
-                65.367
+                12.04,
+                -103.457,
+                64.112
               ],
               [
-                13.206,
-                -102.719,
-                66.008
+                11.564,
+                -103.562,
+                64.753
               ],
               [
-                12.706,
-                -102.72,
-                66.64
+                11.064,
+                -103.564,
+                65.384
               ],
               [
-                12.192,
-                -102.617,
-                67.251
+                10.55,
+                -103.46,
+                65.996
               ],
               [
-                11.673,
-                -102.41,
-                67.832
+                10.032,
+                -103.254,
+                66.577
               ],
               [
-                10.351,
-                -101.753,
-                69.271
+                8.71,
+                -102.597,
+                68.016
               ]
             ]
           ]
@@ -20477,19 +20795,19 @@
       ],
       "crosses_at_home": [
         {
-          "dL_dq_mm_per_rad": 6.999974346404562,
+          "dL_dq_mm_per_rad": 6.999974346401306,
           "joint": "wrist_flex",
-          "moment_arm_mm": 6.999974346404562
+          "moment_arm_mm": 6.999974346401306
         },
         {
-          "dL_dq_mm_per_rad": 20.999883387545232,
+          "dL_dq_mm_per_rad": 20.9998833875436,
           "joint": "wrist_dev",
-          "moment_arm_mm": 20.999883387545232
+          "moment_arm_mm": 20.9998833875436
         },
         {
-          "dL_dq_mm_per_rad": 7.3283745069481885,
+          "dL_dq_mm_per_rad": 7.328232004447213,
           "joint": "thumb_cmc_abd",
-          "moment_arm_mm": 7.3283745069481885
+          "moment_arm_mm": 7.328232004447213
         },
         {
           "dL_dq_mm_per_rad": -6.9820837860266005,
@@ -20638,7 +20956,7 @@
           ]
         },
         "power_grasp": {
-          "length_mm": 181.74626111762677,
+          "length_mm": 181.8529030121323,
           "polylines_hand_mm": [
             [
               [
@@ -20737,39 +21055,39 @@
                 34.335
               ],
               [
-                15.158,
-                -24.356,
-                35.377
+                14.005,
+                -24.965,
+                34.513
               ],
               [
-                15.636,
-                -25.282,
-                35.389
+                14.401,
+                -25.931,
+                34.463
               ],
               [
-                16.189,
-                -26.157,
-                35.276
+                14.874,
+                -26.847,
+                34.287
               ],
               [
-                16.809,
-                -26.962,
-                35.042
+                15.413,
+                -27.692,
+                33.989
               ],
               [
-                17.481,
-                -27.678,
-                34.694
+                16.005,
+                -28.447,
+                33.574
               ],
               [
-                18.192,
-                -28.289,
-                34.239
+                16.638,
+                -29.096,
+                33.053
               ],
               [
-                18.969,
-                -28.882,
-                33.7
+                17.327,
+                -29.725,
+                32.445
               ]
             ]
           ]
@@ -20926,14 +21244,14 @@
           "moment_arm_mm": 8.140161179311026
         },
         {
-          "dL_dq_mm_per_rad": 18.955883652822813,
+          "dL_dq_mm_per_rad": 18.955883652821186,
           "joint": "wrist_dev",
-          "moment_arm_mm": 18.955883652822813
+          "moment_arm_mm": 18.955883652821186
         },
         {
-          "dL_dq_mm_per_rad": 7.3283745069530735,
+          "dL_dq_mm_per_rad": 7.328232004450469,
           "joint": "thumb_cmc_abd",
-          "moment_arm_mm": 7.3283745069530735
+          "moment_arm_mm": 7.328232004450469
         },
         {
           "dL_dq_mm_per_rad": 6.982083786023344,
@@ -21082,7 +21400,7 @@
           ]
         },
         "power_grasp": {
-          "length_mm": 175.3465129923671,
+          "length_mm": 175.45315488687265,
           "polylines_hand_mm": [
             [
               [
@@ -21181,39 +21499,39 @@
                 16.597
               ],
               [
-                23.622,
-                -26.553,
-                25.784
+                22.482,
+                -27.165,
+                24.905
               ],
               [
-                23.5,
-                -27.323,
-                26.475
+                22.28,
+                -27.976,
+                25.532
               ],
               [
-                23.281,
-                -27.998,
-                27.238
+                21.979,
+                -28.691,
+                26.233
               ],
               [
-                22.971,
-                -28.562,
-                28.057
+                21.585,
+                -29.294,
+                26.992
               ],
               [
-                22.578,
-                -29.001,
-                28.916
+                21.108,
+                -29.771,
+                27.79
               ],
               [
-                22.111,
-                -29.306,
-                29.796
+                20.557,
+                -30.113,
+                28.61
               ],
               [
-                21.577,
-                -29.559,
-                30.744
+                19.935,
+                -30.402,
+                29.488
               ]
             ]
           ]
@@ -21222,6 +21540,764 @@
       "role": "thumb CMC reposition (APL side)",
       "series_elastic_n_per_mm": null,
       "unit": "OPP"
+    },
+    {
+      "branches": [
+        {
+          "divisor": 1.0,
+          "elements": [
+            {
+              "link": "radius",
+              "name": "tab_abductor_spool",
+              "pos_link_mm": [
+                -1.0512906749706623,
+                21.265263020299937,
+                154.5
+              ],
+              "type": "site"
+            },
+            {
+              "axis_link": [
+                -0.12368125587890146,
+                -0.9923219976117721,
+                0.0
+              ],
+              "centre_link_mm": [
+                15.068745149433122,
+                19.256090311871112,
+                157.5
+              ],
+              "link": "radius",
+              "name": "tab_abductor_idler",
+              "radius_mm": 3.0,
+              "side_link": [
+                0.701677613631865,
+                -0.08745585473763975,
+                -0.7071067811865475
+              ],
+              "sidesite_link_mm": [
+                18.577133217592447,
+                18.818811038182915,
+                153.96446609406726
+              ],
+              "type": "cylinder"
+            },
+            {
+              "link": "radius",
+              "name": "tab_abductor_lane_2",
+              "pos_link_mm": [
+                18.045711142268438,
+                18.88504654423441,
+                161.5
+              ],
+              "type": "site"
+            },
+            {
+              "link": "radius",
+              "name": "tab_abductor_lane_end",
+              "pos_link_mm": [
+                18.045711142268438,
+                18.88504654423441,
+                163.0
+              ],
+              "type": "site"
+            },
+            {
+              "link": "radius",
+              "name": "bank_to_wrist",
+              "pos_link_mm": [
+                14.0,
+                15.0,
+                168.0
+              ],
+              "type": "site"
+            },
+            {
+              "link": "radius",
+              "name": "first_compartment",
+              "pos_link_mm": [
+                14.0,
+                11.0,
+                195.0
+              ],
+              "type": "site"
+            },
+            {
+              "link": "palm",
+              "name": "radial_entry",
+              "pos_link_mm": [
+                14.0,
+                8.0,
+                11.0
+              ],
+              "type": "site"
+            },
+            {
+              "link": "palm",
+              "name": "tab_channel",
+              "pos_link_mm": [
+                4.074284481273636,
+                0.8563783948951667,
+                12.189430977143711
+              ],
+              "type": "site"
+            },
+            {
+              "axis_link": [
+                0.0,
+                1.0,
+                0.0
+              ],
+              "centre_link_mm": [
+                0.0,
+                -4.65,
+                0.0
+              ],
+              "link": "thumb_cmc",
+              "name": "tab_drum",
+              "radius_mm": 7.0,
+              "side_link": [
+                0.7071067811865476,
+                0.0,
+                -0.7071067811865476
+              ],
+              "sidesite_link_mm": [
+                6.3639610306789285,
+                -4.65,
+                -6.3639610306789285
+              ],
+              "type": "cylinder"
+            },
+            {
+              "link": "thumb_cmc",
+              "name": "drum_anchor",
+              "pos_link_mm": [
+                -3.4999999999999987,
+                -4.65,
+                6.062177826491071
+              ],
+              "type": "site"
+            }
+          ]
+        }
+      ],
+      "crosses_at_home": [
+        {
+          "dL_dq_mm_per_rad": 9.137840964696279,
+          "joint": "wrist_flex",
+          "moment_arm_mm": 9.137840964696279
+        },
+        {
+          "dL_dq_mm_per_rad": 13.967493426861717,
+          "joint": "wrist_dev",
+          "moment_arm_mm": 13.967493426861717
+        },
+        {
+          "dL_dq_mm_per_rad": 1.9089314389709007,
+          "joint": "thumb_cmc_abd",
+          "moment_arm_mm": 1.9089314389709007
+        }
+      ],
+      "name": "tab_abductor",
+      "note": "closed loop from one spool round a 7 mm drum on the trapezium (abduction pin)",
+      "poses": {
+        "home": {
+          "length_mm": 133.67620876926762,
+          "polylines_hand_mm": [
+            [
+              [
+                -1.051,
+                21.265,
+                -67.5
+              ],
+              [
+                15.069,
+                19.256,
+                -67.5
+              ],
+              [
+                15.492,
+                19.203,
+                -67.469
+              ],
+              [
+                15.907,
+                19.152,
+                -67.378
+              ],
+              [
+                16.305,
+                19.102,
+                -67.229
+              ],
+              [
+                16.678,
+                19.055,
+                -67.024
+              ],
+              [
+                17.018,
+                19.013,
+                -66.767
+              ],
+              [
+                17.319,
+                18.976,
+                -66.465
+              ],
+              [
+                17.573,
+                18.944,
+                -66.122
+              ],
+              [
+                17.777,
+                18.919,
+                -65.746
+              ],
+              [
+                17.925,
+                18.9,
+                -65.345
+              ],
+              [
+                18.015,
+                18.889,
+                -64.927
+              ],
+              [
+                18.046,
+                18.885,
+                -64.5
+              ],
+              [
+                18.046,
+                18.885,
+                -60.5
+              ],
+              [
+                18.046,
+                18.885,
+                -59.0
+              ],
+              [
+                14.0,
+                15.0,
+                -54.0
+              ],
+              [
+                14.0,
+                11.0,
+                -27.0
+              ],
+              [
+                14.0,
+                8.0,
+                17.0
+              ],
+              [
+                4.074,
+                0.856,
+                18.189
+              ],
+              [
+                10.555,
+                -9.462,
+                28.598
+              ]
+            ]
+          ]
+        },
+        "power_grasp": {
+          "length_mm": 135.34007942012448,
+          "polylines_hand_mm": [
+            [
+              [
+                -1.051,
+                21.265,
+                -67.5
+              ],
+              [
+                15.069,
+                19.256,
+                -67.5
+              ],
+              [
+                15.492,
+                19.203,
+                -67.469
+              ],
+              [
+                15.907,
+                19.152,
+                -67.378
+              ],
+              [
+                16.305,
+                19.102,
+                -67.229
+              ],
+              [
+                16.678,
+                19.055,
+                -67.024
+              ],
+              [
+                17.018,
+                19.013,
+                -66.767
+              ],
+              [
+                17.319,
+                18.976,
+                -66.465
+              ],
+              [
+                17.573,
+                18.944,
+                -66.122
+              ],
+              [
+                17.777,
+                18.919,
+                -65.746
+              ],
+              [
+                17.925,
+                18.9,
+                -65.345
+              ],
+              [
+                18.015,
+                18.889,
+                -64.927
+              ],
+              [
+                18.046,
+                18.885,
+                -64.5
+              ],
+              [
+                18.046,
+                18.885,
+                -60.5
+              ],
+              [
+                18.046,
+                18.885,
+                -59.0
+              ],
+              [
+                14.0,
+                15.0,
+                -54.0
+              ],
+              [
+                14.0,
+                11.0,
+                -27.0
+              ],
+              [
+                14.0,
+                4.926,
+                18.131
+              ],
+              [
+                4.074,
+                -2.315,
+                18.062
+              ],
+              [
+                10.023,
+                -15.049,
+                26.226
+              ]
+            ]
+          ]
+        }
+      },
+      "role": "thumb CMC abduction: swings the thumb out beside the palm (abductor pollicis)",
+      "series_elastic_n_per_mm": null,
+      "unit": "TAB"
+    },
+    {
+      "branches": [
+        {
+          "divisor": 1.0,
+          "elements": [
+            {
+              "link": "radius",
+              "name": "tab_adductor_spool",
+              "pos_link_mm": [
+                2.5460430258360245,
+                21.590273437988692,
+                154.5
+              ],
+              "type": "site"
+            },
+            {
+              "axis_link": [
+                -0.2995344736277676,
+                0.9540854778836833,
+                0.0
+              ],
+              "centre_link_mm": [
+                -12.420023622432138,
+                16.89168720050524,
+                157.5
+              ],
+              "link": "radius",
+              "name": "tab_adductor_idler",
+              "radius_mm": 3.0,
+              "side_link": [
+                -0.6746403112431602,
+                -0.2118028575013375,
+                -0.7071067811865475
+              ],
+              "sidesite_link_mm": [
+                -15.793225178647939,
+                15.83267291299855,
+                153.96446609406726
+              ],
+              "type": "cylinder"
+            },
+            {
+              "link": "radius",
+              "name": "tab_adductor_lane_2",
+              "pos_link_mm": [
+                -15.282280056083188,
+                15.993083779621937,
+                161.5
+              ],
+              "type": "site"
+            },
+            {
+              "link": "radius",
+              "name": "tab_adductor_lane_end",
+              "pos_link_mm": [
+                -15.282280056083188,
+                15.993083779621937,
+                163.0
+              ],
+              "type": "site"
+            },
+            {
+              "link": "radius",
+              "name": "bank_to_wrist",
+              "pos_link_mm": [
+                16.5,
+                17.5,
+                168.0
+              ],
+              "type": "site"
+            },
+            {
+              "link": "radius",
+              "name": "first_compartment",
+              "pos_link_mm": [
+                16.5,
+                13.5,
+                195.0
+              ],
+              "type": "site"
+            },
+            {
+              "link": "palm",
+              "name": "radial_entry",
+              "pos_link_mm": [
+                16.5,
+                11.0,
+                11.0
+              ],
+              "type": "site"
+            },
+            {
+              "link": "palm",
+              "name": "tab_channel",
+              "pos_link_mm": [
+                19.600980712840546,
+                -4.563885553924733,
+                15.65821215470006
+              ],
+              "type": "site"
+            },
+            {
+              "axis_link": [
+                0.0,
+                1.0,
+                0.0
+              ],
+              "centre_link_mm": [
+                0.0,
+                4.65,
+                0.0
+              ],
+              "link": "thumb_cmc",
+              "name": "tab_drum",
+              "radius_mm": 7.0,
+              "side_link": [
+                -0.7071067811865476,
+                0.0,
+                0.7071067811865476
+              ],
+              "sidesite_link_mm": [
+                -6.3639610306789285,
+                4.65,
+                6.3639610306789285
+              ],
+              "type": "cylinder"
+            },
+            {
+              "link": "thumb_cmc",
+              "name": "drum_anchor",
+              "pos_link_mm": [
+                6.062177826491071,
+                4.65,
+                -3.4999999999999996
+              ],
+              "type": "site"
+            }
+          ]
+        }
+      ],
+      "crosses_at_home": [
+        {
+          "dL_dq_mm_per_rad": 11.94659544190832,
+          "joint": "wrist_flex",
+          "moment_arm_mm": 11.94659544190832
+        },
+        {
+          "dL_dq_mm_per_rad": 16.473338652464648,
+          "joint": "wrist_dev",
+          "moment_arm_mm": 16.473338652464648
+        },
+        {
+          "dL_dq_mm_per_rad": -1.9089314389692722,
+          "joint": "thumb_cmc_abd",
+          "moment_arm_mm": 1.9089314389692722
+        }
+      ],
+      "name": "tab_adductor",
+      "note": "closed loop from one spool round a 7 mm drum on the trapezium (abduction pin)",
+      "poses": {
+        "home": {
+          "length_mm": 162.03343783239958,
+          "polylines_hand_mm": [
+            [
+              [
+                2.546,
+                21.59,
+                -67.5
+              ],
+              [
+                -12.42,
+                16.892,
+                -67.5
+              ],
+              [
+                -12.827,
+                16.764,
+                -67.469
+              ],
+              [
+                -13.226,
+                16.639,
+                -67.378
+              ],
+              [
+                -13.609,
+                16.518,
+                -67.229
+              ],
+              [
+                -13.967,
+                16.406,
+                -67.024
+              ],
+              [
+                -14.294,
+                16.303,
+                -66.767
+              ],
+              [
+                -14.583,
+                16.213,
+                -66.465
+              ],
+              [
+                -14.828,
+                16.136,
+                -66.122
+              ],
+              [
+                -15.024,
+                16.074,
+                -65.746
+              ],
+              [
+                -15.166,
+                16.029,
+                -65.345
+              ],
+              [
+                -15.253,
+                16.002,
+                -64.927
+              ],
+              [
+                -15.282,
+                15.993,
+                -64.5
+              ],
+              [
+                -15.282,
+                15.993,
+                -60.5
+              ],
+              [
+                -15.282,
+                15.993,
+                -59.0
+              ],
+              [
+                16.5,
+                17.5,
+                -54.0
+              ],
+              [
+                16.5,
+                13.5,
+                -27.0
+              ],
+              [
+                16.5,
+                11.0,
+                17.0
+              ],
+              [
+                19.601,
+                -4.564,
+                21.658
+              ],
+              [
+                7.479,
+                -9.62,
+                12.477
+              ]
+            ]
+          ]
+        },
+        "power_grasp": {
+          "length_mm": 163.65450683887522,
+          "polylines_hand_mm": [
+            [
+              [
+                2.546,
+                21.59,
+                -67.5
+              ],
+              [
+                -12.42,
+                16.892,
+                -67.5
+              ],
+              [
+                -12.827,
+                16.764,
+                -67.469
+              ],
+              [
+                -13.226,
+                16.639,
+                -67.378
+              ],
+              [
+                -13.609,
+                16.518,
+                -67.229
+              ],
+              [
+                -13.967,
+                16.406,
+                -67.024
+              ],
+              [
+                -14.294,
+                16.303,
+                -66.767
+              ],
+              [
+                -14.583,
+                16.213,
+                -66.465
+              ],
+              [
+                -14.828,
+                16.136,
+                -66.122
+              ],
+              [
+                -15.024,
+                16.074,
+                -65.746
+              ],
+              [
+                -15.166,
+                16.029,
+                -65.345
+              ],
+              [
+                -15.253,
+                16.002,
+                -64.927
+              ],
+              [
+                -15.282,
+                15.993,
+                -64.5
+              ],
+              [
+                -15.282,
+                15.993,
+                -60.5
+              ],
+              [
+                -15.282,
+                15.993,
+                -59.0
+              ],
+              [
+                16.5,
+                17.5,
+                -54.0
+              ],
+              [
+                16.5,
+                13.5,
+                -27.0
+              ],
+              [
+                16.5,
+                7.881,
+                18.652
+              ],
+              [
+                19.601,
+                -8.255,
+                20.537
+              ],
+              [
+                7.682,
+                -10.686,
+                10.578
+              ]
+            ]
+          ]
+        }
+      },
+      "role": "thumb CMC adduction: brings the thumb back in front of the palm (adductor pollicis)",
+      "series_elastic_n_per_mm": null,
+      "unit": "TAB"
     },
     {
       "branches": [
@@ -23087,7 +24163,7 @@
       "no_load_rpm": 21165.73502012688,
       "peak_nm": 0.15156862745098038,
       "ratio": 6.0,
-      "source": "handkit/actuator.json (sha256 c3bc185e5b4b)",
+      "source": "handkit/actuator.json (sha256 1a54d64a6f3d)",
       "spool_r": 8.5,
       "spool_r_wrist": 6.0,
       "spool_w": 9.0,

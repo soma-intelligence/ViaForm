@@ -1,4 +1,4 @@
-//! Bought parts of HandKit R5: the 11 muscle units, idler bearings, steel dowels and rods,
+//! Bought parts of HandKit R5: the 12 muscle units, idler bearings, steel dowels and rods,
 //! race balls, series elastic springs, whiffletree rings, gland, inserts, FOC boards and
 //! every screw (taken from the printed parts' fastener lists), each in its link frame.
 
@@ -90,11 +90,19 @@ pub fn bought(h: &Hand) -> Vec<Bought> {
     }
     // Thumb pins.
     let tw = THUMB.w_pip;
-    v.push(pin("thumb_cmc", "thumb_metacarpal", [0.0; 3], [1.0, 0.0, 0.0], (tw + 2.0).round(), "rocking CMC pin", 40));
+    v.push(pin("thumb_cmc", "thumb_metacarpal", [0.0; 3], [1.0, 0.0, 0.0], (tw + 2.0).round(), "thumb CMC flexion pin (pressed in the metacarpal fork, running in the trapezium)", 40));
+    let ab = rel(&h.model, "palm", "thumb_cmc", &zero());
+    v.push(pin("thumb_cmc_abd", "palm", ab.t, ab.vector([0.0, 1.0, 0.0]), 20.0, "thumb CMC abduction pin (pressed in the palm, running in the trapezium; the TAB drum turns on it)", 39));
     v.push(pin("thumb_mcp", "thumb_proximal", [0.0; 3], [1.0, 0.0, 0.0], tw.round(), "thumb MCP pin", 41));
     v.push(pin("thumb_ip", "thumb_distal", [0.0; 3], thumb_ip_axis(), (0.95 * tw).round(), "thumb IP pin (7 deg tilt)", 42));
     v.push(pin("thumb_epl", "thumb_metacarpal", [0.0, 7.5, THUMB.mc - 3.0], [1.0, 0.0, 0.0], 6.0, "EPL redirect pin over the MCP head", 40));
     v.push(pin("thumb_fpl_anchor", "thumb_distal", [0.0, -4.5, 6.0], [1.0, 0.0, 0.0], (tw - 4.0).round(), "FPL termination pin", 42));
+    // MCP ligament: the deep transverse metacarpal ligament, a 2 mm silicone cord (Shore 70A)
+    // across the palmar side of the four MCP heads, its loops on the phalanx bases' palmar hooks.
+    {
+        let band: Vec<Shape> = (0..3).map(|f| { let (a, b) = (mcp_centre(f), mcp_centre(f + 1)); capsule(to("palm", add(a, [0.0, -10.6, -2.0])), to("palm", add(b, [0.0, -10.6, -2.0])), 1.0) }).collect();
+        v.push(Bought { name: "mcp_ligament".into(), link: "palm".into(), kind: Kind::Cable, shape: union(band), res: 0.25, mass_g: 0.6, source: "2 mm silicone cord, Shore 70A, about 110 mm with the four loops (passive abduction centring)".into(), count: 1, spec: "MCP ligament cord (2 mm silicone, four loops on the phalanx hooks)".into(), axis: None, length_mm: Some(110.0), order: 35 });
+    }
     // Wrist pins and carpal rods.
     for (s, nm) in [(1.0, "radial"), (-1.0, "ulnar")] {
         v.push(pin(&format!("wrist_flex_{nm}"), "radius", to("radius", [s * 15.5, 0.0, 0.0]), [1.0, 0.0, 0.0], 12.0, "wrist flexion pin, pressed in the frame fork, running in the carpus", 16));
@@ -135,7 +143,7 @@ pub fn bought(h: &Hand) -> Vec<Bought> {
         let _ = &us;
         let sz = sea_z(a);
         let (p0, p1) = ([sea_x(s.tendon), SEA_Y, sz[0]], [sea_x(s.tendon), SEA_Y, sz[1]]);
-        v.push(Bought { name: format!("spring_sea_{}", s.tendon), link: "radius".into(), kind: Kind::Spring, shape: tube(to("radius", p0), to("radius", p1), 2.5, 3.5), res: 0.25, mass_g: 1.6, source: "compression spring 1.0 wire, 7 OD, 8 coils, 5.7 N/mm (series elastic, on a sliding PTFE sleeve)".into(), count: 1, spec: format!("{SEA_K_N_PER_MM} N/mm, {SEA_PRELOAD_N} N preload, {SEA_TRAVEL_MM} mm travel"), axis: Some([0.0, 0.0, 1.0]), length_mm: Some(20.0), order: 9 });
+        v.push(Bought { name: format!("spring_sea_{}", s.tendon), link: "radius".into(), kind: Kind::Spring, shape: tube(to("radius", p0), to("radius", p1), 2.6, 4.0), res: 0.25, mass_g: 4.0, source: "compression spring, shot-peened music wire 1.4 mm, 8.0 OD, 10.9 active coils, squared and ground, 25 free, 12.5 N/mm, on a sliding PTFE sleeve with a travel stop 1 mm before coil bind (series elastic)".into(), count: 1, spec: format!("{SEA_K_N_PER_MM} N/mm, {SEA_PRELOAD_N} N preload, {SEA_TRAVEL_MM} mm travel to the stop at {SEA_STOP_N:.0} N"), axis: Some([0.0, 0.0, 1.0]), length_mm: Some(SEA_LEN), order: 9 });
     }
     // Whiffletree rings (EDC): root and the two second-level rings.
     for (nm, dx, dz) in [("root", 0.0, 0.0), ("radial", 4.5, 8.0), ("ulnar", -4.5, 8.0)] {

@@ -124,7 +124,12 @@ impl UnitParams {
         t_warn: 90.0,
         t_max: 120.0,
         spool_min: -0.05,
-        spool_max: 3.2,
+        // Full finger excursion (catch::X_FULL, 22 mm) plus the series spring and line stretch
+        // at the peak cap (muscle::SeriesSpring::FLEXOR at 90 N on CHAIN_K: 15.8 mm) plus the
+        // 1 mm soft wall: 38.8 mm, 4.6 rad on the 8.5 mm spool. The CAD spool takes 0.97 turn
+        // (6.1 rad, docs/handkit/cad/checks.json tendons.spool_turns, FDP3), so the limit is
+        // the firmware's. At 3.2 rad the spring ate the travel and a held catch stalled at 58 N.
+        spool_max: 4.6,
         closed_loop: false,
     };
     /// Wrist and pronation units: 6 mm spool.

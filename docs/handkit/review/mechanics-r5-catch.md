@@ -109,8 +109,118 @@ Bounces stay the dominant failure (90 %). Next step: proud rounded eminences rou
 8. Look (taper, hidden tendons, no seam band, cap blend): not done. Elbow cap stays option A
    (85 mm, actuator.json elbow_cap) per the electronics update.
 
+## Twelve-unit pass (TAB, cap option A), 2026-11-27
+
+Owner decisions: a second motorised thumb axis (unit 12, TAB, CMC abduction), 12 muscle
+units, elbow cap option A (12 stacked HK-MD driver discs, docs/handkit/pcb/cap-envelope.md).
+
+CAD changes:
+
+- Thumb as an offset Cardan: palm, then `thumb_cmc` (abduction pin along the palm y axis,
+  16 mm proximal of the old CMC, -65 to 20 deg), then `thumb_metacarpal` (flexion pin 16 mm
+  further, -15 to 60 deg). New printed part `thumb_trapezium` (PETG) on the abduction link.
+  The PRO coupler merged into the frame hub (clamp spline and one M3) and the transverse
+  metacarpal ligament became a bought silicone cord, so the count stays 40 printed parts
+  (32 designs), 31 screws, 0 glue.
+- TAB unit in the forearm bank, row C dorsal centre (layout.rs slot 6), looped on a 7 mm drum
+  at the abduction pin; abductor and adductor strands on lanes 2 and 3. The skin profile rises
+  to y 52 between 60 and 100 mm from the wrist for it (forearm_sections still passes: 96 x 76,
+  93.6 x 73.6, 60.3 x 40.2 mm against 95 x 75, 90 x 70, 60 x 40).
+- Elbow cap from cap-envelope.md: 100 mm long (95 inside), 95 x 75 oval, 4 layers of 3 stacks
+  at 15 mm pitch; model.rs now reads `odd_layers_mirrored_in_x` (CapSpec.mirror_odd) and
+  `stacks`, and mirrors layers 2 and 4 in x. bought.rs writes 12 fuses (from the stack count).
+- Palm seat: seat centre moved ulnar to (-19, 50) mm (ulnar of the thumb's sweep), radius 22,
+  slope 14 deg; rounded thenar and hypothenar eminences 6 mm proud of the rim, 34 mm from the
+  seat centre on the heel (palm_seat.json `eminences`); the cushion is cut and filled to the rim
+  plane within 34 mm of the seat axis, so the cone is level all round. That cut first spanned
+  only 1 mm below the rim and left a floating 6 mm TPU island under the heel side, which is why
+  a 67 mm ball met the seat on only two quadrants in earlier runs (fixed).
+- Series elastic flexor spring: 1.1 mm music wire, 7.8 mm OD, 8.5 coils, 25 mm free, 5.7 N/mm,
+  12 mm travel to solid (about 68 N), about 1.19 GPa shear at solid (0.56 of Sut, elastic only
+  if preset; fatigue not covered).
+- Ball check: the wrap search covers the thumb's abduction with free MCP and IP, a squeeze
+  window per digit (nominal 1.5 mm, plus or minus 0.8 mm, inside the 1 mm rule) and a weight
+  on rigid parts sinking into the ball.
+- Export: parts/ and plates/ are built in a temporary folder and swapped in by rename, and every
+  file is written beside its target and renamed over it, so a reader (the FEA run) never sees a
+  half-written or missing folder.
+
+Checks (docs/handkit/cad/checks.json, full resolution): every check green. ball_contact: seat
+first contact in 4 of 4 quadrants for 40 and 67 mm balls (100 mm: 1, reported), heel lip rise
+12.3 mm, ball centre (-10, -55.4, 70) mm, every tip pad at the ball, rigid at most 0.31 mm
+inside (little_distal), pads squeezed at most 2.68 mm, thumb at CMC abduction 5.8 deg and
+flexion -13.8 deg. Opposition pad dots: index -0.65, middle -0.62, ring -0.72, little -0.61.
+ROM 88 poses, static interference, tendons, pins, DFM bed, mesh health, counts green.
+
+Cap lead fill (cap-envelope.md asks): layers 2 to 4 send 9 units of leads (3 x 18 AWG silicone,
+about 1.9 mm OD, plus a 6-way 1.27 mm ribbon: about 15.4 mm2 per unit) through the four 12 mm
+channels; with the layer 1 12 V pairs and the RS-485 ribbon the busiest section carries about
+163 mm2, 36 % of 452 mm2 (a channel with three units about 46 %). It fits on area; the
+crescents beside the single stacks are the spare room for ribbons.
+
+Cap air: the CAD keeps its own air path (two 25 mm fans at the cap lip, intake through the cap
+grilles, most air out of the dorsal Voronoi of the sleeve, a share down over the driver layers
+and out at the end plate). cap-envelope.md describes 40 mm forearm fans pushing into the cap and
+out of the end plate vent. The skin keeps the Voronoi and the grilles open, but at 28.5 W
+average and 79 W peak in the cap the share of air that crosses the driver layers is not
+computed (GAPS, CAD).
+
+### Spring law for the firmware and the sim
+
+One law for the flexors (FDP x 4, FPL), at the spool, tendon pulled in positive:
+
+- F = 0 below the 5 N preload stroke; then F = 5 + k_s s for the spring stroke s from 0 to
+  12 mm, with k_s = 5.7 N/mm, in series with the 0.7 mm UHMWPE line (about 80 N/mm over
+  0.3 m): k = 1 / (1/5.7 + 1/80) = 5.3 N/mm, up to about 68 N.
+- Past 68 N the spring is solid and only the line is left: k about 80 N/mm.
+- Extensors (EDC hood): 2 N/mm take-up spring, no solid stop in the useful range. Wrist, OPP,
+  TAB and PRO loops: line only.
+
+Today fw-core `r5::muscle::TENDON_K` and the SIL plant use 20 N/mm for every unit (no series
+spring), and hk5 uses 5.7 N/mm linear without the solid stop (params.py `k_se_flexor`, GAPS
+SIM). Request to fw-core (not edited here): a piecewise flexor law as above, with the solid
+point at 68 N, in the momentum observer's plant and the SIL plant; to the sim: the solid stop
+as a second, stiff tendon range. With the spring the nominal tendon impact peak stays near 72 N
+(section "Tendon impact peak"), so the design load stays 170 N.
+
+### Sim (held-out seeds from 1e9, never used for choices)
+
+CEM r5t: 8 iterations x 24 candidates x 32 training throws (seeds under 1e8), from r5s, with
+the two TAB parameters (tab_pre_deg, tab_close_deg) added. Training means stayed at 0.1 to
+3.6 % across iterations, no climb.
+
+| run | palm | policy | throws | rate | bounce | miss | drop | penetration |
+|---|---|---|---|---|---|---|---|---|
+| r5t_eval | CAD seat + eminences, 12 units | r5t | 2000 | 1.3 % | 1857 | 79 | 37 | 1 |
+
+By ball (held-out): diameter 30 to 50 mm 5.2 %, 50 to 70 mm 1.4 %, 70 to 90 mm 0.1 %, over 90
+mm 0 %; speed under 3 m/s 2.9 %, over 8 m/s 0.4 %; ball restitution 0.3 to 0.5 2.4 %, 0.7 to
+0.9 0.5 %. Bounces are 93 % of the throws: the ball leaves the hand before the fingers close,
+which is a controller and contact damping problem as much as a seat problem. The held-out rate
+is lower than the placeholder palm's 13.6 % and is not worth filming, so the episodes were not
+re-recorded.
+
+Training-seed diagnostic (seeds 6e7 to 6e7 + 599, policy r5t, 12-unit hand): CAD seat with
+eminences 1.5 % (561 bounces), placeholder cupped palm (HK5_NO_SEAT) 7.0 % (487 bounces). The
+CAD seat in hk5 is still a set of boxes, a cylinder and two ellipsoids standing in for the
+cushion, so the gap is between that stand-in and the placeholder, not proven to be the real
+pad; loading the palm_pad mesh as the sim's contact geometry is the next step. hk5 tables are
+now keyed by the model text (seat.py `seat_table_<hash>.npz`), so a CAD change rebuilds them.
+
+### FEA (docs/handkit/fea/cad_requests.md, read only)
+
+30 of 32 parts under SF 2 in some case, 23 in a primary case (worst forearm_frame and
+little_middle 0.10, elbow_cap 0.17, proximal phalanges 0.24 to 0.28, carpus, palm and
+thumb_metacarpal 0.31). Not addressed in this pass: the fixes are local solid regions and wall
+thickening at about 25 sites, and an SF of 0.10 needs about 20 times less stress at the peak,
+which wall changes alone will not give without new FEA runs to check them. The requests also
+predate the TAB and seat changes, so they must be rerun on this export first.
+
 ## Why not frozen
 
-ball_contact is red, the held-out catch rate fell to 2.5 %, and items 3, 4, 7 and 8 above are
-open. `docs/handkit/cad/FROZEN` is not written. Current assembly.json sha256:
-0ef5c195b7d9c4447511a7d4f14257d8dd077edec98746d49155987a4610ac1c (2026-11-27).
+Every CAD check is green (full resolution, 2026-11-27), but FROZEN needs every check of the
+plan to pass and it does not: the held-out catch rate is 1.3 %, the FEA requests (23 parts
+with a primary case under SF 2) are not fixed, the report's 13 DFM items and the look items
+(taper, continuous skin, seam band, cap blend) are not done, and the episodes are not
+re-recorded. `docs/handkit/cad/FROZEN` is not written. Current assembly.json sha256:
+53b210eb4f5bcf3110001a3be2ff3554d807e7164b2c6de15fcb5340c77525d2 (2026-11-27).

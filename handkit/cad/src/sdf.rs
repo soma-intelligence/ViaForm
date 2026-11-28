@@ -158,6 +158,38 @@ pub fn union(items: Vec<Shape>) -> Shape {
     })
 }
 
+/// Union with a smooth blend of width `k` between the two nearest items: fills the cusps that a
+/// union of sampled poses (a sweep) leaves between neighbouring copies.
+pub fn union_smooth(items: Vec<Shape>, k: f64) -> Shape {
+    let items: Vec<Shape> = items.into_iter().filter(|s| !s.is_nothing()).collect();
+    if items.len() < 2 {
+        return union(items);
+    }
+    let mut b = items[0].b;
+    for s in &items[1..] {
+        b = b.union(&s.b);
+    }
+    Shape::new(b, move |p| {
+        let (mut d1, mut d2) = (f64::INFINITY, f64::INFINITY);
+        for s in &items {
+            let bd = s.b.distance(p);
+            if bd <= 0.0 || bd < d2 + k {
+                let d = s.d(p);
+                if d < d1 {
+                    d2 = d1;
+                    d1 = d;
+                } else if d < d2 {
+                    d2 = d;
+                }
+            }
+        }
+        if !d1.is_finite() {
+            return items.iter().map(|s| s.b.distance(p)).fold(f64::INFINITY, f64::min);
+        }
+        if d2.is_finite() { smin(d1, d2, k) } else { d1 }
+    })
+}
+
 pub fn sphere(c: V3, r: f64) -> Shape {
     Shape::new(Aabb::new(c.map(|v| v - r), c.map(|v| v + r)), move |p| norm(sub(p, c)) - r)
 }
