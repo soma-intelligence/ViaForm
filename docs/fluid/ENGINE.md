@@ -29,7 +29,7 @@ shader later. The solver runs in lattice units; `units.rs` converts to SI at the
 | Forces, torques | Momentum exchange on every fluid-solid link, `F = -2 f*_opp(x) c_i` per link and step (Ladd 1994; Mei et al. 2002), plus the momentum the partial bounce-back removes on porous cells. Torque about `torque_center` with the link midpoint as lever. | `Pass::pull_edge`, `Solver::force` |
 | Convergence | Relative L2 change of the velocity field between two checks, `|u - u_prev| / |u|`. | `Solver::relative_change` |
 | Units | `dx`, `dt`, `rho` fix everything; `dt = Ma cs dx / U_ref` from a target Mach number (default 0.1), `tau = 3 nu dt / dx^2 + 1/2`. Conversions for velocity, viscosity, pressure, force, torque, body force, time; round trip tested. | `units.rs` |
-| Temperature | Passive scalar on D3Q7 (`w0 = 1/4`, `cs^2 = 1/4`), BGK, `g_eq = w_i T (1 + 4 c_i.u)`, `kappa = (tau_g - 1/2) / 4`, advected by the flow's velocity, one-way coupled (forced convection). Fixed-temperature solids and faces by anti-bounce-back `g_i = -g*_opp + 2 w_i T_w`, adiabatic by bounce-back, outflow by zero gradient, volumetric source `+ w_i S`. Heat into the fluid counted per link. | `thermal.rs` |
+| Temperature | Passive scalar on D3Q7 (`w0 = 1/4`, `cs^2 = 1/4`), BGK, `g_eq = w_i T (1 + 4 c_i.u)`, `kappa = (tau_g - 1/2) / 4`, advected by the flow's velocity, one-way coupled (forced convection). Fixed-temperature solids and faces by anti-bounce-back `g_i = -g*_opp + 2 w_i T_w`, adiabatic by bounce-back, outflow by zero gradient, volumetric source `+ w_i S`. Heat into the fluid counted per link. Above a cell Peclet number `max|u_a| / kappa` of 2 a non-equilibrium limiter (VF-49, 2026-11-29) keeps the collision from over-relaxing: `g' = g_eq + a (g_post - g_eq)` with the largest `a` in `[0, 1]` that keeps every population within `w_i (1 + 4 c_i.u) [T_lo, T_hi]`, the band of the equilibrium over the old temperatures of the cell and its six neighbours (fixed solids and faces at their temperature) and the cell's new one; `a = 1` (plain BGK, same bits) wherever the field is resolved. `Thermal::set_limiter(false)` turns it off. | `thermal.rs` |
 
 ## Validation
 
@@ -196,8 +196,23 @@ correlation gives about 0.09 W).
   Krause et al. 2013) and the coupling to the generative engine's optimiser are not written.
 - GPU: the pass is local and branch-light; port to a wgpu compute shader in f32 (spec E-4, E-11).
 - Temperature is one-way (no buoyancy) and D3Q7 BGK has a numerical diffusivity deficit of
-  `(tau_g - 1/2) u^2` (0.9 % at u = 0.05 in `advection_diffusion_of_a_wave`); keep `tau_g` well
-  above 1/2 (cell Peclet number `u / kappa` under about 10).
+  `(tau_g - 1/2) u^2` (0.9 % at u = 0.05 in `advection_diffusion_of_a_wave`).
+- High cell Peclet numbers (VF-49, 2026-11-29, `cargo test --release -p viaform-fluid --test
+  thermal`). Plain BGK over-relaxes near `tau_g = 1/2`: a step entering through an inlet face
+  at u = 0.05 undershoots to -6.2 % and overshoots +3.8 % at cell Peclet 50 (-9.8 % / +4.7 % at
+  100, -17 % / +5.2 % at 200), and next to the corners of a block held at 1 in a stream at 0
+  the fluid reaches -36 % and 109 % at Peclet 100. With the limiter: no undershoot or overshoot
+  above 1e-16 in both tests at Peclet 50 to 200, and the inlet front is closer to the analytic
+  `erfc` profile than BGK's at 100 and 200 (L1 over the cells 0.60, 0.73, 1.13 against BGK's
+  0.49, 0.87, 1.39). Conduction, source and wave tests (all at cell Peclet 2 or below) are
+  unchanged bit for bit. Rejected: TRT with the magic parameter 1/4 is free of undershoot too
+  but, with `tau_g - 1/2` of a few thousandths, puts `tau_+` above 100 so the rest and
+  transverse populations (three quarters of the D3Q7 weight) barely relax: the front smears to
+  27, 53 and 101 cells (10 % to 90 %) at Peclet 50, 100, 200 against 8, 6 and 4 analytic. TRT
+  with `Lambda = 1/12` diverges there, and `tau_+ = 1` (regularized) diverges from Peclet 100.
+  Under-resolved fronts stay under-resolved: at cell Peclet 100 and above the limiter clips
+  rather than resolves them, so the facade's `thermal_peclet` warning still has a point (a
+  sharp front is about 2 cells wide, not oscillating).
 
 ## References
 
@@ -225,8 +240,8 @@ comparison is `-- --ignored`).
 
 | Piece | What it does |
 |---|---|
-| Input | Binary and ASCII STL (`Mesh::from_stl_bytes`, `Mesh::from_stl_path`; a binary file is recognised by its exact size even when its header starts with `solid`), or vertices and triangles (`Mesh::from_indexed`). Vertices closer than 1e-9 of the bounding box diagonal are welded (hash grid), degenerate triangles dropped, and the whole mesh flipped when its signed volume is negative. `Mesh::edge_report` counts boundary and non-manifold edges (`watertight()`). |
-| BVH | Median split on the widest centroid axis, 4 triangles per leaf, triangles stored in leaf order. Each node also keeps its vector area, area-weighted centroid and radius for the far-field winding number. |
+| Input | Binary and ASCII STL (`Mesh::from_stl_bytes`, `Mesh::from_stl_path`; a binary file is recognised by its exact size even when its header starts with `solid`), or vertices and triangles (`Mesh::from_indexed`). Vertices closer than 1e-9 of the bounding box diagonal are welded (hash grid), degenerate triangles dropped, and the whole mesh flipped when its signed volume is negative. `Mesh::triangles()` keeps the input order (STL file order or `from_indexed` order, minus the degenerate triangles), so a mesh saved (inline JSON or `to_binary_stl`) and loaded again has the same vertex and triangle lists (VF-49, 2026-11-29; before, the list came out in BVH order, which a reload permuted again, and the case hash had to sort the triangles). `Mesh::edge_report` counts boundary and non-manifold edges (`watertight()`). |
+| BVH | Median split on the widest centroid axis, 4 triangles per leaf, a second copy of the triangles stored in leaf order for the tree walks, the voxeliser, the volume and the area (the same order as before, so every mask, distance and sum is unchanged to the bit). Each node also keeps its vector area, area-weighted centroid and radius for the far-field winding number. |
 | Ray hit | Closest hit through the BVH, Moller-Trumbore on both sides, barycentric bounds widened by 1e-12 so a ray through a shared edge cannot slip between the two triangles. `geometry::wall_distance` and `mesh::wall_distance` give the Bouzidi `q` exactly as for the primitives. |
 | Inside test | Generalised winding number (Jacobson et al. 2013), solid when at least 1/2: the exact sum of triangle solid angles (Van Oosterom and Strackee 1983) below 256 triangles, above that the first-order dipole of each BVH cluster farther than 3 radii (Barill et al. 2018) and exact sums nearer. About 1 % off deep inside a sphere, exact near the surface, which is all the 1/2 threshold needs. Used by `Shape::contains` and `Mesh::contains`. |
 | Transform | `world = R (scale * local) + translation`, `R` a unit quaternion. JSON `{"rotation": [w, x, y, z]}` or `{"axis": [..], "angle_deg": ..}`, plus `translation`, `scale`, all optional. `apply`, `inverse_apply`, `inverse`, `then_after` (composition). |
@@ -242,6 +257,7 @@ Validation (2026-11-29, loaded machine):
 | Winding number, 5,120-triangle sphere | exact sum within 1e-9 of 1 and 0, BVH approximation within 0.9 %; with 10 triangles removed (boundary edges) points inside stay inside and the voxelised mask equals the closed sphere's (0 of 19,400 cells differ) |
 | Transform | apply then inverse to 1e-12; a transformed mesh voxelises like the mesh built from transformed vertices; JSON axis-angle round trip |
 | prop5.stl (46,584 triangles, 23,292 vertices, watertight, bbox +-65.87 x +-65.85 x +-3.0 mm, signed volume 3,502.8 mm^3) | 200^3 cells over the bbox (h 0.685 mm): 3,442.7 mm^3 (-1.72 %, blades under 3 mm thick), rotated 0.37 rad -2.34 %; at h 0.2 mm (663 x 663 x 34): 3,501.9 mm^3 (-0.03 %); spot check of 8,025 cells against the winding number, 0 differ |
+| Reload (`reload_keeps_the_triangle_order`) | 1,280-triangle icosphere, triangles shuffled and inward: loading flips them in place and keeps their order; inline JSON reload gives identical vertices, triangles and JSON text; STL written then read twice gives identical lists; inside tests and winding numbers equal to the bit |
 | Speed | prop5 on 200^3 in 2 to 44 ms; an 81,920-triangle sphere filling 200^3 (every row crosses it) in 28 ms, volume within 0.006 % |
 | Sphere drag, D = 10 cells, Re 20, u 0.05, 12D x 8D x 8D slip box, 6,200 steps (`--ignored`) | icosphere (20,480 triangles) cD 2.8719 against primitive cD 2.8725: -0.023 %, identical masks (709 s for both runs on the loaded machine) |
 
@@ -427,20 +443,32 @@ mid-step time `n + 1/2`:
 
 1. Sweep box: the body's bounding box transformed by the pose, plus two cells, clamped on
    walled axes; on periodic axes it may cross the faces (cells are addressed in unwrapped
-   coordinates, so a body moves continuously through a periodic box).
+   coordinates, so a body moves continuously through a periodic box). Where box plus margins
+   reach a full period, the window is one period placed on the cell centres inside the box
+   (centred on them), not starting at the lower margin: until 2026-11-29 a body on a thin
+   periodic axis (a 2D case one cell thick) or exactly as long as a periodic box was tested
+   two or more cells below its geometry and never voxelized unless its geometry was unbounded
+   along that axis (tests `body_on_a_thin_periodic_axis_is_voxelized`,
+   `body_spanning_a_periodic_axis_is_voxelized`; the facade's whole-grid sweep workaround is
+   gone).
 2. Re-voxelization: every cell centre in the sweep box is mapped through the inverse pose and
    tested with `contains` (rayon over cells, collected in order). Cell owners are rebuilt
    (lowest body index wins an overlap; static solids keep their cells).
 3. Covered cells (fluid to body): their populations leave the fluid; their momentum
    `sum c_i f_i` goes into the exchange load.
-4. Uncovered cells (body to fluid) are refilled with the equilibrium at the body's velocity at
-   the cell and the `w_i`-weighted mean density of the neighbours that were already fluid
-   (Lallemand and Luo 2003 use the wall velocity the same way; their density comes from an
-   extrapolation along a link). Alternatives, not implemented: second-order or linear
-   extrapolation of the populations along the link closest to the wall normal (Lallemand and
-   Luo 2003, the scheme Wen et al. 2014 found smoothest), equilibrium plus the
-   non-equilibrium part copied from the best fluid neighbour (Caiazzo 2008), or an averaging
-   of the neighbours' populations. The refilled momentum is taken out of the exchange load.
+4. Uncovered cells (body to fluid) are refilled (`Solver::set_refill`, default
+   `Refill::NonEquilibrium` since 2026-11-29) with the equilibrium at the body's velocity at
+   the cell `u_w` and the `w_i`-weighted mean density `rho` of the neighbours that were already
+   fluid (Lallemand and Luo 2003 use the wall velocity the same way), plus the non-equilibrium
+   part extrapolated along the link closest to the wall normal (Caiazzo 2008; Fillion et al.
+   use the same equilibrium plus non-equilibrium split). The discrete normal is
+   `n = -sum_i w_i c_i [x + c_i solid]`; the link `c_k` maximises `c_k.n / |c_k|` among the
+   neighbours that were fluid; with `g(y) = f*(y) - f_eq(rho(y), u(y))` the post-collision
+   non-equilibrium of a cell (populations of the current buffer, macroscopic values of the last
+   step), `f_i = f_eq,i(rho, u_w) + 2 g_i(x + c_k) - g_i(x + 2 c_k)` when `x + 2 c_k` was fluid
+   too, `f_eq,i(rho, u_w) + g_i(x + c_k)` otherwise, `f_eq,i(rho, u_w)` without any fluid
+   neighbour. `Refill::Equilibrium` is the earlier scheme (equilibrium only), bit for bit. The
+   refilled momentum is taken out of the exchange load either way.
 5. Cell kinds (bulk, edge, solid) are recomputed only for the changed cells and their 18
    neighbours, so the bulk fast path stays valid.
 6. Moving links: for every link from a fluid cell into a body cell, the wall fraction `q` from
@@ -483,8 +511,11 @@ porosity, sponge, Bouzidi links and a force field (160,522 values, all equal).
 | same, `R2 = 16` | same | profile L2 1.9e-3, torque x 1.0021 | +0.21 % |
 | same, `R2 = 32` | same | profile L2 3.2e-4, torque x 1.0004 | +0.04 % |
 | Galilean check: cylinder D = 10 moving at 0.02 through fluid at rest, periodic 96 x 48 box, tau 0.65 (Re 4), against the same cylinder fixed with the fluid starting at -0.02 | the fixed body's drag (no moving-wall terms) | impulse over steps 250 to 3000: `force` -0.12 %, worst 250-step window 0.32 %; `exchange_force` +0.015 %, worst window 0.32 % | **< 0.3 %** |
-| same, step-to-step scatter about a 50-step running mean, in mean drag | | `force` 24 %, `exchange_force` 174 % | |
-| Momentum balance: sphere r = 4.3 moving at (0.03, 0.01, -0.005) and spinning at 0.004 rad/step about (0, 1, 1), 60-step ramp, periodic 32 x 24 x 24 box, 1200 steps (2161 cells covered, 2171 refilled) | fluid momentum change = minus impulse | `exchange_force`: residual 1.1e-11 of a change of 295; `force`: residual 0.40 % (GI plus covered and refilled cells would be 16.7 %) | exact / 0.4 % |
+| same, scatter about a 50-step running mean, in mean drag | the fixed body: 24.4 % | `force` 23.7 % (23.8 % with the equilibrium refill), `exchange_force` 173 % | the box's ringing |
+| same, step jitter: rms of the second difference `f(k+1) - 2 f(k) + f(k-1)` over steps 300 to 3000, in mean drag (2026-11-29) | the fixed body: 0.33 % | `force` 1.49 % with the non-equilibrium refill, 3.77 % with the equilibrium refill; `exchange_force` 420 % | 2.5 x less |
+| prop5 spinning (`spinning_prop5_load_jitter`, `--ignored`), 56 cells across, periodic 72 x 72 x 20, tip speed 0.04 after a 100-step ramp, regularized + LES at tau 0.52, steps 250 to 500, 5.2 cells flipping per step | | step jitter of the axis torque 54 % (53.6 % equilibrium refill, 54.3 % non-equilibrium), thrust 143 % / 146 % of a small mean thrust; the same absolute torque jitter (about 1.4 to 1.8) at tau 0.6 and 0.8 | refill not the cause |
+| Momentum balance: sphere r = 4.3 moving at (0.03, 0.01, -0.005) and spinning at 0.004 rad/step about (0, 1, 1), 60-step ramp, periodic 32 x 24 x 24 box, 1200 steps (2161 cells covered, 2171 refilled) | fluid momentum change = minus impulse | `exchange_force`: residual 1.1e-11 of a change of 295; `force`: residual 0.39 % with the non-equilibrium refill, 0.40 % with the equilibrium one (GI plus covered and refilled cells would be 16.7 %) | exact / 0.4 % |
+| Thin and box-long bodies on periodic axes: cylinder r = 5 at 0.02 in a 48 x 32 x 1 box, finite (length 2) against unbounded, 200 steps; length 6 in a 48 x 32 x 6 box against unbounded, 150 steps | the unbounded cylinder | 1 cell: 78 body cells, masks and populations bit for bit; 6 cells: masks equal every step, mean drag +0.10 % (cap ray hits on links that cross the period) | exact / 0.1 % |
 | Body at rest against a static solid with the same Bouzidi distances | | populations bit for bit, force to 1e-12 | exact |
 | Determinism, two moving bodies, 1 / 2 / 5 / 16 threads | | populations and loads | bitwise equal |
 
@@ -495,9 +526,22 @@ Galilean-invariant torque, not the refill; the Galilean and momentum tests check
 
 ### Limits and next steps
 
-- Refill is the simplest scheme (equilibrium, neighbour density); the step scatter of
-  `force` (24 % of the mean drag at D = 10 and 0.02 cells per step) comes mostly from it. The
-  extrapolation refills above should lower it; windows of a few tens of steps average it out.
+- Load noise. The "24 % step scatter" reported before 2026-11-29 measured the slow acoustic
+  ringing of the periodic box after the impulsive start, not the refill: the fixed body has the
+  same 24.4 %. The step jitter proper (second difference) is 3.8 % of the mean drag with the
+  equilibrium refill and 1.5 % with the non-equilibrium one (0.33 % for the fixed body). On a
+  rotor with blades two to three cells thick (prop5 at 56 cells across) the torque jitter is
+  about 54 % of the mean whatever the refill (the variants tried: first and second order
+  non-equilibrium along the normal, a `w`-weighted mean of the neighbours' non-equilibrium,
+  density from the normal neighbour, full linear extrapolation of the populations, which
+  doubled the 2D jitter, and spreading a covered cell's mass to its neighbours, which made it
+  250 times worse since the moving-wall term already carries that mass). It stays at the same
+  absolute size when the viscosity is tripled, so it comes from the discrete link set changing
+  as cells flip (Bouzidi links with `q` near 0 or 1 swap for links one cell over), not from the
+  flow. Remedies, not done: finer voxels across the blades, a quadratic interpolated
+  bounce-back, an immersed-boundary or partially saturated cell treatment, or for FW-H a
+  low-pass of the loads above the resolved acoustic band (a lattice wave needs about ten steps
+  per period anyway).
 - A body must be smaller than the box minus four cells along every periodic axis it is not
   invariant along; a body that moves more than about one cell per step skips cells (the
   method assumes the wall moves less than a link per step, as LBM's Mach limit implies anyway).
@@ -514,11 +558,29 @@ Galilean-invariant torque, not the refill; the Galilean and momentum tests check
   the reference for anything unsteady: blade-vortex interaction, arms under the rotor,
   forward flight, tonal noise for FW-H.
 
+GPU follow-up (the GPU's `refill` kernel in `gpu/bodies.wgsl` still does
+`Refill::Equilibrium`, so `tests/gpu.rs` compares it with a CPU solver that now defaults to the
+non-equilibrium refill; until the kernel is mirrored, the GPU comparison tests should call
+`cpu.set_refill(Refill::Equilibrium)`). To mirror it: the host (`gpu/bodies.rs`, which already
+replays `update_bodies`) picks, per refilled cell `x`, the link `k` maximising
+`c_k.n / |c_k|` over the old fluid neighbours with `n = -sum_i w_i c_i [x + c_i solid]`
+(solid: static or owned by any body after the new owners; old fluid: not solid, not owned, not
+refilled this step; ties to the lowest `k`), and sends the cells `j1 = x + c_k` and, when it was
+old fluid too, `j2 = x + 2 c_k` (periodic wrap, `j2 != x`), else a marker. The kernel computes,
+from the previous step's buffer and macroscopic field,
+`g_i(y) = f*_i(y) - f_eq,i(rho(y), u(y))` with `u(y)` the stored velocity (half the force
+included), then `f_i(x) = f_eq,i(rho, u_w) + 2 g_i(j1) - g_i(j2)`, or `+ g_i(j1)` without
+`j2`, `rho` the `w`-weighted mean density of the old fluid neighbours as now, and keeps
+`mac(x) = (rho, u_w)`; the refilled momentum `sum_i c_i f_i(x)` and its torque leave the
+exchange load as now. All refills read the previous state only, so their order does not matter.
+
 References for this section:
 
 - D. Wen, C. Zhang, J. Tu, J. Wang, H. Fang, Galilean invariant fluid-solid interfacial dynamics in lattice Boltzmann simulations, J. Comput. Phys. 266 (2014) 161-170 (arXiv:1303.0625).
 - P. Lallemand, L.-S. Luo, Lattice Boltzmann method for moving boundaries, J. Comput. Phys. 184 (2003) 406-421.
 - A. Caiazzo, Analysis of lattice Boltzmann nodes initialisation in moving boundary problems, Prog. Comput. Fluid Dyn. 8 (2008) 3-10.
+- C. Peng, Y. Teng, B. Hwang, Z. Guo, L.-P. Wang, Implementation issues and benchmarking of lattice Boltzmann refilling schemes for moving immersed boundary problems, Comput. Fluids (2016): a comparison of equilibrium, extrapolation and equilibrium plus non-equilibrium refills.
+- R. A. Brownlee, A. N. Gorban, J. Levesley, Stability and stabilization of the lattice Boltzmann method, Phys. Rev. E 75 (2007) 036711 (non-equilibrium limiters, the idea behind the thermal limiter).
 - M. Bouzidi, M. Firdaouss, P. Lallemand (2001) and A. J. C. Ladd (1994), as above.
 
 ## Aeroacoustics (VF-49)
@@ -748,8 +810,76 @@ port.
   `u0 + (k - 2^-l) g` on level `l`. Steady results are not affected.
 - Force fields, porosity and sponges are per level (`level_mut`); `Hierarchy::set_sponge`
   scales the length, other per-cell fields are not rescaled across levels.
-- Thermal (D3Q7) and the GPU backend do not know about levels yet; the GPU port is the route
-  to the propeller plans below.
+- Thermal (D3Q7) does not know about levels yet. The GPU runs the same hierarchy
+  (`GpuHierarchy`, below).
+
+### Grid refinement on the GPU
+
+`viaform_fluid::gpu::GpuHierarchy` (`fluid/src/gpu/hierarchy.rs`, kernels in
+`fluid/src/gpu/couple.wgsl` and `fluid/src/gpu/levels.wgsl`) runs the whole hierarchy on the
+GPU with the CPU `Hierarchy` as reference and the same API: `new`, `from_plan`, `init`,
+`step`, `run`, `run_with_loads`, `run_to_steady`, `add_solid`, `add_body`, `add_mesh_body`,
+`place`, `force`, `torque`, `body_load`, `body_axis_torque`, `mass`, `momentum`,
+`set_mass_correction`, `report`, `memory_bytes`. No population crosses the bus during a run.
+
+Structure: one `GpuSolver` per level on one shared `GpuContext`, plus coupling kernels that
+read one level's buffers and write another's. A single buffer with level offsets was the
+other option. It saves no memory traffic (every kernel touches the same bytes either way)
+and it hits the storage binding limit: 19 f32 populations for 25 M cells is 1.9 GB per
+population buffer, above what one binding may address on Metal. Per-level solvers also keep
+the step kernel, the boundary slots and the moving bodies of the uniform backend unchanged.
+
+| Piece | Choice |
+|---|---|
+| Coupling | The maps of `multigrid.rs` (moment cells, ghost stencils, restriction stencils, weights) are built on the host once and uploaded as index and weight lists. Three kernels: `moments` (pull of the pre-collision state at the listed cells, then density, velocity `(j + F/2)/rho` and strain rate, with the Smagorinsky `tau` solved from the non-equilibrium stress as on the CPU), `ghosts` (quadratic stencil in space, linear blend of the two parent time levels, strain rate halved, populations rebuilt and collided with the child's own collision) and `restrict_band` (cubic restriction of the child moments, strain rate doubled, rebuilt and collided with the parent's collision). The order inside a level 0 step is the CPU's (`Hierarchy::advance`), so the first step after `init` also uses `u - F/rho` for the previous time level. |
+| Batching | Steps and coupling kernels of several level 0 steps go in one command buffer (up to 64 level 0 steps or 2e7 cell updates). A level with a moving body submits each of its substeps, because the body update re-voxelizes on the host and uploads the changed cells. Loads stay on the GPU in per-substep partial buffers and come back in one readback when asked for. |
+| Bodies | Moving and static bodies sit on the finest level that holds their envelope with `BODY_MARGIN` cells to spare (`place`, shared with the CPU). The moment pull treats a link into a body cell as plain bounce-back, as the CPU coupling does. |
+| Sums | `owned_sum` and `owned_change` reduce mass, momentum and the velocity change over the cells a level owns (one bit per cell) in workgroup partials, added in f64 on the host. The mass correction reads the mass back once per level 0 step and adds a uniform density shift (`add_density`, f32). |
+| Memory | `GPU_BYTES_PER_CELL` = 177 bytes per cell before boundary slots and coupling lists; `RefinementPlan::gpu_memory_bytes` uses it, and `GpuHierarchy::memory_bytes` gives the real buffer sizes (about 20 % more on the prop5 plans, mostly moments and lists). |
+
+Validation (2026-11-29, `cargo test --release -p viaform-fluid --features gpu --test gpu`,
+Apple M5 Max, load average 23 to 107 on 18 cores):
+
+- Uniform states (rest, uniform flow, uniformly forced box) across two levels: GPU within
+  9.8e-8 of the CPU hierarchy, mass change 2e-8.
+- Poiseuille across two interfaces (channel of height H on level 0, refined block across the
+  middle): L2 error 1.7915e-3, 4.1827e-4 and 9.9464e-5 at H = 8, 16 and 32, order 2.10 and
+  2.07. The CPU hierarchy gives 1.7917e-3 at H = 8.
+- Taylor-Couette with the rotating inner cylinder as a body in a refined block, 4000 steps:
+  torque 8.246887e-2 on the GPU, 8.246915e-2 on the CPU (3.4e-6 apart), both 0.47 % from the
+  analytic value.
+- Spinning prop5 in a 3-level hierarchy (44 x 44 x 24 periodic level 0, regularized + LES,
+  324,864 cells, 1.01 M cell updates per level 0 step), 160 level 0 steps, means over the last
+  80: thrust within 1.3e-5 and axis torque within 1.5e-6 of the CPU on both the generic and
+  the mesh path, velocity fields within 7e-8, masks equal. This holds when the CPU refills
+  uncovered cells at equilibrium, as the GPU does. The CPU's non-equilibrium refill moves the
+  means by about 3e-3, so the test bound is 1e-2.
+
+Performance, `gpu_bench -- hier=0.5,0.3` (prop5 hover plan: 0.5 m box, slip sides, pressure
+top and bottom, 5 levels from `boxes_around(.., 4, 12.0)` around the swept disk, air, tip speed
+76.8 m/s at 10,917 rpm, lattice velocity 0.1, so `tau` 0.5000 to 0.5001 and Smagorinsky 0.14
+on; 3 level 0 steps after one warm-up, load average 45 to 68 on 18 cores):
+
+| Finest | Body | Cells per level (M) | Total | GPU memory | ms / level 0 step | host ms / finest substep | simulated s / wall s | 10 revolutions |
+|---|---|---|---|---|---|---|---|---|
+| 0.5 mm | none | 0.25, 0.31, 0.56, 1.30, 3.15 | 5.6 M | 1.26 GB | 53 | | 1.13e-4 | 0.1 h |
+| 0.5 mm | mesh path | same | 5.6 M | 1.29 GB | 244 | 15 | 2.46e-5 | 0.6 h |
+| 0.3 mm | none | 1.16, 0.52, 1.17, 3.29, 10.34 | 16.5 M | 3.53 GB | 156 | | 2.31e-5 | 0.7 h |
+| 0.3 mm | mesh path | same | 16.5 M | 3.63 GB | 816 | 50 | 4.42e-6 | 3.5 h |
+
+Ten revolutions are 9,140 level 0 steps at 0.5 mm (`dt0` 6.0e-6 s) and 15,233 at 0.3 mm
+(`dt0` 3.6e-6 s). Without a body the hierarchy runs at 1,200 to 1,270 MLUPS of cell updates,
+against about 1,600 for one uniform `GpuSolver`, so the coupling costs about 20 %. With the
+body the host update of the finest level (16 substeps per level 0 step) takes most of the
+time.
+
+Limits of the GPU hierarchy:
+
+- Uncovered cells are refilled at equilibrium only (the CPU also has a non-equilibrium refill).
+- The host re-voxelization of the moving body bounds the body runs (816 ms per level 0 step
+  against 156 ms without the body at 0.3 mm, on a loaded machine); a GPU voxelizer is the next step for the propeller runs.
+- The mass correction syncs once per level 0 step, and its shift is applied in f32.
+- No thermal levels, no hand-over from a CPU hierarchy, one block per level (as on the CPU).
 
 References for this section:
 
