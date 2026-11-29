@@ -814,6 +814,77 @@ fn gpu_fixed_body_equals_static_solid() {
     assert!(rel3(fa, fb) < 1e-4, "{fa:?} {fb:?}");
 }
 
+#[test]
+fn gpu_body_without_load_entries_reads_zero_loads() {
+    // Regression (case `gpu_backend_matches_cpu`): a body with no link, covered or refilled
+    // cell in a step (here buried in a static solid) records no partials; `run_with_loads`
+    // and `body_loads` must read zero loads instead of indexing an empty buffer.
+    let cfg = Config::periodic([16, 16, 16], 0.6);
+    let mut s = GpuSolver::with_context(ctx(), cfg).unwrap();
+    s.set_solid_mask(&vec![true; 16 * 16 * 16]).unwrap();
+    s.add_body(Body::shapes(
+        vec![Shape::Sphere {
+            center: [8.0, 8.0, 8.0],
+            radius: 3.0,
+        }],
+        Motion::rotation([8.0, 8.0, 8.0], [0.0, 0.0, 1.0], 0.01),
+    ))
+    .unwrap();
+    let loads = s.run_with_loads(3).unwrap();
+    assert_eq!(loads.len(), 3);
+    for l in loads.iter().flatten() {
+        assert_eq!(l.force, [0.0; 3]);
+        assert_eq!((l.covered, l.refilled), (0, 0));
+    }
+    assert_eq!(s.body_load(0).unwrap().torque, [0.0; 3]);
+}
+
+#[test]
+fn gpu_body_on_thin_and_box_long_periodic_axes_is_voxelized() {
+    // Regression (case `gpu_backend_matches_cpu`, a 2D Taylor-Couette one cell thick): the
+    // sweep window on a periodic axis must be the period where the geometry is, as the CPU's
+    // since 2026-11-29. A finite cylinder (length 2 in a 1-cell box, length 6 in a 6-cell box)
+    // moving at 0.02 must cover the CPU's cells every step and see drag.
+    for (length, nz) in [(2.0, 1usize), (6.0, 6)] {
+        let c = [20.0, 15.5, 0.5 * (nz as f64 - 1.0)];
+        let body = || {
+            Body::shapes(
+                vec![Shape::Cylinder {
+                    center: c,
+                    axis: ZAX,
+                    radius: 5.0,
+                    length: Some(length),
+                }],
+                Motion::translation(c, [0.02, 0.0, 0.0]),
+            )
+        };
+        let cfg = Config::periodic([48, 32, nz], 0.65);
+        let mut cpu = Solver::new(cfg.clone()).unwrap();
+        cpu.add_body(body()).unwrap();
+        let mut gpu = GpuSolver::with_context(ctx(), cfg).unwrap();
+        gpu.add_body(body()).unwrap();
+        let mut cells = 0;
+        for k in 0..60 {
+            cpu.step();
+            gpu.step();
+            cells = 0;
+            for z in 0..nz {
+                for y in 0..32 {
+                    for x in 0..48 {
+                        let s = cpu.is_solid(x, y, z);
+                        cells += usize::from(s);
+                        assert_eq!(s, gpu.is_solid(x, y, z), "mask at {x} {y} {z}, step {k}, nz {nz}");
+                    }
+                }
+            }
+        }
+        let (fc, fg) = (cpu.body_load(0).force[0], gpu.body_load(0).unwrap().force[0]);
+        println!("periodic z of {nz}: {cells} body cells, drag CPU {fc:.5e}, GPU {fg:.5e}");
+        assert!(cells > 60 * nz, "the body is missing: {cells} cells");
+        assert!(fg < 0.0 && (fg / fc - 1.0).abs() < 1e-3, "{fg} vs {fc}");
+    }
+}
+
 /// The CPU's determinism case (`tests/motion.rs`): two moving bodies, LES, inlet, outlet, a
 /// static solid, one body crossing the periodic z faces.
 /// Configuration, static solid cells, bodies, torque centre.

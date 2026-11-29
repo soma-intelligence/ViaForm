@@ -1321,7 +1321,9 @@ fn entry(binding: u32, buf: &wgpu::Buffer) -> wgpu::BindGroupEntry<'_> {
 fn loads_from(partial: &[f32], groups: u32, counts: &[(usize, usize)]) -> Vec<BodyLoad> {
     let nb = counts.len();
     let mut acc = vec![[0.0f64; 12]; nb];
-    for g in 0..groups as usize {
+    // Never more groups than the partials hold (an empty buffer reads as zero loads).
+    let groups = (groups as usize).min(partial.len() / (16 * nb.max(1)));
+    for g in 0..groups {
         for (b, a) in acc.iter_mut().enumerate() {
             let o = 16 * (g * nb + b);
             for k in 0..4 {
@@ -1739,7 +1741,9 @@ impl GpuSolver {
         let idx = self.ctx.queue.submit([enc.finish()]);
         self.cur ^= 1;
         self.steps += 1;
-        let groups = gred.0 * gred.1;
+        // No entries, no partials: a step without links, covered or refilled cells (a body
+        // inside a static solid, or one that has not met the fluid yet) reads zero groups.
+        let groups = if partial.is_some() { gred.0 * gred.1 } else { 0 };
         let counts: Vec<(usize, usize)> = self
             .movers
             .slots

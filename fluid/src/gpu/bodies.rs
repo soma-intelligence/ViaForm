@@ -271,7 +271,8 @@ fn quaternion(m: &Mat3) -> [f64; 4] {
 }
 
 /// Sweep box of a body at a pose, as the CPU's `region_for`: the world bounding box plus two
-/// cells, clamped on walled axes, at most one period long on periodic ones.
+/// cells, clamped on walled axes, at most one period long on periodic ones (that period placed
+/// on the geometry, so a body on a thin periodic axis is voxelized).
 fn region_for(body: &Body, st: &RigidState, g: Grid) -> Region {
     let n = g.dims.map(|v| v as i64);
     let mut r = Region {
@@ -302,8 +303,22 @@ fn region_for(body: &Body, st: &RigidState, g: Grid) -> Region {
         let l = wl[a].floor() as i64 - 2;
         let h = wh[a].ceil() as i64 + 2;
         if g.periodic[a] {
-            r.lo[a] = l;
-            r.hi[a] = if h - l + 1 >= n[a] { l + n[a] - 1 } else { h };
+            if h - l + 1 >= n[a] {
+                // One period, placed where the geometry is (the CPU's `region_for` since
+                // 2026-11-29): centred on the cell centres inside the box when they fill a
+                // period (a thin box, or a body as long as the box), otherwise around them.
+                let (ci, cj) = (wl[a].ceil() as i64, wh[a].floor() as i64);
+                let span = cj - ci + 1;
+                r.lo[a] = if span >= n[a] {
+                    ci + (span - n[a]) / 2
+                } else {
+                    ci - (n[a] - span.max(0)) / 2
+                };
+                r.hi[a] = r.lo[a] + n[a] - 1;
+            } else {
+                r.lo[a] = l;
+                r.hi[a] = h;
+            }
         } else {
             r.lo[a] = l.max(0);
             r.hi[a] = h.min(n[a] - 1);
