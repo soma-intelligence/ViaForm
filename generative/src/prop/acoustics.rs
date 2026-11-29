@@ -1,6 +1,8 @@
 //! Tonal rotor noise by the Ffowcs Williams-Hawkings equation in the time domain (Farassat
 //! formulation 1A), the compact Gutin result as its check, A-weighting (IEC 61672) and
-//! atmospheric absorption (ISO 9613-1).
+//! atmospheric absorption (ISO 9613-1). Broadband noise by Brooks, Pope and Marcolini (1989)
+//! and the combined one-third octave spectrum are in the second part of the file (see the
+//! comment block above `THIRD_OCTAVE_NOMINAL`).
 //!
 //! Geometry. The rotor axis is +z, the thrust direction; the disc lies in the xy plane with its
 //! centre at the origin. The rotor turns counter-clockwise seen from +z (positive about +z), so
@@ -490,6 +492,739 @@ pub fn total_dba(bands: &[(f64, f64)]) -> f64 {
     if e > 0.0 { (10.0 * e.log10()).max(SPL_FLOOR_DB) } else { SPL_FLOOR_DB }
 }
 
+// ---------------------------------------------------------------------------------------------
+// Broadband noise: Brooks, Pope and Marcolini (1989), and the combined spectrum.
+//
+// Airfoil self-noise per blade segment by the semi-empirical model of Brooks, Pope and
+// Marcolini, "Airfoil Self-Noise and Prediction", NASA RP-1218, 1989 (BPM below). Every
+// correlation follows the report's own FORTRAN listing (appendix D, subroutines TBLTE, AMIN,
+// AMAX, BMIN, BMAX, A0COMP, LBLVS, BLUNT, G5COMP, TIPNOIS, THICK, DIRECTH, DIRECTL), which
+// matches the report's equations; the test `bpm_naca0012_case` reproduces its tables D2 and D3.
+// Terms: turbulent boundary layer trailing edge noise (pressure side, suction side, and the
+// angle-of-attack or separation term, which takes over as stall noise above alpha*_0 =
+// min(gamma_0, 12.5 deg)), tip vortex formation (outermost segment only), trailing edge
+// bluntness, and laminar boundary layer vortex shedding (LBL-VS). LBL-VS is computed and
+// reported, but it is flagged as uncertain here (it depends on laminar separation bubbles at
+// low Reynolds number that the BPM NACA 0012 data cannot predict for other sections) and is
+// left out of the dBA unless `NoiseOptions::include_lbl` is set.
+//
+// Segments. One segment per BEMT station per blade: span dr, chord c, local speed U = w (the
+// relative speed, `StationLoad::w`), alpha* = |alpha| in degrees (a negative alpha swaps the
+// pressure and suction sides), Reynolds number rho w c / mu computed here (the BEMT `re`
+// leaves out the swirl), Mach M = w / c0. alpha* is clamped to 0 to 25 deg, the range of the
+// BPM data. Displacement thickness at the trailing edge: from the polar data
+// (`dstar_top`, `dstar_bot` times c, top = suction side) when the polar lookup was not
+// extrapolated, else BPM's fit for a tripped boundary layer (eqs. 2 and 3 for zero angle,
+// eqs. 9 and 12 for the angle correction), the tripped fit being the safer choice on a
+// moulded or printed blade with a rough leading edge. LBL-VS needs the pressure-side boundary
+// layer thickness delta_p, not delta*; it always comes from the untripped fit (eqs. 5 and 8),
+// since the mechanism exists only for a laminar boundary layer.
+//
+// Bluntness. Trailing edge thickness h = `NoiseOptions::te_thickness`, default 0.3 mm (a
+// moulded blade; 0.5 mm for a printed one, `TE_THICKNESS_PRINTED`), solid angle between the
+// surfaces at the edge Psi = 14 deg (BPM's NACA 0012 value and the code default).
+//
+// Tip. Only the outermost segment, with alpha_TIP = the tip station's alpha* and the lift
+// slope ratio of BPM eq. 67 taken as 1 (no spanwise loading gradient data at the tip), and the
+// rounded-tip vortex size l = 0.008 alpha'_TIP c (eq. 63), small drone blades having rounded
+// tips.
+//
+// Rotating source. BPM levels are for a stationary airfoil in a uniform flow, in retarded
+// (emission time) coordinates; appendix B notes that this is the same as a source in
+// rectilinear motion seen by a fixed observer, the convective amplification being inside the
+// directivity functions Dh (eq. B1) and Dl (eq. B2). Following Schlinker and Amiet (1981,
+// NASA CR-3470) and Pagano, Barbarino, Casalino and Federico (2010, J. Aircraft 47), the
+// emission is averaged over the blade azimuth: at each of `azimuth_steps` emission positions
+// the source to observer vector is taken in the segment frame (x_e along the chord from the
+// leading edge toward the trailing edge, so the section moves along -x_e; y_e along the span;
+// z_e normal), giving r_e, Theta_e (from x_e) and Phi_e (from y_e, in the y_e z_e plane), and
+// the Doppler factor 1 - M_r with M_r = (Omega x y) . r_hat / c0 (the blade's own motion in
+// the still air). A source frequency f_src is heard at f_src / (1 - M_r), so the observer band
+// centred on f collects the source band centred on f (1 - M_r). Amiet's rotor average
+// S(w) = (1 / 2 pi) int (w' / w) S'(w') dpsi becomes, for proportional bands, the plain average
+// of the band energies at the shifted centres (the factor w' / w cancels the band width
+// change). Segments and blades add incoherently; all blades being identical and the average
+// covering a whole revolution, the blade sum is the blade count times one blade. Per segment
+// everything that does not depend on the azimuth is computed once (`BpmPre`).
+//
+// The combined spectrum. Tones from `tonal_samples` (20 harmonics on 256 samples: 0.05 dB from
+// the 1024-sample result on the 51466, at a quarter of the cost) take the ISO 9613-1 absorption
+// at their own frequency over the observer distance, then fold into the one-third octave bands
+// by energy, with edges at the exact centre times 10^(-1/20) and 10^(1/20); tones outside 89 Hz
+// to 22.4 kHz are kept in `tones` but drop out of the bands. The broadband terms take the
+// absorption at each band centre and add by energy, and the dBA is `total_dba` of the bands.
+// ---------------------------------------------------------------------------------------------
+
+/// Nominal one-third octave centres from 100 Hz to 20 kHz, for labels. The computation uses
+/// the exact base-10 centres of `third_octave_centres`.
+pub const THIRD_OCTAVE_NOMINAL: [f64; 24] = [
+    100.0, 125.0, 160.0, 200.0, 250.0, 315.0, 400.0, 500.0, 630.0, 800.0, 1000.0, 1250.0, 1600.0, 2000.0, 2500.0, 3150.0, 4000.0,
+    5000.0, 6300.0, 8000.0, 10000.0, 12500.0, 16000.0, 20000.0,
+];
+/// Trailing edge thickness of a moulded blade, m.
+pub const TE_THICKNESS_MOULDED: f64 = 0.3e-3;
+/// Trailing edge thickness of a printed blade, m.
+pub const TE_THICKNESS_PRINTED: f64 = 0.5e-3;
+/// Solid angle between the blade surfaces at the trailing edge, deg (BPM's NACA 0012 value).
+pub const TE_ANGLE_DEG: f64 = 14.0;
+/// Highest alpha* the BPM correlations are used at, deg (their data reach 25.2 deg).
+const BPM_ALPHA_MAX_DEG: f64 = 25.0;
+
+/// Exact one-third octave centres 1000 x 10^(n / 10), n = -10 to 13 (100 Hz to 19.95 kHz).
+pub fn third_octave_centres() -> Vec<f64> {
+    (-10..=13).map(|n| 1000.0 * 10f64.powf(n as f64 / 10.0)).collect()
+}
+
+/// Boundary layer state for the BPM thickness fits.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Trip {
+    /// Natural transition (BPM eqs. 5, 6, 8, 13).
+    Untripped,
+    /// Heavily tripped (BPM eqs. 2, 3, 9, 12).
+    Tripped,
+}
+
+/// One airfoil segment for the BPM model, SI units except the angles.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct BpmSegment {
+    pub chord: f64,
+    pub span: f64,
+    /// Free-stream (relative) speed, m/s.
+    pub u: f64,
+    /// Angle of attack alpha*, deg, 0 to 25.
+    pub alpha_deg: f64,
+    /// Which BPM fit gives the boundary layer thicknesses when `dstar` is None.
+    pub trip: Trip,
+    /// Trailing edge displacement thickness (suction side, pressure side), m, overriding the fit.
+    pub dstar: Option<(f64, f64)>,
+    /// Trailing edge bluntness (thickness h in m, solid angle Psi in deg); None skips the term.
+    pub bluntness: Option<(f64, f64)>,
+    /// Tip vortex at this tip angle alpha_TIP (deg), rounded tip; None skips the term.
+    pub tip_alpha_deg: Option<f64>,
+}
+
+/// Source to observer geometry in the BPM segment frame (retarded coordinates).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct BpmGeometry {
+    /// Distance r_e, m.
+    pub r: f64,
+    /// Theta_e from the chordwise x_e axis (pointing downstream of the trailing edge), rad.
+    pub theta: f64,
+    /// Phi_e from the spanwise y_e axis, rad.
+    pub phi: f64,
+}
+
+/// One-third octave SPL per term (dB re 20 uPa), one entry per frequency asked for.
+#[derive(Clone, Debug, PartialEq)]
+pub struct BpmBands {
+    pub pressure: Vec<f64>,
+    pub suction: Vec<f64>,
+    /// Angle of attack term, stall noise above alpha*_0.
+    pub separation: Vec<f64>,
+    pub lbl: Vec<f64>,
+    pub bluntness: Vec<f64>,
+    pub tip: Vec<f64>,
+}
+
+/// BPM boundary layer fits (subroutine THICK; eqs. 2, 3, 5, 6, 8, 9, 12, 13). Returns
+/// (delta_p untripped-or-tripped as asked, delta*_s, delta*_p), m.
+fn bpm_thickness(c: f64, u: f64, alpha: f64, trip: Trip, nu: f64) -> (f64, f64, f64) {
+    let rc = u * c / nu;
+    let lr = rc.log10();
+    // Zero angle boundary layer thickness. The listing uses eq. 5 (untripped) for both
+    // states; delta is only used by LBL-VS, which is an untripped mechanism.
+    let delta0 = 10f64.powf(1.6569 - 0.9045 * lr + 0.0596 * lr * lr) * c;
+    let deltap = 10f64.powf(-0.04175 * alpha + 0.00106 * alpha * alpha) * delta0;
+    let dstr0 = match trip {
+        Trip::Tripped if rc <= 0.3e6 => 0.0601 * rc.powf(-0.114) * c,
+        Trip::Tripped => 10f64.powf(3.411 - 1.5397 * lr + 0.1059 * lr * lr) * c,
+        Trip::Untripped => 10f64.powf(3.0187 - 1.5397 * lr + 0.1059 * lr * lr) * c,
+    };
+    let dstrp = 10f64.powf(-0.0432 * alpha + 0.00113 * alpha * alpha) * dstr0;
+    let dstrs = match trip {
+        Trip::Tripped if alpha <= 5.0 => 10f64.powf(0.0679 * alpha) * dstr0,
+        Trip::Tripped if alpha <= 12.5 => 0.381 * 10f64.powf(0.1516 * alpha) * dstr0,
+        Trip::Tripped => 14.296 * 10f64.powf(0.0258 * alpha) * dstr0,
+        Trip::Untripped if alpha <= 7.5 => 10f64.powf(0.0679 * alpha) * dstr0,
+        Trip::Untripped if alpha <= 12.5 => 0.0162 * 10f64.powf(0.3066 * alpha) * dstr0,
+        Trip::Untripped => 52.42 * 10f64.powf(0.0258 * alpha) * dstr0,
+    };
+    (deltap, dstrs, dstrp)
+}
+
+/// Trailing edge displacement thicknesses (suction side, pressure side) BPM uses for `seg`, m:
+/// `seg.dstar` when given, else the fit for `seg.trip`.
+pub fn bpm_dstar(seg: &BpmSegment, nu: f64) -> (f64, f64) {
+    match seg.dstar {
+        Some(d) => d,
+        None => {
+            let (_, s, p) = bpm_thickness(seg.chord, seg.u, seg.alpha_deg, seg.trip, nu);
+            (s, p)
+        }
+    }
+}
+
+/// High-frequency directivity Dh (BPM eq. B1), convection Mach 0.8 M.
+fn directivity_h(m: f64, cos_t: f64, sin2_phi: f64) -> f64 {
+    let mc = 0.8 * m;
+    let a = 1.0 + (m - mc) * cos_t;
+    2.0 * (0.5 * (1.0 - cos_t)) * sin2_phi / ((1.0 + m * cos_t) * a * a)
+}
+
+/// Low-frequency (translating dipole) directivity Dl (BPM eq. B2).
+fn directivity_l(m: f64, cos_t: f64, sin2_phi: f64) -> f64 {
+    let d = 1.0 + m * cos_t;
+    (1.0 - cos_t * cos_t) * sin2_phi / (d * d * d * d)
+}
+
+/// A curve for the lowest Reynolds number (eq. 35).
+fn a_min(a: f64) -> f64 {
+    let x = a.abs();
+    if x <= 0.204 {
+        (67.552 - 886.788 * x * x).sqrt() - 8.219
+    } else if x <= 0.244 {
+        -32.665 * x + 3.981
+    } else {
+        -142.795 * x * x * x + 103.656 * x * x - 57.757 * x + 6.006
+    }
+}
+
+/// A curve for the highest Reynolds number (eq. 36).
+fn a_max(a: f64) -> f64 {
+    let x = a.abs();
+    if x <= 0.13 {
+        (67.552 - 886.788 * x * x).sqrt() - 8.219
+    } else if x <= 0.321 {
+        -15.901 * x + 1.098
+    } else {
+        -4.669 * x * x * x + 3.491 * x * x - 16.699 * x + 1.149
+    }
+}
+
+/// B curve for the lowest Reynolds number (eq. 41).
+fn b_min(b: f64) -> f64 {
+    let x = b.abs();
+    if x <= 0.13 {
+        (16.888 - 886.788 * x * x).sqrt() - 4.109
+    } else if x <= 0.145 {
+        -83.607 * x + 8.138
+    } else {
+        -817.81 * x * x * x + 355.21 * x * x - 135.024 * x + 10.619
+    }
+}
+
+/// B curve for the highest Reynolds number (eq. 42).
+fn b_max(b: f64) -> f64 {
+    let x = b.abs();
+    if x <= 0.1 {
+        (16.888 - 886.788 * x * x).sqrt() - 4.109
+    } else if x <= 0.187 {
+        -31.313 * x + 1.854
+    } else {
+        -80.541 * x * x * x + 44.174 * x * x - 39.381 * x + 2.344
+    }
+}
+
+/// a_0(Rc), where the A curve reaches -20 dB (eq. 38).
+fn a0_of(rc: f64) -> f64 {
+    if rc < 9.52e4 {
+        0.57
+    } else if rc < 8.57e5 {
+        -9.57e-13 * (rc - 8.57e5).powi(2) + 1.13
+    } else {
+        1.13
+    }
+}
+
+/// b_0(Rc), where the B curve reaches -20 dB (eq. 44).
+fn b0_of(rc: f64) -> f64 {
+    if rc < 9.52e4 {
+        0.30
+    } else if rc < 8.57e5 {
+        -4.48e-13 * (rc - 8.57e5).powi(2) + 0.56
+    } else {
+        0.56
+    }
+}
+
+/// G5 bluntness spectrum shape at h / delta*_avg and eta (eqs. 76 to 82, subroutine G5COMP).
+fn g5_of(hd: f64, eta: f64) -> f64 {
+    let mu = if hd < 0.25 {
+        0.1211
+    } else if hd <= 0.62 {
+        -0.2175 * hd + 0.1755
+    } else if hd < 1.15 {
+        -0.0308 * hd + 0.0596
+    } else {
+        0.0242
+    };
+    let m = if hd <= 0.02 {
+        0.0
+    } else if hd < 0.5 {
+        68.724 * hd - 1.35
+    } else if hd <= 0.62 {
+        308.475 * hd - 121.23
+    } else if hd <= 1.15 {
+        224.811 * hd - 69.354
+    } else if hd < 1.2 {
+        1583.28 * hd - 1631.592
+    } else {
+        268.344
+    }
+    .max(0.0);
+    let eta0 = -((m * m * mu.powi(4)) / (6.25 + m * m * mu * mu)).sqrt();
+    let k = 2.5 * (1.0 - (eta0 / mu).powi(2)).max(0.0).sqrt() - 2.5 - m * eta0;
+    if eta <= eta0 {
+        m * eta + k
+    } else if eta <= 0.0 {
+        2.5 * (1.0 - (eta / mu).powi(2)).max(0.0).sqrt() - 2.5
+    } else if eta <= 0.03616 {
+        (1.5625 - 1194.99 * eta * eta).max(0.0).sqrt() - 1.25
+    } else {
+        -155.543 * eta + 4.375
+    }
+}
+
+fn db10(x: f64) -> f64 {
+    if x > 0.0 { 10.0 * x.log10() } else { SPL_FLOOR_DB }
+}
+
+/// Everything BPM needs for one segment that does not depend on the observer geometry or
+/// the frequency.
+#[derive(Clone, Copy, Debug)]
+struct BpmPre {
+    u: f64,
+    m: f64,
+    dss: f64,
+    dsp: f64,
+    /// 10 log10(delta* M^5 L), pressure and suction sides.
+    sc_p: f64,
+    sc_s: f64,
+    st1: f64,
+    st2: f64,
+    st1bar: f64,
+    ara0: f64,
+    ara02: f64,
+    brb0: f64,
+    k1: f64,
+    dk1: f64,
+    k2: f64,
+    stall: bool,
+    /// LBL-VS: delta_p, peak St', G2 + G3 + 10 log10(delta_p M^5 L).
+    lbl: (f64, f64, f64),
+    /// Bluntness: h, peak St''', G4 + 10 log10(M^5.5 h L), h / delta*_avg, its Psi = 0 image, Psi.
+    blunt: Option<(f64, f64, f64, f64, f64, f64)>,
+    /// Tip: l, U_max, 10 log10(M^2 M_max^3 l^2).
+    tip: Option<(f64, f64, f64)>,
+}
+
+impl BpmPre {
+    fn new(seg: &BpmSegment, nu: f64, c0: f64) -> BpmPre {
+        let (c, u, l) = (seg.chord, seg.u, seg.span);
+        let alpha = seg.alpha_deg;
+        let rc = u * c / nu;
+        let m = u / c0;
+        let (deltap_lam, _, _) = bpm_thickness(c, u, alpha, Trip::Untripped, nu);
+        let (dss, dsp) = bpm_dstar(seg, nu);
+        let m5 = m.powi(5);
+        // TBL-TE (subroutine TBLTE, eqs. 24 to 49).
+        let st1 = 0.02 * m.powf(-0.6);
+        let st2 = if alpha <= 1.333 {
+            st1
+        } else if alpha <= 12.5 {
+            st1 * 10f64.powf(0.0054 * (alpha - 1.333).powi(2))
+        } else {
+            4.72 * st1
+        };
+        let ar = |a0: f64| (20.0 + a_min(a0)) / (a_min(a0) - a_max(a0));
+        let b0 = b0_of(rc);
+        let brb0 = (20.0 + b_min(b0)) / (b_min(b0) - b_max(b0));
+        let k1 = if rc < 2.47e5 {
+            -4.31 * rc.log10() + 156.3
+        } else if rc < 8.0e5 {
+            -9.0 * rc.log10() + 181.6
+        } else {
+            128.5
+        };
+        let rdp = dsp * u / nu;
+        let dk1 = if rdp <= 5000.0 { -alpha * (5.29 - 1.43 * rdp.log10()) } else { 0.0 };
+        let gamma = 27.094 * m + 3.31;
+        let beta = 72.650 * m + 10.74;
+        let gamma0 = 23.430 * m + 4.651;
+        let beta0 = -34.190 * m - 13.820;
+        let k2 = k1
+            + if alpha <= gamma0 - gamma {
+                -1000.0
+            } else if alpha <= gamma0 + gamma {
+                (beta * beta - (beta / gamma).powi(2) * (alpha - gamma0).powi(2)).max(0.0).sqrt() + beta0
+            } else {
+                -12.0
+            };
+        // LBL-VS (subroutine LBLVS, eqs. 53 to 60).
+        let st1p = if rc <= 1.3e5 {
+            0.18
+        } else if rc <= 4.0e5 {
+            0.001756 * rc.powf(0.3931)
+        } else {
+            0.28
+        };
+        let stpk = 10f64.powf(-0.04 * alpha) * st1p;
+        let rc0 = if alpha <= 3.0 { 10f64.powf(0.215 * alpha + 4.978) } else { 10f64.powf(0.120 * alpha + 5.263) };
+        let d = rc / rc0;
+        let ld = d.log10();
+        let g2 = if d <= 0.3237 {
+            77.852 * ld + 15.328
+        } else if d <= 0.5689 {
+            65.188 * ld + 9.125
+        } else if d <= 1.7579 {
+            -114.052 * ld * ld
+        } else if d <= 3.0889 {
+            -65.188 * ld + 9.125
+        } else {
+            -77.852 * ld + 15.328
+        };
+        let g3 = 171.04 - 3.03 * alpha;
+        // Bluntness (subroutine BLUNT, eqs. 70 to 82).
+        let blunt = seg.bluntness.filter(|&(h, _)| h > 0.0).map(|(h, psi)| {
+            let hd = h / (0.5 * (dss + dsp));
+            let dh = 1.0 / hd;
+            let aterm = 0.212 - 0.0045 * psi;
+            let stpeak = if hd >= 0.2 { aterm / (1.0 + 0.235 * dh - 0.0132 * dh * dh) } else { 0.1 * hd + 0.095 - 0.00243 * psi };
+            let g4 = if hd <= 5.0 { 17.5 * hd.log10() + 157.5 - 1.114 * psi } else { 169.7 - 1.114 * psi };
+            let hdp = 6.724 * hd * hd - 4.019 * hd + 1.107;
+            (h, stpeak, g4 + db10(m.powf(5.5) * h * l), hd, hdp, psi)
+        });
+        // Tip vortex formation (subroutine TIPNOIS, eqs. 61 to 67), rounded tip.
+        let tip = seg.tip_alpha_deg.map(|at| at.abs()).filter(|&at| at > 0.0).map(|at| {
+            let lt = 0.008 * at * c;
+            let mm = (1.0 + 0.036 * at) * m;
+            (lt, mm * c0, db10(m * m * mm.powi(3) * lt * lt))
+        });
+        BpmPre {
+            u,
+            m,
+            dss,
+            dsp,
+            sc_p: db10(dsp * m5 * l),
+            sc_s: db10(dss * m5 * l),
+            st1,
+            st2,
+            st1bar: 0.5 * (st1 + st2),
+            ara0: ar(a0_of(rc)),
+            ara02: ar(a0_of(3.0 * rc)),
+            brb0,
+            k1,
+            dk1,
+            k2,
+            stall: alpha >= gamma0 || alpha > 12.5,
+            lbl: (deltap_lam, stpk, g2 + g3 + db10(deltap_lam * m5 * l)),
+            blunt,
+            tip,
+        }
+    }
+
+    /// Band levels [pressure, suction, separation, LBL-VS, bluntness, tip] at frequency f for
+    /// the geometry term g = 10 log10(1 / r^2) and the directivities Dh, Dl. Every level is
+    /// floored at `SPL_FLOOR_DB` (the listing floors the TBL-TE terms at -100 dB).
+    fn levels(&self, f: f64, g: f64, dh: f64, dl: f64) -> [f64; 6] {
+        let fl = |x: f64| if x.is_finite() { x.max(SPL_FLOOR_DB) } else { SPL_FLOOR_DB };
+        // A zero directivity (straight downstream along the chord) is silent, not -100 dB.
+        let ldb = |d: f64| if d > 0.0 { 10.0 * d.log10() } else { -1000.0 };
+        let ldh = ldb(dh);
+        let a_shape = |a: f64, ar: f64| {
+            let lo = a_min(a);
+            lo + ar * (a_max(a) - lo)
+        };
+        let sts = f * self.dss / self.u;
+        let (p, s, sep) = if !self.stall {
+            let stp = f * self.dsp / self.u;
+            let p = a_shape((stp / self.st1).log10(), self.ara0) + self.k1 - 3.0 + self.sc_p + ldh + g + self.dk1;
+            let s = a_shape((sts / self.st1bar).log10(), self.ara0) + self.k1 - 3.0 + self.sc_s + ldh + g;
+            let b = (sts / self.st2).log10().abs();
+            let bl = b_min(b);
+            let sep = bl + self.brb0 * (b_max(b) - bl) + self.k2 + self.sc_s + ldh + g;
+            (p, s, sep)
+        } else {
+            // Stall (eq. 30 and eq. 47): the A curve at 3 Rc replaces the B curve, the low
+            // frequency directivity Dl applies, and the side terms vanish.
+            let b = (sts / self.st2).log10().abs();
+            let sep = a_shape(b, self.ara02) + self.k2 + self.sc_s + ldb(dl) + g;
+            (SPL_FLOOR_DB, SPL_FLOOR_DB, sep)
+        };
+        let (dp, stpk, lbase) = self.lbl;
+        let e = (f * dp / self.u) / stpk;
+        let le = e.log10();
+        let g1 = if e < 0.5974 {
+            39.8 * le - 11.12
+        } else if e <= 0.8545 {
+            98.409 * le + 2.0
+        } else if e < 1.17 {
+            -5.076 + (2.484 - 506.25 * le * le).max(0.0).sqrt()
+        } else if e < 1.674 {
+            -98.409 * le + 2.0
+        } else {
+            -39.8 * le - 11.12
+        };
+        let lbl = g1 + lbase + ldh + g;
+        let blunt = match self.blunt {
+            Some((h, stpeak, base, hd, hdp, psi)) => {
+                let eta = (f * h / self.u / stpeak).log10();
+                let g514 = g5_of(hd, eta);
+                let g50 = g5_of(hdp, eta);
+                let g5 = (g50 + 0.0714 * psi * (g514 - g50)).min(0.0).min(g5_of(0.25, eta));
+                base + g5 + ldh + g
+            }
+            None => SPL_FLOOR_DB,
+        };
+        let tip = match self.tip {
+            Some((lt, um, base)) => {
+                let st = f * lt / um;
+                126.0 - 30.5 * (st.log10() + 0.3).powi(2) + base + ldh + g
+            }
+            None => SPL_FLOOR_DB,
+        };
+        [fl(p), fl(s), fl(sep), fl(lbl), fl(blunt), fl(tip)]
+    }
+}
+
+/// BPM self-noise of one stationary segment at one observer, one-third octave SPL per term at
+/// each centre frequency in `freqs` (Hz). nu is the kinematic viscosity (m^2/s), c0 the speed
+/// of sound (m/s). This is the report's program PREDICT for a single segment.
+pub fn bpm_segment(seg: &BpmSegment, geo: &BpmGeometry, nu: f64, c0: f64, freqs: &[f64]) -> BpmBands {
+    let pre = BpmPre::new(seg, nu, c0);
+    let cos_t = geo.theta.cos();
+    let sin2_phi = geo.phi.sin().powi(2);
+    let dh = directivity_h(pre.m, cos_t, sin2_phi);
+    let dl = directivity_l(pre.m, cos_t, sin2_phi);
+    let g = db10(1.0 / (geo.r * geo.r));
+    let mut out = BpmBands { pressure: vec![], suction: vec![], separation: vec![], lbl: vec![], bluntness: vec![], tip: vec![] };
+    for &f in freqs {
+        let l = pre.levels(f, g, dh, dl);
+        out.pressure.push(l[0]);
+        out.suction.push(l[1]);
+        out.separation.push(l[2]);
+        out.lbl.push(l[3]);
+        out.bluntness.push(l[4]);
+        out.tip.push(l[5]);
+    }
+    out
+}
+
+/// Options of the broadband model and the combined spectrum.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct NoiseOptions {
+    /// Trailing edge thickness h, m (0.3 mm moulded, 0.5 mm printed).
+    pub te_thickness: f64,
+    /// Trailing edge solid angle Psi, deg.
+    pub te_angle_deg: f64,
+    /// Add LBL-VS into the total and the dBA (off by default: uncertain at these Re).
+    pub include_lbl: bool,
+    /// Emission azimuth positions per revolution for the rotating-source average.
+    pub azimuth_steps: usize,
+    /// Shaft harmonics of the tonal part.
+    pub harmonics: usize,
+    /// Observer-time samples per revolution of the tonal part.
+    pub tonal_samples: usize,
+}
+
+impl Default for NoiseOptions {
+    fn default() -> Self {
+        NoiseOptions { te_thickness: TE_THICKNESS_MOULDED, te_angle_deg: TE_ANGLE_DEG, include_lbl: false, azimuth_steps: 30, harmonics: 20, tonal_samples: 256 }
+    }
+}
+
+/// Per-term one-third octave levels `(exact centre Hz, SPL dB)`, for plots.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SpectrumParts {
+    /// Tones folded into the bands (empty bands at `SPL_FLOOR_DB`).
+    pub tonal: Vec<(f64, f64)>,
+    /// TBL-TE pressure plus suction side.
+    pub tbl_te: Vec<(f64, f64)>,
+    /// TBL-TE angle of attack term (separation, stall).
+    pub separation: Vec<(f64, f64)>,
+    pub tip: Vec<(f64, f64)>,
+    pub bluntness: Vec<(f64, f64)>,
+    /// LBL-VS, always computed, in the total only with `NoiseOptions::include_lbl`.
+    pub lbl_vs: Vec<(f64, f64)>,
+}
+
+impl SpectrumParts {
+    fn map(&self, f: impl Fn(f64) -> f64) -> SpectrumParts {
+        let m = |v: &[(f64, f64)]| v.iter().map(|&(a, b)| (a, f(b))).collect::<Vec<_>>();
+        SpectrumParts { tonal: m(&self.tonal), tbl_te: m(&self.tbl_te), separation: m(&self.separation), tip: m(&self.tip), bluntness: m(&self.bluntness), lbl_vs: m(&self.lbl_vs) }
+    }
+
+    /// Energy sum of the broadband terms (with LBL-VS when `lbl`), per band.
+    fn broadband(&self, lbl: bool) -> Vec<(f64, f64)> {
+        (0..self.tbl_te.len())
+            .map(|i| {
+                let mut e = pow10(self.tbl_te[i].1) + pow10(self.separation[i].1) + pow10(self.tip[i].1) + pow10(self.bluntness[i].1);
+                if lbl {
+                    e += pow10(self.lbl_vs[i].1);
+                }
+                (self.tbl_te[i].0, db10(e))
+            })
+            .collect()
+    }
+}
+
+fn pow10(l: f64) -> f64 {
+    10f64.powf(l / 10.0)
+}
+
+/// Rotor noise spectrum at one observer.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Spectrum {
+    /// Shaft harmonics, after absorption at each tone's frequency over the distance.
+    pub tones: Vec<Tone>,
+    /// Total per one-third octave band `(exact centre Hz, SPL dB)`, unweighted, after absorption.
+    pub bands: Vec<(f64, f64)>,
+    /// A-weighted total of `bands`.
+    pub dba: f64,
+    /// A-weighted total of the tonal part alone.
+    pub tonal_dba: f64,
+    /// A-weighted total of the broadband part in the total (LBL-VS only when included).
+    pub broadband_dba: f64,
+    /// Per-term breakdown, same bands, after absorption.
+    pub parts: SpectrumParts,
+}
+
+/// BPM broadband noise of the whole rotor at `obs`, per term, no absorption (see the section
+/// comment above for the segment choices and the rotating-source average).
+pub fn broadband_parts(rotor: &Rotor, perf: &Performance, air: &Air, obs: &Observer, o: &NoiseOptions) -> SpectrumParts {
+    let fc = third_octave_centres();
+    let nb = fc.len();
+    let mut e = vec![[0.0f64; 6]; nb];
+    let st = rotor.stations(perf.loads.len());
+    let omega = omega_of(perf);
+    let nu = air.mu / air.rho;
+    let n_az = o.azimuth_steps.max(1);
+    let x = obs.position();
+    let blades = rotor.blade_count() as f64;
+    let last = st.len().saturating_sub(1);
+    // Observer position seen from the rotating blade frame at each emission azimuth.
+    let obs_b: Vec<[f64; 3]> = (0..n_az)
+        .map(|j| {
+            let (s, c) = (2.0 * PI * j as f64 / n_az as f64).sin_cos();
+            [c * x[0] + s * x[1], -s * x[0] + c * x[1], x[2]]
+        })
+        .collect();
+    for (i, (s, l)) in st.iter().zip(&perf.loads).enumerate() {
+        if !(l.w > 0.0 && s.chord > 0.0 && s.dr > 0.0) {
+            continue;
+        }
+        let signed = l.alpha.to_degrees();
+        let alpha = signed.abs().min(BPM_ALPHA_MAX_DEG);
+        let dstar = if !l.extrapolated && l.dstar_top > 0.0 && l.dstar_bot > 0.0 {
+            // top = suction side for positive alpha; a negative alpha swaps them.
+            let (top, bot) = (l.dstar_top * s.chord, l.dstar_bot * s.chord);
+            Some(if signed >= 0.0 { (top, bot) } else { (bot, top) })
+        } else {
+            None
+        };
+        let seg = BpmSegment {
+            chord: s.chord,
+            span: s.dr,
+            u: l.w,
+            alpha_deg: alpha,
+            trip: Trip::Tripped,
+            dstar,
+            bluntness: Some((o.te_thickness, o.te_angle_deg)),
+            tip_alpha_deg: if i == last { Some(alpha) } else { None },
+        };
+        let pre = BpmPre::new(&seg, nu, air.c);
+        // Segment frame in the blade frame at azimuth 0 (e_r = x, e_t = y, e_z = z): x_e along
+        // the chord from LE to TE, y_e spanwise, z_e = x_e x y_e. Source at the trailing edge.
+        let (cb, sb) = (s.twist.cos(), s.twist.sin());
+        let xe = [0.0, -cb, -sb];
+        let ze = [0.0, -sb, cb];
+        let te = [s.r + 0.75 * s.chord * xe[0], -s.x_qc + 0.75 * s.chord * xe[1], s.z + 0.75 * s.chord * xe[2]];
+        let v = [-omega * te[1], omega * te[0], 0.0];
+        let w = blades / n_az as f64;
+        for xb in &obs_b {
+            let d = [xb[0] - te[0], xb[1] - te[1], xb[2] - te[2]];
+            let r = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt();
+            if r <= 0.0 {
+                continue;
+            }
+            let u = [d[0] / r, d[1] / r, d[2] / r];
+            let cos_t = u[0] * xe[0] + u[1] * xe[1] + u[2] * xe[2];
+            let (uy, uz) = (u[0], u[0] * ze[0] + u[1] * ze[1] + u[2] * ze[2]);
+            let q = uy * uy + uz * uz;
+            let sin2_phi = if q > 1e-24 { uz * uz / q } else { 1.0 };
+            let dh = directivity_h(pre.m, cos_t, sin2_phi);
+            let dl = directivity_l(pre.m, cos_t, sin2_phi);
+            let mr = (v[0] * u[0] + v[1] * u[1]) / air.c;
+            let dop = 1.0 - mr;
+            let g = db10(1.0 / (r * r));
+            for (k, &f) in fc.iter().enumerate() {
+                let lv = pre.levels(f * dop, g, dh, dl);
+                for t in 0..6 {
+                    e[k][t] += w * pow10(lv[t]);
+                }
+            }
+        }
+    }
+    let col = |t: usize| fc.iter().zip(&e).map(|(&f, v)| (f, db10(v[t]))).collect::<Vec<_>>();
+    let tbl = fc.iter().zip(&e).map(|(&f, v)| (f, db10(v[0] + v[1]))).collect();
+    SpectrumParts { tonal: fc.iter().map(|&f| (f, SPL_FLOOR_DB)).collect(), tbl_te: tbl, separation: col(2), tip: col(5), bluntness: col(4), lbl_vs: col(3) }
+}
+
+/// BPM broadband noise of the rotor at `obs` with the default options: total per one-third
+/// octave band `(exact centre Hz, SPL dB)` from 100 Hz to 20 kHz, unweighted, no absorption,
+/// LBL-VS left out (see `broadband_parts`).
+pub fn broadband(rotor: &Rotor, perf: &Performance, air: &Air, obs: &Observer) -> Vec<(f64, f64)> {
+    let o = NoiseOptions::default();
+    broadband_parts(rotor, perf, air, obs, &o).broadband(o.include_lbl)
+}
+
+/// Tonal plus broadband spectrum at `obs` with the default `NoiseOptions`.
+pub fn spectrum(rotor: &Rotor, perf: &Performance, thick: &ThicknessModel, air: &Air, obs: &Observer) -> Spectrum {
+    spectrum_with(rotor, perf, thick, air, obs, &NoiseOptions::default())
+}
+
+/// Tonal plus broadband spectrum at `obs`: tones folded into the one-third octave bands by
+/// energy after absorption at each tone's frequency, broadband added by energy after ISO 9613-1
+/// absorption over `obs.distance` at each band centre, dBA by `total_dba`.
+pub fn spectrum_with(rotor: &Rotor, perf: &Performance, thick: &ThicknessModel, air: &Air, obs: &Observer, o: &NoiseOptions) -> Spectrum {
+    let raw = tonal_samples(rotor, perf, thick, air, obs, o.harmonics, o.tonal_samples);
+    let mut parts = broadband_parts(rotor, perf, air, obs, o);
+    // Absorption at each band centre and at each tone's own frequency, floored like every level.
+    let absorb = |f: f64, l: f64| if l <= SPL_FLOOR_DB { SPL_FLOOR_DB } else { (l - absorption_db_per_m(f, air) * obs.distance).max(SPL_FLOOR_DB) };
+    for v in [&mut parts.tbl_te, &mut parts.separation, &mut parts.tip, &mut parts.bluntness, &mut parts.lbl_vs] {
+        v.iter_mut().for_each(|b| b.1 = absorb(b.0, b.1));
+    }
+    let tones: Vec<Tone> = raw.iter().map(|t| Tone { f: t.f, spl: absorb(t.f, t.spl), loading: absorb(t.f, t.loading), thickness: absorb(t.f, t.thickness) }).collect();
+    let (lo, hi) = (10f64.powf(-0.05), 10f64.powf(0.05));
+    let mut te = vec![0.0; parts.tonal.len()];
+    for t in &tones {
+        if let Some(k) = parts.tonal.iter().position(|&(fc, _)| t.f >= fc * lo && t.f < fc * hi) {
+            te[k] += pow10(t.spl);
+        }
+    }
+    for (b, e) in parts.tonal.iter_mut().zip(&te) {
+        b.1 = db10(*e);
+    }
+    assemble(tones, parts, o.include_lbl)
+}
+
+fn assemble(tones: Vec<Tone>, parts: SpectrumParts, lbl: bool) -> Spectrum {
+    let bb = parts.broadband(lbl);
+    let bands: Vec<(f64, f64)> = bb.iter().zip(&parts.tonal).map(|(b, t)| (b.0, db10(pow10(b.1) + pow10(t.1)))).collect();
+    Spectrum { tones, dba: total_dba(&bands), tonal_dba: total_dba(&parts.tonal), broadband_dba: total_dba(&bb), bands, parts }
+}
+
+/// The full quad: four incoherent rotors at the same distance, +10 log10(4) dB on every band,
+/// term and tone, the dBA recomputed (spec 4.4, stated as a simplification).
+pub fn quad(s: &Spectrum) -> Spectrum {
+    let k = 10.0 * 4f64.log10();
+    let add = |l: f64| l + k;
+    let tones = s.tones.iter().map(|t| Tone { f: t.f, spl: add(t.spl), loading: add(t.loading), thickness: add(t.thickness) }).collect();
+    let parts = s.parts.map(add);
+    let bands: Vec<(f64, f64)> = s.bands.iter().map(|&(f, l)| (f, add(l))).collect();
+    Spectrum { tones, dba: total_dba(&bands), tonal_dba: s.tonal_dba + k, broadband_dba: s.broadband_dba + k, bands, parts }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -809,5 +1544,261 @@ mod tests {
         eprintln!("  tonal total {dba:.2} dBA; timing 1024 samples {dt_full:?}, 256 samples x 10 harmonics {dt_fast:?}");
         assert!(tones[2].spl > 40.0 && tones[2].spl < 110.0);
         assert!((fast[2].spl - tones[2].spl).abs() < 0.05);
+    }
+}
+
+#[cfg(test)]
+mod broadband_tests {
+    use super::*;
+    use crate::prop::bemt::{rpm_for_thrust, BemtOptions};
+    use crate::prop::blade::gemfan_51466_identified;
+    use crate::prop::motor::Motor;
+    use crate::prop::polar::PolarSet;
+    use crate::prop::HOVER_THRUST_N;
+    use std::path::PathBuf;
+
+    fn docs() -> PathBuf {
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../docs/generative/prop5")
+    }
+
+    /// Kinematic viscosity and speed of sound the BPM prediction code uses by default
+    /// (NASA RP-1218, appendix D, program PREDICT, DATA VISC and DATA C0).
+    const BPM_NU: f64 = 1.4529e-5;
+    const BPM_C0: f64 = 340.46;
+
+    fn identified_hover() -> (Rotor, Performance, ThicknessModel) {
+        let pol = PolarSet::load(&docs().join("polars.json")).unwrap();
+        let air = Air::sea_level();
+        let o = BemtOptions::default();
+        let (rotor, _) = gemfan_51466_identified(&pol, &Motor::xing2_2306_1755(), &air, &o).unwrap();
+        let perf = rpm_for_thrust(&rotor, &pol, HOVER_THRUST_N, &air, &o).unwrap();
+        let tm = ThicknessModel::new(&rotor, &docs().join("airfoils"), 16).unwrap();
+        (rotor, perf, tm)
+    }
+
+    fn band_index(f: f64) -> usize {
+        THIRD_OCTAVE_NOMINAL.iter().position(|&x| x == f).unwrap()
+    }
+
+    /// Validation of the BPM self-noise model against the report's own tabulated predictions.
+    ///
+    /// Source: Brooks, Pope and Marcolini, "Airfoil Self-Noise and Prediction", NASA RP-1218,
+    /// July 1989 (NTRS 19890016302), appendix D. The PDF was fetched from NTRS on 2026-11-28 and
+    /// the values below were read from it, not typed from memory:
+    /// - Table D2, output for the test case of figure 45(a): NACA 0012, chord 0.3048 m, span
+    ///   0.4572 m, U 71.3 m/s, alpha* 1.516 deg, untripped, observer 1.22 m at Theta 90, Phi 90;
+    ///   columns pressure side, suction side, separation side TBL, laminar (LBL-VS), total.
+    /// - Table D3, output for the test case of figure 91: tripped, 10 equal segments of chord
+    ///   0.1524 m and span 0.0305 m, U 71.3 m/s, alpha* 5.4 deg, rounded tip at alpha_TIP 7.7
+    ///   deg on the last segment, same observer; columns pressure, suction, separation, tip, total.
+    /// The brief's case (tripped, alpha 0, chord 0.3048 m) has no table in the report, only a
+    /// figure, so it is checked by ruling R3 self-consistency: TBL-TE level changes by exactly
+    /// 10 log10 of the span ratio and -20 log10 of the distance ratio, the spectral peak moves
+    /// as 50 log10(U2/U1) once the displacement thickness is factored out (10 log10 delta*,
+    /// Rc above 8.57e5 so K1 is flat, Dh(90, 90) = 1 at any Mach), and the peak Strouhal number
+    /// f delta*_p / U lies between 0.02 and 0.06.
+    #[test]
+    fn bpm_naca0012_case() {
+        let f = third_octave_centres();
+        assert_eq!(f.len(), 24);
+        let geo = BpmGeometry { r: 1.22, theta: PI / 2.0, phi: PI / 2.0 };
+        // The BPM code works on the nominal centre frequencies; use them for the comparison.
+        let nominal = THIRD_OCTAVE_NOMINAL.to_vec();
+
+        // Table D2: (f, pressure, suction, separation, laminar, total).
+        let d2: [(f64, f64, f64, f64, f64, f64); 8] = [
+            (100.0, 20.654, 28.704, -100.000, -17.142, 29.336),
+            (400.0, 39.577, 44.949, 6.266, 6.820, 46.057),
+            (1000.0, 47.581, 52.106, 38.756, 22.658, 53.568),
+            (2500.0, 54.074, 57.750, 51.298, 47.262, 60.167),
+            (3150.0, 55.570, 57.500, 50.766, 48.959, 60.496),
+            (4000.0, 56.044, 56.082, 47.711, 41.796, 59.455),
+            (10000.0, 50.638, 49.614, 30.419, 20.447, 53.192),
+            (20000.0, 45.436, 43.863, -0.924, 8.466, 47.731),
+        ];
+        let seg = BpmSegment { chord: 0.3048, span: 0.4572, u: 71.3, alpha_deg: 1.516, trip: Trip::Untripped, dstar: None, bluntness: None, tip_alpha_deg: None };
+        let b = bpm_segment(&seg, &geo, BPM_NU, BPM_C0, &nominal);
+        let mut worst: f64 = 0.0;
+        for &(fr, p, s, a, l, tot) in &d2 {
+            let i = band_index(fr);
+            let total = 10.0 * [b.pressure[i], b.suction[i], b.separation[i], b.lbl[i]].iter().map(|x| 10f64.powf(x / 10.0)).sum::<f64>().log10();
+            for (name, got, want) in [("p", b.pressure[i], p), ("s", b.suction[i], s), ("alpha", b.separation[i], a), ("lbl", b.lbl[i], l), ("total", total, tot)] {
+                eprintln!("D2 {fr:>7} Hz {name:>5}: {got:8.3} vs {want:8.3}");
+                assert!((got - want).abs() < 2.0, "D2 {fr} Hz {name}: {got} vs {want}");
+                worst = worst.max((got - want).abs());
+            }
+        }
+
+        // Table D3: (f, pressure, suction, separation, tip, total), 10 segments summed.
+        let d3: [(f64, f64, f64, f64, f64, f64); 7] = [
+            (100.0, 19.913, 43.883, -19.803, -34.005, 43.900),
+            (400.0, 39.024, 55.609, 52.245, 16.940, 57.320),
+            (1000.0, 46.980, 60.940, 65.719, 38.475, 67.016),
+            (2500.0, 53.456, 55.775, 56.383, 50.351, 60.580),
+            (4000.0, 54.799, 52.336, 45.974, 52.694, 58.443),
+            (10000.0, 48.936, 44.132, -0.755, 49.955, 53.078),
+            (20000.0, 43.583, 35.650, -75.275, 41.466, 46.075),
+        ];
+        let seg = BpmSegment { chord: 0.1524, span: 0.0305, u: 71.3, alpha_deg: 5.4, trip: Trip::Tripped, dstar: None, bluntness: None, tip_alpha_deg: Some(7.7) };
+        let b = bpm_segment(&seg, &geo, BPM_NU, BPM_C0, &nominal);
+        let ten = 10.0 * 10f64.log10();
+        for &(fr, p, s, a, t, tot) in &d3 {
+            let i = band_index(fr);
+            let (gp, gs, ga, gt) = (b.pressure[i] + ten, b.suction[i] + ten, b.separation[i] + ten, b.tip[i]);
+            let total = 10.0 * [gp, gs, ga, gt].iter().map(|x| 10f64.powf(x / 10.0)).sum::<f64>().log10();
+            for (name, got, want) in [("p", gp, p), ("s", gs, s), ("alpha", ga, a), ("tip", gt, t), ("total", total, tot)] {
+                eprintln!("D3 {fr:>7} Hz {name:>5}: {got:8.3} vs {want:8.3}");
+                assert!((got - want).abs() < 2.0, "D3 {fr} Hz {name}: {got} vs {want}");
+                worst = worst.max((got - want).abs());
+            }
+        }
+        eprintln!("BPM tables D2 + D3: worst difference {worst:.3} dB");
+
+        // R3 self-consistency on the brief's tripped alpha 0 case.
+        let base = BpmSegment { chord: 0.3048, span: 0.4572, u: 71.3, alpha_deg: 0.0, trip: Trip::Tripped, dstar: None, bluntness: None, tip_alpha_deg: None };
+        let b1 = bpm_segment(&base, &geo, BPM_NU, BPM_C0, &f);
+        let b2 = bpm_segment(&BpmSegment { span: 2.0 * base.span, ..base }, &geo, BPM_NU, BPM_C0, &f);
+        let b3 = bpm_segment(&base, &BpmGeometry { r: 2.0 * geo.r, ..geo }, BPM_NU, BPM_C0, &f);
+        for i in 0..f.len() {
+            assert!((b2.pressure[i] - b1.pressure[i] - 10.0 * 2f64.log10()).abs() < 1e-9);
+            assert!((b2.suction[i] - b1.suction[i] - 10.0 * 2f64.log10()).abs() < 1e-9);
+            assert!((b1.pressure[i] - b3.pressure[i] - 20.0 * 2f64.log10()).abs() < 1e-9);
+        }
+        // Peak of the pressure-side spectrum on a fine continuous frequency sweep.
+        let sweep: Vec<f64> = (0..3000).map(|k| 10f64.powf(1.5 + 3.5 * k as f64 / 2999.0)).collect();
+        let peak = |u: f64| {
+            let s = BpmSegment { u, ..base };
+            let b = bpm_segment(&s, &geo, BPM_NU, BPM_C0, &sweep);
+            let (k, l) = b.pressure.iter().enumerate().fold((0, f64::MIN), |a, (k, &l)| if l > a.1 { (k, l) } else { a });
+            let dstar_p = bpm_dstar(&s, BPM_NU).1;
+            (sweep[k] * dstar_p / u, l - 10.0 * dstar_p.log10())
+        };
+        let (st1, l1) = peak(71.3);
+        let (st2, l2) = peak(55.5);
+        eprintln!("tripped alpha 0: peak St {st1:.4} (71.3 m/s), {st2:.4} (55.5 m/s); level step {:.3} dB vs 50 log10 = {:.3} dB", l1 - l2, 50.0 * (71.3f64 / 55.5).log10());
+        assert!((0.02..=0.06).contains(&st1) && (0.02..=0.06).contains(&st2));
+        assert!((l1 - l2 - 50.0 * (71.3f64 / 55.5).log10()).abs() < 0.01);
+    }
+
+    #[test]
+    fn third_octave_centres_exact() {
+        let f = third_octave_centres();
+        assert!((f[0] - 1000.0 * 10f64.powf(-1.0)).abs() < 1e-9);
+        assert!((f[10] - 1000.0).abs() < 1e-9);
+        assert!((f[23] - 1000.0 * 10f64.powf(1.3)).abs() < 1e-6);
+        for (a, b) in f.iter().zip(THIRD_OCTAVE_NOMINAL) {
+            assert!((a / b - 1.0).abs() < 0.03, "{a} vs nominal {b}");
+        }
+    }
+
+    /// At 10 m every band is at least 20 dB under the 1 m band (spherical spreading), and the
+    /// extra drop matches the ISO 9613-1 absorption over the 9 m between them; the rotor is
+    /// not a point at 1 m, so the spreading part is allowed 1 dB.
+    #[test]
+    fn distance_10m_lower_than_1m() {
+        let (rotor, perf, tm) = identified_hover();
+        let air = Air::sea_level();
+        let th = 135f64.to_radians();
+        let s1 = spectrum(&rotor, &perf, &tm, &air, &Observer { distance: 1.0, theta: th });
+        let s10 = spectrum(&rotor, &perf, &tm, &air, &Observer { distance: 10.0, theta: th });
+        assert_eq!(s1.bands.len(), 24);
+        for (a, b) in s1.bands.iter().zip(&s10.bands) {
+            let drop = a.1 - b.1;
+            let absorb = 9.0 * absorption_db_per_m(a.0, &air);
+            assert!(drop >= 19.0 + absorb, "{} Hz drop {drop}", a.0);
+            assert!((drop - 20.0 - absorb).abs() < 1.0, "{} Hz drop {drop}, absorption {absorb}", a.0);
+        }
+        assert!(s1.dba - s10.dba >= 19.0, "{} vs {}", s1.dba, s10.dba);
+    }
+
+    #[test]
+    fn quad_adds_6db() {
+        let (rotor, perf, tm) = identified_hover();
+        let s = spectrum(&rotor, &perf, &tm, &Air::sea_level(), &Observer { distance: 1.0, theta: 135f64.to_radians() });
+        let q = quad(&s);
+        let six = 10.0 * 4f64.log10();
+        assert!((q.dba - s.dba - six).abs() < 1e-9, "{} vs {}", q.dba, s.dba);
+        for (a, b) in s.bands.iter().zip(&q.bands) {
+            assert_eq!(a.0, b.0);
+            assert!((b.1 - a.1 - six).abs() < 1e-9);
+        }
+        for (a, b) in s.tones.iter().zip(&q.tones) {
+            assert!((b.spl - a.spl - six).abs() < 1e-9);
+        }
+        assert!((q.tonal_dba - s.tonal_dba - six).abs() < 1e-9);
+        assert!((q.broadband_dba - s.broadband_dba - six).abs() < 1e-9);
+    }
+
+    /// Tones fold into the bands by energy, the total is the energy sum of the parts, and the
+    /// LBL-VS part stays out of the total unless asked for.
+    #[test]
+    fn spectrum_energy_bookkeeping() {
+        let (rotor, perf, tm) = identified_hover();
+        let air = Air::sea_level();
+        let obs = Observer { distance: 1.0, theta: 135f64.to_radians() };
+        let s = spectrum(&rotor, &perf, &tm, &air, &obs);
+        let e = |l: f64| 10f64.powf(l / 10.0);
+        let lo = s.bands[0].0 * 10f64.powf(-0.05);
+        let hi = s.bands[23].0 * 10f64.powf(0.05);
+        let tone_e: f64 = s.tones.iter().filter(|t| t.f >= lo && t.f < hi).map(|t| e(t.spl)).sum();
+        let band_e: f64 = s.parts.tonal.iter().map(|b| e(b.1)).sum();
+        assert!((tone_e / band_e - 1.0).abs() < 1e-9, "tones {tone_e} vs bands {band_e}");
+        for i in 0..24 {
+            let p = &s.parts;
+            let sum = e(p.tonal[i].1) + e(p.tbl_te[i].1) + e(p.separation[i].1) + e(p.tip[i].1) + e(p.bluntness[i].1);
+            assert!((10.0 * sum.log10() - s.bands[i].1).abs() < 1e-9, "band {i}");
+        }
+        assert!((s.dba - total_dba(&s.bands)).abs() < 1e-12);
+        let with = spectrum_with(&rotor, &perf, &tm, &air, &obs, &NoiseOptions { include_lbl: true, ..NoiseOptions::default() });
+        assert!(with.dba >= s.dba);
+        assert_eq!(with.parts.lbl_vs, s.parts.lbl_vs);
+        let printed = spectrum_with(&rotor, &perf, &tm, &air, &obs, &NoiseOptions { te_thickness: TE_THICKNESS_PRINTED, ..NoiseOptions::default() });
+        let blunt = |s: &Spectrum| s.parts.bluntness.iter().map(|b| e(b.1)).sum::<f64>();
+        assert!(blunt(&printed) > blunt(&s));
+    }
+
+    /// Observer on the axis (both sides) and in the disc plane: every band finite.
+    #[test]
+    fn broadband_axis_and_plane_finite() {
+        let (rotor, perf, _) = identified_hover();
+        let air = Air::sea_level();
+        for theta in [0.0, PI / 2.0, PI] {
+            let b = broadband(&rotor, &perf, &air, &Observer { distance: 1.0, theta });
+            assert_eq!(b.len(), 24);
+            assert!(b.iter().all(|x| x.0.is_finite() && x.1.is_finite()), "theta {theta}: {b:?}");
+            assert!(total_dba(&b).is_finite() && total_dba(&b) > 0.0, "theta {theta}");
+        }
+    }
+
+    /// Baseline numbers for the report: identified 51466 at hover, 135 deg, 1 m and 10 m.
+    /// Run with --nocapture. Timing of one `spectrum` call is asserted loosely (the CPU is shared).
+    #[test]
+    fn baseline_51466_spectrum() {
+        let (rotor, perf, tm) = identified_hover();
+        let air = Air::sea_level();
+        eprintln!("51466 identified hover: rpm {:.0}, stations {}, blades {}", perf.rpm, perf.loads.len(), rotor.blade_count());
+        for d in [1.0, 10.0] {
+            let obs = Observer { distance: d, theta: 135f64.to_radians() };
+            let t0 = std::time::Instant::now();
+            let s = spectrum(&rotor, &perf, &tm, &air, &obs);
+            let dt = t0.elapsed();
+            let t1 = std::time::Instant::now();
+            let _ = broadband_parts(&rotor, &perf, &air, &obs, &NoiseOptions::default());
+            let dtb = t1.elapsed();
+            let q = quad(&s);
+            let lbl = spectrum_with(&rotor, &perf, &tm, &air, &obs, &NoiseOptions { include_lbl: true, ..NoiseOptions::default() });
+            let pd = |v: &[(f64, f64)]| total_dba(v);
+            eprintln!(
+                "  {d} m: total {:.2} dBA (tonal {:.2}, broadband {:.2}; TBL-TE {:.2}, separation {:.2}, tip {:.2}, bluntness {:.2}, LBL-VS {:.2} not included; with LBL {:.2}); quad {:.2} dBA; spectrum {dt:?}, broadband alone {dtb:?}",
+                s.dba, s.tonal_dba, s.broadband_dba, pd(&s.parts.tbl_te), pd(&s.parts.separation), pd(&s.parts.tip), pd(&s.parts.bluntness), pd(&s.parts.lbl_vs), lbl.dba, q.dba
+            );
+            if d == 1.0 {
+                for (k, b) in s.bands.iter().enumerate() {
+                    eprintln!("    {:>6} Hz: total {:6.2} tonal {:6.2} tbl {:6.2} sep {:6.2} tip {:6.2} blunt {:6.2} lbl {:6.2}", THIRD_OCTAVE_NOMINAL[k], b.1, s.parts.tonal[k].1, s.parts.tbl_te[k].1, s.parts.separation[k].1, s.parts.tip[k].1, s.parts.bluntness[k].1, s.parts.lbl_vs[k].1);
+                }
+            }
+            assert!(s.dba.is_finite() && s.dba > 20.0 && s.dba < 110.0);
+            assert!(dt.as_millis() < 500, "spectrum took {dt:?}");
+        }
     }
 }
