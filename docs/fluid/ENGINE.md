@@ -271,10 +271,11 @@ in a wgpu 30 compute shader (Metal on Apple). The CPU f64 solver stays the refer
 | Boundary data | One `u32` per cell: kind (bulk, edge, solid) and a boundary slot for fluid cells with a solid neighbour or a porosity. A slot holds 19 wall distances (0.5 is halfway) and receives the cell's force and torque each step. Interior bulk cells take a fixed-offset gather; others wrap. | `GpuSolver::rebuild` |
 | Forces | Momentum exchange per slot in the step kernel, then a GPU tree reduction (256 slots per workgroup); partials added on the host in f64 in workgroup order, so repeated runs are bitwise equal (tested). `relative_change` the same way over the cells. | `reduce.wgsl` |
 | API | `GpuContext::new` (one device shared by solvers), `GpuSolver::new`, `with_context`, `from_solver` (copies config, mask, force field, torque centre, populations and macroscopic field of a CPU solver), the CPU set-up calls (`set_solid`, `set_solid_mask`, `set_wall_distance` with the same link rule and clamping, `set_links`, `set_porosity`, `set_force_field`, `set_body_force`, `set_face`, `set_sponge`, `init`, `torque_center`), `step`, `run` (64 steps per command buffer, no wait), `run_to_steady`, `relative_change`, `force`, `torque`, `macroscopic` (readback on demand), `upload_populations` and `download_populations` in the CPU layout, `sync`. | `mod.rs` |
-| Moving bodies (later) | Mask, links and slots are host data rebuilt and re-uploaded when changed; `set_links` takes the CPU's `(cell * 19 + q, t)` list, so a moving body can push its new mask and links every step. A refill of uncovered cells and the moving-wall term on body links are not in the kernel yet. | `mod.rs` |
+| Moving bodies | The CPU's method on the device: host re-voxelization each step, deltas uploaded, refill and moving-wall rule and per-body loads in kernels. See "Moving bodies on the GPU" below. | `bodies.rs`, `bodies.wgsl`, `step.wgsl` |
 
 Validation, `cargo test --release -p viaform-fluid --features gpu --test gpu -- --nocapture`
-(6 tests, 15 s on the loaded machine below), 2026-11-29, Apple M5 Max:
+(13 tests with the moving-body ones below, about 3 minutes on the loaded machine), 2026-11-29,
+Apple M5 Max:
 
 | Check | CPU (f64) | GPU (f32) |
 |---|---|---|
@@ -321,11 +322,77 @@ roughly a factor 1.5 to 2 (fewer bytes per update with the AA pattern or f16 sto
 dispatch without index divisions). Memory: 172 bytes per cell plus 32 per boundary slot, 2.9 GB
 at 256^3.
 
-Limits: no moving-body kernel terms yet (moving-wall momentum on body links, refill of uncovered
-cells), no thermal D3Q7 on the GPU, the CPU solver does not expose its porosity, wall distances
+Limits: no thermal D3Q7 on the GPU, the CPU solver does not expose its porosity, wall distances
 and sponge (so `from_solver` cannot copy them), and it has no population setter, so the
-hand-over works CPU to GPU only; GPU to CPU needs a `Solver::set_populations` taking what
-`download_populations` returns. The facade does not use the GPU yet.
+hand-over works CPU to GPU only (moving bodies included); GPU to CPU needs a
+`Solver::set_populations` taking what `download_populations` returns, plus a way to give the
+CPU solver body owners (or it re-voxelizes them at its next step, which only changes that
+step's covered and refilled cells). The facade does not use the GPU yet.
+
+### Moving bodies on the GPU
+
+`GpuSolver::add_body(Body)` (any `BodyGeometry`, as on the CPU) and
+`GpuSolver::add_mesh_body(&MeshBody)` (a mesh, its placement, motion and grid map;
+`MeshBody::body()` gives the identical CPU body), then `body_load`, `body_loads`,
+`body_axis_torque`, `body_state`, `set_body_motion`, `is_solid`, `fluid_momentum`, and
+`run_with_loads(n)`, which returns the loads of every body at every step and reads them back
+once. `from_solver` copies a CPU solver's bodies at the pose of its last step. Same method,
+same order of operations, same results as the CPU (see "Moving bodies" below), in f32.
+
+Design choice: the host re-voxelizes, the device does everything that touches populations.
+
+| Step | Where | What moves between host and device |
+|---|---|---|
+| Pose at `n + 1/2`, sweep box, inside test of every cell in it through the inverse pose | host, rayon; mesh bodies by `Mesh::voxelize_into` (row voxeliser) on the sweep box, other geometries by `contains` per cell | nothing |
+| New owners, covered and uncovered cells, kinds of the changed cells and their neighbours | host (`bodies.rs`, the CPU's `update_bodies` line by line) | scatter list `(cell, info word, moving slot)` of the cells whose words changed, 16 bytes each |
+| Moving links: every fluid edge cell next to a body cell, wall distance from the body's ray hit (mesh bodies: the same BVH ray hit bounded at `t <= 1`, the same value, which took the link time at 128^3 from 27 to 16 ms wall), sorted by `(cell, q)` | host | per link `(q, body)` 8 bytes, per cell with links `(first link, direction mask)` 8 bytes |
+| Momentum of covered cells, refill of uncovered ones (equilibrium at the body velocity at the cell, `w`-weighted mean density of the neighbours that were fluid; the host sends the neighbour mask) | device, `covered` and `refill` in `bodies.wgsl` | per covered cell 16 bytes, per refilled cell 48 bytes |
+| Moving-wall Bouzidi on body links, wall velocity `v + omega x r` and lever arm `r` at the wall point computed per link from the body's pose (48 bytes per body), nearest periodic image | device, `moving_link` in `step.wgsl` | nothing |
+| Per-link loads (GI force and torque, plain exchange force and torque), covered and refilled momentum | device, written per entry, reduced per body (256 entries per workgroup) | partials per workgroup and body, summed in f64 on the host in workgroup order |
+
+The host never reads populations during a run, so it prepares step `n + 1` while the device runs
+step `n` (three steps in flight at most). A full mask upload would be 4 bytes per cell (67 MB at
+256^3); the deltas are 130 kB per step at 128^3 and 560 kB at 256^3 for prop5. A cell a body
+covers keeps its static slot (zero loads while covered), so static solids and bodies mix; the
+step kernel reads the body buffers only on a link into a body cell (kind 3), so a solver
+without bodies runs the static step unchanged.
+
+A GPU voxelization kernel for meshes (BVH traversal in WGSL, then compaction of the changed
+cells and links on the device) is the alternative. It was not built: the host update is 8.5 ms of
+CPU time per step at 128^3 and 36 ms at 256^3 for prop5 on the mesh path (measured with
+`/usr/bin/time`, so independent of the load), which 18 free cores spread to about 0.5 and 2 ms,
+under the device's 1.3 and 10 ms per step. On the machine as measured (load 950 on 18 cores) the
+host threads get a small share of the CPU and the runs with a body are host-bound (table below);
+that is the case where the kernel would pay.
+
+Validation (`tests/gpu.rs`, 2026-11-29, same machine; CPU figures from `tests/motion.rs`):
+
+| Check | CPU (f64) | GPU (f32) |
+|---|---|---|
+| Taylor-Couette, R2 = 8 / 16 / 32, tau 0.8, uw 0.01, same steps as the CPU to 1e-10 | profile L2 5.3e-3 / 1.9e-3 / 3.2e-4, torque x 0.99997 / 1.0021 / 1.0004 | profile L2 5.34e-3 / 1.89e-3 / 3.17e-4, torque x 0.99998 / 1.00211 / 1.00038; GPU vs CPU profile 1.5e-7 / 1.1e-6 / 4.2e-6, torque 5.8e-6 / 1.1e-6 / 8.4e-6 |
+| Galilean check, D = 10 cylinder moving at 0.02 against fixed in a -0.02 stream, 3000 steps | `force` -0.12 %, worst window 0.32 %, scatter 24 %; `exchange_force` +0.015 %, 0.32 %, 174 % | `force` -0.125 %, worst window 0.33 %, scatter 23.8 %; `exchange_force` +0.011 %, 0.32 %, 174 % |
+| Momentum balance, sphere moving and spinning in a periodic box, 1200 steps, 2161 covered, 2171 refilled | `exchange_force` residual 1.1e-11 of the change, `force` 0.40 % | `exchange_force` residual 8.1e-6 of the change (f32 round-off of the populations and loads), `force` 0.40 % |
+| Body at rest against a static solid with the same Bouzidi distances, 300 steps | bit for bit | populations bit for bit (the wall term is a separate addition, so the shader compiler cannot fuse it into the static expressions), force 6.7e-5 relative (summed in another order) |
+| Two moving bodies (spinning, drifting box; sphere crossing the periodic z faces), static solid, LES, inlet, outlet, 120 steps, GPU vs CPU | reference | masks equal, max `|du|` 1.3e-6 of `u_max`, max `|drho|` 2.6e-7, body force sums over the last 60 steps 1.7e-6 relative, static force 5.2e-6; two GPU runs bitwise equal (populations and per-step loads) |
+| Hand-over, the same case 60 steps on the CPU, then 60 more on both | reference | max `|du|` 1.4e-6 of `u_max`, max `|drho|` 1.8e-7, body 0 force 1.0e-5 relative |
+| prop5 spinning, 96 x 96 x 24 periodic, 77 cells across (h 1.71 mm), tip speed 0.04 after a 100-step ramp, regularized + LES, 300 steps, mean of steps 150 to 300 | thrust 5.0798e-2, axis torque -7.8535 | generic path: thrust 1.5e-6 and torque 2.0e-6 relative, worst step thrust 1.6e-4 of the mean, masks equal; mesh path (row voxeliser): masks equal, same loads |
+
+Performance, `gpu_bench` (prop5 0.6 of a periodic box across, tip speed 0.04, regularized + LES;
+`/usr/bin/time` per variant, `uptime` load 950 to 980 on 18 cores during the runs):
+
+| prop5, GPU | Cells | MLUPS | host wall ms / step (all, inside tests, links) | host CPU ms / step | links | changed cells | kB / step |
+|---|---|---|---|---|---|---|---|
+| no body | 128^3 | 1596 | | | | | |
+| mesh path | 128^3 | 67 | 31.0, 14.4, 15.9 | 8.5 | 7,640 | 2,832 | 129 |
+| generic path (winding number per cell) | 128^3 | 48 | 43.3, 26.2, 16.5 | 44 | 7,640 | 2,832 | 129 |
+| no body | 256^3 | 1655 | | | | | |
+| mesh path | 256^3 | 293 | 56.4, 20.5, 33.2 | 36 | 38,360 | 10,508 | 562 |
+| generic path | 256^3 | 130 | 126.8, 83.7, 40.6 | 270 | 38,496 | 10,604 | 560 |
+
+Limits of the GPU bodies: the host update bounds the step rate when the CPU is busy (above); the
+mesh path's row voxeliser and the CPU's winding number agree on prop5 cell for cell but can differ
+on ties on the surface or on a leaky mesh; `from_solver` takes mesh bodies over on the generic
+path; bodies are prescribed (one-way), as on the CPU.
 
 ## Moving bodies (VF-49)
 

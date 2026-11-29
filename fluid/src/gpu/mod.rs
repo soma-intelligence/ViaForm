@@ -31,25 +31,35 @@
 //!   distances (0.5 for halfway bounce-back) and receives the cell's force and torque each step.
 //!   Force and torque are summed over the slots by a GPU reduction (one level, 256 slots per
 //!   workgroup) and the partials are added on the host in f64.
-//! - Moving bodies: the mask, the wall distances and the slots are host data rebuilt and
-//!   re-uploaded by [`GpuSolver::set_solid_mask`] and [`GpuSolver::set_links`] (the CPU's link
-//!   format, `(cell * 19 + q, t)`), so a moving body can update them every step; the refill of
-//!   uncovered cells can be done with [`GpuSolver::download_populations`] and
-//!   [`GpuSolver::upload_populations`] until it gets a kernel of its own.
+//! - Moving rigid bodies ([`GpuSolver::add_body`], [`GpuSolver::add_mesh_body`]): the CPU's
+//!   method (pose at mid-step, re-voxelization in the swept box, covered cells give their
+//!   momentum, uncovered cells refilled at equilibrium, Bouzidi with the moving-wall term,
+//!   Galilean-invariant and plain exchange loads per body). The host re-voxelizes and uploads
+//!   only the changed cell words, the link list and the covered and refilled cells each step;
+//!   the device does the refill, the moving-wall rule and a per-body reduction (`bodies.rs`,
+//!   `bodies.wgsl`). Without a body none of it runs and the step is the static one.
 //!
 //! What the CPU solver does not expose (porosity, wall distances, sponge) has to be set on the
 //! GPU solver with the same calls; [`GpuSolver::from_solver`] copies everything readable.
 
 use std::cell::RefCell;
+use std::collections::VecDeque;
 
 use rayon::prelude::*;
 
 use crate::EngineError;
 use crate::lattice::{C, CF, CS2, Q, W};
-use crate::solver::{BULK, Collision, Config, EDGE, Face, Profile, SOLID, Solver};
+use crate::motion::{Body, Motion, RigidState};
+use crate::solver::{BULK, BodyLoad, Collision, Config, EDGE, Face, Profile, SOLID, Solver};
+
+mod bodies;
+
+pub use bodies::MeshBody;
+use bodies::{Grid, MeshVox, Movers, StepData};
 
 const STEP_WGSL: &str = include_str!("step.wgsl");
 const REDUCE_WGSL: &str = include_str!("reduce.wgsl");
+const BODIES_WGSL: &str = include_str!("bodies.wgsl");
 
 /// Threads per workgroup of the step kernel (matches `WG` in `step.wgsl`).
 const WG: u32 = 128;
@@ -61,6 +71,9 @@ const ROW: u32 = 32768;
 const BATCH: u64 = 64;
 /// 32-bit words in the step kernel's uniform block.
 const PARAM_WORDS: usize = 68;
+/// Body steps in flight before the host waits for the oldest (bounds the queued uploads while
+/// still letting the host re-voxelize step `n + 1` during the device's step `n`).
+const IN_FLIGHT: usize = 3;
 
 const F_REGULARIZED: u32 = 1;
 const F_SMAGORINSKY: u32 = 2;
@@ -153,6 +166,62 @@ pub struct GpuSolver {
     reduced: RefCell<Option<([f64; 3], [f64; 3])>>,
     /// Torque reference point, lattice coordinates (cell centres are integer coordinates).
     pub torque_center: [f64; 3],
+    /// Host copy of the per-cell info words (kind and static slot).
+    info_host: Vec<u32>,
+    movers: Movers,
+    gb: BodyBuffers,
+    body_pipes: Option<BodyPipes>,
+    /// Per-body partial sums of the last body step and their workgroup count.
+    last_partials: Option<(wgpu::Buffer, u32)>,
+    last_loads: RefCell<Option<Vec<BodyLoad>>>,
+    /// Partials of every step while [`GpuSolver::run_with_loads`] records.
+    recording: Option<Vec<Recorded>>,
+    inflight: VecDeque<wgpu::SubmissionIndex>,
+    stats: BodyStats,
+}
+
+/// Host cost of the moving bodies since the solver was made, for benchmarks.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct BodyStats {
+    /// Steps run with bodies.
+    pub steps: u64,
+    /// Wall time of the host update (re-voxelization, deltas, links), seconds.
+    pub host_seconds: f64,
+    /// Of which the inside tests of the swept boxes.
+    pub voxelize_seconds: f64,
+    /// Of which the wall distances of the moving links (ray hits).
+    pub link_seconds: f64,
+    /// Bytes uploaded for the bodies (scatter list, links, covered and refilled cells, poses).
+    pub uploaded_bytes: u64,
+    /// Moving links of the last step.
+    pub links: usize,
+    /// Changed cells (scatter records) of the last step.
+    pub scattered: usize,
+}
+
+/// One recorded body step: its partials buffer (none without entries), workgroups, and the
+/// covered and refilled counts per body.
+type Recorded = (Option<wgpu::Buffer>, u32, Vec<(usize, usize)>);
+
+/// Device buffers of the moving bodies (16-byte placeholders until a body is added).
+struct BodyBuffers {
+    states: wgpu::Buffer,
+    mcell: wgpu::Buffer,
+    mslot: wgpu::Buffer,
+    entries: wgpu::Buffer,
+    lout: wgpu::Buffer,
+    scatter: wgpu::Buffer,
+    covered: wgpu::Buffer,
+    fill: wgpu::Buffer,
+    /// Uniforms of the scatter, covered, refill and reduction kernels.
+    uni: [wgpu::Buffer; 4],
+}
+
+struct BodyPipes {
+    scatter: wgpu::ComputePipeline,
+    covered: wgpu::ComputePipeline,
+    refill: wgpu::ComputePipeline,
+    reduce: wgpu::ComputePipeline,
 }
 
 fn storage(
@@ -305,6 +374,32 @@ impl GpuSolver {
             steps: 0,
             reduced: RefCell::new(None),
             torque_center: [0.0; 3],
+            info_host: vec![0; n],
+            movers: Movers::default(),
+            gb: BodyBuffers {
+                states: storage(d, "fluid body states", 48, none),
+                mcell: storage(d, "fluid mcell", 16, none),
+                mslot: storage(d, "fluid mslot", 16, none),
+                entries: storage(d, "fluid body entries", 16, none),
+                lout: storage(d, "fluid body loads", 64, none),
+                scatter: storage(d, "fluid body scatter", 16, none),
+                covered: storage(d, "fluid covered", 16, none),
+                fill: storage(d, "fluid refill", 48, none),
+                uni: std::array::from_fn(|_| {
+                    d.create_buffer(&wgpu::BufferDescriptor {
+                        label: Some("fluid body params"),
+                        size: 32,
+                        usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+                        mapped_at_creation: false,
+                    })
+                }),
+            },
+            body_pipes: None,
+            last_partials: None,
+            last_loads: RefCell::new(None),
+            recording: None,
+            inflight: VecDeque::new(),
+            stats: BodyStats::default(),
             nx,
             ny,
             nz,
@@ -317,8 +412,10 @@ impl GpuSolver {
     }
 
     /// A GPU solver with `cpu`'s set-up and state: configuration, solid mask, force field,
-    /// torque centre, populations and macroscopic field. The CPU solver does not expose its
-    /// porosity, wall distances and sponge: set them again with the same calls.
+    /// torque centre, populations and macroscopic field, and its moving bodies (voxelized at the
+    /// pose of the CPU's last step, so the next step covers and uncovers the same cells). The
+    /// CPU solver does not expose its porosity, wall distances and sponge: set them again with
+    /// the same calls. A mesh body comes over on the generic path (winding number per cell).
     pub fn from_solver(ctx: &GpuContext, cpu: &Solver) -> Result<GpuSolver, EngineError> {
         let mut g = GpuSolver::with_context(ctx, cpu.config().clone())?;
         g.set_solid_mask(cpu.solid_mask())?;
@@ -328,6 +425,10 @@ impl GpuSolver {
         g.torque_center = cpu.torque_center;
         g.upload_populations(cpu.populations(), Some(cpu.macroscopic()))?;
         g.steps = cpu.steps();
+        // Bodies at the pose of the CPU's last step, so the owners match its mask.
+        for i in 0..cpu.body_count() {
+            g.add_body_at(cpu.body(i).clone(), None, cpu.body_state(i))?;
+        }
         Ok(g)
     }
 
@@ -652,6 +753,13 @@ impl GpuSolver {
         }
         self.rebuild();
         self.write_params();
+        if !self.movers.slots.is_empty() {
+            for _ in 0..n {
+                self.body_step();
+            }
+            self.reduced.replace(None);
+            return;
+        }
         if self.binds.is_none() {
             self.binds = Some(self.make_binds());
         }
@@ -778,49 +886,24 @@ impl GpuSolver {
         b
     }
 
-    /// Cell kinds exactly as the CPU's `classify`.
+    fn grid_info(&self) -> Grid {
+        Grid {
+            dims: [self.nx, self.ny, self.nz],
+            periodic: self.periodic(),
+        }
+    }
+
+    /// Cell kinds exactly as the CPU's `classify`, with `BODY` for cells a body covers.
     fn classify(&mut self) {
-        let (nx, ny, nz) = (self.nx, self.ny, self.nz);
-        let periodic = self.periodic();
-        let solid = &self.solid;
+        let nxny = self.nx * self.ny;
+        let g = self.grid_info();
+        let (solid, owner) = (&self.solid, &self.movers.owner);
         self.kind
-            .par_chunks_mut(nx * ny)
+            .par_chunks_mut(nxny)
             .enumerate()
             .for_each(|(z, kp)| {
-                for y in 0..ny {
-                    for x in 0..nx {
-                        let i = (z * ny + y) * nx + x;
-                        if solid[i] {
-                            kp[y * nx + x] = SOLID;
-                            continue;
-                        }
-                        let mut k = BULK;
-                        'dirs: for c in C.iter().skip(1) {
-                            let p = [
-                                x as isize + c[0] as isize,
-                                y as isize + c[1] as isize,
-                                z as isize + c[2] as isize,
-                            ];
-                            let n = [nx as isize, ny as isize, nz as isize];
-                            let mut s = [0usize; 3];
-                            for a in 0..3 {
-                                let mut v = p[a];
-                                if v < 0 || v >= n[a] {
-                                    if !periodic[a] {
-                                        k = EDGE;
-                                        break 'dirs;
-                                    }
-                                    v = v.rem_euclid(n[a]);
-                                }
-                                s[a] = v as usize;
-                            }
-                            if solid[(s[2] * ny + s[1]) * nx + s[0]] {
-                                k = EDGE;
-                                break;
-                            }
-                        }
-                        kp[y * nx + x] = k;
-                    }
+                for (c, k) in kp.iter_mut().enumerate() {
+                    *k = bodies::kind_of(solid, owner, g, z * nxny + c);
                 }
             });
     }
@@ -839,6 +922,8 @@ impl GpuSolver {
         let por = self.porosity.as_deref();
         // A slot for every fluid cell with a solid neighbour (it has momentum-exchange links)
         // or a porosity (partial bounce-back drag).
+        // The slot depends on the static set-up only, so a body passing by never moves it (a
+        // cell a body covers keeps its slot, with zero loads while covered).
         let needs: Vec<bool> = (0..self.n)
             .into_par_iter()
             .map(|i| {
@@ -848,7 +933,7 @@ impl GpuSolver {
                 if por.is_some_and(|p| p[i] > 0.0) {
                     return true;
                 }
-                if kind[i] != EDGE {
+                if kind[i] == BULK {
                     return false;
                 }
                 let (x, y, z) = (i % nx, (i / nx) % ny, i / (nx * ny));
@@ -891,6 +976,11 @@ impl GpuSolver {
         }
         let queue = &self.ctx.queue;
         queue.write_buffer(&self.info, 0, bytemuck::cast_slice(&info));
+        if !self.movers.slots.is_empty() {
+            // Moving slots are rebuilt from scratch by the next body step.
+            queue.write_buffer(&self.gb.mcell, 0, &vec![0u8; self.n * 4]);
+            self.movers.clear_moving();
+        }
         let qbytes = (qw.len() * 4) as u64;
         if self.qwall.size() < qbytes {
             self.qwall = storage(
@@ -914,6 +1004,7 @@ impl GpuSolver {
         }
         // Slots of cells that just lost theirs must not keep old values.
         queue.write_buffer(&self.slots, 0, &vec![0u8; sbytes as usize]);
+        self.info_host = info;
         self.slot_count = count;
         self.dirty = false;
     }
@@ -1031,6 +1122,26 @@ impl GpuSolver {
                         wgpu::BindGroupEntry {
                             binding: 8,
                             resource: self.field_buf.as_entire_binding(),
+                        },
+                        wgpu::BindGroupEntry {
+                            binding: 9,
+                            resource: self.gb.states.as_entire_binding(),
+                        },
+                        wgpu::BindGroupEntry {
+                            binding: 10,
+                            resource: self.gb.mcell.as_entire_binding(),
+                        },
+                        wgpu::BindGroupEntry {
+                            binding: 11,
+                            resource: self.gb.mslot.as_entire_binding(),
+                        },
+                        wgpu::BindGroupEntry {
+                            binding: 12,
+                            resource: self.gb.entries.as_entire_binding(),
+                        },
+                        wgpu::BindGroupEntry {
+                            binding: 13,
+                            resource: self.gb.lout.as_entire_binding(),
                         },
                     ],
                 })
@@ -1161,6 +1272,474 @@ impl GpuSolver {
             .collect();
         staging.unmap();
         Ok(data)
+    }
+}
+
+/// Grows `buf` to at least `bytes` (doubling); true when it was replaced.
+fn ensure(device: &wgpu::Device, buf: &mut wgpu::Buffer, label: &str, bytes: u64) -> bool {
+    if buf.size() >= bytes {
+        return false;
+    }
+    *buf = storage(
+        device,
+        label,
+        bytes.max(2 * buf.size()),
+        wgpu::BufferUsages::empty(),
+    );
+    true
+}
+
+fn entry(binding: u32, buf: &wgpu::Buffer) -> wgpu::BindGroupEntry<'_> {
+    wgpu::BindGroupEntry {
+        binding,
+        resource: buf.as_entire_binding(),
+    }
+}
+
+/// Per-body loads from the reduction partials (`groups` workgroups, four vec4 per body), summed
+/// in f64 in workgroup order.
+fn loads_from(partial: &[f32], groups: u32, counts: &[(usize, usize)]) -> Vec<BodyLoad> {
+    let nb = counts.len();
+    let mut acc = vec![[0.0f64; 12]; nb];
+    for g in 0..groups as usize {
+        for (b, a) in acc.iter_mut().enumerate() {
+            let o = 16 * (g * nb + b);
+            for k in 0..4 {
+                for c in 0..3 {
+                    a[3 * k + c] += partial[o + 4 * k + c] as f64;
+                }
+            }
+        }
+    }
+    acc.iter()
+        .zip(counts)
+        .map(|(a, &(covered, refilled))| BodyLoad {
+            force: [a[0], a[1], a[2]],
+            torque: [a[3], a[4], a[5]],
+            exchange_force: [a[6], a[7], a[8]],
+            exchange_torque: [a[9], a[10], a[11]],
+            covered,
+            refilled,
+        })
+        .collect()
+}
+
+/// Moving rigid bodies (see `bodies.rs` and docs/fluid/ENGINE.md).
+impl GpuSolver {
+    /// Adds a moving rigid body, as [`Solver::add_body`]: voxelized at once at the pose of the
+    /// coming step, no momentum accounting for the fluid it displaces; static solids keep their
+    /// cells; where bodies overlap the lower index owns the cell. The inside test is the
+    /// body's own, one call per cell of the swept box each step (rayon).
+    pub fn add_body(&mut self, body: Body) -> Result<usize, EngineError> {
+        let st = body.motion.state(self.steps as f64 + 0.5);
+        self.add_body_at(body, None, st)
+    }
+
+    /// Adds a mesh body on the fast path: the same body as [`MeshBody::body`] on the CPU, but
+    /// re-voxelized each step by the mesh's row voxeliser over the swept box instead of one
+    /// winding number per cell. The wall distances still come from the mesh's ray hits.
+    pub fn add_mesh_body(&mut self, mb: &MeshBody) -> Result<usize, EngineError> {
+        let body = mb.body();
+        let st = body.motion.state(self.steps as f64 + 0.5);
+        self.add_body_at(body, Some(MeshVox::new(mb)), st)
+    }
+
+    fn add_body_at(
+        &mut self,
+        body: Body,
+        vox: Option<MeshVox>,
+        st: RigidState,
+    ) -> Result<usize, EngineError> {
+        let g = self.grid_info();
+        let first = self.movers.slots.is_empty();
+        let b = self.movers.add(body, vox, st, &self.solid, g)?;
+        if first {
+            self.gb.mcell = storage(
+                &self.ctx.device,
+                "fluid mcell",
+                (self.n * 4) as u64,
+                wgpu::BufferUsages::empty(),
+            );
+            self.binds = None;
+        }
+        if self.body_pipes.is_none() {
+            let d = &self.ctx.device;
+            let module = d.create_shader_module(wgpu::ShaderModuleDescriptor {
+                label: Some("fluid bodies"),
+                source: wgpu::ShaderSource::Wgsl(BODIES_WGSL.into()),
+            });
+            let pipe = |entry: &str| {
+                d.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+                    label: Some(entry),
+                    layout: None,
+                    module: &module,
+                    entry_point: Some(entry),
+                    compilation_options: Default::default(),
+                    cache: None,
+                })
+            };
+            self.body_pipes = Some(BodyPipes {
+                scatter: pipe("scatter"),
+                covered: pipe("covered"),
+                refill: pipe("refill"),
+                reduce: pipe("reduce_bodies"),
+            });
+        }
+        self.dirty = true;
+        self.last_partials = None;
+        self.last_loads.replace(None);
+        Ok(b)
+    }
+
+    /// Host cost of the bodies so far.
+    pub fn body_stats(&self) -> BodyStats {
+        self.stats
+    }
+
+    /// Number of moving bodies.
+    pub fn body_count(&self) -> usize {
+        self.movers.slots.len()
+    }
+
+    /// Body `i`.
+    pub fn body(&self, i: usize) -> &Body {
+        &self.movers.slots[i].body
+    }
+
+    /// Pose and velocity of body `i` used by the last step (mid-step time).
+    pub fn body_state(&self, i: usize) -> RigidState {
+        self.movers.slots[i].state
+    }
+
+    /// Replaces the motion of body `i` from the next step on, as [`Solver::set_body_motion`].
+    pub fn set_body_motion(&mut self, i: usize, motion: Motion) -> Result<(), EngineError> {
+        motion.validate()?;
+        self.movers.slots[i].body.motion = motion;
+        Ok(())
+    }
+
+    /// Whether a cell is solid, static or covered by a body (as of the last step).
+    pub fn is_solid(&self, x: usize, y: usize, z: usize) -> bool {
+        let i = self.index(x, y, z);
+        self.solid[i] || self.movers.owner.get(i).is_some_and(|o| *o != 0)
+    }
+
+    /// Loads on every body during the last step (one small readback, cached until the next
+    /// step), with the same meaning as [`Solver::body_load`].
+    pub fn body_loads(&self) -> Result<Vec<BodyLoad>, EngineError> {
+        if let Some(l) = self.last_loads.borrow().as_ref() {
+            return Ok(l.clone());
+        }
+        let counts: Vec<(usize, usize)> = self
+            .movers
+            .slots
+            .iter()
+            .map(|s| (s.covered, s.refilled))
+            .collect();
+        let loads = match &self.last_partials {
+            Some((buf, groups)) => loads_from(&self.read(buf, buf.size())?, *groups, &counts),
+            None => loads_from(&[], 0, &counts),
+        };
+        self.last_loads.replace(Some(loads.clone()));
+        Ok(loads)
+    }
+
+    /// Loads on body `i` during the last step.
+    pub fn body_load(&self, i: usize) -> Result<BodyLoad, EngineError> {
+        Ok(self.body_loads()?[i])
+    }
+
+    /// Torque of the fluid on body `i` about its own rotation axis (through its reference
+    /// point), last step; `None` for a motion without an axis.
+    pub fn body_axis_torque(&self, i: usize) -> Result<Option<f64>, EngineError> {
+        let Some(a) = self.movers.slots[i].body.motion.axis() else {
+            return Ok(None);
+        };
+        let t = self.body_load(i)?.torque;
+        Ok(Some(t[0] * a[0] + t[1] * a[1] + t[2] * a[2]))
+    }
+
+    /// Runs `n` steps and returns the loads of every body at every step (`[step][body]`),
+    /// read back once at the end, so the device never waits for the host.
+    pub fn run_with_loads(&mut self, n: u64) -> Result<Vec<Vec<BodyLoad>>, EngineError> {
+        if self.movers.slots.is_empty() {
+            self.run(n);
+            return Ok(vec![Vec::new(); n as usize]);
+        }
+        self.recording = Some(Vec::new());
+        self.run(n);
+        let rec = self.recording.take().unwrap_or_default();
+        let total: u64 = rec
+            .iter()
+            .map(|(b, _, _)| b.as_ref().map_or(0, |b| b.size()))
+            .sum();
+        let data = if total > 0 {
+            let d = &self.ctx.device;
+            let all = storage(d, "fluid load history", total, wgpu::BufferUsages::empty());
+            let mut enc = d.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("fluid load history"),
+            });
+            let mut off = 0;
+            for (b, _, _) in &rec {
+                if let Some(b) = b {
+                    enc.copy_buffer_to_buffer(b, 0, &all, off, b.size());
+                    off += b.size();
+                }
+            }
+            self.ctx.queue.submit([enc.finish()]);
+            self.read(&all, total)?
+        } else {
+            Vec::new()
+        };
+        let mut out = Vec::with_capacity(rec.len());
+        let mut off = 0usize;
+        for (b, groups, counts) in &rec {
+            let len = b.as_ref().map_or(0, |b| b.size() as usize / 4);
+            out.push(loads_from(&data[off..off + len], *groups, counts));
+            off += len;
+        }
+        Ok(out)
+    }
+
+    /// Total momentum `sum rho u` of the fluid cells, as [`Solver::fluid_momentum`] (one
+    /// readback of the macroscopic field).
+    pub fn fluid_momentum(&self) -> Result<[f64; 3], EngineError> {
+        let mac = self.macroscopic()?;
+        let (solid, owner) = (&self.solid, &self.movers.owner);
+        Ok(bodies::momentum(
+            &mac,
+            |i| solid[i] || owner.get(i).is_some_and(|o| *o != 0),
+            self.nx * self.ny,
+        ))
+    }
+
+    /// Writes one step's body data, growing buffers as needed.
+    fn upload_bodies(&mut self, data: &StepData) {
+        let d = &self.ctx.device;
+        let gb = &mut self.gb;
+        let mut grew = false;
+        let nb = data.states.len();
+        grew |= ensure(d, &mut gb.states, "fluid body states", (nb * 48) as u64);
+        grew |= ensure(
+            d,
+            &mut gb.mslot,
+            "fluid mslot",
+            (data.mslots.len() * 8) as u64,
+        );
+        grew |= ensure(
+            d,
+            &mut gb.entries,
+            "fluid body entries",
+            (data.entries.len() * 8) as u64,
+        );
+        grew |= ensure(
+            d,
+            &mut gb.lout,
+            "fluid body loads",
+            (data.entries.len() * 64) as u64,
+        );
+        ensure(
+            d,
+            &mut gb.scatter,
+            "fluid body scatter",
+            (data.scatter.len() * 16) as u64,
+        );
+        ensure(
+            d,
+            &mut gb.covered,
+            "fluid covered",
+            (data.covered.len() * 16) as u64,
+        );
+        ensure(
+            d,
+            &mut gb.fill,
+            "fluid refill",
+            (data.fill.len() * 16) as u64,
+        );
+        if grew {
+            self.binds = None;
+        }
+        let q = &self.ctx.queue;
+        let put = |buf: &wgpu::Buffer, bytes: &[u8]| {
+            if !bytes.is_empty() {
+                q.write_buffer(buf, 0, bytes);
+            }
+        };
+        put(&gb.states, bytemuck::cast_slice(&data.states));
+        put(&gb.mslot, bytemuck::cast_slice(&data.mslots));
+        put(&gb.entries, bytemuck::cast_slice(&data.entries));
+        put(&gb.scatter, bytemuck::cast_slice(&data.scatter));
+        put(&gb.covered, bytemuck::cast_slice(&data.covered));
+        put(&gb.fill, bytemuck::cast_slice(&data.fill));
+    }
+
+    /// Writes a body kernel's uniform and returns its dispatch grid.
+    fn body_uniform(&self, k: usize, count: usize, base: usize) -> (u32, u32) {
+        let groups = (count as u32).div_ceil(RW).max(1);
+        let (gx, gy) = grid(groups);
+        let w = [
+            count as u32,
+            gx,
+            base as u32,
+            self.movers.slots.len() as u32,
+            self.nx as u32,
+            self.ny as u32,
+            self.nz as u32,
+            self.n as u32,
+        ];
+        self.ctx
+            .queue
+            .write_buffer(&self.gb.uni[k], 0, bytemuck::cast_slice(&w));
+        (gx, gy)
+    }
+
+    /// One step with moving bodies: host update, uploads, then scatter, covered, refill, step
+    /// and load reduction in one command buffer.
+    fn body_step(&mut self) {
+        let g = self.grid_info();
+        let t = self.steps as f64 + 0.5;
+        let clock = std::time::Instant::now();
+        let data = self
+            .movers
+            .update(t, &self.solid, &mut self.kind, &mut self.info_host, g);
+        self.stats.host_seconds += clock.elapsed().as_secs_f64();
+        self.stats.voxelize_seconds += data.voxelize_seconds;
+        self.stats.link_seconds += data.link_seconds;
+        self.stats.steps += 1;
+        self.stats.links = data.links;
+        self.stats.scattered = data.scatter.len();
+        self.stats.uploaded_bytes += (data.states.len() * 48
+            + data.mslots.len() * 8
+            + data.entries.len() * 8
+            + data.scatter.len() * 16
+            + (data.covered.len() + data.fill.len()) * 16)
+            as u64;
+        self.upload_bodies(&data);
+        if self.binds.is_none() {
+            self.binds = Some(self.make_binds());
+        }
+        let nb = self.movers.slots.len();
+        let (nl, nc, nf) = (data.links, data.covered.len(), data.fill.len() / 3);
+        let ne = data.entries.len();
+        let gsc = self.body_uniform(0, data.scatter.len(), 0);
+        let gcov = self.body_uniform(1, nc, nl);
+        let gfill = self.body_uniform(2, nf, nl + nc);
+        let gred = self.body_uniform(3, ne, 0);
+        let d = &self.ctx.device;
+        let pipes = self.body_pipes.as_ref().expect("made by add_body");
+        let gb = &self.gb;
+        let pops = &self.pops[self.cur];
+        let bind = |pipe: &wgpu::ComputePipeline, e: &[wgpu::BindGroupEntry]| {
+            d.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("fluid bodies"),
+                layout: &pipe.get_bind_group_layout(0),
+                entries: e,
+            })
+        };
+        let partial = (ne > 0).then(|| {
+            storage(
+                d,
+                "fluid body partials",
+                (gred.0 * gred.1) as u64 * nb as u64 * 64,
+                wgpu::BufferUsages::empty(),
+            )
+        });
+        let mut enc = d.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+            label: Some("fluid body step"),
+        });
+        {
+            let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor {
+                label: Some("fluid body step"),
+                timestamp_writes: None,
+            });
+            if !data.scatter.is_empty() {
+                let b = bind(
+                    &pipes.scatter,
+                    &[
+                        entry(0, &gb.uni[0]),
+                        entry(1, &gb.scatter),
+                        entry(2, &self.info),
+                        entry(3, &gb.mcell),
+                    ],
+                );
+                pass.set_pipeline(&pipes.scatter);
+                pass.set_bind_group(0, &b, &[]);
+                pass.dispatch_workgroups(gsc.0, gsc.1, 1);
+            }
+            if nc > 0 {
+                let b = bind(
+                    &pipes.covered,
+                    &[
+                        entry(0, &gb.uni[1]),
+                        entry(4, pops),
+                        entry(6, &gb.covered),
+                        entry(8, &gb.lout),
+                    ],
+                );
+                pass.set_pipeline(&pipes.covered);
+                pass.set_bind_group(0, &b, &[]);
+                pass.dispatch_workgroups(gcov.0, gcov.1, 1);
+            }
+            if nf > 0 {
+                let b = bind(
+                    &pipes.refill,
+                    &[
+                        entry(0, &gb.uni[2]),
+                        entry(4, pops),
+                        entry(5, &self.mac),
+                        entry(7, &gb.fill),
+                        entry(8, &gb.lout),
+                    ],
+                );
+                pass.set_pipeline(&pipes.refill);
+                pass.set_bind_group(0, &b, &[]);
+                pass.dispatch_workgroups(gfill.0, gfill.1, 1);
+            }
+            let groups = (self.n as u32).div_ceil(WG);
+            let (gx, gy) = grid(groups);
+            let binds = self.binds.as_ref().expect("bind groups made above");
+            pass.set_pipeline(&self.step_pipe);
+            pass.set_bind_group(0, &binds[self.cur], &[]);
+            pass.dispatch_workgroups(gx, gy, 1);
+            if let Some(p) = &partial {
+                let b = bind(
+                    &pipes.reduce,
+                    &[
+                        entry(0, &gb.uni[3]),
+                        entry(8, &gb.lout),
+                        entry(9, &gb.entries),
+                        entry(10, p),
+                    ],
+                );
+                pass.set_pipeline(&pipes.reduce);
+                pass.set_bind_group(0, &b, &[]);
+                pass.dispatch_workgroups(gred.0, gred.1, 1);
+            }
+        }
+        let idx = self.ctx.queue.submit([enc.finish()]);
+        self.cur ^= 1;
+        self.steps += 1;
+        let groups = gred.0 * gred.1;
+        let counts: Vec<(usize, usize)> = self
+            .movers
+            .slots
+            .iter()
+            .map(|s| (s.covered, s.refilled))
+            .collect();
+        if let Some(rec) = self.recording.as_mut() {
+            rec.push((partial.clone(), groups, counts));
+        }
+        self.last_partials = partial.map(|p| (p, groups));
+        self.last_loads.replace(None);
+        self.inflight.push_back(idx);
+        if self.inflight.len() > IN_FLIGHT
+            && let Some(old) = self.inflight.pop_front()
+        {
+            let _ = self.ctx.device.poll(wgpu::PollType::Wait {
+                submission_index: Some(old),
+                timeout: None,
+            });
+        }
     }
 }
 

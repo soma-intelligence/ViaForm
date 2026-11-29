@@ -9,8 +9,10 @@ use std::sync::OnceLock;
 
 use viaform_fluid::cases::{GHIA_U, GHIA_V};
 use viaform_fluid::geometry::Shape;
-use viaform_fluid::gpu::{GpuContext, GpuSolver};
+use viaform_fluid::gpu::{GpuContext, GpuSolver, MeshBody};
 use viaform_fluid::lattice::CS2;
+use viaform_fluid::mesh::{MeshRef, Transform};
+use viaform_fluid::motion::{Body, Motion};
 use viaform_fluid::{Collision, Config, Face, Profile, Solver};
 
 fn ctx() -> &'static GpuContext {
@@ -502,4 +504,589 @@ fn gpu_periodic_box_is_bitwise_repeatable() {
             .collect::<Vec<u64>>()
     };
     assert!(run() == run(), "two identical runs differ");
+}
+
+// Moving rigid bodies on the GPU: the cases of `tests/motion.rs`, on the GPU and against the CPU.
+
+const ZAX: [f64; 3] = [0.0, 0.0, 1.0];
+
+fn zcyl(c: [f64; 3], r: f64) -> Shape {
+    Shape::Cylinder {
+        center: c,
+        axis: ZAX,
+        radius: r,
+        length: None,
+    }
+}
+
+struct Couette {
+    profile_l2: f64,
+    torque_ratio: f64,
+    /// L2 of the GPU profile minus the CPU one, relative to the analytic profile.
+    vs_cpu: f64,
+    /// Relative difference of the GPU and CPU torques.
+    torque_vs_cpu: f64,
+    steps: u64,
+}
+
+/// `tests/motion.rs`'s Taylor-Couette case (inner cylinder of radius `r2 / 2` turning at wall
+/// speed `uw` inside a fixed cylinder of radius `r2`, 2D), on the GPU for the number of steps
+/// the CPU needs to converge to 1e-10, and on the CPU.
+fn gpu_taylor_couette(r2: f64, uw: f64, tau: f64) -> Couette {
+    let r1 = 0.5 * r2;
+    let n = (2.0 * r2).ceil() as usize + 6;
+    let c = (n as f64 - 1.0) / 2.0;
+    let center = [c, c, 0.0];
+    let omega = uw / r1;
+    let cfg = Config {
+        collision: Collision::Regularized,
+        ..Config::periodic([n, n, 1], tau)
+    };
+    let mut mask = vec![false; n * n];
+    for y in 0..n {
+        for x in 0..n {
+            let (dx, dy) = (x as f64 - c, y as f64 - c);
+            mask[y * n + x] = dx * dx + dy * dy > r2 * r2;
+        }
+    }
+    let outer = zcyl(center, r2);
+    let dist = |p: [f64; 3], d: [f64; 3]| outer.ray_hit(p, d).filter(|t| *t <= 1.0);
+    let body = || {
+        Body::new(zcyl(center, r1), Motion::rotation(center, ZAX, omega))
+            .with_bounds([c - r1, c - r1, 0.0], [c + r1, c + r1, 0.0])
+    };
+    let mut cpu = Solver::new(cfg.clone()).unwrap();
+    cpu.set_solid_mask(&mask).unwrap();
+    cpu.set_wall_distance(dist);
+    cpu.add_body(body()).unwrap();
+    let (steps, ok) = cpu.run_to_steady(400_000, 500, 1e-10);
+    assert!(ok, "CPU Taylor-Couette R2 = {r2} did not converge");
+    let mut gpu = GpuSolver::with_context(ctx(), cfg).unwrap();
+    gpu.set_solid_mask(&mask).unwrap();
+    gpu.set_wall_distance(dist);
+    gpu.add_body(body()).unwrap();
+    gpu.run(steps);
+    let m = gpu.macroscopic().unwrap();
+    let nu = gpu.viscosity();
+    let k = r1 * r1 / (r2 * r2 - r1 * r1);
+    let a = -omega * k;
+    let b = omega * r2 * r2 * k;
+    let (mut e, mut d, mut s) = (0.0, 0.0, 0.0);
+    for y in 0..n {
+        for x in 0..n {
+            assert_eq!(gpu.is_solid(x, y, 0), cpu.is_solid(x, y, 0), "masks differ");
+            if gpu.is_solid(x, y, 0) {
+                continue;
+            }
+            let (dx, dy) = (x as f64 - c, y as f64 - c);
+            let r = (dx * dx + dy * dy).sqrt();
+            if r <= r1 || r >= r2 {
+                continue;
+            }
+            let u = m[y * n + x];
+            let ut = (-dy * u[1] + dx * u[2]) / r;
+            let uc = cpu.velocity(x, y, 0);
+            let utc = (-dy * uc[0] + dx * uc[1]) / r;
+            let ua = a * r + b / r;
+            e += (ut - ua) * (ut - ua);
+            d += (ut - utc) * (ut - utc);
+            s += ua * ua;
+        }
+    }
+    let torque = gpu.body_axis_torque(0).unwrap().unwrap();
+    let tc = cpu.body_axis_torque(0).unwrap();
+    let analytic =
+        4.0 * std::f64::consts::PI * nu * omega * r1 * r1 * r2 * r2 / (r2 * r2 - r1 * r1);
+    Couette {
+        profile_l2: (e / s).sqrt(),
+        torque_ratio: -torque / analytic,
+        vs_cpu: (d / s).sqrt(),
+        torque_vs_cpu: (torque / tc - 1.0).abs(),
+        steps,
+    }
+}
+
+#[test]
+fn gpu_taylor_couette_profile_and_torque() {
+    let mut errs = vec![];
+    for r2 in [8.0, 16.0, 32.0] {
+        let r = gpu_taylor_couette(r2, 0.01, 0.8);
+        println!(
+            "GPU Taylor-Couette R2 = {r2}: {} steps, profile L2 {:.3e}, torque / analytic {:.5} ({:+.2} %), GPU vs CPU profile {:.2e}, torque {:.2e}",
+            r.steps,
+            r.profile_l2,
+            r.torque_ratio,
+            (r.torque_ratio - 1.0) * 100.0,
+            r.vs_cpu,
+            r.torque_vs_cpu
+        );
+        errs.push((r.profile_l2, (r.torque_ratio - 1.0).abs()));
+        // f32 floor of a purely diffusive steady state (see the Poiseuille test): a few 1e-5
+        // at these sizes, far under the discretisation error.
+        assert!(
+            r.vs_cpu < 1e-3,
+            "GPU vs CPU profile at R2 = {r2}: {}",
+            r.vs_cpu
+        );
+        assert!(
+            r.torque_vs_cpu < 2e-3,
+            "GPU vs CPU torque at R2 = {r2}: {}",
+            r.torque_vs_cpu
+        );
+    }
+    // Same tolerances as the CPU test.
+    assert!(errs[1].0 < 0.02, "profile at R2 = 16: {}", errs[1].0);
+    assert!(errs[1].1 < 0.03, "torque at R2 = 16: {}", errs[1].1);
+    assert!(errs[2].0 < errs[0].0, "profile does not converge: {errs:?}");
+    assert!(errs[2].1 < 0.02, "torque at R2 = 32: {}", errs[2].1);
+}
+
+/// `tests/motion.rs`'s Galilean case on the GPU: drag of a D = 10 cylinder moving at +U through
+/// fluid at rest (force, exchange force per step), or fixed with the fluid starting at -U.
+fn gpu_galilean_case(moving: bool, steps: usize) -> Vec<[f64; 2]> {
+    let (nx, ny) = (96, 48);
+    let u0 = 0.02;
+    let c = [30.0, 23.5, 0.0];
+    let r = 5.0;
+    let mut s = GpuSolver::with_context(ctx(), Config::periodic([nx, ny, 1], 0.65)).unwrap();
+    let shape = zcyl(c, r);
+    if moving {
+        let body = Body::new(shape, Motion::translation(c, [u0, 0.0, 0.0]))
+            .with_bounds([c[0] - r, c[1] - r, 0.0], [c[0] + r, c[1] + r, 0.0]);
+        s.add_body(body).unwrap();
+        return s
+            .run_with_loads(steps as u64)
+            .unwrap()
+            .iter()
+            .map(|l| [l[0].force[0], l[0].exchange_force[0]])
+            .collect();
+    }
+    let mut mask = vec![false; nx * ny];
+    for y in 0..ny {
+        for x in 0..nx {
+            mask[y * nx + x] = shape.contains([x as f64, y as f64, 0.0]);
+        }
+    }
+    s.set_solid_mask(&mask).unwrap();
+    s.set_wall_distance(|p, d| shape.ray_hit(p, d));
+    s.init(|_, _, _| (1.0, [-u0, 0.0, 0.0]));
+    (0..steps)
+        .map(|_| {
+            s.step();
+            [s.force().unwrap()[0]; 2]
+        })
+        .collect()
+}
+
+#[test]
+fn gpu_moving_body_matches_fixed_body_in_a_stream() {
+    let steps = 3000;
+    let a = gpu_galilean_case(true, steps);
+    let b = gpu_galilean_case(false, steps);
+    let names = ["force (GI links)", "exchange_force (links + cells)"];
+    let mut res = [(0.0f64, 0.0f64, 0.0f64); 2];
+    for (v, name) in names.iter().enumerate() {
+        let mut worst: f64 = 0.0;
+        for w in 1..steps / 250 {
+            let (lo, hi) = (w * 250, (w + 1) * 250);
+            let ma: f64 = a[lo..hi].iter().map(|f| f[v]).sum::<f64>() / 250.0;
+            let mb: f64 = b[lo..hi].iter().map(|f| f[v]).sum::<f64>() / 250.0;
+            worst = worst.max((ma / mb - 1.0).abs());
+        }
+        let ia: f64 = a[250..].iter().map(|f| f[v]).sum();
+        let ib: f64 = b[250..].iter().map(|f| f[v]).sum();
+        let mut sc = 0.0;
+        for k in 300..steps - 25 {
+            let m: f64 = a[k - 25..k + 25].iter().map(|f| f[v]).sum::<f64>() / 50.0;
+            sc += (a[k][v] - m).powi(2);
+        }
+        let sc = (sc / (steps - 325) as f64).sqrt() / (ib / (steps - 250) as f64).abs();
+        println!(
+            "GPU {name}: impulse 250..{steps} moving {ia:.6e}, fixed {ib:.6e}, {:+.3} %; worst 250-step window {:.3} %; step scatter {:.1} % of the mean drag",
+            (ia / ib - 1.0) * 100.0,
+            worst * 100.0,
+            sc * 100.0
+        );
+        res[v] = ((ia / ib - 1.0).abs(), worst, sc);
+    }
+    assert!(b[250..].iter().map(|f| f[0]).sum::<f64>() < 0.0);
+    assert!(res[0].0 < 0.03, "impulse {:?}", res[0]);
+    assert!(res[0].1 < 0.05, "worst window {:?}", res[0]);
+    assert!(res[1].0 < 0.03, "exchange impulse {:?}", res[1]);
+    assert!(res[0].2 < 0.5 * res[1].2, "scatter {res:?}");
+}
+
+#[test]
+fn gpu_momentum_balance_in_a_periodic_box() {
+    // `tests/motion.rs`'s case: a sphere moving obliquely and spinning through a periodic box.
+    let mut s = GpuSolver::with_context(ctx(), Config::periodic([32, 24, 24], 0.7)).unwrap();
+    let c = [10.0, 12.0, 12.0];
+    let motion = Motion::Steady {
+        center: c,
+        axis: [0.0, 1.0, 1.0],
+        omega: 0.004,
+        velocity: [0.03, 0.01, -0.005],
+        ramp: 60.0,
+    };
+    let sphere = vec![Shape::Sphere {
+        center: c,
+        radius: 4.3,
+    }];
+    s.add_body(Body::shapes(sphere, motion)).unwrap();
+    let p0 = s.fluid_momentum().unwrap();
+    let loads = s.run_with_loads(1200).unwrap();
+    let (mut ie, mut ig) = ([0.0; 3], [0.0; 3]);
+    let (mut covered, mut refilled) = (0, 0);
+    for l in &loads {
+        for a in 0..3 {
+            ie[a] += l[0].exchange_force[a];
+            ig[a] += l[0].force[a];
+        }
+        covered += l[0].covered;
+        refilled += l[0].refilled;
+    }
+    let p1 = s.fluid_momentum().unwrap();
+    let dp = [p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]];
+    let norm = |v: [f64; 3]| (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
+    let ex = [dp[0] + ie[0], dp[1] + ie[1], dp[2] + ie[2]];
+    let gi = [dp[0] + ig[0], dp[1] + ig[1], dp[2] + ig[2]];
+    println!(
+        "GPU fluid momentum change {dp:?}, exchange impulse {ie:?}, GI impulse {ig:?}; residual exchange {:.3e} ({:.2e} of |dp|), GI {:.3e} ({:.2} % of |dp|); {covered} covered, {refilled} refilled",
+        norm(ex),
+        norm(ex) / norm(dp),
+        norm(gi),
+        norm(gi) / norm(dp) * 100.0
+    );
+    assert!(covered > 100 && refilled > 100);
+    assert!(norm(dp) > 1e-2, "the body should push the fluid: {dp:?}");
+    // In f32 the populations' own round-off does not conserve momentum to 1e-10.
+    assert!(norm(ex) < 1e-4 * norm(dp), "exchange balance {ex:?}");
+    assert!(norm(gi) < 0.01 * norm(dp), "GI balance {gi:?}");
+}
+
+#[test]
+fn gpu_fixed_body_equals_static_solid() {
+    // A body at rest takes the same rule as a static solid with the same wall distances: the
+    // GPU populations are bit for bit those of the static case, the force equal to rounding.
+    let cfg = Config {
+        dims: [28, 16, 16],
+        tau: 0.6,
+        collision: Collision::Regularized,
+        smagorinsky: None,
+        body_force: [2e-6, 0.0, 0.0],
+        faces: [Face::Periodic; 6],
+    };
+    let shape = Shape::Sphere {
+        center: [11.3, 7.6, 8.2],
+        radius: 4.1,
+    };
+    let mut a = GpuSolver::with_context(ctx(), cfg.clone()).unwrap();
+    let mut mask = vec![false; 28 * 16 * 16];
+    for z in 0..16 {
+        for y in 0..16 {
+            for x in 0..28 {
+                mask[a.index(x, y, z)] = shape.contains([x as f64, y as f64, z as f64]);
+            }
+        }
+    }
+    a.set_solid_mask(&mask).unwrap();
+    a.set_wall_distance(|p, d| shape.ray_hit(p, d));
+    let mut b = GpuSolver::with_context(ctx(), cfg).unwrap();
+    b.add_body(Body::shapes(vec![shape.clone()], Motion::Fixed))
+        .unwrap();
+    a.run(300);
+    b.run(300);
+    let (pa, pb) = (
+        a.download_populations().unwrap(),
+        b.download_populations().unwrap(),
+    );
+    assert!(pa == pb, "populations differ");
+    let (fa, fb) = (a.force().unwrap(), b.body_load(0).unwrap().force);
+    // The loads are the same per-link values summed in another order (slots against links),
+    // so they agree to f32 summation round-off of the total.
+    println!(
+        "GPU fixed body vs static solid: populations bitwise equal, force {fa:?} vs {fb:?}, rel {:.2e}",
+        rel3(fa, fb)
+    );
+    assert!(rel3(fa, fb) < 1e-4, "{fa:?} {fb:?}");
+}
+
+/// The CPU's determinism case (`tests/motion.rs`): two moving bodies, LES, inlet, outlet, a
+/// static solid, one body crossing the periodic z faces.
+/// Configuration, static solid cells, bodies, torque centre.
+type DetCase = (Config, Vec<(usize, usize, usize)>, Vec<Body>, [f64; 3]);
+
+fn det_case() -> DetCase {
+    let cfg = Config {
+        dims: [24, 18, 14],
+        tau: 0.52,
+        collision: Collision::Regularized,
+        smagorinsky: Some(0.14),
+        body_force: [1e-6, 0.0, 2e-7],
+        faces: [
+            Face::Velocity {
+                velocity: [0.05, 0.0, 0.0],
+                profile: Default::default(),
+            },
+            Face::Pressure { density: 1.0 },
+            Face::Slip,
+            Face::Slip,
+            Face::Periodic,
+            Face::Periodic,
+        ],
+    };
+    let mut solid = vec![];
+    for z in 0..14 {
+        for y in 0..18 {
+            if (y as f64 - 9.0).powi(2) + (z as f64 - 7.0).powi(2) < 4.0 {
+                solid.push((18, y, z));
+            }
+        }
+    }
+    let c = [8.0, 9.0, 7.0];
+    let bodies = vec![
+        Body::shapes(
+            vec![Shape::Box {
+                min: [6.0, 5.5, 5.0],
+                max: [10.0, 12.5, 9.0],
+            }],
+            Motion::Steady {
+                center: c,
+                axis: [0.2, 0.1, 1.0],
+                omega: 0.03,
+                velocity: [0.01, 0.0, 0.0],
+                ramp: 20.0,
+            },
+        ),
+        Body::shapes(
+            vec![Shape::Sphere {
+                center: [14.0, 9.0, 12.0],
+                radius: 2.5,
+            }],
+            Motion::translation([14.0, 9.0, 12.0], [0.0, 0.0, 0.04]),
+        ),
+    ];
+    (cfg, solid, bodies, c)
+}
+
+#[test]
+fn gpu_moving_bodies_match_cpu_and_repeat_bitwise() {
+    let (cfg, solid, bodies, c) = det_case();
+    let steps = 120;
+    let mut cpu = Solver::new(cfg.clone()).unwrap();
+    let run_gpu = || {
+        let mut g = GpuSolver::with_context(ctx(), cfg.clone()).unwrap();
+        for &(x, y, z) in &solid {
+            g.set_solid(x, y, z, true);
+        }
+        for b in &bodies {
+            g.add_body(b.clone()).unwrap();
+        }
+        g.torque_center = c;
+        let loads = g.run_with_loads(steps).unwrap();
+        (g, loads)
+    };
+    for &(x, y, z) in &solid {
+        cpu.set_solid(x, y, z, true);
+    }
+    for b in &bodies {
+        cpu.add_body(b.clone()).unwrap();
+    }
+    cpu.torque_center = c;
+    let mut cpu_loads = vec![];
+    for _ in 0..steps {
+        cpu.step();
+        cpu_loads.push([cpu.body_load(0), cpu.body_load(1)]);
+    }
+    let (g1, l1) = run_gpu();
+    let (g2, l2) = run_gpu();
+    let bits = |g: &GpuSolver| -> Vec<u32> {
+        g.download_populations()
+            .unwrap()
+            .iter()
+            .map(|v| (*v as f32).to_bits())
+            .collect()
+    };
+    assert!(bits(&g1) == bits(&g2), "two GPU runs differ");
+    for (a, b) in l1.iter().zip(&l2) {
+        for k in 0..2 {
+            assert_eq!(a[k], b[k], "loads differ between two GPU runs");
+        }
+    }
+    let (du, dr, umax) = max_diff(cpu.macroscopic(), &g1.macroscopic().unwrap());
+    let mut mask_diff = 0;
+    for z in 0..14 {
+        for y in 0..18 {
+            for x in 0..24 {
+                mask_diff += usize::from(cpu.is_solid(x, y, z) != g1.is_solid(x, y, z));
+            }
+        }
+    }
+    // Loads over the last 60 steps, relative to their mean magnitude.
+    let mut worst = 0.0f64;
+    for k in 0..2 {
+        let mut sc = [0.0; 3];
+        let mut sg = [0.0; 3];
+        for s in 60..steps as usize {
+            for a in 0..3 {
+                sc[a] += cpu_loads[s][k].force[a];
+                sg[a] += l1[s][k].force[a];
+            }
+        }
+        worst = worst.max(rel3(sc, sg));
+        assert_eq!(
+            cpu_loads[steps as usize - 1][k].covered,
+            l1[steps as usize - 1][k].covered
+        );
+        assert_eq!(
+            cpu_loads[steps as usize - 1][k].refilled,
+            l1[steps as usize - 1][k].refilled
+        );
+    }
+    let (fc, fg) = (cpu.force(), g1.force().unwrap());
+    println!(
+        "GPU vs CPU, two moving bodies, {steps} steps: masks differ in {mask_diff} cells, max |du| / umax {du:.3e}, max |drho| {dr:.3e} (umax {umax:.4}), body force sums rel {worst:.3e}, static force rel {:.3e}; two GPU runs bitwise equal",
+        rel3(fc, fg)
+    );
+    assert_eq!(mask_diff, 0);
+    assert!(du < 1e-4, "velocity difference {du}");
+    assert!(dr < 1e-5, "density difference {dr}");
+    assert!(worst < 1e-3, "body force difference {worst}");
+    assert!(rel3(fc, fg) < 1e-3, "static force difference");
+}
+
+/// prop5 (docs/generative/prop5/prop5.stl, 131.7 mm across, 6 mm thick) spinning about its
+/// axis in a periodic box, 77 cells across (h 1.71 mm), tip speed 0.04 after a 100-step ramp.
+fn prop5_body(n: usize, nz: usize, diameter: f64, tip: f64, ramp: f64) -> MeshBody {
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../docs/generative/prop5/prop5.stl"
+    );
+    let mesh = MeshRef::from_path(path).unwrap();
+    let (lo, hi) = mesh.mesh.bbox();
+    let span = (hi[0] - lo[0]).max(hi[1] - lo[1]);
+    let h = span / diameter;
+    let c = [
+        (n as f64 - 1.0) / 2.0,
+        (n as f64 - 1.0) / 2.0,
+        (nz as f64 - 1.0) / 2.0,
+    ];
+    let mid = [0, 1, 2].map(|a| 0.5 * (lo[a] + hi[a]));
+    MeshBody {
+        mesh,
+        transform: Transform::IDENTITY,
+        motion: Motion::Steady {
+            center: c,
+            axis: ZAX,
+            omega: tip / (0.5 * diameter),
+            velocity: [0.0; 3],
+            ramp,
+        },
+        h,
+        // The mesh's bounding box centre sits on the lattice point c.
+        origin: [0, 1, 2].map(|a| mid[a] - (c[a] + 0.5) * h),
+    }
+}
+
+#[test]
+fn gpu_spinning_prop5_matches_cpu() {
+    let (n, nz, steps) = (96usize, 24usize, 300u64);
+    let mb = prop5_body(n, nz, 77.0, 0.04, 100.0);
+    let cfg = Config {
+        collision: Collision::Regularized,
+        smagorinsky: Some(0.14),
+        ..Config::periodic([n, n, nz], 0.52)
+    };
+    let t = std::time::Instant::now();
+    let mut cpu = Solver::new(cfg.clone()).unwrap();
+    cpu.add_body(mb.body()).unwrap();
+    let mut lc = Vec::with_capacity(steps as usize);
+    for _ in 0..steps {
+        cpu.step();
+        lc.push(cpu.body_load(0));
+    }
+    let t_cpu = t.elapsed().as_secs_f64();
+    let t = std::time::Instant::now();
+    let mut generic = GpuSolver::with_context(ctx(), cfg.clone()).unwrap();
+    generic.add_body(mb.body()).unwrap();
+    let lg = generic.run_with_loads(steps).unwrap();
+    let t_gen = t.elapsed().as_secs_f64();
+    let t = std::time::Instant::now();
+    let mut fast = GpuSolver::with_context(ctx(), cfg).unwrap();
+    fast.add_mesh_body(&mb).unwrap();
+    let lf = fast.run_with_loads(steps).unwrap();
+    let t_fast = t.elapsed().as_secs_f64();
+    let mut mask_gen = 0;
+    let mut mask_fast = 0;
+    let mut solid = 0;
+    for z in 0..nz {
+        for y in 0..n {
+            for x in 0..n {
+                let s = cpu.is_solid(x, y, z);
+                solid += usize::from(s);
+                mask_gen += usize::from(s != generic.is_solid(x, y, z));
+                mask_fast += usize::from(s != fast.is_solid(x, y, z));
+            }
+        }
+    }
+    let axis = |l: &viaform_fluid::solver::BodyLoad| l.torque[2];
+    let mean = |v: &dyn Fn(usize) -> f64| (150..steps as usize).map(v).sum::<f64>() / 150.0;
+    let (fz_c, tq_c) = (mean(&|s| lc[s].force[2]), mean(&|s| axis(&lc[s])));
+    let (fz_g, tq_g) = (mean(&|s| lg[s][0].force[2]), mean(&|s| axis(&lg[s][0])));
+    let (fz_f, tq_f) = (mean(&|s| lf[s][0].force[2]), mean(&|s| axis(&lf[s][0])));
+    let rel = |a: f64, b: f64| (a / b - 1.0).abs();
+    // Largest step-to-step deviation of the GPU thrust from the CPU's, relative to the mean.
+    let worst = (150..steps as usize)
+        .map(|s| (lg[s][0].force[2] - lc[s].force[2]).abs())
+        .fold(0.0, f64::max)
+        / fz_c.abs();
+    let st = fast.body_stats();
+    println!(
+        "prop5 spinning, {n} x {n} x {nz}, {solid} solid cells, {} links: mean thrust (z) CPU {fz_c:.5e}, GPU generic {fz_g:.5e} ({:.2e}), GPU mesh path {fz_f:.5e} ({:.2e}); axis torque CPU {tq_c:.5e}, generic {tq_g:.5e} ({:.2e}), mesh path {tq_f:.5e} ({:.2e}); worst step thrust deviation (generic) {worst:.2e} of the mean; masks differ from the CPU in {mask_gen} (generic) and {mask_fast} (mesh path) cells; wall time CPU {t_cpu:.1} s, GPU generic {t_gen:.1} s, GPU mesh path {t_fast:.1} s (host update {:.1} s, {:.0} kB per step)",
+        st.links,
+        rel(fz_g, fz_c),
+        rel(fz_f, fz_c),
+        rel(tq_g, tq_c),
+        rel(tq_f, tq_c),
+        st.host_seconds,
+        st.uploaded_bytes as f64 / st.steps as f64 / 1e3
+    );
+    assert_eq!(mask_gen, 0, "the generic GPU path voxelizes as the CPU");
+    assert!(
+        mask_fast <= solid / 200,
+        "row voxeliser against the winding number: {mask_fast}"
+    );
+    assert!(
+        rel(fz_g, fz_c) < 1e-3 && rel(tq_g, tq_c) < 1e-3,
+        "generic GPU vs CPU"
+    );
+    assert!(
+        rel(fz_f, fz_c) < 2e-2 && rel(tq_f, tq_c) < 2e-2,
+        "mesh path GPU vs CPU"
+    );
+}
+
+#[test]
+fn gpu_moving_bodies_hand_over_from_cpu() {
+    // CPU state with moving bodies onto the GPU after 60 steps, then 60 more steps on both.
+    let (cfg, solid, bodies, c) = det_case();
+    let mut cpu = Solver::new(cfg).unwrap();
+    for &(x, y, z) in &solid {
+        cpu.set_solid(x, y, z, true);
+    }
+    for b in &bodies {
+        cpu.add_body(b.clone()).unwrap();
+    }
+    cpu.torque_center = c;
+    cpu.run(60);
+    let mut g = GpuSolver::from_solver(ctx(), &cpu).unwrap();
+    assert_eq!(g.body_count(), 2);
+    cpu.run(60);
+    g.run(60);
+    let (du, dr, _) = max_diff(cpu.macroscopic(), &g.macroscopic().unwrap());
+    let f = rel3(cpu.body_load(0).force, g.body_load(0).unwrap().force);
+    println!(
+        "hand-over with moving bodies, 60 + 60 steps: max |du| / umax {du:.3e}, max |drho| {dr:.3e}, body 0 force rel {f:.3e}"
+    );
+    assert!(du < 1e-4 && dr < 1e-5 && f < 1e-3, "{du} {dr} {f}");
 }

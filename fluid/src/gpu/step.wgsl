@@ -6,10 +6,16 @@
 // Storage: shifted populations h_q = f_q - w_q in f32, structure of arrays, index
 // `q * cells + cell` with `cell = (z * ny + y) * nx + x`. Every boundary rule and the collision
 // are written in h; see `mod.rs` for why.
+//
+// Moving bodies: a cell covered by a body has kind BODY (3). A link from a fluid cell into a body
+// cell takes Bouzidi's rule with the moving-wall term for the wall velocity at the link's wall
+// point (`moving_link`); the wall distance and body of each link come from the host, the wall
+// velocity and lever arm are computed here from the body's pose and velocity.
 
 const WG: u32 = 128u;
 const BULK: u32 = 0u;
 const SOLID: u32 = 2u;
+const BODY: u32 = 3u;
 
 // Face kinds.
 const PERIODIC: u32 = 0u;
@@ -65,6 +71,25 @@ struct Params {
 @group(0) @binding(6) var<storage, read_write> slots: array<vec4<f32>>;
 @group(0) @binding(7) var<storage, read> porosity: array<f32>;
 @group(0) @binding(8) var<storage, read> field: array<vec4<f32>>;
+
+struct BodyState {
+    // reference point, world (lattice) coordinates
+    pos: vec4<f32>,
+    // velocity of the reference point
+    vel: vec4<f32>,
+    // angular velocity, world frame
+    omega: vec4<f32>,
+}
+
+@group(0) @binding(9) var<storage, read> bodies: array<BodyState>;
+// Per cell: 0, or 1 + the moving slot of a fluid cell with links into a body.
+@group(0) @binding(10) var<storage, read> mcell: array<u32>;
+// Per moving slot: index of its first link, mask of the directions q that are body links.
+@group(0) @binding(11) var<storage, read> mslot: array<vec2<u32>>;
+// Per link: wall distance (f32 bits), body.
+@group(0) @binding(12) var<storage, read> links: array<vec2<u32>>;
+// Per link, four vec4: Galilean-invariant force and torque, plain exchange force and torque.
+@group(0) @binding(13) var<storage, read_write> lout: array<vec4<f32>>;
 
 fn wrap(v: i32, n: i32) -> i32 {
     var r = v;
@@ -169,7 +194,7 @@ fn pull_edge(
                 }
             }
         }
-        if kind_at(t) == SOLID {
+        if kind_at(t) >= SOLID {
             return back;
         }
         var mc = c;
@@ -186,7 +211,11 @@ fn pull_edge(
         }
         return src[r * n + index_of(t)];
     }
-    if kind_at(s) == SOLID {
+    let sk = kind_at(s);
+    if sk == BODY {
+        return moving_link(q, p, nd, cell, old, back);
+    }
+    if sk == SOLID {
         // Halfway or Bouzidi interpolated bounce-back, momentum exchange.
         var out = back;
         var qw = 0.5;
@@ -204,7 +233,7 @@ fn pull_edge(
                         }
                     }
                 }
-                if inside && kind_at(a) != SOLID {
+                if inside && kind_at(a) < SOLID {
                     out = 2.0 * qw * back + (1.0 - 2.0 * qw) * src[OPP[q] * n + index_of(a)];
                 } else {
                     qw = 0.5;
@@ -222,6 +251,90 @@ fn pull_edge(
         return out;
     }
     return src[q * n + index_of(s)];
+}
+
+// The fluid cell at p + c (periodic wrap), or -1.
+fn fluid_at(p: vec3<i32>, c: vec3<i32>, nd: vec3<i32>) -> i32 {
+    var a = p + c;
+    for (var b = 0u; b < 3u; b++) {
+        if a[b] < 0 || a[b] >= nd[b] {
+            if periodic(b) {
+                a[b] = wrap(a[b], nd[b]);
+            } else {
+                return -1;
+            }
+        }
+    }
+    if kind_at(a) >= SOLID {
+        return -1;
+    }
+    return i32(index_of(a));
+}
+
+// Link q of a fluid cell into a moving body (`Pass::moving_link`): Bouzidi, Firdaouss and
+// Lallemand (2001) with the moving-wall term of Ladd (1994) at the wall point, and the
+// Galilean-invariant momentum exchange of Wen et al. (2014). In shifted populations the
+// interpolation weights sum to one, so the rule reads the same in h; only the exchange sum gets
+// its constant 2 w_q.
+fn moving_link(q: u32, p: vec3<i32>, nd: vec3<i32>, cell: u32, old: vec4<f32>, back: f32) -> f32 {
+    let n = P.dims.w;
+    let ms = mcell[cell];
+    if ms == 0u {
+        return back;
+    }
+    let rec = mslot[ms - 1u];
+    let bit = 1u << q;
+    if (rec.y & bit) == 0u {
+        return back;
+    }
+    let li = rec.x + countOneBits(rec.y & (bit - 1u));
+    let lk = links[li];
+    let qw = bitcast<f32>(lk.x);
+    let b = bodies[lk.y];
+    let w = WQ[q];
+    let cf = cvec(q);
+    let c = vec3<i32>(CX[q], CY[q], CZ[q]);
+    // Wall point x - q c relative to the reference point, nearest periodic image.
+    var r = vec3<f32>(p) - qw * cf - b.pos.xyz;
+    for (var a = 0u; a < 3u; a++) {
+        if periodic(a) {
+            let l = f32(nd[a]);
+            r[a] -= l * round(r[a] / l);
+        }
+    }
+    let uw = b.vel.xyz + cross(b.omega.xyz, r);
+    let m = 6.0 * w * (1.0 + old.x) * dot(cf, uw);
+    // The static rule's expressions, then the wall term in a separate addition, so the
+    // compiler cannot fuse it into them and a body at rest gives the static solid's values
+    // bit for bit.
+    var out: f32;
+    var mw = m;
+    if qw < 0.5 {
+        let j = fluid_at(p, c, nd);
+        if j >= 0 {
+            out = 2.0 * qw * back + (1.0 - 2.0 * qw) * src[OPP[q] * n + u32(j)];
+        } else {
+            // No second fluid node: halfway, the wall half a cell out.
+            r += (qw - 0.5) * cf;
+            out = back;
+        }
+    } else {
+        out = back / (2.0 * qw) + (2.0 * qw - 1.0) / (2.0 * qw) * src[q * n + cell];
+        mw = m / (2.0 * qw);
+    }
+    if mw != 0.0 {
+        out += mw;
+    }
+    // f*_opp + f_q = h*_opp + h_q + 2 w_q; f*_opp - f_q = h*_opp - h_q.
+    let sum = back + out + 2.0 * w;
+    let diff = back - out;
+    let me = -sum * cf;
+    let gi = me - diff * uw;
+    lout[4u * li] = vec4<f32>(gi, 0.0);
+    lout[4u * li + 1u] = vec4<f32>(cross(r, gi), 0.0);
+    lout[4u * li + 2u] = vec4<f32>(me, 0.0);
+    lout[4u * li + 3u] = vec4<f32>(cross(r, me), 0.0);
+    return out;
 }
 
 // Collides one cell in place (shifted populations); returns (rho - 1, u with half the force).
@@ -318,14 +431,19 @@ fn step(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_index) 
     let p = vec3<i32>(i32(cell % nx), i32((cell / nx) % ny), i32(cell / (nx * ny)));
     let inf = info[cell];
     let kind = inf & 3u;
-    if kind == SOLID {
+    let slot = inf >> 2u;
+    if kind >= SOLID {
         for (var q = 0u; q < 19u; q++) {
             dst[q * n + cell] = 0.0;
         }
         mac[cell] = vec4<f32>(0.0);
+        // A cell with a static slot that a body covers keeps the slot: no load this step.
+        if slot > 0u {
+            slots[2u * (slot - 1u)] = vec4<f32>(0.0);
+            slots[2u * (slot - 1u) + 1u] = vec4<f32>(0.0);
+        }
         return;
     }
-    let slot = inf >> 2u;
     var f: array<f32, 19>;
     var fsum = vec3<f32>(0.0);
     var tsum = vec3<f32>(0.0);
