@@ -284,6 +284,32 @@ fn pin_diameter(spec: &str) -> Option<f64> {
     (it.next()? == "x").then_some(d).filter(|d| *d > 0.0 && *d < 30.0)
 }
 
+/// True when surface points `pts` ring a pin (centre `c`, axis `axis`, length `len`) within
+/// `reach` of its axis on at least half the turn (four of eight 45 degree sectors): the part
+/// holds the pin in a bore or a fork, it does not only pass by it.
+fn rings_pin(pts: &[[f64; 3]], c: [f64; 3], axis: [f64; 3], len: f64, reach: f64) -> bool {
+    let Some(a) = unit3(axis) else { return false };
+    let seed = if a[0].abs() < 0.9 { [1.0, 0.0, 0.0] } else { [0.0, 1.0, 0.0] };
+    let s0 = seed[0] * a[0] + seed[1] * a[1] + seed[2] * a[2];
+    let Some(u) = unit3(std::array::from_fn(|k| seed[k] - s0 * a[k])) else { return false };
+    let v = [a[1] * u[2] - a[2] * u[1], a[2] * u[0] - a[0] * u[2], a[0] * u[1] - a[1] * u[0]];
+    let mut sectors = [false; 8];
+    for p in pts {
+        let d = [p[0] - c[0], p[1] - c[1], p[2] - c[2]];
+        let s = d[0] * a[0] + d[1] * a[1] + d[2] * a[2];
+        if s.abs() > 0.5 * len {
+            continue;
+        }
+        let (x, y) = (d[0] * u[0] + d[1] * u[1] + d[2] * u[2], d[0] * v[0] + d[1] * v[1] + d[2] * v[2]);
+        if x * x + y * y > reach * reach {
+            continue;
+        }
+        let k = ((y.atan2(x) + std::f64::consts::PI) / (std::f64::consts::PI / 4.0)).floor() as usize;
+        sectors[k.min(7)] = true;
+    }
+    sectors.iter().filter(|s| **s).count() >= 4
+}
+
 /// Hole radius from a fastener's spec ("M3", "M6", "1/4-20"), mm.
 fn hole_radius_of(spec: &str) -> f64 {
     if spec.contains("1/4") {
@@ -673,6 +699,13 @@ pub fn jobs(assembly: &Path, params: &AssemblyParams) -> Result<Vec<PartJob>, St
                                             Some((pc, pa, plen, pr)) => {
                                                 let pcb = apply(&l2b, pc);
                                                 let rr = pr.unwrap_or(r);
+                                                // The pin loads this part only when the part
+                                                // holds it: its surface rings the pin (a bore or
+                                                // a fork) on at least half the turn. A pin that
+                                                // only passes by the part belongs to another.
+                                                if !rings_pin(&skin_pts, pcb, rotate(&l2b, pa), plen, rr + 1.0) {
+                                                    continue;
+                                                }
                                                 point = std::array::from_fn(|k| cb[k] + across[k] * rr);
                                                 wrap = Some(Wrap { center: cb, axis: rotate(&l2b, pa), radius: r, angle_deg: angle, pin: Some(WrapPin { center: pcb, length: plen, radius: pr }) });
                                             }
@@ -751,6 +784,19 @@ mod tests {
         }
         let id = compose(&invert(&m), &m);
         assert!((id[0] - 1.0).abs() < 1e-12 && id[3].abs() < 1e-12);
+    }
+
+    #[test]
+    fn a_pin_belongs_to_the_part_that_rings_it() {
+        // A bore wall of radius 1.6 round a pin along z, and a flat face that only passes by it.
+        let bore: Vec<[f64; 3]> = (0..24).flat_map(|i| {
+            let t = i as f64 * std::f64::consts::TAU / 24.0;
+            [-2.0, 0.0, 2.0].map(|z| [1.6 * t.cos(), 1.6 * t.sin(), z])
+        }).collect();
+        let face: Vec<[f64; 3]> = (-4..=4).flat_map(|x| (-4..=4).map(move |z| [x as f64 * 0.5, 2.2, z as f64 * 0.5])).collect();
+        assert!(rings_pin(&bore, [0.0; 3], [0.0, 0.0, 1.0], 8.0, 2.5));
+        assert!(!rings_pin(&face, [0.0; 3], [0.0, 0.0, 1.0], 8.0, 2.5));
+        assert!(!rings_pin(&bore, [0.0, 0.0, 20.0], [0.0, 0.0, 1.0], 8.0, 2.5));
     }
 
     #[test]
