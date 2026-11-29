@@ -348,7 +348,36 @@ fn state_of(item: &Item, o: Out, contracts: &mut BTreeMap<String, Contract>) -> 
 /// and cable files of `prior`. A failing extractor gives that item an `error` and no
 /// interfaces; the others go on. A requirement with no accepted contract gets the provider's
 /// current one accepted, stored in the item and in `contracts`.
-pub fn extract_all(files: &Snapshot, prior: &Entries, cad: Option<&mut Session>) -> Entries {
+/// The CAD facts of the last extraction, kept for as long as the design and the assembly are
+/// the same: measuring the bodies takes the CAD session for the whole run, and a check that
+/// records evidence extracts the project first. The key is the open design (`uid`), its
+/// revision (every document change moves it) and the bytes of `assembly.json`; it is taken
+/// after the measure, which leaves the design as it found it.
+#[derive(Default)]
+pub struct FactsCache {
+    key: Option<(u64, u64, String)>,
+    value: Option<Result<CadFacts, String>>,
+    /// How many times the design was measured (the tests watch that an unchanged design is not).
+    pub runs: usize,
+}
+
+impl FactsCache {
+    fn facts(&mut self, cad: &mut Session, asm: &Assembly, asm_bytes: Option<&Vec<u8>>) -> Result<CadFacts, String> {
+        let digest = asm_bytes.map(|b| sha_hex(b)).unwrap_or_default();
+        if let (Some((uid, rev, d)), Some(v)) = (&self.key, &self.value) {
+            if (*uid, *rev, d.as_str()) == (cad.uid, cad.revision, digest.as_str()) {
+                return v.clone();
+            }
+        }
+        self.runs += 1;
+        let v = facts(cad, asm);
+        self.key = Some((cad.uid, cad.revision, digest));
+        self.value = Some(v.clone());
+        v
+    }
+}
+
+pub fn extract_all(files: &Snapshot, prior: &Entries, cad: Option<&mut Session>, cache: &mut FactsCache) -> Entries {
     // Firmware and cable files come from `prior` alone: a copy left in the project zip may
     // hold a file the user has since removed from the source folder.
     let mut all = files.clone();
@@ -374,7 +403,7 @@ pub fn extract_all(files: &Snapshot, prior: &Entries, cad: Option<&mut Session>)
         asm_facts = Some(facts_from_assembly(a));
         if items.values().any(|i| i.kind == ItemKind::Part) {
             if let Some(c) = cad {
-                cad_facts = Some(facts(c, a));
+                cad_facts = Some(cache.facts(c, a, all.get(ASSEMBLY)));
             }
         }
         comp_owner = component_owners(a, &items);

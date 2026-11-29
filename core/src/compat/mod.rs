@@ -53,6 +53,8 @@ pub struct Compat {
     staged_evidence: Vec<String>,
     /// Assembly component id to the item that stands for it, from the last extraction.
     components: BTreeMap<String, String>,
+    /// The CAD facts of the last extraction, reused while the design stays the same.
+    pub facts: extract::FactsCache,
 }
 
 fn text<'a>(p: &'a Value, key: &str) -> Result<&'a str, String> {
@@ -166,7 +168,7 @@ impl Compat {
 
     fn work_from(&mut self, files: &Snapshot, start: Entries, cad: Option<&mut Session>) -> Entries {
         let prior = self.base(start);
-        let ext = extract::extract_all(files, &prior, cad);
+        let ext = extract::extract_all(files, &prior, cad, &mut self.facts);
         self.components = extract::component_owners_of(files, &ext.items);
         self.current = Some(ext.clone());
         ext
@@ -279,6 +281,11 @@ impl Compat {
                 let all = self.all_evidence(head.as_ref());
                 let view = working.as_ref().map(|w| View::from_entries(w, &all));
                 Ok(query::items(&tl, view.as_ref()))
+            }
+            "compat.broken" => {
+                // The requirements Accept can fix per item, from the last extraction (no extraction).
+                let history = path(p, "history")?;
+                Ok(json!(query::broken_requirements(&self.working_view(&history)?)))
             }
             "compat.discover" => {
                 let project = path(p, "project")?;
@@ -534,6 +541,16 @@ impl Compat {
                 let author = p.get("author").and_then(Value::as_str).unwrap_or("");
                 let commit = record::record(&project, &history, message, author)?;
                 Ok(json!({"commit": commit}))
+            }
+            "compat.history.adopt" => {
+                // Save As: the source's history for the destination (see `record::adopt_history`).
+                let a = record::adopt_history(&path(p, "from")?, &path(p, "to")?, p.get("replace").and_then(Value::as_bool).unwrap_or(false))?;
+                Ok(json!({"copied": a.copied, "backup": a.backup}))
+            }
+            "compat.history.settle" => {
+                let adopted = record::Adopted { copied: p.get("copied").and_then(Value::as_bool).unwrap_or(false), backup: p.get("backup").and_then(Value::as_str).map(PathBuf::from) };
+                record::settle_history(&path(p, "to")?, &adopted, p.get("ok").and_then(Value::as_bool).unwrap_or(false))?;
+                Ok(json!({"settled": true}))
             }
             "compat.tag" => {
                 let store = Store::open(path(p, "history")?).map_err(|e| e.to_string())?;

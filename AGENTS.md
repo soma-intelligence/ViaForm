@@ -28,6 +28,7 @@ patches inside them.
 | Workspace tests | `cargo test --release --workspace` |
 | Apple bridge | `scripts/build-bridge.sh` (needs Rust targets `aarch64-apple-darwin`, `aarch64-apple-ios`, `aarch64-apple-ios-sim`) |
 | Xcode project | `cd apple && xcodegen generate` (the `.xcodeproj` is generated from `apple/project.yml`) |
+| Stale bridge check | `scripts/check-ffi-libs.sh`: `xcodebuild` links `target/<triple>/release/libviaform_ffi.a` and never rebuilds it, so rebuild it (`scripts/build-bridge.sh`, or `cargo build --release -p viaform-ffi --target <triple>`) before any app self test; the script fails when a library is older than the Rust sources |
 | Apple self-test | launch the app with `--selftest`; `--compat-selftest` runs only the versions and compatibility checks |
 
 CI (`.github/workflows/ci.yml`) runs `cargo test --release --workspace` on macOS (five

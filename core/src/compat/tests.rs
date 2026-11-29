@@ -8,6 +8,7 @@ use viaform_compat::Entries;
 use viaform_history::Store;
 
 use super::{extract, record, zipio, Compat};
+use solidcraft_engine::Session;
 use crate::asm::{Assembly, Component, PartRef, Proxy};
 
 struct Tmp(PathBuf);
@@ -216,7 +217,7 @@ fn a_corrupt_board_gives_an_unknown_item_and_the_rest_extracts() {
     for i in [item("brd", ItemKind::Board, &[]), item("fw", ItemKind::Firmware, &[])] {
         prior.items.insert(i.id.clone(), i);
     }
-    let out = extract::extract_all(&files, &prior, None);
+    let out = extract::extract_all(&files, &prior, None, &mut extract::FactsCache::default());
     let b = &out.states["brd"];
     assert!(b.error.is_some() && b.interfaces.is_empty(), "{b:?}");
     let f = &out.states["fw"];
@@ -399,7 +400,7 @@ fn a_body_part_without_a_design_says_the_design_is_not_open() {
     for i in [item("arm", ItemKind::Part, &["body:Arm"]), item("c2", ItemKind::Part, &["component:c2"])] {
         prior.items.insert(i.id.clone(), i);
     }
-    let out = extract::extract_all(&files, &prior, None);
+    let out = extract::extract_all(&files, &prior, None, &mut extract::FactsCache::default());
     assert_eq!(out.states["arm"].error.as_deref(), Some("the design is not open"));
     assert!(out.states["arm"].interfaces.is_empty());
     assert!(out.states["c2"].error.is_none(), "a component part reads from the assembly: {:?}", out.states["c2"]);
@@ -883,4 +884,122 @@ fn where_used_and_latest_good_are_the_same_with_and_without_the_view_cache() {
     assert_eq!(cold, ask(&mut c));
     // The answers say something: the first part version is used by the rig.
     assert!(!cold[0]["used_by"].as_array().unwrap().is_empty(), "{}", cold[0]);
+}
+
+fn commits_of(project: &Path) -> Vec<String> {
+    let store = Store::open(record::history_dir(project)).unwrap();
+    store.log("HEAD", None).unwrap().iter().map(|e| e.commit.message.clone()).collect()
+}
+
+/// Two projects with different histories: `a` has one commit, `b` has two.
+fn two_histories(t: &Tmp) -> (PathBuf, PathBuf) {
+    let (a, b) = (t.join("a.viaform"), t.join("b.viaform"));
+    zip_with(&a, &[("viaform.json", MANIFEST), ("note.txt", b"a")]);
+    record::record(&a, &record::history_dir(&a), "a1", "").unwrap();
+    zip_with(&b, &[("viaform.json", MANIFEST), ("note.txt", b"b1")]);
+    record::record(&b, &record::history_dir(&b), "b1", "").unwrap();
+    zip_with(&b, &[("viaform.json", MANIFEST), ("note.txt", b"b2")]);
+    record::record(&b, &record::history_dir(&b), "b2", "").unwrap();
+    (a, b)
+}
+
+#[test]
+fn save_as_onto_a_project_with_a_history_keeps_it_and_adds_the_save_on_top() {
+    let t = Tmp::new();
+    let (a, b) = two_histories(&t);
+    let mut c = Compat::default();
+    let r = c.call("compat.history.adopt", &json!({"from": a, "to": b, "replace": false}), None).unwrap();
+    assert_eq!(r["copied"], false, "{r}");
+    assert!(r["backup"].is_null());
+    assert_eq!(commits_of(&b), ["b2", "b1"]);
+    // The save lands on top of B's own timeline, in one commit with no branch.
+    zip_with(&b, &[("viaform.json", MANIFEST), ("note.txt", b"saved from a")]);
+    record::record(&b, &record::history_dir(&b), "Saved b", "").unwrap();
+    assert_eq!(commits_of(&b), ["Saved b", "b2", "b1"]);
+    let store = Store::open(record::history_dir(&b)).unwrap();
+    assert_eq!(store.branches().unwrap().len(), 1);
+    assert_eq!(commits_of(&a), ["a1"], "the source is untouched");
+}
+
+#[test]
+fn save_as_replacing_the_history_moves_the_old_one_aside_until_the_save_is_in_place() {
+    let t = Tmp::new();
+    let (a, b) = two_histories(&t);
+    let mut c = Compat::default();
+    let r = c.call("compat.history.adopt", &json!({"from": a, "to": b, "replace": true}), None).unwrap();
+    assert_eq!(r["copied"], true, "{r}");
+    let backup = PathBuf::from(r["backup"].as_str().expect("the old history is kept aside"));
+    assert_eq!(commits_of(&b), ["a1"]);
+    assert!(backup.exists());
+
+    // The save failed: B's own history comes back and nothing of A's stays.
+    c.call("compat.history.settle", &json!({"to": b, "copied": true, "backup": backup, "ok": false}), None).unwrap();
+    assert_eq!(commits_of(&b), ["b2", "b1"]);
+    assert!(!backup.exists());
+
+    // The save went through: the backup goes, A's history stays.
+    let r = c.call("compat.history.adopt", &json!({"from": a, "to": b, "replace": true}), None).unwrap();
+    let backup = PathBuf::from(r["backup"].as_str().unwrap());
+    c.call("compat.history.settle", &json!({"to": b, "copied": true, "backup": backup, "ok": true}), None).unwrap();
+    assert_eq!(commits_of(&b), ["a1"]);
+    assert!(!backup.exists());
+    assert_eq!(commits_of(&a), ["a1"]);
+}
+
+#[test]
+fn save_as_onto_a_project_without_a_history_copies_the_sources() {
+    let t = Tmp::new();
+    let (a, _) = two_histories(&t);
+    let fresh = t.join("fresh.viaform");
+    zip_with(&fresh, &[("viaform.json", MANIFEST)]);
+    let mut c = Compat::default();
+    let r = c.call("compat.history.adopt", &json!({"from": a, "to": fresh, "replace": false}), None).unwrap();
+    assert_eq!((r["copied"].clone(), r["backup"].is_null()), (json!(true), true), "{r}");
+    assert_eq!(commits_of(&fresh), ["a1"]);
+    c.call("compat.history.settle", &json!({"to": fresh, "copied": true, "ok": false}), None).unwrap();
+    assert!(!record::history_dir(&fresh).exists(), "a failed save removes the copy");
+}
+
+#[test]
+fn two_extractions_of_the_same_design_revision_measure_it_once() {
+    let t = Tmp::new();
+    let (staging, history, mut c) = rig_with_part(&t);
+    let mut design = Session::default();
+    let mut items = |c: &mut Compat, design: &mut Session| c.call("compat.items", &json!({"history": history, "project": staging}), Some(design)).unwrap();
+    let first = items(&mut c, &mut design);
+    assert_eq!(c.facts.runs, 1);
+    // The evidence hooks and every refresh extract again: the design did not change.
+    let second = items(&mut c, &mut design);
+    c.call("compat.evidence.add", &json!({"project": staging, "evidence": []}), Some(&mut design)).unwrap();
+    assert_eq!(c.facts.runs, 1, "the design is measured once while it stays the same");
+    assert_eq!(first, second, "the cache changes no answer");
+    // A change to the design, or to the assembly file, measures again.
+    design.revision += 1;
+    items(&mut c, &mut design);
+    assert_eq!(c.facts.runs, 2);
+    grow_c1(&staging);
+    items(&mut c, &mut design);
+    assert_eq!(c.facts.runs, 3);
+    // Another design in the same window is another key.
+    let mut other = Session::default();
+    items(&mut c, &mut other);
+    assert_eq!(c.facts.runs, 4);
+}
+
+#[test]
+fn items_carry_the_broken_requirements_a_depth_one_graph_gives() {
+    let t = Tmp::new();
+    let (staging, history, mut c) = rig_with_part(&t);
+    grow_c1(&staging);
+    let list = c.call("compat.items", &json!({"history": history, "project": staging}), None).unwrap();
+    for item in list.as_array().unwrap() {
+        let id = item["id"].as_str().unwrap();
+        let g = c.call("compat.graph", &json!({"history": history, "root": id, "depth": 1}), None).unwrap();
+        let from_graph: Vec<Value> = g["edges"].as_array().unwrap().iter().filter(|e| e["requirer_item"] == id && e["state"] == "broken" && e["acceptable"] == true).map(|e| e["interface"].clone()).collect();
+        assert_eq!(item["broken_requirements"], json!(from_graph), "{id}");
+    }
+    let rig = list.as_array().unwrap().iter().find(|i| i["id"] == "rig").unwrap();
+    assert_eq!(rig["broken_requirements"], json!(["envelope.c1"]), "{rig}");
+    let only = c.call("compat.broken", &json!({"history": history}), None).unwrap();
+    assert_eq!(only, json!({"rig": ["envelope.c1"]}));
 }

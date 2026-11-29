@@ -213,3 +213,12 @@ Other limits to know about:
 - [The .viaform file format](viaform-file-format.md)
 - [Architecture of the Rust core and FFI](architecture-rust-core-ffi.md)
 - [compat/README.md](../../compat/README.md)
+
+### Save As onto a project that has a history
+
+When you use Save As on a project and the destination already has a history of its own, ViaForm
+asks. **Keep History and Add This Save** (the first choice) keeps the destination's history and
+records this save on top of it, as one more version on the same timeline. **Replace with This
+Project's History** deletes the destination's history and gives it the history of the project you
+save from; it asks a second time, because it cannot be undone. Cancel leaves both projects as they
+were. If the save then fails, the destination's own history comes back.

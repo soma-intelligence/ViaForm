@@ -176,7 +176,7 @@ Every op takes JSON and answers JSON; paths are absolute.
 
 | Op | Params | Answers |
 |---|---|---|
-| `compat.items` | `history`, `project?` | every item the project holds now (the working copy's, else HEAD's; a removed item is not listed) with its current version, label, `dirty`, `worst` edge state and versions; with `project`, extracts the working copy first |
+| `compat.items` | `history`, `project?` | every item the project holds now (the working copy's, else HEAD's; a removed item is not listed) with its current version, label, `dirty`, `worst` edge state, `broken_requirements` (the ones Accept can fix) and versions; with `project`, extracts the working copy first |
 | `compat.discover` | `project` | the items the project holds that are not known yet |
 | `compat.item.add` | `item` | queues an item (an edit that leaves `accepted` empty keeps the earlier acceptances) |
 | `compat.item.remove` | `id` | queues a removal and drops its pending firmware and cable files |
@@ -184,6 +184,9 @@ Every op takes JSON and answers JSON; paths are absolute.
 | `compat.cable.from_connector` | `id`, `name`, `board`, `connector`, `project` | a cable item with one end on the board's connector and one end open |
 | `compat.accept` | `item`, `use` | accepts what a requirement points at now; refuses an edge broken by a failed check, a missing provider or a requirement measured on the item itself, with what to do instead |
 | `compat.uses` | `item` | `{uses, choices}`: the board pinouts the item uses, and every board pinout it could use |
+| `compat.broken` | `history` | the requirements Accept can fix per item, from the last extraction (what `broken_requirements` of `compat.items` holds, without extracting) |
+| `compat.history.adopt` | `from`, `to`, `replace?` | Save As: copies the source project's history to the destination when it has none; with one, `replace` false keeps it and true moves it aside (`backup`) and copies; `{copied, backup}` |
+| `compat.history.settle` | `to`, `copied`, `backup?`, `ok` | closes `adopt`: `ok` deletes the backup; otherwise removes the copy and puts the backup back |
 | `compat.uses.set` | `item`, `uses` | queues the item with `uses` (`[{item, interface}]`) replaced; refuses an item that is not firmware, a used item that is not a board, and an interface the board does not provide |
 | `compat.impact` | `project`, `history` | `{breaks}`: edges broken in the working copy that were not broken at HEAD, with reasons |
 | `compat.stage` | `staging`, `history`, `source?` | extracts from the staging zip's compat entries, else `source`'s (the project the save came from), then the pending edits; writes the owned entries and the contracts they reference into the staging zip, answers `{breaks, states}`; refuses when an item of the source would be lost. The state binds to `source`; with no `source`, a state bound to another project starts from nothing. The pending items keep what the stage accepted, with its contracts, so a cancelled save loses no accept |

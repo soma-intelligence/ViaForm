@@ -39,6 +39,7 @@ pub fn items(t: &Timeline, working: Option<&View>) -> Value {
         None => head_commit(t).map(|h| h.items.keys().collect()).unwrap_or_default(),
     };
     let edges = working.map(edges_of).unwrap_or_default();
+    let broken = broken_requirements_in(&edges);
     let head = head_commit(t);
     let list: Vec<Value> = ids
         .into_iter()
@@ -74,6 +75,7 @@ pub fn items(t: &Timeline, working: Option<&View>) -> Value {
                 "number": cur.map(|c| c.number).unwrap_or(0),
                 "dirty": dirty,
                 "worst": worst,
+                "broken_requirements": broken.get(id).cloned().unwrap_or_default(),
                 "versions": versions.iter().map(|v| json!({
                     "vref": v.vref, "label": v.label, "number": v.number,
                     "commit": v.first_commit, "date": v.date, "tags": v.tags,
@@ -82,6 +84,21 @@ pub fn items(t: &Timeline, working: Option<&View>) -> Value {
         })
         .collect();
     Value::Array(list)
+}
+
+/// The requirements Accept can fix, per requirer item: the broken edges flagged `acceptable`,
+/// in edge order (what a depth 1 graph of the item lists).
+fn broken_requirements_in(edges: &[crate::edges::Edge]) -> BTreeMap<String, Vec<String>> {
+    let mut out: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for e in edges.iter().filter(|e| e.state == EdgeState::Broken && e.acceptable) {
+        out.entry(e.requirer_item.clone()).or_default().push(e.interface.clone());
+    }
+    out
+}
+
+/// `broken_requirements_in` over a view (the `compat.broken` op).
+pub fn broken_requirements(v: &View) -> BTreeMap<String, Vec<String>> {
+    broken_requirements_in(&edges_of(v))
 }
 
 /// Who requires `vref` of `item`, and which tagged configurations hold that version.
