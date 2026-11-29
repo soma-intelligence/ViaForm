@@ -11,6 +11,18 @@ publish = false
 rayon = "1.12"
 serde.workspace = true
 serde_json.workspace = true
+# GPU backend (feature `gpu`): the same wgpu as engines/solidcraft (Metal on Apple).
+wgpu = { version = "30", default-features = false, features = ["std", "wgsl", "metal"], optional = true }
+pollster = { version = "0.4", optional = true }
+bytemuck = { version = "1.25", optional = true }
 
 [features]
-gpu = []
+gpu = ["dep:wgpu", "dep:pollster", "dep:bytemuck"]
+
+[[example]]
+name = "gpu_bench"
+required-features = ["gpu"]
+
+[[test]]
+name = "gpu"
+required-features = ["gpu"]

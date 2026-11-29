@@ -257,3 +257,72 @@ D. I. W. Levin, A. Jacobson, Fast winding numbers for soups and clouds, ACM Tran
 (2018) 43. T. Moller, B. Trumbore, Fast, minimum storage ray-triangle intersection, J. Graph.
 Tools 2 (1997) 21-28. A. Van Oosterom, J. Strackee, The solid angle of a plane triangle, IEEE
 Trans. Biomed. Eng. 30 (1983) 125-126.
+
+## GPU backend (VF-49)
+
+`fluid/src/gpu/` (`viaform_fluid::gpu`, feature `gpu`): `GpuSolver`, the same step as `Solver`
+in a wgpu 30 compute shader (Metal on Apple). The CPU f64 solver stays the reference.
+
+| Piece | Choice | Code |
+|---|---|---|
+| Physics | Everything the CPU step does: D3Q19, BGK and regularized collision, Smagorinsky LES per cell, Guo forcing (uniform and per cell), halfway and Bouzidi bounce-back, moving wall and velocity inlet (uniform, parabolic at the link crossing), pressure outlet, free slip, periodic, face priorities on edges and corners, partial bounce-back, outlet sponge. One kernel, a line-by-line port of `Pass::plane`. | `step.wgsl` |
+| Precision | f32 populations stored shifted, `h_q = f_q - w_q`, density carried as `rho - 1`. Raw f32 spends the mantissa on the constant `w_q` (up to 1/3) and leaves 3 to 5 digits for the deviations that carry the flow; shifted, the deviations keep all 24 bits. All boundary rules are rewritten in `h` (anti-bounce-back and the momentum exchange get their constant `2 w_q` terms written out). Host sums (force, torque, convergence) in f64. | `step.wgsl`, `mod.rs` |
+| Layout, scheme | Structure of arrays, index `q * cells + cell`, so consecutive threads read consecutive addresses. Pull with two buffers, as the CPU. The AA pattern would halve the population memory but stores even and odd steps differently, which doubles the Bouzidi and slip code and breaks CPU and GPU hand-over between arbitrary steps; two buffers fit up to about 150 M cells in 48 GB. 172 bytes moved per update (2 x 76 populations, 16 macroscopic, 4 cell info). | `mod.rs` |
+| Boundary data | One `u32` per cell: kind (bulk, edge, solid) and a boundary slot for fluid cells with a solid neighbour or a porosity. A slot holds 19 wall distances (0.5 is halfway) and receives the cell's force and torque each step. Interior bulk cells take a fixed-offset gather; others wrap. | `GpuSolver::rebuild` |
+| Forces | Momentum exchange per slot in the step kernel, then a GPU tree reduction (256 slots per workgroup); partials added on the host in f64 in workgroup order, so repeated runs are bitwise equal (tested). `relative_change` the same way over the cells. | `reduce.wgsl` |
+| API | `GpuContext::new` (one device shared by solvers), `GpuSolver::new`, `with_context`, `from_solver` (copies config, mask, force field, torque centre, populations and macroscopic field of a CPU solver), the CPU set-up calls (`set_solid`, `set_solid_mask`, `set_wall_distance` with the same link rule and clamping, `set_links`, `set_porosity`, `set_force_field`, `set_body_force`, `set_face`, `set_sponge`, `init`, `torque_center`), `step`, `run` (64 steps per command buffer, no wait), `run_to_steady`, `relative_change`, `force`, `torque`, `macroscopic` (readback on demand), `upload_populations` and `download_populations` in the CPU layout, `sync`. | `mod.rs` |
+| Moving bodies (later) | Mask, links and slots are host data rebuilt and re-uploaded when changed; `set_links` takes the CPU's `(cell * 19 + q, t)` list, so a moving body can push its new mask and links every step. A refill of uncovered cells and the moving-wall term on body links are not in the kernel yet. | `mod.rs` |
+
+Validation, `cargo test --release -p viaform-fluid --features gpu --test gpu -- --nocapture`
+(6 tests, 15 s on the loaded machine below), 2026-11-29, Apple M5 Max:
+
+| Check | CPU (f64) | GPU (f32) |
+|---|---|---|
+| CPU vs GPU, 40 x 24 x 18 block, regularized + LES, body force, inlet, outlet + sponge, slip, moving wall, periodic z, Bouzidi sphere, porous slab, 400 steps | reference | max `|du|` 9.2e-6 of `u_max`, max `|drho|` 5.5e-7, force 3.2e-6 and torque 4.8e-6 relative, populations within 2.9e-7 |
+| same, BGK, per-cell force field, parabolic inlet | reference | 7.4e-6, 1.1e-7, 2.1e-6, 6.8e-6 |
+| Hand-over: CPU state onto a new GPU solver, 50 more steps on both | reference | max `|du|` 3.1e-6 of `u_max` |
+| Poiseuille, BGK, H = 8 / 16 / 32, u 0.01 | L2 1.112e-2 / 2.781e-3 / 6.95e-4 | 1.113e-2 / 2.799e-3 / 7.69e-4, orders **1.991**, 1.864 |
+| same, regularized | 4.279e-3 / 1.070e-3 / 2.67e-4 | 4.282e-3 / 1.088e-3 / 3.39e-4, orders **1.977**, 1.683 |
+| Taylor-Green 64^2, viscosity error, BGK 0.8 / reg 0.8 / reg 0.56 | | +0.020 % / +0.001 % / -0.033 % |
+| Lid-driven cavity Re 100, 64^2 vs Ghia | max 0.0078 U, rms 0.0038 U | max **0.0078 U**, rms 0.0038 U (18,000 steps) |
+| Schafer-Turek 2D-1, D = 10, interpolated, peak inflow 0.02 | cD 5.7360 | cD **5.7359** (-0.002 %), cL 0.0150, dp 0.1179 |
+| Two identical GPU runs, periodic box with LES | | bitwise equal |
+
+Notes on f32.
+
+- Transients agree with the CPU to 1e-5 of the velocity scale after hundreds of steps, which is
+  round-off, not a different scheme.
+- Steady states stagnate: the iteration stops once the slowest mode's correction per step
+  (decay rate times remaining error) falls under half an ulp, so the f32 fixed point sits about
+  `ulp / (2 rate)` from the f64 one. Poiseuille GPU vs CPU L2: 1.5e-6, 1.9e-5, 8e-5 at H = 8, 16,
+  32, times 4 per doubling (the rate goes as `nu / H^2`). That is why the order falls to 1.7 to
+  1.9 between 16 and 32 while 8 to 16 is second order: at H = 32 the f32 floor is a quarter of
+  the discretisation error. Flows that converge by convection (cavity, cylinder) are not
+  affected at the 1e-4 level: cD matches the CPU to 2e-5. Purely diffusive steady problems on
+  fine grids need the CPU (or a later f64 or compensated kernel).
+- The velocity change between convergence checks levels off at a few 1e-7 in f32, so
+  `run_to_steady` on the GPU uses a tolerance of 1e-6 where the CPU uses 1e-7.
+
+Performance, `cargo run --release -p viaform-fluid --features gpu --example gpu_bench`
+(300 steps at 128^3, 100 at 256^3 on the GPU after 10 warm-up steps; 20 and 5 steps on the CPU,
+18 threads). Measured 2026-11-29 09:45 with `uptime` load averages of 690 to 700 on 18 cores
+(other sessions' builds), so the CPU column is far below its quiet-machine value and the GPU
+column is shared with whatever else ran on the GPU; repeated GPU runs spread by about 15 %.
+
+| Case | Cells | CPU MLUPS | GPU MLUPS | GPU / CPU |
+|---|---|---|---|---|
+| Periodic box, regularized | 128^3 | 15.6 | 1818 | 116x |
+| Sphere tunnel, regularized + LES, Bouzidi, slip, inlet, outlet + sponge | 128^3 | 15.8 | 1250 | 79x |
+| Periodic box, regularized | 256^3 | 20.1 | 1394 | 69x |
+| Sphere tunnel, same | 256^3 | 19.3 | 1054 | 55x |
+
+At 1.8 GLUPS the step moves about 310 GB/s; the M5 Max's memory bandwidth leaves room for
+roughly a factor 1.5 to 2 (fewer bytes per update with the AA pattern or f16 storage, a 3D
+dispatch without index divisions). Memory: 172 bytes per cell plus 32 per boundary slot, 2.9 GB
+at 256^3.
+
+Limits: no moving-body kernel terms yet (moving-wall momentum on body links, refill of uncovered
+cells), no thermal D3Q7 on the GPU, the CPU solver does not expose its porosity, wall distances
+and sponge (so `from_solver` cannot copy them), and it has no population setter, so the
+hand-over works CPU to GPU only; GPU to CPU needs a `Solver::set_populations` taking what
+`download_populations` returns. The facade does not use the GPU yet.

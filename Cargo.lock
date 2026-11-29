@@ -2997,9 +2997,12 @@ dependencies = [
 name = "viaform-fluid"
 version = "0.2.0"
 dependencies = [
+ "bytemuck",
+ "pollster",
  "rayon",
  "serde",
  "serde_json",
+ "wgpu",
 ]
 
 [[package]]

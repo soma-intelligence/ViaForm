@@ -1,0 +1,402 @@
+// One D3Q19 lattice Boltzmann step on the GPU (VF-49). The same pass as `Pass::plane` in
+// `solver.rs`: pull-stream from `src`, the boundary rule on every link that crosses a face or a
+// solid, collision (BGK or regularized, optional Smagorinsky LES, Guo forcing), outlet sponge,
+// partial bounce-back, then the 19 values written to `dst`.
+//
+// Storage: shifted populations h_q = f_q - w_q in f32, structure of arrays, index
+// `q * cells + cell` with `cell = (z * ny + y) * nx + x`. Every boundary rule and the collision
+// are written in h; see `mod.rs` for why.
+
+const WG: u32 = 128u;
+const BULK: u32 = 0u;
+const SOLID: u32 = 2u;
+
+// Face kinds.
+const PERIODIC: u32 = 0u;
+const WALL: u32 = 1u;
+const SLIP: u32 = 2u;
+const VELOCITY: u32 = 3u;
+const PRESSURE: u32 = 4u;
+
+// Flags.
+const F_REGULARIZED: u32 = 1u;
+const F_SMAGORINSKY: u32 = 2u;
+const F_BODY: u32 = 4u;
+const F_FIELD: u32 = 8u;
+const F_POROSITY: u32 = 16u;
+const F_SPONGE: u32 = 32u;
+
+const CX = array<i32, 19>(0, 1, -1, 0, 0, 0, 0, 1, -1, 1, -1, 1, -1, 1, -1, 0, 0, 0, 0);
+const CY = array<i32, 19>(0, 0, 0, 1, -1, 0, 0, 1, -1, -1, 1, 0, 0, 0, 0, 1, -1, 1, -1);
+const CZ = array<i32, 19>(0, 0, 0, 0, 0, 1, -1, 0, 0, 0, 0, 1, -1, -1, 1, 1, -1, -1, 1);
+const OPP = array<u32, 19>(0u, 2u, 1u, 4u, 3u, 6u, 5u, 8u, 7u, 10u, 9u, 12u, 11u, 14u, 13u, 16u, 15u, 18u, 17u);
+const W0: f32 = 1.0 / 3.0;
+const W1: f32 = 1.0 / 18.0;
+const W2: f32 = 1.0 / 36.0;
+const WQ = array<f32, 19>(W0, W1, W1, W1, W1, W1, W1, W2, W2, W2, W2, W2, W2, W2, W2, W2, W2, W2, W2);
+
+struct Params {
+    // nx, ny, nz, cells
+    dims: vec4<u32>,
+    // workgroups per dispatch row, flags, sponge cells, periodic axis mask
+    ctl: vec4<u32>,
+    // per face: kind, profile (1 parabolic), priority, parabolic axis mask
+    face: array<vec4<u32>, 6>,
+    // per face: velocity xyz, density
+    facev: array<vec4<f32>, 6>,
+    // tau, Smagorinsky constant, sponge strength, unused
+    col: vec4<f32>,
+    // uniform body force
+    force: vec4<f32>,
+    // torque centre
+    center: vec4<f32>,
+}
+
+@group(0) @binding(0) var<uniform> P: Params;
+@group(0) @binding(1) var<storage, read> src: array<f32>;
+@group(0) @binding(2) var<storage, read_write> dst: array<f32>;
+// Per cell: kind in bits 0-1, boundary slot + 1 in bits 2-31 (0 for none).
+@group(0) @binding(3) var<storage, read> info: array<u32>;
+// Per cell: rho - 1, ux, uy, uz of the last step.
+@group(0) @binding(4) var<storage, read_write> mac: array<vec4<f32>>;
+// Per slot, 19 wall distances (0.5 for halfway bounce-back).
+@group(0) @binding(5) var<storage, read> qwall: array<f32>;
+// Per slot: force, then torque, of this step.
+@group(0) @binding(6) var<storage, read_write> slots: array<vec4<f32>>;
+@group(0) @binding(7) var<storage, read> porosity: array<f32>;
+@group(0) @binding(8) var<storage, read> field: array<vec4<f32>>;
+
+fn wrap(v: i32, n: i32) -> i32 {
+    var r = v;
+    if r < 0 {
+        r += n;
+    }
+    if r >= n {
+        r -= n;
+    }
+    return r;
+}
+
+fn periodic(a: u32) -> bool {
+    return ((P.ctl.w >> a) & 1u) == 1u;
+}
+
+fn index_of(p: vec3<i32>) -> u32 {
+    return (u32(p.z) * P.dims.y + u32(p.y)) * P.dims.x + u32(p.x);
+}
+
+fn kind_at(p: vec3<i32>) -> u32 {
+    return info[index_of(p)] & 3u;
+}
+
+fn cvec(q: u32) -> vec3<f32> {
+    return vec3<f32>(f32(CX[q]), f32(CY[q]), f32(CZ[q]));
+}
+
+// Population q arriving at a fluid cell next to a face or a solid (`Pass::pull_edge`).
+fn pull_edge(
+    q: u32,
+    p: vec3<i32>,
+    nd: vec3<i32>,
+    cell: u32,
+    old: vec4<f32>,
+    slot: u32,
+    fs: ptr<function, vec3<f32>>,
+    ts: ptr<function, vec3<f32>>,
+) -> f32 {
+    let n = P.dims.w;
+    let c = vec3<i32>(CX[q], CY[q], CZ[q]);
+    var s = p - c;
+    var face = 6u;
+    var crossed = 0u;
+    for (var a = 0u; a < 3u; a++) {
+        if s[a] < 0 || s[a] >= nd[a] {
+            if periodic(a) {
+                s[a] = wrap(s[a], nd[a]);
+            } else {
+                let fi = 2u * a + select(0u, 1u, s[a] >= nd[a]);
+                crossed |= 1u << a;
+                if face == 6u || P.face[fi].z < P.face[face].z {
+                    face = fi;
+                }
+            }
+        }
+    }
+    let back = src[OPP[q] * n + cell];
+    let w = WQ[q];
+    let cf = cvec(q);
+    if face < 6u {
+        let fk = P.face[face].x;
+        let rho = 1.0 + old.x;
+        if fk == WALL {
+            return back + 6.0 * w * rho * dot(cf, P.facev[face].xyz);
+        }
+        if fk == VELOCITY {
+            var v = P.facev[face].xyz;
+            if P.face[face].y == 1u {
+                var k = 1.0;
+                for (var b = 0u; b < 3u; b++) {
+                    if ((P.face[face].w >> b) & 1u) == 1u {
+                        let l = f32(nd[b]);
+                        // At the link's wall crossing (x - c/2), as on the CPU.
+                        let sb = f32(p[b]) + 0.5 - 0.5 * f32(c[b]);
+                        k *= 4.0 * sb * (l - sb) / (l * l);
+                    }
+                }
+                v *= k;
+            }
+            return back + 6.0 * w * rho * dot(cf, v);
+        }
+        if fk == PRESSURE {
+            // Anti-bounce-back in shifted form: f = -f*_opp + 2 w rho_w (1 + 4.5 cu^2 - 1.5 u^2)
+            // becomes h = -h*_opp + 2 w ((rho_w - 1) + rho_w (4.5 cu^2 - 1.5 u^2)).
+            let u = old.yzw;
+            let cu = dot(cf, u);
+            let dens = P.facev[face].w;
+            return -back + 2.0 * w * ((dens - 1.0) + dens * (4.5 * cu * cu - 1.5 * dot(u, u)));
+        }
+        // Free slip: specular reflection.
+        var t = p;
+        for (var a = 0u; a < 3u; a++) {
+            if ((crossed >> a) & 1u) == 0u {
+                t[a] -= c[a];
+                if t[a] < 0 || t[a] >= nd[a] {
+                    if periodic(a) {
+                        t[a] = wrap(t[a], nd[a]);
+                    } else {
+                        return back;
+                    }
+                }
+            }
+        }
+        if kind_at(t) == SOLID {
+            return back;
+        }
+        var mc = c;
+        for (var a = 0u; a < 3u; a++) {
+            if ((crossed >> a) & 1u) == 1u {
+                mc[a] = -mc[a];
+            }
+        }
+        var r = q;
+        for (var k = 0u; k < 19u; k++) {
+            if CX[k] == mc.x && CY[k] == mc.y && CZ[k] == mc.z {
+                r = k;
+            }
+        }
+        return src[r * n + index_of(t)];
+    }
+    if kind_at(s) == SOLID {
+        // Halfway or Bouzidi interpolated bounce-back, momentum exchange.
+        var out = back;
+        var qw = 0.5;
+        if slot > 0u {
+            qw = qwall[(slot - 1u) * 19u + q];
+            if qw < 0.5 {
+                var a = p + c;
+                var inside = true;
+                for (var b = 0u; b < 3u; b++) {
+                    if a[b] < 0 || a[b] >= nd[b] {
+                        if periodic(b) {
+                            a[b] = wrap(a[b], nd[b]);
+                        } else {
+                            inside = false;
+                        }
+                    }
+                }
+                if inside && kind_at(a) != SOLID {
+                    out = 2.0 * qw * back + (1.0 - 2.0 * qw) * src[OPP[q] * n + index_of(a)];
+                } else {
+                    qw = 0.5;
+                }
+            } else {
+                out = back / (2.0 * qw) + (2.0 * qw - 1.0) / (2.0 * qw) * src[q * n + cell];
+            }
+        }
+        // f*_opp + f_q = h*_opp + h_q + 2 w_q.
+        let sum = back + out + 2.0 * w;
+        let fl = -sum * cf;
+        let r = vec3<f32>(p) - qw * cf - P.center.xyz;
+        *fs += fl;
+        *ts += cross(r, fl);
+        return out;
+    }
+    return src[q * n + index_of(s)];
+}
+
+// Collides one cell in place (shifted populations); returns (rho - 1, u with half the force).
+fn collide(f: ptr<function, array<f32, 19>>, fo: vec3<f32>, has_force: bool) -> vec4<f32> {
+    var d = 0.0;
+    var j = vec3<f32>(0.0);
+    for (var q = 0u; q < 19u; q++) {
+        let v = (*f)[q];
+        d += v;
+        j += v * cvec(q);
+    }
+    let rho = 1.0 + d;
+    let inv = 1.0 / rho;
+    let u = (j + 0.5 * fo) * inv;
+    let uu = 1.5 * dot(u, u);
+    var heq: array<f32, 19>;
+    for (var q = 0u; q < 19u; q++) {
+        let cu = dot(cvec(q), u);
+        heq[q] = WQ[q] * (d + rho * (3.0 * cu + 4.5 * cu * cu - uu));
+    }
+    let flags = P.ctl.y;
+    let regularized = (flags & F_REGULARIZED) != 0u;
+    let smag = (flags & F_SMAGORINSKY) != 0u;
+    // xx yy zz xy xz yz
+    var pa = vec3<f32>(0.0);
+    var pb = vec3<f32>(0.0);
+    if regularized || smag {
+        for (var q = 0u; q < 19u; q++) {
+            let dd = (*f)[q] - heq[q];
+            let c = cvec(q);
+            pa += dd * c * c;
+            pb += dd * vec3<f32>(c.x * c.y, c.x * c.z, c.y * c.z);
+        }
+    }
+    var tau = P.col.x;
+    if smag {
+        var sa = pa;
+        var sb = pb;
+        if has_force {
+            sa += fo * u;
+            sb += 0.5 * vec3<f32>(fo.x * u.y + fo.y * u.x, fo.x * u.z + fo.z * u.x, fo.y * u.z + fo.z * u.y);
+        }
+        let qn = sqrt(dot(sa, sa) + 2.0 * dot(sb, sb));
+        let cs = P.col.y;
+        tau = 0.5 * (tau + sqrt(tau * tau + 18.0 * sqrt(2.0) * cs * cs * qn * inv));
+    }
+    let omega = 1.0 / tau;
+    let k = 1.0 - 0.5 * omega;
+    let tr = (pa.x + pa.y + pa.z) / 3.0;
+    let keep = 1.0 - omega;
+    let m1 = -0.5 * fo;
+    for (var q = 0u; q < 19u; q++) {
+        let c = cvec(q);
+        var s = 0.0;
+        if has_force {
+            let cu = dot(c, u);
+            s = k * WQ[q] * dot(3.0 * (c - u) + 9.0 * cu * c, fo);
+        }
+        if regularized {
+            let qp = dot(c * c, pa) + 2.0 * dot(vec3<f32>(c.x * c.y, c.x * c.z, c.y * c.z), pb) - tr;
+            (*f)[q] = heq[q] + keep * WQ[q] * (4.5 * qp + 3.0 * dot(c, m1)) + s;
+        } else {
+            (*f)[q] = (*f)[q] - omega * ((*f)[q] - heq[q]) + s;
+        }
+    }
+    return vec4<f32>(d, u);
+}
+
+fn outlet_distance(p: vec3<i32>, nd: vec3<i32>) -> u32 {
+    var d = 0xffffffffu;
+    for (var fi = 0u; fi < 6u; fi++) {
+        if P.face[fi].x == PRESSURE {
+            let a = fi / 2u;
+            var v = p[a];
+            if fi % 2u == 1u {
+                v = nd[a] - 1 - p[a];
+            }
+            d = min(d, u32(v));
+        }
+    }
+    return d;
+}
+
+@compute @workgroup_size(128)
+fn step(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_index) lid: u32) {
+    let cell = (wid.y * P.ctl.x + wid.x) * WG + lid;
+    let n = P.dims.w;
+    if cell >= n {
+        return;
+    }
+    let nx = P.dims.x;
+    let ny = P.dims.y;
+    let nd = vec3<i32>(i32(nx), i32(ny), i32(P.dims.z));
+    let p = vec3<i32>(i32(cell % nx), i32((cell / nx) % ny), i32(cell / (nx * ny)));
+    let inf = info[cell];
+    let kind = inf & 3u;
+    if kind == SOLID {
+        for (var q = 0u; q < 19u; q++) {
+            dst[q * n + cell] = 0.0;
+        }
+        mac[cell] = vec4<f32>(0.0);
+        return;
+    }
+    let slot = inf >> 2u;
+    var f: array<f32, 19>;
+    var fsum = vec3<f32>(0.0);
+    var tsum = vec3<f32>(0.0);
+    let interior = all(p > vec3<i32>(0)) && all(p < nd - vec3<i32>(1));
+    if kind == BULK && interior {
+        // No wrap: the source of direction q is a fixed offset from the cell.
+        let sy = i32(nx);
+        let sz = i32(nx * ny);
+        for (var q = 0u; q < 19u; q++) {
+            let off = CX[q] + CY[q] * sy + CZ[q] * sz;
+            f[q] = src[q * n + u32(i32(cell) - off)];
+        }
+    } else if kind == BULK {
+        for (var q = 0u; q < 19u; q++) {
+            let s = vec3<i32>(wrap(p.x - CX[q], nd.x), wrap(p.y - CY[q], nd.y), wrap(p.z - CZ[q], nd.z));
+            f[q] = src[q * n + index_of(s)];
+        }
+    } else {
+        let old = mac[cell];
+        for (var q = 0u; q < 19u; q++) {
+            f[q] = pull_edge(q, p, nd, cell, old, slot, &fsum, &tsum);
+        }
+    }
+    let pre = f;
+    let flags = P.ctl.y;
+    var fo = vec3<f32>(0.0);
+    var has_force = false;
+    if (flags & F_FIELD) != 0u {
+        fo = field[cell].xyz;
+        has_force = any(fo != vec3<f32>(0.0));
+    } else if (flags & F_BODY) != 0u {
+        fo = P.force.xyz;
+        has_force = true;
+    }
+    let m = collide(&f, fo, has_force);
+    if (flags & F_SPONGE) != 0u {
+        let dist = outlet_distance(p, nd);
+        let cells = P.ctl.z;
+        if dist < cells {
+            let xi = 1.0 - f32(dist) / f32(cells);
+            let ks = P.col.z * xi * xi * (-m.x);
+            let u = m.yzw;
+            let uu = 1.5 * dot(u, u);
+            for (var q = 0u; q < 19u; q++) {
+                let cu = dot(cvec(q), u);
+                f[q] += ks * WQ[q] * (1.0 + 3.0 * cu + 4.5 * cu * cu - uu);
+            }
+        }
+    }
+    if (flags & F_POROSITY) != 0u {
+        let ns = porosity[cell];
+        if ns > 0.0 {
+            // Partial bounce-back (Walsh, Burwinkle and Saar 2009).
+            var dm = vec3<f32>(0.0);
+            for (var q = 0u; q < 19u; q++) {
+                let out = (1.0 - ns) * f[q] + ns * pre[OPP[q]];
+                dm += (out - f[q]) * cvec(q);
+                f[q] = out;
+            }
+            let fl = -dm;
+            let r = vec3<f32>(p) - P.center.xyz;
+            fsum += fl;
+            tsum += cross(r, fl);
+        }
+    }
+    for (var q = 0u; q < 19u; q++) {
+        dst[q * n + cell] = f[q];
+    }
+    mac[cell] = m;
+    if slot > 0u {
+        slots[2u * (slot - 1u)] = vec4<f32>(fsum, 0.0);
+        slots[2u * (slot - 1u) + 1u] = vec4<f32>(tsum, 0.0);
+    }
+}
