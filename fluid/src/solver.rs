@@ -9,12 +9,19 @@
 //! slabs); every output value is a pure function of the previous buffer, so the result is
 //! bitwise identical on any thread count. Reductions (forces, convergence) are summed per plane
 //! and then over planes in z order.
+//!
+//! Moving bodies ([`Solver::add_body`]): before each pass the bodies are re-voxelized through
+//! their pose at mid-step, inside their swept bounding boxes only; freshly uncovered cells are
+//! refilled, the cell kinds around changed cells are recomputed, and the moving links (wall
+//! distance, wall velocity, lever arm) are rebuilt, all deterministically. With no body none of
+//! this runs and the pass is unchanged.
 
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::EngineError;
 use crate::lattice::{C, CF, CS2, OPP, Q, W, equilibrium};
+use crate::motion::{Body, RigidState};
 
 /// Cell kind: fluid whose 18 neighbours are all fluid inside the domain (or across a periodic
 /// face), so the fast pull applies.
@@ -117,6 +124,91 @@ struct PlaneStat {
     torque: [f64; 3],
 }
 
+/// Per plane and per body: Galilean-invariant force and torque (0..6), then the plain momentum
+/// exchange force and torque (6..12, plus the covered and refilled cells once summed).
+type BodyStat = [f64; 12];
+
+/// Owner flag marking a body cell of the previous step while the owners are rebuilt.
+const OLD: u16 = 0x8000;
+
+/// One fluid-to-body link of the current step.
+#[derive(Clone, Copy, Debug)]
+struct MovingLink {
+    /// `cell * Q + q`, sorted.
+    key: u64,
+    /// Wall distance fraction along `-c_q`.
+    q: f64,
+    /// Wall velocity at the wall point.
+    u: [f64; 3],
+    /// Wall point minus the body's reference point (unwrapped coordinates).
+    r: [f64; 3],
+    body: u32,
+}
+
+/// Loads on one body during the last step, lattice units. Torques are about the body's reference
+/// point (its motion centre) at mid-step.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct BodyLoad {
+    /// Force of the fluid on the body: Galilean-invariant momentum exchange on the links
+    /// (Wen et al. 2014, equations 5 to 7), the momentum each population carries relative to
+    /// the wall. It already accounts for the mass the moving wall exchanges with the fluid, so
+    /// the covered and refilled cells are not added (adding them counts that momentum twice:
+    /// 17 % off the momentum balance in `tests/motion.rs`, against 0.4 % without).
+    pub force: [f64; 3],
+    /// Torque of the same.
+    pub torque: [f64; 3],
+    /// Plain momentum exchange (Ladd 1994) plus the momentum of the covered cells minus that of
+    /// the refilled ones: exactly minus the fluid's momentum change through this body (to
+    /// rounding), for momentum balances; much noisier step to step than `force`.
+    pub exchange_force: [f64; 3],
+    /// Torque of the same.
+    pub exchange_torque: [f64; 3],
+    /// Cells the body covered (fluid to solid) this step.
+    pub covered: usize,
+    /// Cells the body uncovered and the solver refilled this step.
+    pub refilled: usize,
+}
+
+/// Inclusive box of cells in unwrapped integer coordinates (may cross periodic faces).
+#[derive(Clone, Copy, Debug, Default)]
+struct Region {
+    lo: [i64; 3],
+    hi: [i64; 3],
+}
+
+impl Region {
+    fn len(&self) -> usize {
+        let mut n = 1usize;
+        for a in 0..3 {
+            if self.hi[a] < self.lo[a] {
+                return 0;
+            }
+            n *= (self.hi[a] - self.lo[a] + 1) as usize;
+        }
+        n
+    }
+
+    /// Cell `k` in z, y, x order.
+    fn at(&self, k: usize) -> [i64; 3] {
+        let w0 = (self.hi[0] - self.lo[0] + 1) as usize;
+        let w1 = (self.hi[1] - self.lo[1] + 1) as usize;
+        [
+            self.lo[0] + (k % w0) as i64,
+            self.lo[1] + ((k / w0) % w1) as i64,
+            self.lo[2] + (k / (w0 * w1)) as i64,
+        ]
+    }
+}
+
+struct BodySlot {
+    body: Body,
+    state: RigidState,
+    region: Region,
+    load: BodyLoad,
+    /// Covered minus refilled momentum and torque of this step (entries 6..12 of a `BodyStat`).
+    pending: BodyStat,
+}
+
 /// Lattice Boltzmann state and parameters.
 pub struct Solver {
     cfg: Config,
@@ -141,6 +233,11 @@ pub struct Solver {
     reflect: [[usize; Q]; 8],
     sponge: Option<(usize, f64)>,
     links: Vec<(u64, f64)>,
+    bodies: Vec<BodySlot>,
+    /// Per cell: 0, or 1 + the index of the body covering it (empty while there is no body).
+    owner: Vec<u16>,
+    mlinks: Vec<MovingLink>,
+    body_stats: Vec<BodyStat>,
 }
 
 /// Read-only view used by the parallel pass.
@@ -166,6 +263,7 @@ struct Pass<'a> {
     col: Col,
     sponge: Option<(usize, f64)>,
     links: &'a [(u64, f64)],
+    mlinks: &'a [MovingLink],
 }
 
 #[derive(Clone, Copy)]
@@ -207,6 +305,7 @@ impl<'a> Pass<'a> {
     }
 
     /// Population `q` arriving at a fluid cell next to a wall or a solid.
+    #[allow(clippy::too_many_arguments)]
     fn pull_edge(
         &self,
         q: usize,
@@ -215,6 +314,7 @@ impl<'a> Pass<'a> {
         z: usize,
         old: [f64; 4],
         stat: &mut PlaneStat,
+        bstat: &mut [BodyStat],
     ) -> f64 {
         let c = C[q];
         let n = [self.nx as isize, self.ny as isize, self.nz as isize];
@@ -294,6 +394,13 @@ impl<'a> Pass<'a> {
         }
         let (sx, sy, sz) = (s[0] as usize, s[1] as usize, s[2] as usize);
         if self.kind[self.cell(sx, sy, sz)] == SOLID {
+            if !self.mlinks.is_empty()
+                && let Ok(k) = self
+                    .mlinks
+                    .binary_search_by_key(&((self.cell(x, y, z) * Q + q) as u64), |e| e.key)
+            {
+                return self.moving_link(q, x, y, z, back, old, &self.mlinks[k], bstat);
+            }
             // Halfway bounce-back on a resting solid, or Bouzidi's linear interpolated
             // bounce-back when the wall distance of this link is known; momentum exchange
             // (Ladd 1994, Mei et al. 2002).
@@ -332,6 +439,67 @@ impl<'a> Pass<'a> {
             return out;
         }
         self.src[self.sidx(q, sx, sy, sz)]
+    }
+
+    /// Interpolated bounce-back on a link into a moving body: Bouzidi, Firdaouss and Lallemand
+    /// (2001) with the moving-wall term (Ladd 1994) for the wall velocity at the link's wall
+    /// point, and the Galilean-invariant momentum exchange of Wen et al. (2014).
+    #[allow(clippy::too_many_arguments)]
+    fn moving_link(
+        &self,
+        q: usize,
+        x: usize,
+        y: usize,
+        z: usize,
+        back: f64,
+        old: [f64; 4],
+        l: &MovingLink,
+        bstat: &mut [BodyStat],
+    ) -> f64 {
+        let c = CF[q];
+        let m = 6.0 * W[q] * old[0] * dot(c, l.u);
+        let mut r = l.r;
+        let out = if l.q < 0.5 {
+            match self.fluid_neighbour(x, y, z, C[q]) {
+                Some((ax, ay, az)) => {
+                    2.0 * l.q * back
+                        + (1.0 - 2.0 * l.q) * self.src[self.sidx(OPP[q], ax, ay, az)]
+                        + m
+                }
+                None => {
+                    // No second fluid node: halfway, the wall half a cell out.
+                    for a in 0..3 {
+                        r[a] += (l.q - 0.5) * c[a];
+                    }
+                    back + m
+                }
+            }
+        } else {
+            // Same expressions as the static rule, so a body at rest matches it bit for bit.
+            back / (2.0 * l.q)
+                + (2.0 * l.q - 1.0) / (2.0 * l.q) * self.src[self.sidx(q, x, y, z)]
+                + m / (2.0 * l.q)
+        };
+        // Momentum given to the wall, measured in the wall's frame (Wen et al. 2014):
+        // (c_in - u_w) f_in - (c_out - u_w) f_out with c_in = -c_q, f_in = back, c_out = c_q.
+        let sum = back + out;
+        let diff = back - out;
+        let me = [-sum * c[0], -sum * c[1], -sum * c[2]];
+        let gi = [
+            me[0] - diff * l.u[0],
+            me[1] - diff * l.u[1],
+            me[2] - diff * l.u[2],
+        ];
+        let tg = cross(r, gi);
+        let tm = cross(r, me);
+        let s = &mut bstat[l.body as usize];
+        for a in 0..3 {
+            s[a] += gi[a];
+            s[3 + a] += tg[a];
+            s[6 + a] += me[a];
+            s[9 + a] += tm[a];
+        }
+        out
     }
 
     /// The fluid cell at `x + c` (periodic wrap), if any.
@@ -373,8 +541,18 @@ impl<'a> Pass<'a> {
         d
     }
 
-    fn plane(&self, z: usize, dst: &mut [f64], mac: &mut [[f64; 4]], stat: &mut PlaneStat) {
+    fn plane(
+        &self,
+        z: usize,
+        dst: &mut [f64],
+        mac: &mut [[f64; 4]],
+        stat: &mut PlaneStat,
+        bstat: &mut [BodyStat],
+    ) {
         *stat = PlaneStat::default();
+        for b in bstat.iter_mut() {
+            *b = [0.0; 12];
+        }
         let (nx, ny) = (self.nx, self.ny);
         let nxny = nx * ny;
         let zs = [z, self.zm[z], self.zp[z]];
@@ -417,7 +595,7 @@ impl<'a> Pass<'a> {
                 } else {
                     let old = mac[c];
                     for q in 0..Q {
-                        f[q] = self.pull_edge(q, x, y, z, old, stat);
+                        f[q] = self.pull_edge(q, x, y, z, old, stat, bstat);
                     }
                 }
                 let pre = f;
@@ -663,6 +841,10 @@ impl Solver {
             reflect,
             sponge: None,
             links: Vec::new(),
+            bodies: Vec::new(),
+            owner: Vec::new(),
+            mlinks: Vec::new(),
+            body_stats: vec![[0.0; 12]; nz],
             cfg,
         };
         s.init(|_, _, _| (1.0, [0.0; 3]));
@@ -877,51 +1059,27 @@ impl Solver {
             });
     }
 
-    fn classify(&mut self) {
-        let (nx, ny, nz) = (self.nx, self.ny, self.nz);
-        let periodic = [
+    fn periodic_axes(&self) -> [bool; 3] {
+        [
             self.cfg.faces[0] == Face::Periodic,
             self.cfg.faces[2] == Face::Periodic,
             self.cfg.faces[4] == Face::Periodic,
-        ];
+        ]
+    }
+
+    fn classify(&mut self) {
+        let (nx, ny) = (self.nx, self.ny);
+        let dims = [self.nx, self.ny, self.nz];
+        let periodic = self.periodic_axes();
         let solid = &self.solid;
+        let owner = &self.owner;
         self.kind
             .par_chunks_mut(nx * ny)
             .enumerate()
             .for_each(|(z, kp)| {
                 for y in 0..ny {
                     for x in 0..nx {
-                        let i = (z * ny + y) * nx + x;
-                        if solid[i] {
-                            kp[y * nx + x] = SOLID;
-                            continue;
-                        }
-                        let mut k = BULK;
-                        'dirs: for c in C.iter().skip(1) {
-                            let p = [
-                                x as isize + c[0] as isize,
-                                y as isize + c[1] as isize,
-                                z as isize + c[2] as isize,
-                            ];
-                            let n = [nx as isize, ny as isize, nz as isize];
-                            let mut s = [0usize; 3];
-                            for a in 0..3 {
-                                let mut v = p[a];
-                                if v < 0 || v >= n[a] {
-                                    if !periodic[a] {
-                                        k = EDGE;
-                                        break 'dirs;
-                                    }
-                                    v = v.rem_euclid(n[a]);
-                                }
-                                s[a] = v as usize;
-                            }
-                            if solid[(s[2] * ny + s[1]) * nx + s[0]] {
-                                k = EDGE;
-                                break;
-                            }
-                        }
-                        kp[y * nx + x] = k;
+                        kp[y * nx + x] = kind_at(solid, owner, dims, periodic, x, y, z);
                     }
                 }
             });
@@ -932,6 +1090,9 @@ impl Solver {
     pub fn step(&mut self) {
         if self.dirty {
             self.classify();
+        }
+        if !self.bodies.is_empty() {
+            self.update_bodies();
         }
         let (nx, ny, nz) = (self.nx, self.ny, self.nz);
         let (xm, xp) = wrap_tables(nx);
@@ -978,18 +1139,41 @@ impl Solver {
             },
             sponge: self.sponge,
             links: &self.links,
+            mlinks: &self.mlinks,
         };
         let nxny = nx * ny;
+        let nb = self.bodies.len().max(1);
         self.f2
             .par_chunks_mut(Q * nxny)
             .zip(self.mac.par_chunks_mut(nxny))
             .zip(self.stats.par_iter_mut())
+            .zip(self.body_stats.par_chunks_mut(nb))
             .enumerate()
-            .for_each(|(z, ((dst, mac), stat))| {
-                pass.plane(z, dst, mac, stat);
+            .for_each(|(z, (((dst, mac), stat), bstat))| {
+                pass.plane(z, dst, mac, stat, bstat);
             });
         std::mem::swap(&mut self.f, &mut self.f2);
         self.steps += 1;
+        if !self.bodies.is_empty() {
+            for (b, slot) in self.bodies.iter_mut().enumerate() {
+                let mut links = [0.0; 12];
+                for z in 0..self.nz {
+                    let p = &self.body_stats[z * nb + b];
+                    for k in 0..12 {
+                        links[k] += p[k];
+                    }
+                }
+                let mut t = links;
+                for k in 6..12 {
+                    t[k] += slot.pending[k];
+                }
+                let l = &mut slot.load;
+                l.force = [t[0], t[1], t[2]];
+                l.torque = [t[3], t[4], t[5]];
+                l.exchange_force = [t[6], t[7], t[8]];
+                l.exchange_torque = [t[9], t[10], t[11]];
+            }
+        }
     }
 
     /// Runs `n` steps.
@@ -1115,7 +1299,7 @@ impl Solver {
                         continue;
                     }
                     let i = self.index(x, y, z);
-                    if !self.solid[i] {
+                    if !self.is_solid_index(i) {
                         s += self.mac[i][0];
                         n += 1;
                     }
@@ -1154,5 +1338,479 @@ impl Solver {
             }
         }
         out
+    }
+}
+
+/// Kind of cell `(x, y, z)` from the static mask and the body owners.
+fn kind_at(
+    solid: &[bool],
+    owner: &[u16],
+    dims: [usize; 3],
+    periodic: [bool; 3],
+    x: usize,
+    y: usize,
+    z: usize,
+) -> u8 {
+    let [nx, ny, nz] = dims;
+    let eff = |i: usize| solid[i] || (!owner.is_empty() && owner[i] != 0);
+    if eff((z * ny + y) * nx + x) {
+        return SOLID;
+    }
+    let n = [nx as isize, ny as isize, nz as isize];
+    for c in C.iter().skip(1) {
+        let p = [
+            x as isize + c[0] as isize,
+            y as isize + c[1] as isize,
+            z as isize + c[2] as isize,
+        ];
+        let mut s = [0usize; 3];
+        for a in 0..3 {
+            let mut v = p[a];
+            if v < 0 || v >= n[a] {
+                if !periodic[a] {
+                    return EDGE;
+                }
+                v = v.rem_euclid(n[a]);
+            }
+            s[a] = v as usize;
+        }
+        if eff((s[2] * ny + s[1]) * nx + s[0]) {
+            return EDGE;
+        }
+    }
+    BULK
+}
+
+/// Cell index of the unwrapped integer point `u`, wrapping periodic axes; `None` outside a
+/// non-periodic face.
+fn wrap_cell(dims: [usize; 3], periodic: [bool; 3], u: [i64; 3]) -> Option<usize> {
+    let mut w = [0usize; 3];
+    for a in 0..3 {
+        let n = dims[a] as i64;
+        let mut v = u[a];
+        if v < 0 || v >= n {
+            if !periodic[a] {
+                return None;
+            }
+            v = v.rem_euclid(n);
+        }
+        w[a] = v as usize;
+    }
+    Some((w[2] * dims[1] + w[1]) * dims[0] + w[0])
+}
+
+fn coords(dims: [usize; 3], i: usize) -> (usize, usize, usize) {
+    (i % dims[0], (i / dims[0]) % dims[1], i / (dims[0] * dims[1]))
+}
+
+fn f64x(u: [i64; 3]) -> [f64; 3] {
+    [u[0] as f64, u[1] as f64, u[2] as f64]
+}
+
+fn sub(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+}
+
+/// Moving rigid bodies.
+impl Solver {
+    fn is_solid_index(&self, i: usize) -> bool {
+        self.solid[i] || (!self.owner.is_empty() && self.owner[i] != 0)
+    }
+
+    /// Whether a cell is solid, static or covered by a body (as of the last step).
+    pub fn is_solid(&self, x: usize, y: usize, z: usize) -> bool {
+        self.is_solid_index(self.index(x, y, z))
+    }
+
+    /// Sweep box of a body at a pose: its world bounding box plus two cells, clamped to the
+    /// domain on walled axes; on a periodic axis it may cross the faces (unwrapped
+    /// coordinates) and is at most one period long.
+    fn region_for(&self, body: &Body, st: &RigidState) -> Region {
+        let n = [self.nx as i64, self.ny as i64, self.nz as i64];
+        let periodic = self.periodic_axes();
+        let mut r = Region {
+            lo: [0; 3],
+            hi: [n[0] - 1, n[1] - 1, n[2] - 1],
+        };
+        let Some((lo, hi)) = body.lattice_bounds() else {
+            return r;
+        };
+        let mut wl = [f64::INFINITY; 3];
+        let mut wh = [f64::NEG_INFINITY; 3];
+        for corner in 0..8 {
+            let b = [
+                if corner & 1 == 0 { lo[0] } else { hi[0] },
+                if corner & 2 == 0 { lo[1] } else { hi[1] },
+                if corner & 4 == 0 { lo[2] } else { hi[2] },
+            ];
+            let x = st.to_world(b);
+            for a in 0..3 {
+                wl[a] = wl[a].min(x[a]);
+                wh[a] = wh[a].max(x[a]);
+            }
+        }
+        if wl.iter().chain(wh.iter()).any(|v| !v.is_finite()) {
+            return r;
+        }
+        for a in 0..3 {
+            let l = wl[a].floor() as i64 - 2;
+            let h = wh[a].ceil() as i64 + 2;
+            if periodic[a] {
+                r.lo[a] = l;
+                r.hi[a] = if h - l + 1 >= n[a] { l + n[a] - 1 } else { h };
+            } else {
+                r.lo[a] = l.max(0);
+                r.hi[a] = h.min(n[a] - 1);
+            }
+        }
+        r
+    }
+
+    fn inside(&self, body: &Body, st: &RigidState, reg: &Region) -> Vec<bool> {
+        (0..reg.len())
+            .into_par_iter()
+            .map(|k| body.contains(st.to_body(f64x(reg.at(k)))))
+            .collect()
+    }
+
+    /// Adds a moving rigid body; returns its index. The body is voxelized at once (at the pose
+    /// of the coming step) without any momentum accounting: the fluid it covers simply goes.
+    /// Static solids keep their cells; where bodies overlap, the lower index owns the cell.
+    /// A body must be smaller than the box minus four cells along every periodic axis it is
+    /// not invariant along.
+    pub fn add_body(&mut self, body: Body) -> Result<usize, EngineError> {
+        body.validate()?;
+        if self.bodies.len() + 2 >= OLD as usize {
+            return Err(EngineError::new("too_large", "too many bodies"));
+        }
+        if self.owner.is_empty() {
+            self.owner = vec![0; self.solid.len()];
+        }
+        let b = self.bodies.len();
+        let st = body.motion.state(self.steps as f64 + 0.5);
+        let reg = self.region_for(&body, &st);
+        let inside = self.inside(&body, &st, &reg);
+        let dims = self.dims();
+        let periodic = self.periodic_axes();
+        for (k, &ins) in inside.iter().enumerate() {
+            if !ins {
+                continue;
+            }
+            if let Some(i) = wrap_cell(dims, periodic, reg.at(k))
+                && !self.solid[i]
+                && self.owner[i] == 0
+            {
+                self.owner[i] = (b + 1) as u16;
+            }
+        }
+        self.bodies.push(BodySlot {
+            body,
+            state: st,
+            region: reg,
+            load: BodyLoad::default(),
+            pending: [0.0; 12],
+        });
+        self.body_stats = vec![[0.0; 12]; self.nz * self.bodies.len()];
+        self.dirty = true;
+        Ok(b)
+    }
+
+    /// Number of bodies.
+    pub fn body_count(&self) -> usize {
+        self.bodies.len()
+    }
+
+    /// Body `i`.
+    pub fn body(&self, i: usize) -> &Body {
+        &self.bodies[i].body
+    }
+
+    /// Replaces the motion of body `i` from the next step on (the caller keeps the pose
+    /// continuous; a jump covers and uncovers cells in one step).
+    pub fn set_body_motion(
+        &mut self,
+        i: usize,
+        motion: crate::motion::Motion,
+    ) -> Result<(), EngineError> {
+        motion.validate()?;
+        self.bodies[i].body.motion = motion;
+        Ok(())
+    }
+
+    /// Pose and velocity of body `i` used by the last step (mid-step time).
+    pub fn body_state(&self, i: usize) -> RigidState {
+        self.bodies[i].state
+    }
+
+    /// Loads on body `i` during the last step.
+    pub fn body_load(&self, i: usize) -> BodyLoad {
+        self.bodies[i].load
+    }
+
+    /// Torque of the fluid on body `i` about its own rotation axis (through its reference
+    /// point), last step; `None` for a motion without an axis.
+    pub fn body_axis_torque(&self, i: usize) -> Option<f64> {
+        let s = &self.bodies[i];
+        let a = s.body.motion.axis()?;
+        let t = s.load.torque;
+        Some(t[0] * a[0] + t[1] * a[1] + t[2] * a[2])
+    }
+
+    /// Total momentum `sum rho u` of the fluid cells (velocity with half the body force),
+    /// summed per plane then in z order.
+    pub fn fluid_momentum(&self) -> [f64; 3] {
+        let nxny = self.nx * self.ny;
+        let per: Vec<[f64; 3]> = (0..self.nz)
+            .into_par_iter()
+            .map(|z| {
+                let mut m = [0.0; 3];
+                for c in 0..nxny {
+                    let i = z * nxny + c;
+                    if self.is_solid_index(i) {
+                        continue;
+                    }
+                    let v = self.mac[i];
+                    for a in 0..3 {
+                        m[a] += v[0] * v[a + 1];
+                    }
+                }
+                m
+            })
+            .collect();
+        per.iter().fold([0.0; 3], |a, b| [a[0] + b[0], a[1] + b[1], a[2] + b[2]])
+    }
+
+    /// Momentum `sum c f` of the populations of cell `i` in the current buffer.
+    fn cell_momentum(f: &[f64], dims: [usize; 3], i: usize) -> [f64; 3] {
+        let (x, y, z) = coords(dims, i);
+        let mut m = [0.0; 3];
+        for q in 1..Q {
+            let v = f[((z * Q + q) * dims[1] + y) * dims[0] + x];
+            for a in 0..3 {
+                m[a] += v * CF[q][a];
+            }
+        }
+        m
+    }
+
+    /// Moves the bodies to the mid-step pose: new owners, covered and refilled cells (with their
+    /// momentum), cell kinds around the changes, and the moving links.
+    fn update_bodies(&mut self) {
+        let t = self.steps as f64 + 0.5;
+        let nb = self.bodies.len();
+        let dims = self.dims();
+        let periodic = self.periodic_axes();
+        let states: Vec<RigidState> = self
+            .bodies
+            .iter()
+            .map(|s| s.body.motion.state(t))
+            .collect();
+        let regions: Vec<Region> = (0..nb)
+            .map(|b| self.region_for(&self.bodies[b].body, &states[b]))
+            .collect();
+        let insides: Vec<Vec<bool>> = (0..nb)
+            .map(|b| self.inside(&self.bodies[b].body, &states[b], &regions[b]))
+            .collect();
+
+        // 1. Flag the cells each body owned in the previous step.
+        for b in 0..nb {
+            let reg = self.bodies[b].region;
+            let tag = (b + 1) as u16;
+            for k in 0..reg.len() {
+                if let Some(i) = wrap_cell(dims, periodic, reg.at(k))
+                    && self.owner[i] == tag
+                {
+                    self.owner[i] = tag | OLD;
+                }
+            }
+        }
+
+        // 2. New owners; a fluid cell taken over is covered and its momentum goes to the body.
+        let mut pending = vec![[0.0f64; 12]; nb];
+        let mut counts = vec![(0usize, 0usize); nb];
+        let mut changed: Vec<usize> = Vec::new();
+        for b in 0..nb {
+            let reg = regions[b];
+            let st = states[b];
+            let tag = (b + 1) as u16;
+            for (k, &ins) in insides[b].iter().enumerate() {
+                if !ins {
+                    continue;
+                }
+                let u = reg.at(k);
+                let Some(i) = wrap_cell(dims, periodic, u) else {
+                    continue;
+                };
+                if self.solid[i] {
+                    continue;
+                }
+                let o = self.owner[i];
+                if o == 0 {
+                    let m = Solver::cell_momentum(&self.f, dims, i);
+                    let tq = cross(sub(f64x(u), st.position), m);
+                    let p = &mut pending[b];
+                    for a in 0..3 {
+                        p[6 + a] += m[a];
+                        p[9 + a] += tq[a];
+                    }
+                    counts[b].0 += 1;
+                    changed.push(i);
+                    self.owner[i] = tag;
+                } else if o & OLD != 0 {
+                    self.owner[i] = tag;
+                }
+            }
+        }
+
+        // 3. Cells still flagged were uncovered.
+        let mut fresh: Vec<(usize, usize, [i64; 3])> = Vec::new();
+        for b in 0..nb {
+            let reg = self.bodies[b].region;
+            let tag = (b + 1) as u16 | OLD;
+            for k in 0..reg.len() {
+                let u = reg.at(k);
+                if let Some(i) = wrap_cell(dims, periodic, u)
+                    && self.owner[i] == tag
+                {
+                    self.owner[i] = 0;
+                    if !self.solid[i] {
+                        fresh.push((i, b, u));
+                    }
+                }
+            }
+        }
+        let mut fresh_ids: Vec<usize> = fresh.iter().map(|e| e.0).collect();
+        fresh_ids.sort_unstable();
+        for &(i, b, u) in &fresh {
+            // Refill (Lallemand and Luo 2003): equilibrium at the wall velocity of the body at
+            // the cell and the density of the surrounding fluid (weighted mean over the
+            // neighbours that were fluid already).
+            let (x, y, z) = coords(dims, i);
+            let (mut acc, mut wsum) = (0.0, 0.0);
+            for q in 1..Q {
+                let v = [
+                    x as i64 + C[q][0] as i64,
+                    y as i64 + C[q][1] as i64,
+                    z as i64 + C[q][2] as i64,
+                ];
+                if let Some(j) = wrap_cell(dims, periodic, v)
+                    && !self.solid[j]
+                    && self.owner[j] == 0
+                    && fresh_ids.binary_search(&j).is_err()
+                {
+                    acc += W[q] * self.mac[j][0];
+                    wsum += W[q];
+                }
+            }
+            let rho = if wsum > 0.0 { acc / wsum } else { 1.0 };
+            let st = states[b];
+            let uw = st.velocity_at(f64x(u));
+            let mut feq = [0.0; Q];
+            equilibrium(rho, uw, &mut feq);
+            let mut m = [0.0; 3];
+            for q in 0..Q {
+                self.f[((z * Q + q) * dims[1] + y) * dims[0] + x] = feq[q];
+                for a in 0..3 {
+                    m[a] += feq[q] * CF[q][a];
+                }
+            }
+            self.mac[i] = [rho, uw[0], uw[1], uw[2]];
+            let tq = cross(sub(f64x(u), st.position), m);
+            let p = &mut pending[b];
+            for a in 0..3 {
+                p[6 + a] -= m[a];
+                p[9 + a] -= tq[a];
+            }
+            counts[b].1 += 1;
+            changed.push(i);
+        }
+
+        // 4. Cell kinds of the changed cells and their neighbours.
+        if !changed.is_empty() {
+            let mut cells = Vec::with_capacity(changed.len() * Q);
+            for &i in &changed {
+                let (x, y, z) = coords(dims, i);
+                for c in C.iter() {
+                    let v = [
+                        x as i64 + c[0] as i64,
+                        y as i64 + c[1] as i64,
+                        z as i64 + c[2] as i64,
+                    ];
+                    if let Some(j) = wrap_cell(dims, periodic, v) {
+                        cells.push(j);
+                    }
+                }
+            }
+            cells.sort_unstable();
+            cells.dedup();
+            for &j in &cells {
+                let (x, y, z) = coords(dims, j);
+                self.kind[j] = kind_at(&self.solid, &self.owner, dims, periodic, x, y, z);
+            }
+        }
+
+        // 5. Moving links: every link from a fluid cell into a body cell, with the wall
+        // distance from the body's ray hit (halfway when it has none), the wall velocity and
+        // the lever arm at the wall point.
+        let mut mlinks = Vec::new();
+        for b in 0..nb {
+            let reg = regions[b];
+            let st = states[b];
+            let body = &self.bodies[b].body;
+            let tag = (b + 1) as u16;
+            let (solid, owner, kind) = (&self.solid, &self.owner, &self.kind);
+            let part: Vec<MovingLink> = (0..reg.len())
+                .into_par_iter()
+                .flat_map_iter(|k| {
+                    let u = reg.at(k);
+                    let mut out = Vec::new();
+                    let Some(i) = wrap_cell(dims, periodic, u) else {
+                        return out;
+                    };
+                    if solid[i] || owner[i] != 0 || kind[i] != EDGE {
+                        return out;
+                    }
+                    let p = f64x(u);
+                    let pb = st.to_body(p);
+                    for q in 1..Q {
+                        let s = [
+                            u[0] - C[q][0] as i64,
+                            u[1] - C[q][1] as i64,
+                            u[2] - C[q][2] as i64,
+                        ];
+                        match wrap_cell(dims, periodic, s) {
+                            Some(j) if owner[j] == tag => {}
+                            _ => continue,
+                        }
+                        let d = [-CF[q][0], -CF[q][1], -CF[q][2]];
+                        let qw = body
+                            .ray_hit(pb, st.direction_to_body(d))
+                            .filter(|t| t.is_finite() && *t <= 1.0 + 1e-9)
+                            .map(|t| t.clamp(1e-3, 1.0))
+                            .unwrap_or(0.5);
+                        let xw = [p[0] + qw * d[0], p[1] + qw * d[1], p[2] + qw * d[2]];
+                        out.push(MovingLink {
+                            key: (i * Q + q) as u64,
+                            q: qw,
+                            u: st.velocity_at(xw),
+                            r: sub(xw, st.position),
+                            body: b as u32,
+                        });
+                    }
+                    out
+                })
+                .collect();
+            mlinks.extend(part);
+        }
+        mlinks.sort_unstable_by_key(|l| l.key);
+        self.mlinks = mlinks;
+
+        for (b, slot) in self.bodies.iter_mut().enumerate() {
+            slot.state = states[b];
+            slot.region = regions[b];
+            slot.pending = pending[b];
+            slot.load.covered = counts[b].0;
+            slot.load.refilled = counts[b].1;
+        }
     }
 }

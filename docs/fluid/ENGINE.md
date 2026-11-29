@@ -326,3 +326,130 @@ cells), no thermal D3Q7 on the GPU, the CPU solver does not expose its porosity,
 and sponge (so `from_solver` cannot copy them), and it has no population setter, so the
 hand-over works CPU to GPU only; GPU to CPU needs a `Solver::set_populations` taking what
 `download_populations` returns. The facade does not use the GPU yet.
+
+## Moving bodies (VF-49)
+
+Prescribed rigid motion of any geometry, two-way in the sense of loads (forces and torques on
+each body), one-way in motion (the motion is given, not integrated from the loads). Code:
+`fluid/src/motion.rs` (motion, poses, body abstraction) and the moving-body part of
+`fluid/src/solver.rs` (`Solver::add_body`, `update_bodies`, `Pass::moving_link`). Tests:
+`fluid/tests/motion.rs`.
+
+### API
+
+All in lattice units: positions in cells (cell `(i, j, k)` centred on the integer point),
+time in steps, velocities in cells per step, angular velocities in radians per step.
+
+| Item | What it is |
+|---|---|
+| `motion::BodyGeometry` | Trait: `contains(p)` and an optional `ray_hit(p, d)` (first `t >= 0` where `p + t d` meets the surface). Implemented for `Shape` (so the mesh variant comes for free), `Vec<Shape>` (union) and `InsideFn` (inside test only, staircase walls). |
+| `motion::Body` | Geometry plus `Motion`. `Body::new` takes lattice coordinates; `on_grid(h, origin)` maps a geometry in its own units (the `voxelize` convention); `with_bounds(min, max)` sets the bounding box that limits the sweep (`Body::shapes` takes it from bounded primitives; without one the whole domain is swept every step). |
+| `motion::Motion` | `Fixed`; `Steady { center, axis, omega, velocity, ramp }` (constant rotation about an axis through `center` plus constant translation, with a smoothstep spin-up over `ramp` steps); `Schedule { center, axis, samples }` (angle and displacement samples, cubic Hermite with Catmull-Rom tangents, so pose and velocity are continuous; linear continuation outside the samples; `Motion::from_rates` integrates an rpm log); `Function` (any `t -> RigidState`). Serde for all but `Function`. |
+| `motion::RigidState` | Pose at an instant: `x = R (b - c) + p`; `to_world`, `to_body`, `velocity_at(x) = v + omega x (x - p)`. |
+| `Solver::add_body(body) -> index` | Voxelizes at once, no momentum accounting for the fluid it displaces. |
+| `Solver::body_load(i) -> BodyLoad` | Last step: `force`, `torque` (about the body's motion centre), `exchange_force`, `exchange_torque`, `covered`, `refilled`. `body_axis_torque(i)` is the torque about the body's own axis. |
+| `Solver::body_state`, `set_body_motion`, `is_solid`, `fluid_momentum` | Pose used by the last step, motion change, effective solid mask, total fluid momentum. |
+
+`Solver::force()` and `torque()` keep covering static solids and porous cells only; bodies
+report through `body_load`.
+
+### Method
+
+Each step `n`, before the stream-collide pass, every body is moved to its pose at the
+mid-step time `n + 1/2`:
+
+1. Sweep box: the body's bounding box transformed by the pose, plus two cells, clamped on
+   walled axes; on periodic axes it may cross the faces (cells are addressed in unwrapped
+   coordinates, so a body moves continuously through a periodic box).
+2. Re-voxelization: every cell centre in the sweep box is mapped through the inverse pose and
+   tested with `contains` (rayon over cells, collected in order). Cell owners are rebuilt
+   (lowest body index wins an overlap; static solids keep their cells).
+3. Covered cells (fluid to body): their populations leave the fluid; their momentum
+   `sum c_i f_i` goes into the exchange load.
+4. Uncovered cells (body to fluid) are refilled with the equilibrium at the body's velocity at
+   the cell and the `w_i`-weighted mean density of the neighbours that were already fluid
+   (Lallemand and Luo 2003 use the wall velocity the same way; their density comes from an
+   extrapolation along a link). Alternatives, not implemented: second-order or linear
+   extrapolation of the populations along the link closest to the wall normal (Lallemand and
+   Luo 2003, the scheme Wen et al. 2014 found smoothest), equilibrium plus the
+   non-equilibrium part copied from the best fluid neighbour (Caiazzo 2008), or an averaging
+   of the neighbours' populations. The refilled momentum is taken out of the exchange load.
+5. Cell kinds (bulk, edge, solid) are recomputed only for the changed cells and their 18
+   neighbours, so the bulk fast path stays valid.
+6. Moving links: for every link from a fluid cell into a body cell, the wall fraction `q` from
+   the body's `ray_hit` in the body frame (halfway when it has none), the wall point
+   `x_w = x - q c_i`, the wall velocity `u_w = v + omega x (x_w - p)` there and the lever arm
+   `x_w - p`. Links are sorted by `(cell, direction)` and looked up by binary search on edge
+   cells only.
+
+In the pass, a link into a body uses Bouzidi's linear interpolated bounce-back with the moving
+wall term (Bouzidi, Firdaouss and Lallemand 2001; Ladd 1994):
+`q < 1/2`: `f_i = 2q f*_opp(x) + (1 - 2q) f*_opp(x + c_i) + 6 w_i rho c_i.u_w`;
+`q >= 1/2`: `f_i = f*_opp(x) / (2q) + (2q - 1) / (2q) f*_i(x) + 6 w_i rho c_i.u_w / (2q)`.
+The expressions are the static ones plus the wall term, so a body at rest gives the static
+solid's populations bit for bit (test `fixed_body_equals_static_solid`).
+
+Loads. `force` is the Galilean-invariant momentum exchange of Wen, Zhang, Tu, Wang and Fang
+(2014), equations 5 to 7: on each link the population going in, `f*_opp(x)` with velocity
+`-c_i`, and the one coming back, `f_i(x)`, are counted with their velocities relative to the
+wall, `F = (-c_i - u_w) f*_opp(x) - (c_i - u_w) f_i(x)`, summed over the links of the body,
+torque `(x_w - p) x F`. The spec planned to add the covered and refilled cells on top; the
+momentum balance test shows that this counts the same momentum twice (the `u_w` term already
+carries the momentum of the mass the moving wall exchanges with the fluid), so `force` follows
+the paper and leaves them out. `exchange_force` is the plain exchange `-(f*_opp + f_i) c_i`
+plus covered minus refilled momentum: it equals minus the fluid's momentum change to rounding,
+but it jumps every time a cell flips. Use `force` for loads, `exchange_force` for budgets.
+
+Determinism: re-voxelization and link building are pure functions of the pose and the previous
+state, collected in index order and sorted; per-body loads are summed per plane, then in z order.
+The thread count does not change any bit (test `moving_bodies_bitwise_identical_on_any_thread_count`,
+1, 2, 5, 16 threads, two moving bodies, LES, inlet, outlet, one body crossing the periodic
+faces). With no body none of this runs: populations, forces and torques of the HEAD solver
+were compared bit for bit on two set-ups covering inlets, outlets, slip and moving walls, LES,
+porosity, sponge, Bouzidi links and a force field (160,522 values, all equal).
+
+### Validation (2026-11-29, `cargo test --release -p viaform-fluid --test motion`)
+
+| Check | Reference | ViaForm | Error |
+|---|---|---|---|
+| Taylor-Couette, inner cylinder turning at wall speed 0.01, `R1 = R2 / 2`, tau 0.8, 2D, outer wall static Bouzidi, inner wall a moving body: `R2 = 8` cells | `u(r) = A r + B / r`; torque per unit length `4 pi mu omega R1^2 R2^2 / (R2^2 - R1^2)` | profile L2 5.3e-3, torque x 0.99997 | -0.003 % |
+| same, `R2 = 16` | same | profile L2 1.9e-3, torque x 1.0021 | +0.21 % |
+| same, `R2 = 32` | same | profile L2 3.2e-4, torque x 1.0004 | +0.04 % |
+| Galilean check: cylinder D = 10 moving at 0.02 through fluid at rest, periodic 96 x 48 box, tau 0.65 (Re 4), against the same cylinder fixed with the fluid starting at -0.02 | the fixed body's drag (no moving-wall terms) | impulse over steps 250 to 3000: `force` -0.12 %, worst 250-step window 0.32 %; `exchange_force` +0.015 %, worst window 0.32 % | **< 0.3 %** |
+| same, step-to-step scatter about a 50-step running mean, in mean drag | | `force` 24 %, `exchange_force` 174 % | |
+| Momentum balance: sphere r = 4.3 moving at (0.03, 0.01, -0.005) and spinning at 0.004 rad/step about (0, 1, 1), 60-step ramp, periodic 32 x 24 x 24 box, 1200 steps (2161 cells covered, 2171 refilled) | fluid momentum change = minus impulse | `exchange_force`: residual 1.1e-11 of a change of 295; `force`: residual 0.40 % (GI plus covered and refilled cells would be 16.7 %) | exact / 0.4 % |
+| Body at rest against a static solid with the same Bouzidi distances | | populations bit for bit, force to 1e-12 | exact |
+| Determinism, two moving bodies, 1 / 2 / 5 / 16 threads | | populations and loads | bitwise equal |
+
+The Taylor-Couette profile converges at about second order between `R2 = 16` and 32 (1.9e-3
+to 3.2e-4); the torque error is a few tenths of a percent at all three sizes. The rotating
+cylinder never changes its voxel mask, so this checks the moving-wall rule and the
+Galilean-invariant torque, not the refill; the Galilean and momentum tests check the refill.
+
+### Limits and next steps
+
+- Refill is the simplest scheme (equilibrium, neighbour density); the step scatter of
+  `force` (24 % of the mean drag at D = 10 and 0.02 cells per step) comes mostly from it. The
+  extrapolation refills above should lower it; windows of a few tens of steps average it out.
+- A body must be smaller than the box minus four cells along every periodic axis it is not
+  invariant along; a body that moves more than about one cell per step skips cells (the
+  method assumes the wall moves less than a link per step, as LBM's Mach limit implies anyway).
+- Bodies are one-way: no Newton-Euler integration of free bodies from their loads yet (the
+  loads are ready for it; free bodies also need the internal-fluid correction).
+- Mass is not conserved exactly at moving walls (interpolated bounce-back, refill); the drift
+  stays small at lattice Mach numbers of 0.1 and below.
+- Thermal (`thermal.rs`) does not know about bodies.
+- Rotating reference frame (MRF) for steady hover, not done. It would add the Coriolis and
+  centrifugal terms as a Guo force field in a cylindrical region around the rotor and hold the
+  blades still in that frame, which is valid for a steady, axisymmetric-on-average flow with an
+  isolated rotor (hover, no nearby frame arms or ground within the region), and needs a
+  frame-interface treatment where the region meets the fixed frame. The moving-body solver is
+  the reference for anything unsteady: blade-vortex interaction, arms under the rotor,
+  forward flight, tonal noise for FW-H.
+
+References for this section:
+
+- D. Wen, C. Zhang, J. Tu, J. Wang, H. Fang, Galilean invariant fluid-solid interfacial dynamics in lattice Boltzmann simulations, J. Comput. Phys. 266 (2014) 161-170 (arXiv:1303.0625).
+- P. Lallemand, L.-S. Luo, Lattice Boltzmann method for moving boundaries, J. Comput. Phys. 184 (2003) 406-421.
+- A. Caiazzo, Analysis of lattice Boltzmann nodes initialisation in moving boundary problems, Prog. Comput. Fluid Dyn. 8 (2008) 3-10.
+- M. Bouzidi, M. Firdaouss, P. Lallemand (2001) and A. J. C. Ladd (1994), as above.
