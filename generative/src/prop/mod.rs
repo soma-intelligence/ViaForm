@@ -8,6 +8,7 @@ pub mod bemt;
 pub mod blade;
 pub mod loft;
 pub mod motor;
+pub mod optimize;
 pub mod polar;
 pub mod structure;
 pub mod validate;

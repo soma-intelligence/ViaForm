@@ -88,7 +88,7 @@ pub struct Blade {
     /// Thickness ratio t/c at the tip.
     pub tc_tip: f64,
     /// Hub thickening (ruling R12): t/c at the hub radius. From there t/c ramps with a
-    /// smoothstep down to the airfoil t/c at r/R = `HUB_BLEND_END`. Zero (or anything below the
+    /// smoothstep down to the airfoil t/c at r/R = `hub_ramp_end`. Zero (or anything below the
     /// airfoil t/c) switches it off. `Blade::DEFAULT_TC_HUB` is the design default.
     ///
     /// Only the geometry (`Station::tc`: structure, loft, thickness noise) sees the thick root.
@@ -97,8 +97,12 @@ pub struct Blade {
     /// small, but it is not zero).
     pub tc_hub: f64,
     /// Chord floor at the hub radius in m, blending back to the Bezier chord by r/R =
-    /// `HUB_BLEND_END`. Zero switches it off. `Blade::DEFAULT_ROOT_CHORD_MIN` is the default.
+    /// `hub_ramp_end`. Zero switches it off. `Blade::DEFAULT_ROOT_CHORD_MIN` is the default.
     pub root_chord_min: f64,
+    /// r/R where the hub thickening and the root chord floor have faded out (ruling R14: an
+    /// optimiser variable in [0.30, 0.50]). `HUB_BLEND_END` (0.30) is the default and what every
+    /// fixed blade (51466, validation props, tests) uses.
+    pub hub_ramp_end: f64,
     /// Radial position r/R where sweep and rake start.
     pub tip_start: f64,
     /// Quarter chord line sweep angle at the tip, degrees.
@@ -162,7 +166,8 @@ pub(crate) fn section_point(chord: f64, twist: f64, x: f64, y: f64) -> (f64, f64
     (-xc * cb - yc * sb, -xc * sb + yc * cb)
 }
 
-/// r/R where the hub thickening and the root chord floor have faded out.
+/// Default r/R where the hub thickening and the root chord floor have faded out
+/// (`Blade::hub_ramp_end`).
 pub const HUB_BLEND_END: f64 = 0.30;
 
 /// Airfoil blend ramp, in r/R: weight 0 below `BLEND_START`, 1 above `BLEND_END`, smoothstep
@@ -182,14 +187,14 @@ impl Blade {
     /// Default chord floor at the hub radius, m.
     pub const DEFAULT_ROOT_CHORD_MIN: f64 = 6.0e-3;
 
-    /// Weight of the hub effects at r/R = x: 1 at the hub radius, 0 from `HUB_BLEND_END` on,
+    /// Weight of the hub effects at r/R = x: 1 at the hub radius, 0 from `hub_ramp_end` on,
     /// smoothstep in between.
     fn hub_weight(&self, x: f64) -> f64 {
         let x_h = self.hub_radius / self.radius;
-        if HUB_BLEND_END <= x_h {
+        if self.hub_ramp_end <= x_h {
             return 0.0;
         }
-        1.0 - smoothstep((x - x_h) / (HUB_BLEND_END - x_h))
+        1.0 - smoothstep((x - x_h) / (self.hub_ramp_end - x_h))
     }
 
     /// Chord floor lift in m at r/R = x, given the unfloored chord at the hub radius.
@@ -295,6 +300,7 @@ impl Rotor {
                 tc_tip: 0.12,
                 tc_hub: 0.0,
                 root_chord_min: 0.0,
+                hub_ramp_end: HUB_BLEND_END,
                 tip_start: 1.0,
                 sweep_deg: 0.0,
                 rake: 0.0,
@@ -420,6 +426,7 @@ pub fn gemfan_51466(polars: &PolarSet) -> Result<Rotor, String> {
             tc_tip: 0.12,
             tc_hub: Blade::DEFAULT_TC_HUB,
             root_chord_min: Blade::DEFAULT_ROOT_CHORD_MIN,
+            hub_ramp_end: HUB_BLEND_END,
             tip_start: 0.85,
             sweep_deg: 0.0,
             rake: 0.0,
@@ -539,6 +546,7 @@ mod tests {
             tc_tip: 0.08,
             tc_hub: 0.0,
             root_chord_min: 0.0,
+            hub_ramp_end: HUB_BLEND_END,
             tip_start: 0.8,
             sweep_deg: 20.0,
             rake: 0.002,
@@ -582,6 +590,29 @@ mod tests {
             }
         }
         assert!(st.windows(2).take_while(|w| w[1].r / b.radius < HUB_BLEND_END).all(|w| w[1].tc <= w[0].tc + 1e-12));
+    }
+
+    #[test]
+    fn hub_ramp_end_moves_the_blend() {
+        // R14: a later ramp end keeps the root thicker and wider further out, and ends exactly there.
+        let mut b = test_blade(0.04);
+        b.tc_hub = Blade::DEFAULT_TC_HUB;
+        b.root_chord_min = Blade::DEFAULT_ROOT_CHORD_MIN;
+        let mut late = b.clone();
+        late.hub_ramp_end = 0.45;
+        let plain = test_blade(0.04);
+        let (st, sl, s0) = (b.stations(80), late.stations(80), plain.stations(80));
+        for ((a, l), p) in st.iter().zip(&sl).zip(&s0) {
+            let x = a.r / b.radius;
+            if x >= 0.45 {
+                assert_eq!((l.tc, l.chord), (p.tc, p.chord));
+            } else if x > HUB_BLEND_END {
+                assert_eq!((a.tc, a.chord), (p.tc, p.chord));
+                assert!(l.tc > p.tc, "r/R {x}");
+            } else {
+                assert!(l.tc >= a.tc - 1e-12 && l.chord >= a.chord - 1e-12);
+            }
+        }
     }
 
     #[test]

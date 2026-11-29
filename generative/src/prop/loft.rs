@@ -815,6 +815,7 @@ mod tests {
                 tc_tip: 0.10,
                 tc_hub: Blade::DEFAULT_TC_HUB,
                 root_chord_min: Blade::DEFAULT_ROOT_CHORD_MIN,
+                hub_ramp_end: crate::prop::blade::HUB_BLEND_END,
                 tip_start: 0.8,
                 sweep_deg: 15.0,
                 rake: 0.0005,
