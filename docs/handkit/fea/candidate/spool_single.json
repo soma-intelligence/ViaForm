@@ -1,0 +1,186 @@
+{
+  "name": "",
+  "material": "PETG",
+  "build": [
+    0.0,
+    0.0,
+    1.0
+  ],
+  "voxel": 0.3,
+  "grid": [
+    72,
+    72,
+    33
+  ],
+  "elements": 76024,
+  "fill": 0.9823071565353443,
+  "mesh_mm3": 2089.6193073048676,
+  "open_columns": 0,
+  "pieces": 1,
+  "floating_mm3": 0.0,
+  "bores": [],
+  "inferred": [
+    {
+      "case": "all",
+      "kind": "fixture",
+      "what": "bed face held (z = 0.00 mm)",
+      "rule": "rule 1 fallback: no pin and no bore, the part is held on the face it is printed on (a guess)"
+    },
+    {
+      "case": "tendon fdp_index 131 N (home)",
+      "kind": "load",
+      "what": "fdp_index at fdp_index_spool: 131 N at (119.5, 128.4, 4.5) toward (-0.0, -1.0, -0.0)",
+      "rule": "rule 3 (assembly anchor or tendon site)"
+    },
+    {
+      "case": "tendon fdp_index 131 N (power_grasp)",
+      "kind": "load",
+      "what": "fdp_index at fdp_index_spool: 131 N at (119.5, 128.4, 4.5) toward (-0.0, -1.0, -0.0)",
+      "rule": "rule 3 (assembly anchor or tendon site)"
+    },
+    {
+      "case": "press 20 N",
+      "kind": "load",
+      "what": "20 N on a 2 mm patch at (121.4, 119.6, 9.0) toward (0.8, -0.6, 0.0)",
+      "rule": "rule 4 (farthest surface point from the support, across the part)"
+    }
+  ],
+  "cases": [
+    {
+      "name": "tendon fdp_index 131 N (home)",
+      "note": "tendon or cable at peak force",
+      "max_von_mises": 22.79241449809817,
+      "max_von_mises_raw": 31.21008725105277,
+      "von_mises_at": [
+        120.05001525878906,
+        130.25001525878906,
+        4.35
+      ],
+      "max_interlayer": 0.35004168171390276,
+      "utilisation": 0.5064980999577371,
+      "safety_factor": 1.9743410687689478,
+      "mode": "in_layer",
+      "critical_at": [
+        120.05001525878906,
+        130.25001525878906,
+        4.35
+      ],
+      "max_displacement": 0.04749215169733894,
+      "displacement_at": [
+        119.60001525878907,
+        128.60001525878906,
+        4.8
+      ],
+      "applied": [
+        -6.180679508029871,
+        -130.80567192924227,
+        -3.560251670665153
+      ],
+      "requested": [
+        -6.18067950802988,
+        -130.8056719292422,
+        -3.560251670665148
+      ],
+      "iterations": 14,
+      "residual": 8.864856214911854e-7,
+      "warnings": [],
+      "rigid_share": 0.8209345024874917,
+      "rigid_rotation_deg": 0.05868193101397762,
+      "pivot_share": 0.0,
+      "ill_posed": null
+    },
+    {
+      "name": "tendon fdp_index 131 N (power_grasp)",
+      "note": "tendon or cable at peak force",
+      "max_von_mises": 22.79241449809817,
+      "max_von_mises_raw": 31.21008725105277,
+      "von_mises_at": [
+        120.05001525878906,
+        130.25001525878906,
+        4.35
+      ],
+      "max_interlayer": 0.35004168171390276,
+      "utilisation": 0.5064980999577371,
+      "safety_factor": 1.9743410687689478,
+      "mode": "in_layer",
+      "critical_at": [
+        120.05001525878906,
+        130.25001525878906,
+        4.35
+      ],
+      "max_displacement": 0.04749215169733894,
+      "displacement_at": [
+        119.60001525878907,
+        128.60001525878906,
+        4.8
+      ],
+      "applied": [
+        -6.180679508029871,
+        -130.80567192924227,
+        -3.560251670665153
+      ],
+      "requested": [
+        -6.18067950802988,
+        -130.8056719292422,
+        -3.560251670665148
+      ],
+      "iterations": 14,
+      "residual": 8.864856214911854e-7,
+      "warnings": [],
+      "rigid_share": 0.8209345024874917,
+      "rigid_rotation_deg": 0.05868193101397762,
+      "pivot_share": 0.0,
+      "ill_posed": null
+    },
+    {
+      "name": "press 20 N",
+      "note": "press",
+      "max_von_mises": 6.5082244679214405,
+      "max_von_mises_raw": 7.204183256066779,
+      "von_mises_at": [
+        123.35001525878907,
+        118.85001525878907,
+        8.249999999999998
+      ],
+      "max_interlayer": 0.10335943237222128,
+      "utilisation": 0.14462721039825424,
+      "safety_factor": 6.91432820453592,
+      "mode": "in_layer",
+      "critical_at": [
+        123.35001525878907,
+        118.85001525878907,
+        8.249999999999998
+      ],
+      "max_displacement": 0.022228786730991865,
+      "displacement_at": [
+        121.40001525878907,
+        119.60001525878907,
+        8.999999999999998
+      ],
+      "applied": [
+        15.726407792214868,
+        -12.35637883657519,
+        0.0
+      ],
+      "requested": [
+        15.726407792214891,
+        -12.356378836575171,
+        0.0
+      ],
+      "iterations": 17,
+      "residual": 4.393000645730225e-7,
+      "warnings": [],
+      "rigid_share": 0.7120973788589566,
+      "rigid_rotation_deg": 0.016605521842769252,
+      "pivot_share": 0.0,
+      "ill_posed": null
+    }
+  ],
+  "min_safety_factor": 1.9743410687689478,
+  "governing_case": "tendon fdp_index 131 N (home)",
+  "safety_target": 2.0,
+  "passed": false,
+  "seconds": 0.287648875,
+  "warnings": [],
+  "infill_fraction": 0.0
+}

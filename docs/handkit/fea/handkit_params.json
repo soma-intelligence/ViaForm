@@ -33,6 +33,17 @@
  "rules": [
   {
    "matches": [
+    "palm_pad"
+   ],
+   "infill": {
+    "skin": 0.8,
+    "density": 0.12,
+    "stiffness_exponent": 1.5,
+    "strength_exponent": 1.5
+   }
+  },
+  {
+   "matches": [
     "pad",
     "wrist_skin",
     "ligament"
@@ -154,12 +165,18 @@
   {
    "matches": [
     "FDP",
-    "EDC",
-    "FPL",
-    "EPL",
-    "OPP"
+    "FPL"
    ],
-   "force": 138.0
+   "force": 131.0
+  },
+  {
+   "matches": [
+    "EDC",
+    "EPL",
+    "OPP",
+    "TAB"
+   ],
+   "force": 138.8
   },
   {
    "matches": [

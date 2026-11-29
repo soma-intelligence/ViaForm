@@ -1,0 +1,463 @@
+{
+  "name": "",
+  "material": "PETG",
+  "build": [
+    0.0,
+    0.0,
+    1.0
+  ],
+  "voxel": 0.3,
+  "grid": [
+    42,
+    85,
+    50
+  ],
+  "elements": 54082,
+  "fill": 1.0112382668776374,
+  "mesh_mm3": 1443.9860988534858,
+  "open_columns": 0,
+  "pieces": 1,
+  "floating_mm3": 0.0,
+  "bores": [
+    {
+      "base": [
+        127.98290041572866,
+        121.47634358703795,
+        3.9000000000000004
+      ],
+      "axis": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "radius": 1.65919431866221,
+      "length": 6.3
+    }
+  ],
+  "inferred": [
+    {
+      "case": "all",
+      "kind": "fixture",
+      "what": "little_dip held on its wall: axis (0.0, 0.0, 1.0) through (128.0, 121.5, 7.1), radius 1.66 mm, length 14.3 mm",
+      "rule": "rule 1 (assembly pin, snapped to the bore found in the part)"
+    },
+    {
+      "case": "pins, presses and hits",
+      "kind": "fixture",
+      "what": "fdp_little end held at (123.8, 127.0, 7.1) (1.5 mm)",
+      "rule": "rule 1d (secondary hold: a tendon ends on the part and its actuator holds position)"
+    },
+    {
+      "case": "pins, presses and hits",
+      "kind": "fixture",
+      "what": "orl_little branch 1 end held at (123.5, 122.3, 7.1) (1.5 mm)",
+      "rule": "rule 1d (secondary hold: a tendon ends on the part and its actuator holds position)"
+    },
+    {
+      "case": "pins, presses and hits",
+      "kind": "fixture",
+      "what": "orl_little branch 2 end held at (132.5, 122.3, 7.1) (1.5 mm)",
+      "rule": "rule 1d (secondary hold: a tendon ends on the part and its actuator holds position)"
+    },
+    {
+      "case": "tendon fdp_little 131 N (home)",
+      "kind": "load",
+      "what": "fdp_little at DIP_palmar: 73 N at (121.4, 121.5, 7.1) toward (1.0, -0.1, -0.0)",
+      "rule": "rule 3 (assembly anchor or tendon site)"
+    },
+    {
+      "case": "tendon fdp_little 131 N (home)",
+      "kind": "load",
+      "what": "fdp_little at insertion: 131 N at (123.8, 127.0, 7.1) toward (-0.4, -0.9, -0.0)",
+      "rule": "rule 3 (assembly anchor or tendon site)"
+    },
+    {
+      "case": "tendon fdp_little 131 N (home)",
+      "kind": "fixture",
+      "what": "3 mm patch at (132.6, 140.2, 10.2) held",
+      "rule": "rule 1d (one pin only: the part closes on an object there, the impact transient's rigid object)"
+    },
+    {
+      "case": "tendon orl_little 69 N (home)",
+      "kind": "load",
+      "what": "orl_little branch 1 at dip_groove: 69 N at (123.5, 122.3, 7.1) toward (0.4, -0.9, -0.0)",
+      "rule": "rule 3 (assembly anchor or tendon site)"
+    },
+    {
+      "case": "tendon orl_little 69 N (home)",
+      "kind": "load",
+      "what": "orl_little branch 2 at dip_groove: 69 N at (132.5, 122.3, 7.1) toward (-0.4, -0.9, -0.0)",
+      "rule": "rule 3 (assembly anchor or tendon site)"
+    },
+    {
+      "case": "tendon orl_little 69 N (home)",
+      "kind": "fixture",
+      "what": "3 mm patch at (132.6, 140.2, 10.2) held",
+      "rule": "rule 1d (one pin only: the part closes on an object there, the impact transient's rigid object)"
+    },
+    {
+      "case": "tendon fdp_little 131 N (power_grasp)",
+      "kind": "load",
+      "what": "fdp_little at DIP_palmar: 209 N at (121.4, 121.5, 7.1) toward (-0.2, 1.0, 0.0)",
+      "rule": "rule 3 (assembly anchor or tendon site)"
+    },
+    {
+      "case": "tendon fdp_little 131 N (power_grasp)",
+      "kind": "load",
+      "what": "fdp_little at insertion: 131 N at (123.8, 127.0, 7.1) toward (-0.4, -0.9, -0.0)",
+      "rule": "rule 3 (assembly anchor or tendon site)"
+    },
+    {
+      "case": "tendon fdp_little 131 N (power_grasp)",
+      "kind": "fixture",
+      "what": "3 mm patch at (132.6, 140.2, 10.2) held",
+      "rule": "rule 1d (one pin only: the part closes on an object there, the impact transient's rigid object)"
+    },
+    {
+      "case": "tendon orl_little 69 N (power_grasp)",
+      "kind": "load",
+      "what": "orl_little branch 1 at dip_groove: 69 N at (123.5, 122.3, 7.1) toward (-0.6, -0.8, 0.0)",
+      "rule": "rule 3 (assembly anchor or tendon site)"
+    },
+    {
+      "case": "tendon orl_little 69 N (power_grasp)",
+      "kind": "load",
+      "what": "orl_little branch 2 at dip_groove: 69 N at (132.5, 122.3, 7.1) toward (-0.9, -0.4, 0.0)",
+      "rule": "rule 3 (assembly anchor or tendon site)"
+    },
+    {
+      "case": "tendon orl_little 69 N (power_grasp)",
+      "kind": "fixture",
+      "what": "3 mm patch at (132.6, 140.2, 10.2) held",
+      "rule": "rule 1d (one pin only: the part closes on an object there, the impact transient's rigid object)"
+    },
+    {
+      "case": "press 20 N",
+      "kind": "load",
+      "what": "20 N on a 2 mm patch at (132.6, 140.2, 10.2) toward (-1.0, 0.2, 0.0)",
+      "rule": "rule 4 (farthest surface point from the support, across the part)"
+    },
+    {
+      "case": "ball tennis 58 g 9 m/s",
+      "kind": "load",
+      "what": "178 N peak on a 6.0 mm patch at (132.6, 140.2, 10.2) toward (-1.0, 0.2, 0.0) (0.058 kg at 9.00 m/s, 6.0 ms contact, e = 0.30)",
+      "rule": "rule 5 (half-sine impulse, quasi-static peak; farthest surface point from the support, across the part)"
+    },
+    {
+      "case": "fall 1 m on the fingertips",
+      "kind": "load",
+      "what": "139 N peak on a 4.0 mm patch at (132.6, 140.2, 10.2) toward (-1.0, 0.2, 0.0) (0.100 kg at 4.43 m/s, 6.0 ms contact, e = 0.20)",
+      "rule": "rule 5 (half-sine impulse, quasi-static peak; farthest surface point from the support, across the part)"
+    }
+  ],
+  "cases": [
+    {
+      "name": "tendon fdp_little 131 N (home)",
+      "note": "tendon or cable at peak force",
+      "max_von_mises": 53.87647646121852,
+      "max_von_mises_raw": 53.87647646121852,
+      "von_mises_at": [
+        125.25762786865235,
+        127.77232971191407,
+        7.95
+      ],
+      "max_interlayer": 1.2410502229492544,
+      "utilisation": 2.4375478668340027,
+      "safety_factor": 0.41024835393236614,
+      "mode": "in_layer",
+      "critical_at": [
+        124.95762786865235,
+        129.57232971191405,
+        7.05
+      ],
+      "max_displacement": 0.18245074989759835,
+      "displacement_at": [
+        122.70762786865235,
+        127.92232971191406,
+        7.2
+      ],
+      "applied": [
+        19.919491137266252,
+        -129.4766923922307,
+        -8.038014698286136e-14
+      ],
+      "requested": [
+        19.919491137266263,
+        -129.47669239223086,
+        -8.038014698286135e-14
+      ],
+      "iterations": 34,
+      "residual": 5.491306128389706e-7,
+      "warnings": [],
+      "rigid_share": 0.6014831652347241,
+      "rigid_rotation_deg": 0.1934497455413435,
+      "pivot_share": 0.0,
+      "ill_posed": null
+    },
+    {
+      "name": "tendon orl_little 69 N (home)",
+      "note": "tendon or cable at peak force",
+      "max_von_mises": 15.3444881141028,
+      "max_von_mises_raw": 17.26587211057443,
+      "von_mises_at": [
+        122.55762786865235,
+        125.97232971191407,
+        7.35
+      ],
+      "max_interlayer": 0.3862201498686699,
+      "utilisation": 0.5969571808178137,
+      "safety_factor": 1.6751620252394477,
+      "mode": "in_layer",
+      "critical_at": [
+        124.95762786865235,
+        121.47232971191407,
+        6.15
+      ],
+      "max_displacement": 0.025994366885621917,
+      "displacement_at": [
+        122.10762786865234,
+        122.22232971191407,
+        6.6
+      ],
+      "applied": [
+        -4.829470157119431e-15,
+        -129.0792043607089,
+        -3.55271367880051e-14
+      ],
+      "requested": [
+        0.0,
+        -129.07920436070899,
+        -3.552713678800501e-14
+      ],
+      "iterations": 31,
+      "residual": 7.669419361266497e-7,
+      "warnings": [],
+      "rigid_share": 0.5230539140622994,
+      "rigid_rotation_deg": 0.003328606730070565,
+      "pivot_share": 0.0,
+      "ill_posed": null
+    },
+    {
+      "name": "tendon fdp_little 131 N (power_grasp)",
+      "note": "tendon or cable at peak force",
+      "max_von_mises": 68.32110295879065,
+      "max_von_mises_raw": 136.9278972283382,
+      "von_mises_at": [
+        122.85762786865234,
+        120.57232971191407,
+        6.45
+      ],
+      "max_interlayer": 1.5153801190188252,
+      "utilisation": 2.373282396460596,
+      "safety_factor": 0.4213573578480816,
+      "mode": "in_layer",
+      "critical_at": [
+        124.95762786865235,
+        129.57232971191405,
+        7.05
+      ],
+      "max_displacement": 0.1872510446912031,
+      "displacement_at": [
+        122.10762786865234,
+        121.02232971191407,
+        6.6
+      ],
+      "applied": [
+        -100.89356281423998,
+        83.55530493421126,
+        1.456612608308207e-13
+      ],
+      "requested": [
+        -100.89356281424006,
+        83.55530493421108,
+        1.4566126083082054e-13
+      ],
+      "iterations": 30,
+      "residual": 7.494493488986317e-7,
+      "warnings": [],
+      "rigid_share": 0.16976201538107172,
+      "rigid_rotation_deg": 0.05019941749658079,
+      "pivot_share": 0.0,
+      "ill_posed": null
+    },
+    {
+      "name": "tendon orl_little 69 N (power_grasp)",
+      "note": "tendon or cable at peak force",
+      "max_von_mises": 15.609719641089265,
+      "max_von_mises_raw": 15.609719641089265,
+      "von_mises_at": [
+        130.95762786865234,
+        122.07232971191407,
+        7.6499999999999995
+      ],
+      "max_interlayer": 0.8931985766585416,
+      "utilisation": 0.8931985766585416,
+      "safety_factor": 1.1195718691592667,
+      "mode": "interlayer",
+      "critical_at": [
+        125.25762786865235,
+        122.37232971191406,
+        6.75
+      ],
+      "max_displacement": 0.03210083308861441,
+      "displacement_at": [
+        122.10762786865234,
+        122.22232971191407,
+        6.6
+      ],
+      "applied": [
+        -105.42318791003964,
+        -82.92247028433701,
+        1.7763568394002483e-14
+      ],
+      "requested": [
+        -105.42318791003959,
+        -82.92247028433736,
+        1.7763568394002505e-14
+      ],
+      "iterations": 33,
+      "residual": 6.86009624570169e-7,
+      "warnings": [],
+      "rigid_share": 0.5832313738271746,
+      "rigid_rotation_deg": 0.02124710217334409,
+      "pivot_share": 0.0,
+      "ill_posed": null
+    },
+    {
+      "name": "press 20 N",
+      "note": "press",
+      "max_von_mises": 8.447165786649819,
+      "max_von_mises_raw": 15.877078677896002,
+      "von_mises_at": [
+        133.05762786865233,
+        128.97232971191406,
+        10.049999999999999
+      ],
+      "max_interlayer": 0.2231677316114493,
+      "utilisation": 0.4762171719192774,
+      "safety_factor": 2.0998822784355786,
+      "mode": "in_layer",
+      "critical_at": [
+        126.45762786865235,
+        129.57232971191405,
+        7.35
+      ],
+      "max_displacement": 0.13759067443247036,
+      "displacement_at": [
+        132.60762786865234,
+        140.22232971191406,
+        10.2
+      ],
+      "applied": [
+        -19.42172276881823,
+        4.774587384389241,
+        0.0
+      ],
+      "requested": [
+        -19.421722768818196,
+        4.774587384389239,
+        0.0
+      ],
+      "iterations": 31,
+      "residual": 8.558780764477232e-7,
+      "warnings": [],
+      "rigid_share": 0.7794812708683986,
+      "rigid_rotation_deg": 0.18150076741876156,
+      "pivot_share": 0.0,
+      "ill_posed": null
+    },
+    {
+      "name": "ball tennis 58 g 9 m/s",
+      "note": "impact, quasi-static peak force 178 N",
+      "max_von_mises": 64.13793276096727,
+      "max_von_mises_raw": 129.2943232832908,
+      "von_mises_at": [
+        133.05762786865233,
+        128.97232971191406,
+        10.049999999999999
+      ],
+      "max_interlayer": 1.8166368269071098,
+      "utilisation": 3.7148051624320684,
+      "safety_factor": 0.2691931221892951,
+      "mode": "in_layer",
+      "critical_at": [
+        126.45762786865235,
+        129.57232971191405,
+        7.35
+      ],
+      "max_displacement": 0.8137509189582005,
+      "displacement_at": [
+        132.60762786865234,
+        140.22232971191406,
+        10.2
+      ],
+      "applied": [
+        -172.52031279080637,
+        42.411958959910194,
+        0.0
+      ],
+      "requested": [
+        -172.5203127908061,
+        42.411958959910066,
+        0.0
+      ],
+      "iterations": 33,
+      "residual": 5.335990078856429e-7,
+      "warnings": [],
+      "rigid_share": 0.7984828944144592,
+      "rigid_rotation_deg": 1.405170062490853,
+      "pivot_share": 0.0,
+      "ill_posed": null
+    },
+    {
+      "name": "fall 1 m on the fingertips",
+      "note": "impact, quasi-static peak force 139 N",
+      "max_von_mises": 55.12791017683534,
+      "max_von_mises_raw": 106.4034933757472,
+      "von_mises_at": [
+        133.05762786865233,
+        128.97232971191406,
+        10.049999999999999
+      ],
+      "max_interlayer": 1.507802355670613,
+      "utilisation": 3.126315007089708,
+      "safety_factor": 0.31986539991403545,
+      "mode": "in_layer",
+      "critical_at": [
+        126.45762786865235,
+        129.57232971191405,
+        7.35
+      ],
+      "max_displacement": 0.749853794173042,
+      "displacement_at": [
+        132.60762786865234,
+        140.22232971191406,
+        10.2
+      ],
+      "applied": [
+        -135.13166539269693,
+        33.220428099785146,
+        0.0
+      ],
+      "requested": [
+        -135.13166539269884,
+        33.22042809978529,
+        0.0
+      ],
+      "iterations": 32,
+      "residual": 7.318342385206818e-7,
+      "warnings": [],
+      "rigid_share": 0.787798658692109,
+      "rigid_rotation_deg": 1.1911101194865692,
+      "pivot_share": 0.0,
+      "ill_posed": null
+    }
+  ],
+  "min_safety_factor": 0.2691931221892951,
+  "governing_case": "ball tennis 58 g 9 m/s",
+  "safety_target": 2.0,
+  "passed": false,
+  "seconds": 2.965801125,
+  "warnings": [],
+  "infill_fraction": 0.2555748677933508
+}

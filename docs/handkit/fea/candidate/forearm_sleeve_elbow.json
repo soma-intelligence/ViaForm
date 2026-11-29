@@ -1,0 +1,210 @@
+{
+  "name": "",
+  "material": "PETG",
+  "build": [
+    0.0,
+    0.0,
+    1.0
+  ],
+  "voxel": 0.539278224343771,
+  "grid": [
+    180,
+    173,
+    124
+  ],
+  "elements": 249539,
+  "fill": 0.9981560000000002,
+  "mesh_mm3": 39208.358558818305,
+  "open_columns": 0,
+  "pieces": 1,
+  "floating_mm3": 0.0,
+  "bores": [],
+  "inferred": [
+    {
+      "case": "all",
+      "kind": "fixture",
+      "what": "forearm_pro held on its wall: axis (-0.0, 0.0, 1.0) through (126.6, 128.3, 32.7), radius 1.50 mm, length 70.6 mm",
+      "rule": "rule 1 (assembly pin (no bore found there: radius and length assumed))"
+    },
+    {
+      "case": "all",
+      "kind": "fixture",
+      "what": "surface within 0.6 mm of forearm_frame_elbow held (2317668 points sampled on it)",
+      "rule": "rule 1c (the part rests on another part of its link)"
+    },
+    {
+      "case": "all",
+      "kind": "fixture",
+      "what": "surface within 0.6 mm of forearm_frame held (402682 points sampled on it)",
+      "rule": "rule 1c (the part rests on another part of its link)"
+    },
+    {
+      "case": "all but preloads",
+      "kind": "fixture",
+      "what": "screw_forearm_sleeve_elbow_1 hole wall held (from (128.0, 173.1, 4.5) along (0.0, -1.0, 0.0), 6.0 mm, radius 1.60 mm)",
+      "rule": "rule 1d (secondary hold: a screw that fastens the part, with fewer than two pins)"
+    },
+    {
+      "case": "all but preloads",
+      "kind": "fixture",
+      "what": "screw_forearm_sleeve_elbow_2 hole wall held (from (128.0, 82.8, 4.5) along (0.0, 1.0, 0.0), 6.0 mm, radius 1.60 mm)",
+      "rule": "rule 1d (secondary hold: a screw that fastens the part, with fewer than two pins)"
+    },
+    {
+      "case": "press 20 N",
+      "kind": "load",
+      "what": "20 N on a 2 mm patch at (173.9, 139.8, 65.3) toward (-1.0, -0.2, -0.0)",
+      "rule": "rule 4 (farthest surface point from the support, across the part)"
+    },
+    {
+      "case": "screw_forearm_sleeve_elbow_1 preload",
+      "kind": "load",
+      "what": "300 N preload on a ring round the hole at (128.0, 173.1, 4.5) along (0.0, -1.0, 0.0), ring at (128.0, 167.1, 4.5) held with the part's support",
+      "rule": "rule 6 (assembly fastener)"
+    },
+    {
+      "case": "screw_forearm_sleeve_elbow_2 preload",
+      "kind": "load",
+      "what": "300 N preload on a ring round the hole at (128.0, 82.8, 4.5) along (0.0, 1.0, 0.0), ring at (128.0, 88.8, 4.5) held with the part's support",
+      "rule": "rule 6 (assembly fastener)"
+    }
+  ],
+  "cases": [
+    {
+      "name": "press 20 N",
+      "note": "press",
+      "max_von_mises": 18.655897113987518,
+      "max_von_mises_raw": 23.89202077245516,
+      "von_mises_at": [
+        173.58737019024585,
+        137.41788658654514,
+        64.98302603342441
+      ],
+      "max_interlayer": 0.5184281826808272,
+      "utilisation": 0.5184281826808272,
+      "safety_factor": 1.9289074811267632,
+      "mode": "interlayer",
+      "critical_at": [
+        173.58737019024585,
+        139.5749994839202,
+        59.5902437899867
+      ],
+      "max_displacement": 0.701114056336307,
+      "displacement_at": [
+        173.85700930241774,
+        139.8446385960921,
+        65.2526651455963
+      ],
+      "applied": [
+        -19.413502242664958,
+        -4.7878298474114604,
+        -0.43888042366766045
+      ],
+      "requested": [
+        -19.413502242664958,
+        -4.787829847411455,
+        -0.43888042366766034
+      ],
+      "iterations": 67,
+      "residual": 9.902620754514805e-7,
+      "warnings": [],
+      "rigid_share": 0.02264030160879038,
+      "rigid_rotation_deg": 0.007596282407011039,
+      "pivot_share": 0.0,
+      "ill_posed": null
+    },
+    {
+      "name": "screw_forearm_sleeve_elbow_1 preload",
+      "note": "screw preload",
+      "max_von_mises": 53.699544717081224,
+      "max_von_mises_raw": 85.85663995289319,
+      "von_mises_at": [
+        129.90583401840038,
+        171.93169294454646,
+        6.201699579953369
+      ],
+      "max_interlayer": 0.7934185900319383,
+      "utilisation": 1.1933232159351383,
+      "safety_factor": 0.8379959315685968,
+      "mode": "in_layer",
+      "critical_at": [
+        129.90583401840038,
+        171.93169294454646,
+        6.201699579953369
+      ],
+      "max_displacement": 0.14558010074512315,
+      "displacement_at": [
+        130.17547313057227,
+        173.81916672974967,
+        5.932060467781484
+      ],
+      "applied": [
+        0.0,
+        -300.0,
+        0.0
+      ],
+      "requested": [
+        0.0,
+        -300.0,
+        0.0
+      ],
+      "iterations": 46,
+      "residual": 8.247087325493649e-7,
+      "warnings": [],
+      "rigid_share": 0.06254974389064472,
+      "rigid_rotation_deg": 0.001207765365610094,
+      "pivot_share": 0.0,
+      "ill_posed": null
+    },
+    {
+      "name": "screw_forearm_sleeve_elbow_2 preload",
+      "note": "screw preload",
+      "max_von_mises": 112.82424349842088,
+      "max_von_mises_raw": 152.32662524169115,
+      "von_mises_at": [
+        127.7487211210253,
+        84.02934237651179,
+        7.2802560286409115
+      ],
+      "max_interlayer": 1.5962391959501263,
+      "utilisation": 2.50720541107602,
+      "safety_factor": 0.3988504474273725,
+      "mode": "in_layer",
+      "critical_at": [
+        127.7487211210253,
+        84.02934237651179,
+        7.2802560286409115
+      ],
+      "max_displacement": 0.3134165535783059,
+      "displacement_at": [
+        127.47908200885341,
+        82.1418685913086,
+        7.010616916469026
+      ],
+      "applied": [
+        0.0,
+        299.99999999999994,
+        0.0
+      ],
+      "requested": [
+        0.0,
+        300.0,
+        0.0
+      ],
+      "iterations": 40,
+      "residual": 8.713194480208886e-7,
+      "warnings": [],
+      "rigid_share": 0.036655170231918555,
+      "rigid_rotation_deg": 0.0007494917072731359,
+      "pivot_share": 0.0,
+      "ill_posed": null
+    }
+  ],
+  "min_safety_factor": 0.3988504474273725,
+  "governing_case": "screw_forearm_sleeve_elbow_2 preload",
+  "safety_target": 2.0,
+  "passed": false,
+  "seconds": 10.995645875,
+  "warnings": [],
+  "infill_fraction": 0.11161381587647622
+}

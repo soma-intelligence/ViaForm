@@ -7,92 +7,221 @@ rules are in `docs/generative/STRESS.md`, and each part's report lists what was 
 ## Files
 
 - `load_cases.md`: the loads, their sources and the materials (with references).
-- `handkit_params.json`: the same in machine form (tendon forces, hits, infill, rules per part).
+- `load_cases-input.json`: the electronics workstream's input (impact peaks from the SIL).
+- `handkit_params.json`: the loads in machine form (tendon forces, hits, infill, rules per part).
 - `results.json`: per part and per case: max von Mises (MPa, and the raw peak at loaded voxels),
   interlayer index, safety factor, failure mode, critical location, max displacement and where,
-  each case tagged `primary`, `bending` or `impact` (see below).
-- `r5/<part>.json`: the full report of each part (voxel, fill, infill share, bores, every
-  inferred fixture and load, every case). `r5/<part>.png`: safety map (1/SF, worst case, the
-  critical point ringed). `r5/<part>_von_mises.png`: von Mises map. `r5/results.json`: the
-  CLI's own summary.
-- `cad_requests.md`: the parts under SF 2, with fix hints, for the CAD workstream.
+  rigid and pivot shares and `ill_posed` (see below), each case tagged `primary`, `bending` or
+  `impact`.
+- `candidate/<part>.json`: the full report of each part (voxel, fill, infill share, bores, every
+  inferred fixture and load, every case). `candidate/<part>.png`: safety map (1/SF, worst case,
+  the critical point ringed). `candidate/<part>_von_mises.png`: von Mises map.
+  `candidate/results.json`: the CLI's own summary.
+- `cad_requests.md`: the parts still under SF 2, with causes and fix hints, for the CAD
+  workstream.
+- `joint_<part>_on_<onto>` entries: two printed parts of one link mated in `mates[]` (the split
+  forearm frame) are also checked as one bonded body, reported as their own entry.
 
 ## Rerun
 
 ```sh
 cargo build --release -p viaform-generative --bin viaform-fea
-./target/release/viaform-fea docs/handkit/cad/assembly.json --auto \
-    --params docs/handkit/fea/handkit_params.json --out docs/handkit/fea/r5 --threads 4
+shasum -a 256 docs/handkit/cad/assembly.json   # must match the sha256 below
+./target/release/viaform-fea docs/handkit/cad/assembly.json --auto --json \
+    --params docs/handkit/fea/handkit_params.json --out docs/handkit/fea/candidate --threads 4
 ```
 
-Exit code 0 when every part keeps SF 2, 1 when some part is under it, 2 bad input, 3 a part
-could not be solved. One part takes 10 s to 3 min on four threads. Add `--part NAME` to run one.
+Exit code 0 when every part keeps SF 2, 1 when some part is under it or has an ill-posed case,
+2 bad input, 3 a part could not be solved. One part takes 10 s to 25 min on four threads (the
+forearm frame and the frame joint are the long ones). Add `--part NAME` to run one; the frame
+joint runs with `--part joint_forearm_frame_on_forearm_frame_elbow`.
 
-## Run of 2026-11-27 (R5 parts, before FROZEN)
+## Run of 2026-11-28 on the CAD CANDIDATE
 
-The CAD workstream was still re-exporting `docs/handkit/cad/parts/` (it vanished twice during
-runs), so this run read a copy of the parts and assembly taken at 11:36 once they had been stable
-for two minutes. Rerun when `docs/handkit/cad/FROZEN` appears.
+Input: `docs/handkit/cad/CANDIDATE`, `assembly.json` sha256
+`513c681e0c3c124478ed2d465c3487d9450f1cbbc707ae664326cf80db2dbf47` (checked before the run and
+again after it; the run read a copy of that file and its `parts/` taken once the sha256 matched).
+Not FROZEN: rerun when `docs/handkit/cad/FROZEN` appears. Every figure from the earlier
+CANDIDATE (100a572f) is dropped.
 
-Model: voxels of 0.30 to 0.85 mm (about 250,000 per part), PETG / TPU 95A with FDM layer
-anisotropy, 1.2 mm solid skin over 15 % PETG or 20 % TPU infill (spools solid), linear elastic.
-32 parts checked (mcp_ligament skipped as a flexible strap, fit_coupon as a print coupon).
+This export: forearm 317 mm with row D at the elbow, TAB on its dorsal slot (row C is FPL and OPP
+only), frame and sleeve split at hand z -215 for the 256 mm bed (four pieces: `forearm_frame`,
+`forearm_frame_elbow`, `forearm_sleeve`, `forearm_sleeve_elbow`), palm pad rebuilt, palmar TPU
+pads on the proximal and middle phalanges and the thumb proximal.
 
-Result: 30 of 32 parts are under SF 2 in some case; 23 are under 2 in a primary case. Only the
-forearm sleeve (2.15) and the wrist skin (3.04) pass everything; the four spools and the PRO
-coupler sit at 1.6 to 1.8.
+Model: voxels of 0.30 to 0.91 mm (about 250,000 per part), PETG / TPU 85A / TPU 95A with FDM
+layer anisotropy, 1.2 mm solid skin over 15 % PETG infill, tip pads 20 % and palm pad 12 % gyroid,
+spools solid, linear elastic. Sprung flexors (FDP, FPL) pull 131 N at impact: 12.5 N/mm series
+spring, 5 N preload, 5.5 mm travel to its hard stop at 74 N, tendon peak 131 N (source: the CAD
+workstream's spring spec in `assembly.json` and its GAPS line; the stop is what caps the peak).
+Other motor tendons 138.8 N (SIL `impact_peak_tendon_n_sil`, actuator.json, no spring), wrist
+tendons 128.6 N, ORL loops 69 N. 44 parts checked plus the frame joint, fit_coupon skipped.
+
+Solver (generic, in ViaForm, see STRESS.md rules 1b, 1d, the well-posedness check and joint
+pairs): every case holds the part's other seated joint pins; a part left on fewer than two pins
+also holds its screw hole walls; pin, press and hit cases hold the tendon ends; a case still on
+one hold adds its tendon sites, or in a tendon case the object the hand closes on. A pin whose
+axis has no solid round it (it passes the part) is skipped; a joint whose axis runs along the
+part is not a pin through it; pads and skins do not take bores as pins. A case that still turns
+about one pin or one line of holds (more than 80 % of the field is that turn), or whose solve
+does not converge, fails as ill posed.
+
+Result: 43 of 44 parts are under SF 2 in some case, 27 in a primary case; only the wrist skin
+(2.94) passes everything. 7 cases are ill posed and are not judged: palm thumb CMC pin along and
+across (its remaining holds lie on one line), middle and ring middle phalanges DIP pin across
+(one pin left, no tendon site), and the frame joint's two FDP index cases (near-singular, see
+below; the same cases on `forearm_frame` alone solve, 0.13).
+
+What the CAD expected and what came out:
+- little_middle EDC: 4.37 (CAD: about 4.5). Confirmed.
+- Elbow cap M6 bosses: the M6 insert (ball loading plug) 1.43 and its set screw
+  `screw_elbow_cap_6` 1.85 (CAD: about 2.0; 1.99 and 1.67 on the earlier export). Close but under
+  2. The inner M3 boss `screw_elbow_cap_1` (PRO unit mount) is at 0.13 and the 1 m drop at 0.09.
+- Palm wrist pivot: the palm now hangs on `wrist_dev` (its wall held) and its primary minimum is
+  0.45 (FDP index at the A1 mouth, 201 N, power grasp). Its lowest case, 0.02, is the little
+  abduction pin pushed across (bending).
+
+### Frame joint (forearm_frame on forearm_frame_elbow)
+
+`joint_forearm_frame_on_forearm_frame_elbow`: the two frame halves as one body, the distal piece
+on the elbow piece's 8 mm spigot, bonded. It carries every tendon pull of both halves at its
+impact peak (131 / 138.8 / 128.6 N, the spring stop and SIL figures above, so the impact loads are
+the tendon cases), the screw and insert preloads and the 20 N press. It is held at its elbow end
+(rule 1b) and on the screw and insert hole walls of both halves (rule 1d). Voxel 0.91 mm,
+249,111 elements.
+
+- Primary minimum 0.09, `tendon fdp_middle 131 N`: the fdp_middle idler seat of the distal piece
+  (194 N), as on `forearm_frame` alone (0.09). No tendon case peaks at the split: the worst
+  tendon peaks sit 45 mm and more from the set screw plane.
+- Set screws of the joint: `screw_forearm_frame_elbow_4` 0.43, `screw_forearm_frame_elbow_3`
+  0.61 (300 N preload) in the joined body; 0.30 and 0.25 on the elbow piece alone, where the
+  1.6 mm liner bends 22 mm with no spigot inside it.
+- Joining moves some peaks: EDC 0.12 (0.22 on the distal piece alone), WFX extensor 0.14 (0.20),
+  fdp_little 0.49 (1.27): the elbow end is now the support, so the bending moment at the
+  distal piece's row C and D sites grows.
+- Two cases ill posed: `tendon fdp_index 131 N` (home, power grasp), near-singular stiffness
+  (the solve does not converge; at 0.91 mm the body has 5 pieces and 21 mm3 left out, a thin
+  wall at the fdp_index idler is the likely cause). On the distal piece alone at 0.79 mm
+  the same pull gives 0.13.
+- Not modelled: the spigot clearance, slip of the set screws, the shear the set screws carry. The
+  joint figures are for the frame material at the spigot, not for the screws holding it; a keyed
+  or bolted flange would make that a material question only.
+
+### Primary safety factor per part (the loads the hand really puts on the part)
+
+| Part | Material | Primary SF | Governing primary case | Mode, where (mm, print frame) | Largest load in that case | Max disp. mm |
+|---|---|---|---|---|---|---|
+| joint_forearm_frame_on_forearm_frame_elbow | PETG | 0.09 | tendon fdp_middle 131 N (home) | in-layer, (107, 101, 108) | fdp_middle_idler 194 N | 15.08 |
+| forearm_frame | PETG | 0.09 | tendon fdp_middle 131 N (home) | in-layer, (107, 101, 108) | fdp_middle_idler 194 N | 16.77 |
+| elbow_cap | PETG | 0.13 | screw_elbow_cap_1 preload | in-layer, (128, 129, 103) | 300 N preload | 1.42 |
+| index_proximal | PETG | 0.24 | tendon edc 35 N (power_grasp) | in-layer, (136, 108, 9) | hood_arc 39 N | 2.16 |
+| middle_proximal | PETG | 0.24 | tendon edc 35 N (power_grasp) | in-layer, (136, 106, 10) | hood_arc 40 N | 2.51 |
+| forearm_frame_elbow | PETG | 0.25 | screw_forearm_frame_elbow_3 preload | in-layer, (107, 153, 35) | 300 N preload | 22.10 |
+| thumb_metacarpal | PETG | 0.26 | tendon fpl 131 N (home) | in-layer, (120, 109, 12) | CMC_palmar 55 N | 2.07 |
+| carpus | PETG | 0.31 | tendon epl 139 N (power_grasp) | in-layer, (139, 145, 6) | dorsal_carpal_rod 106 N | 0.50 |
+| thumb_trapezium | PETG | 0.32 | tendon tab_adductor 139 N (power_grasp) | in-layer, (122, 131, 14) | tab_drum 233 N | 0.41 |
+| thumb_distal | PETG | 0.34 | tendon epl 139 N (power_grasp) | in-layer, (135, 120, 10) | IP_dorsal_drum 197 N | 0.74 |
+| forearm_sleeve_elbow | PETG | 0.40 | screw_forearm_sleeve_elbow_2 preload | in-layer, (128, 84, 7) | 300 N preload | 0.31 |
+| little_distal | PETG | 0.41 | tendon fdp_little 131 N (home) | in-layer, (125, 130, 7) | insertion 131 N | 0.18 |
+| palm | PETG | 0.45 | tendon fdp_index 131 N (power_grasp) | in-layer, (138, 150, 3) | A1_mouth 201 N | 6.19 |
+| middle_middle | PETG | 0.47 | tendon fdp_middle 131 N (power_grasp) | interlayer, (121, 139, 14) | A4_out 162 N | 0.32 |
+| ring_middle | PETG | 0.49 | tendon fdp_ring 131 N (power_grasp) | interlayer, (121, 138, 7) | A4_out 166 N | 0.25 |
+| index_middle | PETG | 0.56 | tendon fdp_index 131 N (power_grasp) | interlayer, (121, 136, 7) | A4_out 158 N | 0.29 |
+| little_proximal | PETG | 0.60 | tendon fdp_little 131 N (power_grasp) | in-layer, (126, 141, 9) | A2_out 186 N | 0.32 |
+| thumb_proximal | PETG | 0.61 | tendon epl 139 N (power_grasp) | in-layer, (135, 114, 10) | MCP_dorsal 98 N | 0.16 |
+| little_middle | PETG | 0.63 | tendon fdp_little 131 N (power_grasp) | interlayer, (121, 134, 12) | A4_out 151 N | 0.25 |
+| ring_distal | PETG | 0.65 | tendon fdp_ring 131 N (home) | in-layer, (125, 128, 8) | insertion 131 N | 0.13 |
+| middle_distal | PETG | 0.74 | tendon fdp_middle 131 N (power_grasp) | in-layer, (121, 121, 9) | DIP_palmar 222 N | 0.16 |
+| ring_proximal | PETG | 0.77 | tendon fdp_ring 131 N (power_grasp) | in-layer, (123, 148, 10) | A2_out 186 N | 3.00 |
+| index_distal | PETG | 0.79 | tendon fdp_index 131 N (power_grasp) | in-layer, (121, 122, 9) | DIP_palmar 218 N | 0.15 |
+| spool_wrist | PETG | 1.67 | tendon wfx_flexor 129 N (home) | in-layer, (130, 122, 4) | wfx_flexor_spool 129 N | 0.09 |
+| spool_loop | PETG | 1.74 | tendon opp_reposition 139 N (home) | in-layer, (122, 134, 4) | opp_reposition_spool 139 N | 0.07 |
+| forearm_sleeve | PETG | 1.84 | bore 2 bearing along | interlayer, (139, 163, 86) | bore 2 91 N | 0.23 |
+| spool_single | PETG | 1.97 | tendon fdp_index 131 N (home) | in-layer, (120, 130, 4) | fdp_index_spool 131 N | 0.05 |
+| index_tip_pad | TPU 85A | - | no primary case (pad or skin) | - | - | - |
+| index_proximal_pad | TPU 85A | - | no primary case (pad or skin) | - | - | - |
+| index_middle_pad | TPU 85A | - | no primary case (pad or skin) | - | - | - |
+| middle_tip_pad | TPU 85A | - | no primary case (pad or skin) | - | - | - |
+| middle_proximal_pad | TPU 85A | - | no primary case (pad or skin) | - | - | - |
+| middle_middle_pad | TPU 85A | - | no primary case (pad or skin) | - | - | - |
+| ring_tip_pad | TPU 85A | - | no primary case (pad or skin) | - | - | - |
+| ring_proximal_pad | TPU 85A | - | no primary case (pad or skin) | - | - | - |
+| ring_middle_pad | TPU 85A | - | no primary case (pad or skin) | - | - | - |
+| little_tip_pad | TPU 85A | - | no primary case (pad or skin) | - | - | - |
+| little_proximal_pad | TPU 85A | - | no primary case (pad or skin) | - | - | - |
+| little_middle_pad | TPU 85A | - | no primary case (pad or skin) | - | - | - |
+| thumb_tip_pad | TPU 85A | - | no primary case (pad or skin) | - | - | - |
+| thenar_pad | TPU 85A | - | no primary case (pad or skin) | - | - | - |
+| thumb_proximal_pad | TPU 85A | - | no primary case (pad or skin) | - | - | - |
+| palm_pad | TPU 85A | - | no primary case (pad or skin) | - | - | - |
+| wrist_skin | TPU 95A | - | no primary case (pad or skin) | - | - | - |
+
+At the electronics design load of 170 N (fw-core, the 2 x rotor-inertia SIL peak) every sprung
+flexor case scales by 131 / 170: a part keeps SF 2 at 170 N only with SF 2.6 here. No printed
+part reaches that in its FDP or FPL cases.
+
+### All cases
 
 | Part | Material | Min SF (all cases) | Governing case | Min SF (primary) | Voxel mm | Fill |
 |---|---|---|---|---|---|---|
-| elbow_cap | PETG | 0.03 | drop 1 m on the elbow cap | 0.17 | 0.77 | 1.00 |
-| palm_pad | TPU 95A | 0.03 | ball 150 g 9 m/s | - | 0.45 | 1.01 |
-| palm | PETG | 0.05 | ball 150 g 9 m/s | 0.31 | 0.57 | 1.00 |
-| thumb_metacarpal | PETG | 0.05 | ball 150 g 9 m/s | 0.31 | 0.37 | 0.99 |
-| little_proximal | PETG | 0.05 | ball 150 g 9 m/s | 0.25 | 0.30 | 1.00 |
-| middle_proximal | PETG | 0.06 | ball 150 g 9 m/s | 0.24 | 0.37 | 0.99 |
-| index_proximal | PETG | 0.07 | ball 150 g 9 m/s | 0.28 | 0.37 | 1.00 |
-| ring_proximal | PETG | 0.07 | ball 150 g 9 m/s | 0.28 | 0.35 | 1.00 |
-| forearm_frame | PETG | 0.10 | tendon wdv_radial 129 N (home) | 0.10 | 0.85 | 1.00 |
-| thumb_proximal | PETG | 0.10 | ball 150 g 9 m/s | 0.88 | 0.33 | 1.00 |
-| little_middle | PETG | 0.10 | tendon edc 34 N (power_grasp) | 0.10 | 0.30 | 1.00 |
-| thenar_pad | TPU 95A | 0.22 | ball 150 g 9 m/s | - | 0.30 | 1.00 |
-| middle_distal | PETG | 0.24 | ball tennis 58 g 9 m/s | 0.66 | 0.30 | 0.99 |
-| ring_distal | PETG | 0.25 | ball tennis 58 g 9 m/s | 0.63 | 0.30 | 1.00 |
+| palm | PETG | 0.02 | little_abd bearing across | 0.45 | 0.56 | 1.00 |
+| palm_pad | TPU 85A | 0.05 | ball 150 g 9 m/s | - | 0.51 | 1.00 |
+| ring_proximal_pad | TPU 85A | 0.06 | ball 150 g 9 m/s | - | 0.30 | 1.00 |
+| joint_forearm_frame_on_forearm_frame_elbow | PETG | 0.09 | tendon fdp_middle 131 N (home) | 0.09 | 0.91 | 1.00 |
+| elbow_cap | PETG | 0.09 | drop 1 m on the elbow cap | 0.13 | 0.80 | 1.01 |
+| forearm_frame | PETG | 0.09 | tendon fdp_middle 131 N (home) | 0.09 | 0.79 | 1.00 |
+| thenar_pad | TPU 85A | 0.11 | ball 150 g 9 m/s | - | 0.30 | 1.00 |
+| middle_proximal_pad | TPU 85A | 0.14 | ball 150 g 9 m/s | - | 0.30 | 1.00 |
+| index_proximal_pad | TPU 85A | 0.14 | ball 150 g 9 m/s | - | 0.30 | 1.00 |
+| little_proximal_pad | TPU 85A | 0.18 | ball 150 g 9 m/s | - | 0.30 | 1.00 |
+| thumb_proximal_pad | TPU 85A | 0.19 | ball 150 g 9 m/s | - | 0.30 | 1.01 |
+| middle_distal | PETG | 0.22 | ball tennis 58 g 9 m/s | 0.74 | 0.30 | 0.99 |
+| index_proximal | PETG | 0.24 | tendon edc 35 N (power_grasp) | 0.24 | 0.34 | 0.99 |
+| middle_proximal | PETG | 0.24 | tendon edc 35 N (power_grasp) | 0.24 | 0.35 | 1.00 |
+| forearm_frame_elbow | PETG | 0.25 | screw_forearm_frame_elbow_3 preload | 0.25 | 0.63 | 1.00 |
+| thumb_metacarpal | PETG | 0.26 | tendon fpl 131 N (home) | 0.26 | 0.37 | 1.00 |
 | little_distal | PETG | 0.27 | ball tennis 58 g 9 m/s | 0.41 | 0.30 | 1.01 |
-| middle_middle | PETG | 0.28 | ball tennis 58 g 9 m/s | 0.75 | 0.31 | 1.00 |
-| thumb_distal | PETG | 0.28 | ball tennis 58 g 9 m/s | 0.34 | 0.30 | 1.00 |
-| index_distal | PETG | 0.30 | ball tennis 58 g 9 m/s | 0.69 | 0.30 | 0.99 |
-| ring_middle | PETG | 0.31 | ball tennis 58 g 9 m/s | 0.34 | 0.30 | 1.00 |
-| carpus | PETG | 0.31 | tendon epl 138 N (power_grasp) | 0.31 | 0.32 | 1.01 |
-| index_middle | PETG | 0.35 | ball tennis 58 g 9 m/s | 0.61 | 0.30 | 0.99 |
-| ring_tip_pad | TPU 95A | 0.57 | fall 1 m on the fingertips | - | 0.30 | 1.02 |
-| middle_tip_pad | TPU 95A | 0.58 | fall 1 m on the fingertips | - | 0.30 | 1.01 |
-| little_tip_pad | TPU 95A | 0.98 | ball tennis 58 g 9 m/s | - | 0.30 | 0.99 |
-| index_tip_pad | TPU 95A | 1.00 | fall 1 m on the fingertips | - | 0.30 | 1.01 |
-| thumb_tip_pad | TPU 95A | 1.05 | ball tennis 58 g 9 m/s | - | 0.30 | 1.00 |
-| spool_pro_coupler | PETG | 1.60 | pronation torque at stall 1.8 N m | 1.60 | 0.30 | 1.03 |
-| spool_single | PETG | 1.64 | tendon fdp_index 138 N (home) | 1.64 | 0.30 | 0.99 |
-| spool_wrist | PETG | 1.71 | tendon wfx_flexor 129 N (home) | 1.71 | 0.30 | 0.97 |
-| spool_loop | PETG | 1.82 | tendon opp_reposition 138 N (home) | 1.82 | 0.30 | 0.98 |
-| forearm_sleeve | PETG | 2.15 | screw_forearm_sleeve_2 preload | 2.15 | 0.74 | 1.00 |
-| wrist_skin | TPU 95A | 3.04 | press 20 N | - | 0.71 | 1.00 |
-| mcp_ligament | - | - | skipped: flexible TPU strap (assembly: flexible): a linear solid model with a guessed bed-face hold does not apply; it works in tension along its length | - | - | - |
+| middle_middle_pad | TPU 85A | 0.28 | ball tennis 58 g 9 m/s | - | 0.30 | 1.00 |
+| ring_tip_pad | TPU 85A | 0.29 | fall 1 m on the fingertips | - | 0.30 | 1.02 |
+| middle_middle | PETG | 0.29 | middle_dip bearing across | 0.47 | 0.30 | 1.01 |
+| middle_tip_pad | TPU 85A | 0.30 | fall 1 m on the fingertips | - | 0.30 | 1.01 |
+| index_distal | PETG | 0.31 | ball tennis 58 g 9 m/s | 0.79 | 0.30 | 0.99 |
+| ring_distal | PETG | 0.31 | ball tennis 58 g 9 m/s | 0.65 | 0.30 | 1.00 |
+| carpus | PETG | 0.31 | tendon epl 139 N (power_grasp) | 0.31 | 0.32 | 1.00 |
+| thumb_trapezium | PETG | 0.32 | tendon tab_adductor 139 N (power_grasp) | 0.32 | 0.30 | 1.00 |
+| thumb_distal | PETG | 0.32 | ball tennis 58 g 9 m/s | 0.34 | 0.30 | 1.00 |
+| ring_middle | PETG | 0.37 | ring_dip bearing across | 0.49 | 0.30 | 1.01 |
+| thumb_proximal | PETG | 0.37 | ball 150 g 9 m/s | 0.61 | 0.30 | 1.00 |
+| index_middle | PETG | 0.40 | index_dip bearing across | 0.56 | 0.30 | 1.00 |
+| forearm_sleeve_elbow | PETG | 0.40 | screw_forearm_sleeve_elbow_2 preload | 0.40 | 0.54 | 1.00 |
+| ring_middle_pad | TPU 85A | 0.45 | ball tennis 58 g 9 m/s | - | 0.30 | 1.00 |
+| index_tip_pad | TPU 85A | 0.50 | fall 1 m on the fingertips | - | 0.30 | 1.01 |
+| little_tip_pad | TPU 85A | 0.51 | ball tennis 58 g 9 m/s | - | 0.30 | 0.99 |
+| thumb_tip_pad | TPU 85A | 0.54 | ball tennis 58 g 9 m/s | - | 0.30 | 1.00 |
+| little_middle | PETG | 0.56 | little_dip bearing across | 0.63 | 0.30 | 1.00 |
+| little_proximal | PETG | 0.60 | tendon fdp_little 131 N (power_grasp) | 0.60 | 0.30 | 0.99 |
+| index_middle_pad | TPU 85A | 0.67 | ball tennis 58 g 9 m/s | - | 0.30 | 1.00 |
+| ring_proximal | PETG | 0.77 | tendon fdp_ring 131 N (power_grasp) | 0.77 | 0.33 | 1.00 |
+| forearm_sleeve | PETG | 1.07 | bore 5 bearing across | 1.84 | 0.72 | 1.00 |
+| spool_wrist | PETG | 1.67 | tendon wfx_flexor 129 N (home) | 1.67 | 0.30 | 0.96 |
+| little_middle_pad | TPU 85A | 1.74 | ball tennis 58 g 9 m/s | - | 0.30 | 0.96 |
+| spool_loop | PETG | 1.74 | tendon opp_reposition 139 N (home) | 1.74 | 0.30 | 0.97 |
+| spool_single | PETG | 1.97 | tendon fdp_index 131 N (home) | 1.97 | 0.30 | 0.98 |
+| wrist_skin | TPU 95A | 2.94 | press 20 N | - | 0.70 | 1.00 |
 | fit_coupon | - | - | skipped: print test coupon, carries no load | - | - | - |
 
 Case kinds:
-- primary: a tendon at peak pull (138 N motor tendons, 128.6 N wrist tendons, 69 N ORL loops) at
-  every site it passes on the part, in the home and power grasp poses; a joint pin pushed along
-  the part (128.6 N); screw and insert preload (300 N); the pronation torque on the coupler.
-  These are the loads the hand really puts on the part.
+- primary: a tendon at peak pull at every site it passes on the part, in the home and power grasp
+  poses; a joint pin pushed along the part (128.6 N); screw and insert preload (300 N).
 - bending: a joint pin pushed across the part and the 20 N press.
 - impact: balls, drops and falls as quasi-static peak forces.
 
-Why the bending and impact figures are pessimistic: the part is held rigidly at its proximal pin,
-so a load across it is carried as a cantilever; in the hand the joint turns and the tendon and the
-joint stop share that moment. A 150 g ball at 9 m/s (551 N) on a finger held rigid at its knuckle
-is the worst case of all, which is why it governs most phalanges. They still count: a hand that
-meets them has margin, and the tendon-site figures already fail without them.
+Bending and impact cases hold the part's other pins and tendon ends, but a load across a part is
+still carried by bonded holds: a hand whose joints give would see less. The pads (TPU 85A) under
+SF 2 are a strain screen, not a rejection: TPU 85A at 9 m/s ball impact is past its linear range.
 
 What the numbers cannot tell (see `docs/handkit/GAPS.md`, FEA lines): no contact sliding, no
-plasticity or TPU hyperelasticity (pads under SF 2 are a strain screen, not a rejection), infill
-power laws not measured on HandKit prints, no dynamic amplification.
+plasticity or TPU hyperelasticity, infill power laws not measured on HandKit prints, no dynamic
+amplification, tendon sites loaded on a 1.5 mm patch (a wrap arc spreads them more: the site
+peaks are the upper bound), thin features under two voxels (the forearm frame at 0.79 mm and the
+frame joint at 0.91 mm), bonded joints (the frame spigot, the set screws).

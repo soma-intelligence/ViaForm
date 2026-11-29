@@ -61,7 +61,7 @@ pub struct PrintMaterial {
 }
 
 impl PrintMaterial {
-    /// The built-in printed materials: `PETG`, `PLA+`, `TPU 95A`, `PETG isotropic`.
+    /// The built-in printed materials: `PETG`, `PLA+`, `TPU 95A`, `TPU 85A`, `PETG isotropic`.
     pub fn presets() -> Vec<PrintMaterial> {
         vec![
             PrintMaterial {
@@ -102,6 +102,19 @@ impl PrintMaterial {
                 yield_z: 5.5,
                 shear_z: 5.0,
                 source: "TPU 95A data sheets (Ninjatek Cheetah / Prusament TPU: secant modulus about 26 MPa, tensile 30 to 40 MPa at break); design stress taken at 30 % strain (about 8 MPa), interlayer 0.7 x. Linear elasticity on an elastomer: a screening figure only.".into(),
+            },
+            PrintMaterial {
+                name: "TPU 85A".into(),
+                e_xy: 12.0,
+                e_z: 10.0,
+                nu_xy: 0.45,
+                nu_z: 0.45,
+                g_z: 3.5,
+                density: 1.19e-3,
+                yield_xy: 4.0,
+                yield_z: 2.8,
+                shear_z: 2.5,
+                source: "TPU 85A data sheets (Ninjatek NinjaFlex 85A: tensile modulus 12 MPa, tensile 26 MPa at 660 % elongation); design stress taken at 30 % strain (about 4 MPa), interlayer 0.7 x. Linear elasticity on an elastomer: a screening figure only.".into(),
             },
         ]
     }
@@ -369,6 +382,10 @@ pub struct Fixture {
     /// Held axes x, y, z.
     #[serde(default = "all_axes")]
     pub fix: [bool; 3],
+    /// A secondary hold (another pin, a screw hole) that may miss the part: when it lands on no
+    /// surface it holds nothing instead of failing the case.
+    #[serde(default)]
+    pub optional: bool,
 }
 
 fn all_axes() -> [bool; 3] {
@@ -449,11 +466,16 @@ pub struct Options {
     pub min_contact_mm2: f64,
     /// Sparse infill under a solid skin; none: the part is solid.
     pub infill: Option<Infill>,
+    /// A case held on one pin only is ill posed when a turn about that pin's axis explains more
+    /// than this share of its displacement field (1 - |u - u_turn|^2 / |u|^2): the part turns
+    /// about a fixture that cannot hold a turn, and the stress there is the price of the turn,
+    /// not of the walls carrying the load.
+    pub pivot_share_limit: f64,
 }
 
 impl Default for Options {
     fn default() -> Self {
-        Self { voxel: None, target_elements: 250_000, min_voxel: 0.3, build: [0.0, 0.0, 1.0], safety_target: 2.0, exclude_layers: 1, tolerance: 1e-6, min_contact_mm2: 4.0, infill: None }
+        Self { voxel: None, target_elements: 250_000, min_voxel: 0.3, build: [0.0, 0.0, 1.0], safety_target: 2.0, exclude_layers: 1, tolerance: 1e-6, min_contact_mm2: 4.0, infill: None, pivot_share_limit: 0.8 }
     }
 }
 
@@ -555,6 +577,19 @@ pub struct CaseResult {
     pub iterations: usize,
     pub residual: f64,
     pub warnings: Vec<String>,
+    /// Share of the displacement field a rigid motion (translation plus small rotation) fits.
+    #[serde(default)]
+    pub rigid_share: f64,
+    /// The fitted rigid rotation, degrees.
+    #[serde(default)]
+    pub rigid_rotation_deg: f64,
+    /// Held on one pin only: the share of the displacement field a turn about it explains.
+    #[serde(default)]
+    pub pivot_share: f64,
+    /// Why the case is ill posed (a near-singular stiffness, a displacement field that is
+    /// mostly a rigid rotation); none: the case is well posed. An ill-posed case fails.
+    #[serde(default)]
+    pub ill_posed: Option<String>,
 }
 
 /// A fixture or load the auto mode chose, for a person to check.
@@ -721,6 +756,11 @@ pub fn stress_test_with(mesh: &Mesh, material: &PrintMaterial, setup: &Setup, op
     if floating_mm3 > 0.0 {
         warnings.push(format!("{floating_mm3:.0} mm3 of solid is not joined to any fixture and was left out"));
     }
+    let ill: Vec<&str> = results.iter().filter(|r| r.ill_posed.is_some()).map(|r| r.name.as_str()).collect();
+    let ill_posed = !ill.is_empty();
+    if ill_posed {
+        warnings.push(format!("{} ill-posed case(s), failed: {}", ill.len(), ill.join(", ")));
+    }
     let report = StressReport {
         name: String::new(),
         material: material.name.clone(),
@@ -738,7 +778,7 @@ pub fn stress_test_with(mesh: &Mesh, material: &PrintMaterial, setup: &Setup, op
         governing_case: results.get(gi).map(|r| r.name.clone()).unwrap_or_default(),
         min_safety_factor: worst,
         safety_target: options.safety_target,
-        passed: worst >= options.safety_target,
+        passed: worst >= options.safety_target && !ill_posed,
         cases: results,
         seconds: t0.elapsed().as_secs_f64(),
         warnings,
@@ -820,6 +860,9 @@ struct Prepared {
     hier: Hierarchy,
     held_nodes: Vec<usize>,
     floating_mm3: f64,
+    /// When everything held is one pin (bores on one axis): a point on that axis and its
+    /// direction. A pin cannot hold a turn about its own axis.
+    pivot: Option<([f64; 3], [f64; 3])>,
 }
 
 impl<'a> Context<'a> {
@@ -949,12 +992,13 @@ impl<'a> Context<'a> {
         let g = &self.grid;
         let mut fixed = vec![false; g.dofs()];
         let mut held_nodes = Vec::new();
+        let mut landed: Vec<&Target> = Vec::new();
         for f in fixtures {
             let nodes = self.nodes(&f.target);
             if nodes.is_empty() {
                 // A contact the part does not reach (a neighbour near the box but not touching)
                 // holds nothing; any other empty fixture is an error.
-                if matches!(f.target, Target::Near { .. }) {
+                if f.optional || matches!(f.target, Target::Near { .. }) {
                     continue;
                 }
                 return Err(format!("fixture \"{}\" lands on no surface of the part", f.name));
@@ -967,7 +1011,9 @@ impl<'a> Context<'a> {
                 }
             }
             held_nodes.extend(nodes);
+            landed.push(&f.target);
         }
+        let pivot = one_axis(&landed).or_else(|| held_line(g, &self.vox.solid, &held_nodes));
         // Pieces that touch a held node carry load; the rest are left out.
         let mut held_piece = vec![false; npieces];
         let mut node_held = vec![false; g.nodes()];
@@ -988,7 +1034,7 @@ impl<'a> Context<'a> {
         }
         held_nodes.sort_unstable();
         held_nodes.dedup();
-        Ok(Prepared { fixed, young, hier, held_nodes, floating_mm3: floating })
+        Ok(Prepared { fixed, young, hier, held_nodes, floating_mm3: floating, pivot })
     }
 
     fn forces(&self, case: &Case, prep: &Prepared) -> (Vec<f64>, Vec<usize>, [f64; 3], Vec<String>) {
@@ -1223,6 +1269,31 @@ impl<'a> Context<'a> {
         let (dm, dv) = u.par_chunks(3).enumerate().map(|(v, p)| ((p[0] * p[0] + p[1] * p[1] + p[2] * p[2]).sqrt(), v)).reduce(|| (0.0, 0), |a, b| if b.0 > a.0 { b } else { a });
         r.max_displacement = dm;
         r.displacement_at = g.node_position(dv);
+        // Well posed: a converged solve, and, on one pin, a field that is not mostly a turn
+        // about that pin (a pin cannot hold one: the stress at its wall would judge the turn).
+        let (share, turn) = rigid_fit(g, &prep.young, &u);
+        r.rigid_share = share;
+        r.rigid_rotation_deg = turn.to_degrees();
+        if let Some((c, a)) = prep.pivot {
+            let (ps, pt) = pivot_fit(g, &prep.young, &u, c, a);
+            r.pivot_share = ps;
+            if ps > self.options.pivot_share_limit {
+                r.ill_posed = Some(format!(
+                    "rigid rotation: the part is held on one pin or one line only (axis {:.2}, {:.2}, {:.2}) and {:.0} % of its displacement field is a turn about it ({:.2} deg, {dm:.2} mm): a pin cannot hold that turn, so the stress at its wall judges the turn, not the walls; the part needs a second support",
+                    a[0],
+                    a[1],
+                    a[2],
+                    100.0 * ps,
+                    pt.to_degrees()
+                ));
+            }
+        }
+        if stats.residual > 1e-3 || (stats.iterations >= 4000 && stats.residual > 10.0 * self.options.tolerance) {
+            r.ill_posed = Some(format!("near-singular stiffness: the solve stopped at a relative residual of {:.1e} after {} iterations (something can move freely)", stats.residual, stats.iterations));
+        }
+        if let Some(why) = &r.ill_posed {
+            warnings.push(format!("ill posed: {why}"));
+        }
         r.warnings = warnings;
         let vm_e: Vec<f64> = per.iter().map(|p| p.0).collect();
         let ut_e: Vec<f64> = per.iter().map(|p| p.1.max(p.2)).collect();
@@ -1260,6 +1331,185 @@ impl<'a> Context<'a> {
             })
             .collect()
     }
+}
+
+/// The nodes of carrying elements.
+fn live_nodes(g: &Grid, young: &[f64]) -> Vec<usize> {
+    let mut live = vec![false; g.nodes()];
+    for e in (0..g.elements()).filter(|&e| young[e] > 0.0) {
+        for v in g.element_nodes(e) {
+            live[v] = true;
+        }
+    }
+    (0..g.nodes()).filter(|&v| live[v]).collect()
+}
+
+/// When every landed fixture is a bore (or a tube or cylinder region) on one common axis: a
+/// point on it and its direction.
+fn one_axis(targets: &[&Target]) -> Option<([f64; 3], [f64; 3])> {
+    let mut axis: Option<([f64; 3], [f64; 3], f64)> = None;
+    for t in targets {
+        let (b, a, r) = match t {
+            Target::Bore { base, axis, radius, .. } => (*base, unit(*axis), *radius),
+            Target::Region { region: Region::Tube { base, axis, outer, .. } } | Target::Region { region: Region::Cylinder { base, axis, radius: outer, .. } } => (*base, unit(*axis), *outer),
+            _ => return None,
+        };
+        match axis {
+            None => axis = Some((b, a, r)),
+            Some((b0, a0, r0)) => {
+                let along = a[0] * a0[0] + a[1] * a0[1] + a[2] * a0[2];
+                let d: [f64; 3] = std::array::from_fn(|i| b[i] - b0[i]);
+                let t = d[0] * a0[0] + d[1] * a0[1] + d[2] * a0[2];
+                let off = (0..3).map(|i| (d[i] - t * a0[i]).powi(2)).sum::<f64>().sqrt();
+                if along.abs() < 0.98 || off > r.max(r0) {
+                    return None;
+                }
+            }
+        }
+    }
+    axis.map(|(b, a, _)| (b, a))
+}
+
+/// When the held nodes lie along a line (their second spread under 4 % of the part's diagonal
+/// and under a third of the first): a point on it and its direction. Several holds on one line
+/// cannot stop a turn about it any more than one pin can.
+fn held_line(g: &Grid, solid: &[bool], held: &[usize]) -> Option<([f64; 3], [f64; 3])> {
+    if held.len() < 3 {
+        return None;
+    }
+    let (mut lo, mut hi) = ([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]);
+    for e in (0..g.elements()).filter(|&e| solid[e]) {
+        let c = g.element_center(e);
+        for a in 0..3 {
+            lo[a] = lo[a].min(c[a]);
+            hi[a] = hi[a].max(c[a]);
+        }
+    }
+    let diag = (0..3).map(|a| (hi[a] - lo[a]).powi(2)).sum::<f64>().sqrt();
+    let n = held.len() as f64;
+    let mut c = [0.0; 3];
+    for &v in held {
+        let x = g.node_position(v);
+        for a in 0..3 {
+            c[a] += x[a] / n;
+        }
+    }
+    let mut m = [[0.0; 3]; 3];
+    for &v in held {
+        let x = g.node_position(v);
+        let d: [f64; 3] = std::array::from_fn(|a| x[a] - c[a]);
+        for a in 0..3 {
+            for b in 0..3 {
+                m[a][b] += d[a] * d[b] / n;
+            }
+        }
+    }
+    // Largest spread direction by power iteration, then the spread across it.
+    let mut v = [1.0, 0.7, 0.4];
+    for _ in 0..100 {
+        let w: [f64; 3] = std::array::from_fn(|a| (0..3).map(|b| m[a][b] * v[b]).sum::<f64>());
+        let l = (w[0] * w[0] + w[1] * w[1] + w[2] * w[2]).sqrt();
+        if l <= 0.0 {
+            return None;
+        }
+        v = w.map(|x| x / l);
+    }
+    let l1: f64 = (0..3).map(|a| v[a] * (0..3).map(|b| m[a][b] * v[b]).sum::<f64>()).sum();
+    let trace = m[0][0] + m[1][1] + m[2][2];
+    // Second spread: at most the rest of the trace.
+    let l2 = (trace - l1).max(0.0);
+    (l2.sqrt() < 0.04 * diag && l2.sqrt() < l1.sqrt() / 3.0).then_some((c, v))
+}
+
+/// The turn about the axis through `c` along `a` fitted to a displacement field: the share of
+/// the field it explains and its angle, radians.
+fn pivot_fit(g: &Grid, young: &[f64], u: &[f64], c: [f64; 3], a: [f64; 3]) -> (f64, f64) {
+    let nodes = live_nodes(g, young);
+    let (mut num, mut den, mut total) = (0.0, 0.0, 0.0);
+    let arm = |v: usize| -> [f64; 3] {
+        let x = g.node_position(v);
+        let r: [f64; 3] = std::array::from_fn(|i| x[i] - c[i]);
+        [a[1] * r[2] - a[2] * r[1], a[2] * r[0] - a[0] * r[2], a[0] * r[1] - a[1] * r[0]]
+    };
+    for &v in &nodes {
+        let w = arm(v);
+        num += (0..3).map(|i| w[i] * u[3 * v + i]).sum::<f64>();
+        den += (0..3).map(|i| w[i] * w[i]).sum::<f64>();
+        total += (0..3).map(|i| u[3 * v + i].powi(2)).sum::<f64>();
+    }
+    if den <= 0.0 || total <= 0.0 {
+        return (0.0, 0.0);
+    }
+    let theta = num / den;
+    let miss: f64 = nodes.iter().map(|&v| {
+        let w = arm(v);
+        (0..3).map(|i| (u[3 * v + i] - theta * w[i]).powi(2)).sum::<f64>()
+    }).sum();
+    ((1.0 - miss / total).clamp(0.0, 1.0), theta.abs())
+}
+
+/// The best rigid motion (translation plus small rotation) fitted to a displacement field over
+/// the nodes of carrying elements: the share of the field it explains (1 - |u - u_rigid|^2 /
+/// |u|^2) and its rotation, radians.
+fn rigid_fit(g: &Grid, young: &[f64], u: &[f64]) -> (f64, f64) {
+    let nodes = live_nodes(g, young);
+    if nodes.is_empty() {
+        return (0.0, 0.0);
+    }
+    let n = nodes.len() as f64;
+    let (mut c, mut t) = ([0.0; 3], [0.0; 3]);
+    for &v in &nodes {
+        let x = g.node_position(v);
+        for a in 0..3 {
+            c[a] += x[a] / n;
+            t[a] += u[3 * v + a] / n;
+        }
+    }
+    // Rotation w: (sum |r|^2 I - r r^T) w = sum r x (u - t).
+    let mut j = [[0.0; 3]; 3];
+    let mut rhs = [0.0; 3];
+    let mut total = 0.0;
+    for &v in &nodes {
+        let x = g.node_position(v);
+        let r: [f64; 3] = std::array::from_fn(|a| x[a] - c[a]);
+        let du: [f64; 3] = std::array::from_fn(|a| u[3 * v + a] - t[a]);
+        let rr = r[0] * r[0] + r[1] * r[1] + r[2] * r[2];
+        for a in 0..3 {
+            for b in 0..3 {
+                j[a][b] += if a == b { rr } else { 0.0 } - r[a] * r[b];
+            }
+        }
+        let cr = [r[1] * du[2] - r[2] * du[1], r[2] * du[0] - r[0] * du[2], r[0] * du[1] - r[1] * du[0]];
+        for a in 0..3 {
+            rhs[a] += cr[a];
+        }
+        total += (0..3).map(|a| u[3 * v + a].powi(2)).sum::<f64>();
+    }
+    if total <= 0.0 {
+        return (0.0, 0.0);
+    }
+    let det = j[0][0] * (j[1][1] * j[2][2] - j[1][2] * j[2][1]) - j[0][1] * (j[1][0] * j[2][2] - j[1][2] * j[2][0]) + j[0][2] * (j[1][0] * j[2][1] - j[1][1] * j[2][0]);
+    let w: [f64; 3] = if det.abs() > 1e-12 {
+        let col = |k: usize| -> f64 {
+            let mut m = j;
+            for a in 0..3 {
+                m[a][k] = rhs[a];
+            }
+            m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0])
+        };
+        [col(0) / det, col(1) / det, col(2) / det]
+    } else {
+        [0.0; 3]
+    };
+    let mut miss = 0.0;
+    for &v in &nodes {
+        let x = g.node_position(v);
+        let r: [f64; 3] = std::array::from_fn(|a| x[a] - c[a]);
+        let wr = [w[1] * r[2] - w[2] * r[1], w[2] * r[0] - w[0] * r[2], w[0] * r[1] - w[1] * r[0]];
+        miss += (0..3).map(|a| (u[3 * v + a] - t[a] - wr[a]).powi(2)).sum::<f64>();
+    }
+    let turn = (w[0] * w[0] + w[1] * w[1] + w[2] * w[2]).sqrt();
+    ((1.0 - miss / total).clamp(0.0, 1.0), turn)
 }
 
 fn add(a: &mut [f64; 3], b: [f64; 3]) {
@@ -1407,7 +1657,7 @@ mod tests {
     fn beam_setup(force: f64) -> Setup {
         // A 40 x 4 x 4 bar held on its x = 0 face, pushed down on its x = 40 face.
         Setup::Cases {
-            fixtures: vec![Fixture { name: "root".into(), target: Target::Region { region: Region::Box { min: [-0.1, -1.0, -1.0], max: [0.1, 5.0, 5.0] } }, fix: [true; 3] }],
+            fixtures: vec![Fixture { name: "root".into(), target: Target::Region { region: Region::Box { min: [-0.1, -1.0, -1.0], max: [0.1, 5.0, 5.0] } }, fix: [true; 3], optional: false }],
             cases: vec![Case { name: "tip".into(), loads: vec![Load::Force { target: Target::Region { region: Region::Box { min: [39.9, -1.0, -1.0], max: [40.1, 5.0, 5.0] } }, force: [0.0, 0.0, -force] }], ..Default::default() }],
         }
     }
@@ -1497,7 +1747,7 @@ mod tests {
         let mesh = block_with_hole([0.0; 3], [24.0, 12.0, 4.0], 6.0, 6.0, 2.0, 40);
         let petg = PrintMaterial::preset("PETG").unwrap();
         let setup = Setup::Cases {
-            fixtures: vec![Fixture { name: "end".into(), target: Target::Faces { seeds: vec![[24.0, 6.0, 2.0]], angle: 20.0 }, fix: [true; 3] }],
+            fixtures: vec![Fixture { name: "end".into(), target: Target::Faces { seeds: vec![[24.0, 6.0, 2.0]], angle: 20.0 }, fix: [true; 3], optional: false }],
             cases: vec![Case {
                 name: "pin".into(),
                 loads: vec![Load::Bearing { target: Target::Bore { base: [6.0, 6.0, 0.0], axis: [0.0, 0.0, 1.0], radius: 2.0, length: 4.0 }, force: [-60.0, 0.0, 0.0] }],
@@ -1540,5 +1790,32 @@ mod tests {
         assert_eq!(r.report.material, "PLA+");
         assert!(r.report.cases[0].max_von_mises > 0.0);
         assert!(r.report.passed);
+    }
+
+    #[test]
+    fn a_part_turning_about_one_small_pin_is_ill_posed() {
+        // A 40 mm bar on one 1.2 mm pin near its end, pushed across at its far end: the bar
+        // turns about the pin (the pin's wall carries the moment) and the case must fail as ill
+        // posed. Held on that pin and its far face, the same bar is well posed.
+        let mesh = block_with_hole([0.0; 3], [40.0, 8.0, 4.0], 4.0, 4.0, 1.2, 32);
+        let petg = PrintMaterial::preset("PETG").unwrap();
+        let pin = Fixture { name: "pin".into(), target: Target::Bore { base: [4.0, 4.0, 0.0], axis: [0.0, 0.0, 1.0], radius: 1.2, length: 4.0 }, fix: [true; 3], optional: false };
+        let push = |at: f64| Case { name: "push".into(), loads: vec![Load::Force { target: Target::Patch { center: [at, 8.0, 2.0], radius: 1.5 }, force: [0.0, -20.0, 0.0] }], ..Default::default() };
+        let opts = Options { voxel: Some(0.4), ..Options::default() };
+        let one = stress_test(&mesh, &petg, &Setup::Cases { fixtures: vec![pin.clone()], cases: vec![push(38.0)] }, &opts).unwrap();
+        let c = &one.report.cases[0];
+        assert!(c.ill_posed.as_deref().is_some_and(|w| w.contains("rigid rotation")), "share {} turn {} disp {}", c.rigid_share, c.rigid_rotation_deg, c.max_displacement);
+        assert!(!one.report.passed);
+        // A second hold that misses the part (optional) is skipped, not an error.
+        let miss = Fixture { name: "elsewhere".into(), target: Target::Bore { base: [100.0, 4.0, 0.0], axis: [0.0, 0.0, 1.0], radius: 1.0, length: 4.0 }, fix: [true; 3], optional: true };
+        let end = Fixture { name: "end".into(), target: Target::Region { region: Region::Box { min: [39.9, -1.0, -1.0], max: [40.1, 9.0, 5.0] } }, fix: [true; 3], optional: false };
+        let two = stress_test(&mesh, &petg, &Setup::Cases { fixtures: vec![pin, end, miss], cases: vec![push(22.0)] }, &opts).unwrap();
+        let c2 = &two.report.cases[0];
+        assert!(c2.ill_posed.is_none() && c2.max_displacement > 0.0 && c2.warnings.is_empty(), "{:?} {:?}", c2.ill_posed, c2.warnings);
+        assert!(c2.max_displacement < 0.2 * c.max_displacement);
+        // A plain cantilever (a whole face held) is well posed too.
+        let beam = stress_test(&box_mesh([0.0; 3], [40.0, 4.0, 4.0]), &petg, &beam_setup(5.0), &Options { voxel: Some(0.5), ..Options::default() }).unwrap();
+        let b = &beam.report.cases[0];
+        assert!(b.ill_posed.is_none(), "share {} turn {}", b.rigid_share, b.rigid_rotation_deg);
     }
 }

@@ -1,0 +1,162 @@
+{
+  "name": "",
+  "material": "TPU 85A",
+  "build": [
+    0.0,
+    0.0,
+    1.0
+  ],
+  "voxel": 0.3,
+  "grid": [
+    65,
+    27,
+    30
+  ],
+  "elements": 32888,
+  "fill": 0.9992492166570126,
+  "mesh_mm3": 888.6431784962743,
+  "open_columns": 0,
+  "pieces": 1,
+  "floating_mm3": 0.0,
+  "bores": [
+    {
+      "base": [
+        128.02792877675037,
+        127.16476409971831,
+        0.0
+      ],
+      "axis": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "radius": 1.5620004089624162,
+      "length": 1.7999999999999998
+    }
+  ],
+  "inferred": [
+    {
+      "case": "all",
+      "kind": "fixture",
+      "what": "bore 1 held on its wall: axis (0.0, 0.0, 1.0) through (128.0, 127.2, 0.9), radius 1.56 mm, length 1.8 mm",
+      "rule": "rule 1 (bore found in the voxels)"
+    },
+    {
+      "case": "all",
+      "kind": "fixture",
+      "what": "surface within 0.6 mm of index_middle held (28976 points sampled on it)",
+      "rule": "rule 1c (the part rests on another part of its link)"
+    },
+    {
+      "case": "press 20 N",
+      "kind": "load",
+      "what": "20 N on a 2 mm patch at (119.2, 131.6, 4.5) toward (0.4, 0.9, -0.2)",
+      "rule": "rule 4 (farthest surface point from the support, across the part)"
+    },
+    {
+      "case": "ball tennis 58 g 9 m/s",
+      "kind": "load",
+      "what": "178 N peak on a 6.0 mm patch at (119.2, 131.6, 4.5) toward (0.4, 0.9, -0.2) (0.058 kg at 9.00 m/s, 6.0 ms contact, e = 0.30)",
+      "rule": "rule 5 (half-sine impulse, quasi-static peak; farthest surface point from the support, across the part)"
+    }
+  ],
+  "cases": [
+    {
+      "name": "press 20 N",
+      "note": "press",
+      "max_von_mises": 1.4110473998267739,
+      "max_von_mises_raw": 3.1711925758110797,
+      "von_mises_at": [
+        119.06667633056641,
+        129.3446075439453,
+        3.75
+      ],
+      "max_interlayer": 0.1697855762727527,
+      "utilisation": 0.35276184995669346,
+      "safety_factor": 2.8347736585539627,
+      "mode": "in_layer",
+      "critical_at": [
+        119.06667633056641,
+        129.3446075439453,
+        3.75
+      ],
+      "max_displacement": 0.33643013118899606,
+      "displacement_at": [
+        118.9166763305664,
+        129.79460754394532,
+        3.9000000000000004
+      ],
+      "applied": [
+        3.494423905373467,
+        8.577141662035825,
+        -1.5334889418634114
+      ],
+      "requested": [
+        7.4446422331869435,
+        18.273040932163255,
+        -3.26699818049162
+      ],
+      "iterations": 35,
+      "residual": 6.752377109369771e-7,
+      "warnings": [
+        "53 % of the load lands on held nodes and is carried straight to the fixture"
+      ],
+      "rigid_share": 0.019096474941634578,
+      "rigid_rotation_deg": 0.016423849445135294,
+      "pivot_share": 0.0,
+      "ill_posed": null
+    },
+    {
+      "name": "ball tennis 58 g 9 m/s",
+      "note": "impact, quasi-static peak force 178 N",
+      "max_von_mises": 4.572257777293685,
+      "max_von_mises_raw": 5.370009011224516,
+      "von_mises_at": [
+        119.96667633056641,
+        125.44460754394531,
+        5.55
+      ],
+      "max_interlayer": 0.821390358609069,
+      "utilisation": 1.50366442923635,
+      "safety_factor": 0.665042000433474,
+      "mode": "in_layer",
+      "critical_at": [
+        120.8666763305664,
+        129.94460754394532,
+        4.65
+      ],
+      "max_displacement": 1.2037353153750816,
+      "displacement_at": [
+        119.81667633056641,
+        127.39460754394531,
+        5.7
+      ],
+      "applied": [
+        34.068280050051605,
+        83.62135564659565,
+        -14.950484583373933
+      ],
+      "requested": [
+        66.12966429255694,
+        162.31674063010192,
+        -29.020265333532247
+      ],
+      "iterations": 38,
+      "residual": 8.523791604125153e-7,
+      "warnings": [
+        "48 % of the load lands on held nodes and is carried straight to the fixture"
+      ],
+      "rigid_share": 0.19223252505636745,
+      "rigid_rotation_deg": 0.36658899607363793,
+      "pivot_share": 0.0,
+      "ill_posed": null
+    }
+  ],
+  "min_safety_factor": 0.665042000433474,
+  "governing_case": "ball tennis 58 g 9 m/s",
+  "safety_target": 2.0,
+  "passed": false,
+  "seconds": 0.516907292,
+  "warnings": [],
+  "infill_fraction": 0.35286426660180004
+}

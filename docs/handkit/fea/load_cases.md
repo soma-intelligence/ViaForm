@@ -1,5 +1,10 @@
 # HandKit R5 load cases (ViaForm stress tests)
 
+Revision: CAD CANDIDATE, `docs/handkit/cad/assembly.json` sha256
+`513c681e0c3c124478ed2d465c3487d9450f1cbbc707ae664326cf80db2dbf47` (2026-11-27, second CANDIDATE:
+forearm 317 mm, frame and sleeve split at hand z -215, palm pad rebuilt, palmar TPU pads on the
+phalanges).
+
 Owner: strength workstream. Every printed part is checked by ViaForm's own FEA
 (`viaform-fea`, generative solid solver) on its real STL with these cases; the machine form of
 this page is `handkit_params.json` in this folder, read by
@@ -14,16 +19,27 @@ interlayer index) (see Materials).
 
 ## 1. Actuator and tendon loads
 
-Source: `handkit/actuator.json` (electronics workstream, R5, read 2026-11-27): muscle unit
-iFlight XING2 2207 + 6:1 cycloidal + 8.5 mm spool. `performance_fingers.tendon_force_peak_n` =
-90.9 N (steady stall peak, above the 60 N SPEC target), `impact_peak_tendon_n_sil` = 137.9 N (the
-rotor's momentum into a rigid object: a transient no current can stop, the firmware's impact
-braking holds it there), `performance_wrist.wrist_torque_peak_n_m` = 1.8 N m on a 14 mm wrist
-pulley. These replace the 60 N fallback of the brief.
+Sources, read 2026-11-27 for the CANDIDATE:
+- `handkit/actuator.json` (electronics workstream): muscle unit iFlight XING2 2207 + 6:1
+  cycloidal + 8.5 mm spool; steady pull capped at 90 N (`performance_fingers`), wrist 1.8 N m on
+  a 14 mm pulley. `impact_peak_tendon_n_sil`: 138.8 N nominal (151.8, 159.7 and 168.0 N at 1.25,
+  1.5 and 2 x the rotor inertia), the rotor's momentum into a rigid object with no series spring;
+  design load 170 N (fw-core `r5::F_IMPACT_DESIGN`).
+- `docs/handkit/fea/load_cases-input.json` (electronics, input to this page): the same impact
+  peaks, steady 90 N for 1.5 s then 40 N, wrist loop 120 N steady.
+- CAD (`assembly.json` bought springs `spring_sea_*`, `docs/handkit/GAPS.md` CAD line of
+  2026-11-27): the flexors FDP2 to FDP5 and FPL now run through a series elastic spring of
+  12.5 N/mm, 5 N preload, a hard stop at 74 N after 5.5 mm; past the stop only the line (about
+  80 N/mm) is in series. With this spring the CAD computes the tendon impact peak at about
+  131 N (139 N with no spring). Used here: 131 N for the sprung flexors, 138.8 N (the SIL figure,
+  no spring) for every other motor tendon. The 170 N design load is a check on the tendon line,
+  knots, spool and stage; for a printed part it is the 131 N figure scaled by 1.30 (a part with
+  SF 2.6 at 131 N keeps 2 at 170 N), and the README gives that column.
 
 | Case | Value | Applied to | Rule |
 |---|---|---|---|
-| Tendon pull, every motor tendon (FDP, EDC, FPL, EPL, OPP) | 138 N (the impact transient, the worst the tendon sees) | at every site and wrapping cylinder of the tendon on the part, with the resultant of the two tendon segments there, T (u_in + u_out), in the home pose and in the power grasp pose: one case per tendon and pose | auto rule 3, from `assembly.json` `tendons` |
+| Tendon pull, sprung flexors (FDP2 to FDP5, FPL) | 131 N (impact transient through the 12.5 N/mm spring and its 74 N stop, CAD figure) | same as below | rule 3 |
+| Tendon pull, other motor tendons (EDC, EPL, OPP, TAB) | 138.8 N (impact transient with no spring, SIL) | at every site and wrapping cylinder of the tendon on the part, with the resultant of the two tendon segments there, T (u_in + u_out), in the home pose and in the power grasp pose: one case per tendon and pose | auto rule 3, from `assembly.json` `tendons` |
 | Wrist tendons (WFX, WDV) | 1.8 N m / 14 mm = 128.6 N | same | rule 3 |
 | ORL loops (passive, DIP = 0.7 PIP) | 69 N (half the flexor transient: an assumption, the loop only couples DIP to PIP) | same | rule 3 |
 | Joint pin load | 2 x 90.9 x sin(45 deg) = 128.6 N, along the part and across it | every load pin (a joint whose parent is the part's link) | rule 2, `pin_force` |
@@ -79,6 +95,28 @@ Sources and choices:
 - A pad or skin, or a shell on a link with a Mech part (the forearm sleeve on the frame), also
   rests on its link's stiffer parts: the surface within 0.6 mm of them is held, and hits and
   presses push it onto them (rule 1c). Without this a tip pad would hang on nothing.
+- Secondary holds (rule 1d, new for the CANDIDATE): every case but the screw preloads also
+  holds the part's other joint pins, and with fewer than two pins its screw hole walls; the pin,
+  press and hit cases also hold the part where a tendon ends on it (the last site of a branch,
+  1.5 mm): a tendon's pull comes back through each joint it crosses, the next link is held by
+  its own tendons and an actuator holds its position. Before this, many tendon cases hung a part
+  (forearm frame, palm) on one pin and the safety factor judged a 10 to 20 mm rigid turn about
+  it, not the walls. A part with one pin only (a distal phalanx) is held in its tendon cases on
+  a 3 mm patch at its contact point too (the object it closes on: the impact transient is a
+  finger hitting a rigid object), and in its pin, press and hit cases at its tendon sites. A
+  joint pin along a grid axis with no bore in the part (its axis only passes
+  by the part) takes no load and holds nothing.
+- Frame joint (new): the forearm frame is printed in two pieces, \`forearm_frame\` (distal) on an
+  8 mm spigot into \`forearm_frame_elbow\`, two radial M3 set screws. The pair is also tested as one
+  body bonded at the spigot (\`joint_forearm_frame_on_forearm_frame_elbow\`), with every tendon,
+  pin, screw and hit case of both pieces and their real supports (the race end, the wrist pin, the
+  screw holes): the joint carries the full loads and is reported as its own entry. Bonded means
+  the spigot clearance and the set screws' slip are not modelled: the joint figures are for the
+  material round the spigot and the screw bosses, not for the screws holding.
+- Pads and skins take no bores as pins (their holes are channels): they hang on what they rest on.
+- Well-posedness check: a case still held on one pin or one line whose displacement is mostly a
+  turn about it (over 80 % of the field), or whose solve does not converge (a mechanism), fails
+  as ill posed and the report says why (`ill_posed`).
 - A part with no joint (pads, the sleeve, spools) is held on its bores when the voxels show
   any (radius 0.6 to 8 mm, the longest one), else on its bed face (rule 1 fallback, a guess the
   report flags).
@@ -89,7 +127,8 @@ Sources and choices:
 |---|---|---|---|---|---|---|
 | PETG | 2,000 MPa | 1,700 MPa | 45 MPa | 27 MPa | 24 MPa | shells, carpus, forearm frame and sleeve, elbow cap, spools |
 | PLA+ | 3,300 MPa | 2,800 MPa | 52 MPa | 30 MPa | 26 MPa | (none in R5; for jigs) |
-| TPU 95A | 26 MPa | 22 MPa | 8 MPa (at 30 % strain) | 5.5 MPa | 5 MPa | pads, MCP ligament, wrist skin |
+| TPU 95A | 26 MPa | 22 MPa | 8 MPa (at 30 % strain) | 5.5 MPa | 5 MPa | MCP ligament, wrist skin |
+| TPU 85A | 12 MPa | 10 MPa | 4 MPa (at 30 % strain) | 2.8 MPa | 2.5 MPa | tip pads (20 % gyroid), palm pad (12 % gyroid), thenar pad |
 
 - PETG: Prusament PETG technical data sheet (tensile yield 47 +- 2 MPa, printed XY; tensile
   modulus about 2.0 GPa); taken at 45 MPa.
@@ -99,6 +138,8 @@ Sources and choices:
   and Topal 2017 on PLA/PETG interlayer bonding; Torre et al. 2020). Here: 0.6 x strength,
   0.85 x modulus; interlayer shear 0.9 x interlayer tensile (assumed).
 - PLA+: eSun PLA+ data sheet (tensile 52 to 60 MPa, modulus 3.3 GPa), same knock-down (0.58).
+- TPU 85A (CANDIDATE pads): NinjaFlex 85A data sheet (tensile modulus 12 MPa, 26 MPa at
+  660 % elongation), design stress at 30 % strain, interlayer 0.7 x; same screening caveat.
 - TPU 95A: secant modulus about 26 MPa (Ninjatek Cheetah / Prusament TPU 95A data sheets);
   design stress taken at 30 % strain. A linear model on an elastomer is a screening figure: a
   TPU part under SF 2 here is checked for strain, not rejected.
@@ -116,4 +157,5 @@ Sources and choices:
 - Infill (R5 CAD README: 1.2 mm solid skin, 15 % PETG infill, 20 % TPU, spools solid): the
   material deeper than 1.2 mm is a homogeneous core with stiffness and strength x density^1.5
   (cellular solids, Gibson and Ashby, between stretch- and bending-dominated lattices). 15 %
-  PETG infill: 5.8 % of the solid's stiffness and strength.
+  PETG infill: 5.8 % of the solid's stiffness and strength. CANDIDATE pads: tip pads 20 %
+  gyroid under 1.2 mm, palm pad 12 % gyroid under 2 walls (0.8 mm), per the CAD print notes.

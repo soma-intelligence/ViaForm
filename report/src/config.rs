@@ -40,7 +40,11 @@ pub struct Config {
     pub charts: Vec<ChartSpec>,
     /// Actuator file with a torque-speed curve.
     pub actuator: Option<PathBuf>,
-    /// Soft materials: name substring of a part or material, allowed compression (mm).
+    /// Allowed prop penetration for contact truth: name substring of a part or material ("*"
+    /// matches every part, for a tolerance between simulator collision shapes and the CAD
+    /// meshes), allowed compression (mm). `ignore: true` leaves matching parts out of contact
+    /// truth (parts the simulator has no collision body for, such as flexible tendons drawn at
+    /// their home shape).
     pub soft: Vec<SoftSpec>,
     pub checks: CheckSpec,
     pub photo: PhotoSpec,
@@ -55,6 +59,16 @@ pub struct Config {
     pub exact_source: Option<PathBuf>,
     /// Largest exact source read, in MB (default 300): a huge tessellated STEP is skipped.
     pub exact_max_mb: Option<f64>,
+    /// Text in the corner of every film frame and on every episode sheet (for example a
+    /// status line saying the data are interim).
+    pub film_banner: Option<String>,
+    /// Lines of a title card shown before each episode film (empty: no card).
+    pub title_card: Vec<String>,
+    /// Seconds the title card stays on screen (default 2.5).
+    pub title_card_s: Option<f64>,
+    /// Refuse episodes whose declared CAD (`cad_assembly`) is not the project's file (default
+    /// true; episodes that declare nothing are accepted with a warning).
+    pub check_episode_cad: Option<bool>,
     /// Pose for the exploded view and the assembly steps (default home).
     pub exploded_view: Option<[f64; 3]>,
     /// Quality: "final" or "preview" (smaller images, fewer samples).
@@ -141,10 +155,39 @@ pub struct EpisodeSpec {
     pub aperture_links: Vec<String>,
     /// Seconds of episode time after first contact to play (default: to the end).
     pub after_contact_s: Option<f64>,
-    /// Series to plot (frame keys such as "tendon_N.FDP2"; empty: all numeric series).
+    /// Series for the episode sheet and the film bars (frame keys such as "tendon_N.FDP2";
+    /// empty: the first numeric series).
     pub series: Vec<String>,
     /// Episode time (s) of the freeze-frame still (default: first contact + 0.15 s).
     pub still_t: Option<f64>,
+    /// Recorded body name to project link name, for bodies named differently from the links.
+    pub link_map: std::collections::BTreeMap<String, String>,
+}
+
+impl EpisodeSpec {
+    /// A spec whose `file` is a folder stands for every episode in it: the order and labels of
+    /// its `index.json` (`episodes: [{file, label}]`) when present, else every other `*.json`
+    /// by name. The folder spec's settings apply to each.
+    pub fn expand(&self) -> Vec<EpisodeSpec> {
+        if !self.file.is_dir() {
+            return vec![self.clone()];
+        }
+        let mut files: Vec<(std::path::PathBuf, Option<String>)> = Vec::new();
+        let idx = self.file.join("index.json");
+        if let Ok(v) = std::fs::read_to_string(&idx).map_err(|_| ()).and_then(|t| serde_json::from_str::<serde_json::Value>(&t).map_err(|_| ())) {
+            for e in v.get("episodes").and_then(|x| x.as_array()).cloned().unwrap_or_default() {
+                if let Some(f) = e.get("file").and_then(|x| x.as_str()) {
+                    files.push((self.file.join(f), e.get("label").and_then(|x| x.as_str()).map(|x| x.to_string())));
+                }
+            }
+        }
+        if files.is_empty() {
+            let mut v: Vec<std::path::PathBuf> = std::fs::read_dir(&self.file).map(|d| d.flatten().map(|e| e.path()).filter(|p| p.extension().map(|e| e == "json").unwrap_or(false) && p.file_name().map(|n| n != "index.json").unwrap_or(true)).collect()).unwrap_or_default();
+            v.sort();
+            files = v.into_iter().map(|p| (p, None)).collect();
+        }
+        files.into_iter().map(|(f, l)| EpisodeSpec { file: f, label: l.or_else(|| self.label.clone()), ..self.clone() }).collect()
+    }
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -183,6 +226,9 @@ pub struct SeriesSpec {
 pub struct SoftSpec {
     pub matches: String,
     pub compression_mm: f64,
+    pub ignore: bool,
+    /// Why (printed in the check metrics and the README).
+    pub reason: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -215,6 +261,10 @@ pub struct PhotoSpec {
     /// Parts (name substrings or link names) that films and freeze-frames keep in frame; the
     /// rest may leave it. Stills use their own `frame` (empty: everything).
     pub frame_parts: Vec<String>,
+    /// Parts (name or material substrings) left out of every image whose pose is not the home
+    /// pose: parts modelled in their home shape that bend in reality (tendons, cables), which a
+    /// rigid placement would show cutting through the moved links.
+    pub hide_posed: Vec<String>,
     pub width: Option<u32>,
     pub height: Option<u32>,
     pub samples: Option<u32>,

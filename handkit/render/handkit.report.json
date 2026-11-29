@@ -1,17 +1,18 @@
 {
   "input": "../../docs/handkit/cad/assembly.json",
   "title": "HandKit R5",
-  "subtitle": "Humanlike robot hand and forearm: technical dossier",
+  "subtitle": "INTERIM, CAD CANDIDATE 513c681e (not FROZEN)",
   "part_prefix": "HK-R5-",
   "drawing_no": "HK-R5-000",
-  "revision": "R5",
+  "revision": "R5i",
   "organisation": "Soma Labs, ViaForm",
-  "date": "2026-11-27",
+  "date": "2026-11-28",
   "exclude": [
     "fit_coupon"
   ],
   "accent": "#d9480f",
   "notes": [
+    "INTERIM dossier: CAD CANDIDATE, docs/handkit/cad/assembly.json sha256 513c681e0c3c124478ed2d465c3487d9450f1cbbc707ae664326cf80db2dbf47. Not FROZEN: not for release.",
     "Product scope: hand and forearm only, elbow cap to fingertips. No arm, stand or pedestal in any image.",
     "Human targets: 50th percentile adult male (SPEC sections 2 and 4T)."
   ],
@@ -362,7 +363,7 @@
     {
       "name": "Pronation and supination",
       "joints": [
-        "pronation"
+        "forearm_pro"
       ],
       "view": [
         0,
@@ -379,32 +380,53 @@
   ],
   "soft": [
     {
+      "matches": "*",
+      "compression_mm": 0.5,
+      "reason": "simulator collision shapes against CAD meshes; same 0.5 mm as the contact gap tolerance"
+    },
+    {
       "matches": "pad",
-      "compression_mm": 1.0
+      "compression_mm": 2.0,
+      "reason": "sim allowed_compression_mm 2.0 for the TPU pads (interim_513c contact_truth)"
     },
     {
       "matches": "tpu",
-      "compression_mm": 1.0
+      "compression_mm": 2.0,
+      "reason": "as pad"
+    },
+    {
+      "matches": "dyneema",
+      "ignore": true,
+      "reason": "tendons are modelled straight at home on the elbow link and have no collision body in the sim"
     }
   ],
   "episodes": [
     {
-      "file": "../../docs/handkit/sim/episodes/tennis_catch.json",
-      "label": "Tennis ball catch",
+      "file": "../../docs/handkit/sim/r5/interim_513c",
       "film": true,
-      "slow": 8,
-      "after_contact_s": 0.9,
+      "slow": 4,
+      "after_contact_s": 0.6,
       "aperture_links": [
         "thumb_distal",
         "index_distal"
-      ]
-    },
-    {
-      "file": "../../docs/handkit/sim/episodes/foam_catch.json",
-      "label": "Foam ball catch",
-      "aperture_links": [
-        "thumb_distal",
-        "index_distal"
+      ],
+      "link_map": {
+        "forearm": "radius",
+        "wrist_cross": "carpus"
+      },
+      "series": [
+        "unit_force_n.FDP2",
+        "unit_force_n.FDP3",
+        "unit_force_n.FDP4",
+        "unit_force_n.FDP5",
+        "unit_force_n.EDC",
+        "unit_force_n.FPL",
+        "unit_force_n.EPL",
+        "unit_force_n.OPP",
+        "unit_force_n.WFX",
+        "unit_force_n.WDV",
+        "unit_force_n.PRO",
+        "unit_force_n.TAB"
       ]
     }
   ],
@@ -521,6 +543,25 @@
         ],
         "lens_mm": 85,
         "fstop": 5.6
+      },
+      {
+        "name": "forearm",
+        "pose": "relaxed",
+        "dir": [
+          -0.75,
+          0.55,
+          -0.35
+        ],
+        "up": [
+          0,
+          0,
+          1
+        ],
+        "lens_mm": 70,
+        "fstop": 5.6,
+        "frame": [
+          "forearm"
+        ]
       }
     ],
     "frame_parts": [
@@ -530,7 +571,19 @@
       "middle_",
       "ring_",
       "little_"
+    ],
+    "hide_posed": [
+      "dyneema"
     ]
   },
-  "exact_source": "../../docs/handkit/cad/handkit_assembly.step"
+  "exact_source": "../../docs/handkit/cad/handkit_assembly.step",
+  "film_banner": "INTERIM  CAD CANDIDATE 513c681e (not FROZEN)  held-out catch 15.8 %",
+  "title_card": [
+    "INTERIM: CAD CANDIDATE, not FROZEN, not a validated result",
+    "assembly.json sha256 513c681e0c3c124478ed2d465c3487d9450f1cbbc707ae664326cf80db2dbf47",
+    "Policy r5n, held-out catch rate 15.8 % (2000 throws), below the 50 % bar",
+    "Episodes picked after the evaluation, for this film only"
+  ],
+  "title_card_s": 2.5,
+  "check_episode_cad": true
 }

@@ -1,0 +1,420 @@
+{
+  "name": "",
+  "material": "PETG",
+  "build": [
+    0.0,
+    0.0,
+    1.0
+  ],
+  "voxel": 0.6272279178335362,
+  "grid": [
+    144,
+    138,
+    110
+  ],
+  "elements": 250358,
+  "fill": 1.0014319999999997,
+  "mesh_mm3": 61690.196013304965,
+  "open_columns": 0,
+  "pieces": 1,
+  "floating_mm3": 0.0,
+  "bores": [],
+  "inferred": [
+    {
+      "case": "all",
+      "kind": "fixture",
+      "what": "forearm_pro held on its wall: axis (-0.0, 0.0, 1.0) through (126.9, 128.2, 33.8), radius 1.50 mm, length 72.4 mm",
+      "rule": "rule 1 (assembly pin (no bore found there: radius and length assumed))"
+    },
+    {
+      "case": "all but preloads",
+      "kind": "fixture",
+      "what": "insert_m3_sleeve_1 hole wall held (from (128.0, 169.7, 12.6) along (0.0, -1.0, 0.0), 4.0 mm, radius 1.60 mm)",
+      "rule": "rule 1d (secondary hold: a screw that fastens the part, with fewer than two pins)"
+    },
+    {
+      "case": "all but preloads",
+      "kind": "fixture",
+      "what": "insert_m3_sleeve_2 hole wall held (from (128.0, 86.0, 12.6) along (0.0, 1.0, 0.0), 4.0 mm, radius 1.60 mm)",
+      "rule": "rule 1d (secondary hold: a screw that fastens the part, with fewer than two pins)"
+    },
+    {
+      "case": "all but preloads",
+      "kind": "fixture",
+      "what": "screw_forearm_frame_elbow_1 hole wall held (from (128.0, 165.4, 34.7) along (-0.0, -1.0, -0.0), 6.0 mm, radius 1.60 mm)",
+      "rule": "rule 1d (secondary hold: a screw that fastens the part, with fewer than two pins)"
+    },
+    {
+      "case": "all but preloads",
+      "kind": "fixture",
+      "what": "screw_forearm_frame_elbow_2 hole wall held (from (127.6, 128.0, 13.7) along (0.0, -0.0, -1.0), 8.0 mm, radius 1.60 mm)",
+      "rule": "rule 1d (secondary hold: a screw that fastens the part, with fewer than two pins)"
+    },
+    {
+      "case": "all but preloads",
+      "kind": "fixture",
+      "what": "screw_forearm_frame_elbow_3 hole wall held (from (171.5, 129.3, 63.6) along (-1.0, 0.0, 0.0), 6.0 mm, radius 1.60 mm)",
+      "rule": "rule 1d (secondary hold: a screw that fastens the part, with fewer than two pins)"
+    },
+    {
+      "case": "all but preloads",
+      "kind": "fixture",
+      "what": "screw_forearm_frame_elbow_4 hole wall held (from (84.5, 129.3, 63.6) along (1.0, 0.0, 0.0), 6.0 mm, radius 1.60 mm)",
+      "rule": "rule 1d (secondary hold: a screw that fastens the part, with fewer than two pins)"
+    },
+    {
+      "case": "press 20 N",
+      "kind": "load",
+      "what": "20 N on a 2 mm patch at (170.9, 141.4, 67.7) toward (-0.3, 1.0, -0.0)",
+      "rule": "rule 4 (farthest surface point from the support, across the part)"
+    },
+    {
+      "case": "insert_m3_sleeve_1 preload",
+      "kind": "load",
+      "what": "300 N preload on a ring round the hole at (128.0, 169.7, 12.6) along (0.0, -1.0, 0.0), ring at (128.0, 165.7, 12.6) held with the part's support",
+      "rule": "rule 6 (assembly fastener)"
+    },
+    {
+      "case": "insert_m3_sleeve_2 preload",
+      "kind": "load",
+      "what": "300 N preload on a ring round the hole at (128.0, 86.0, 12.6) along (0.0, 1.0, 0.0), ring at (128.0, 90.0, 12.6) held with the part's support",
+      "rule": "rule 6 (assembly fastener)"
+    },
+    {
+      "case": "screw_forearm_frame_elbow_1 preload",
+      "kind": "load",
+      "what": "300 N preload on a ring round the hole at (128.0, 165.4, 34.7) along (-0.0, -1.0, -0.0), ring at (128.0, 159.4, 34.7) held with the part's support",
+      "rule": "rule 6 (assembly fastener)"
+    },
+    {
+      "case": "screw_forearm_frame_elbow_2 preload",
+      "kind": "load",
+      "what": "300 N preload on a ring round the hole at (127.6, 128.0, 13.7) along (0.0, -0.0, -1.0), ring at (128.0, 127.9, 5.7) held with the part's support",
+      "rule": "rule 6 (assembly fastener)"
+    },
+    {
+      "case": "screw_forearm_frame_elbow_3 preload",
+      "kind": "load",
+      "what": "300 N preload on a ring round the hole at (171.5, 129.3, 63.6) along (-1.0, 0.0, 0.0), ring at (165.5, 129.3, 63.6) held with the part's support",
+      "rule": "rule 6 (assembly fastener)"
+    },
+    {
+      "case": "screw_forearm_frame_elbow_4 preload",
+      "kind": "load",
+      "what": "300 N preload on a ring round the hole at (84.5, 129.3, 63.6) along (1.0, 0.0, 0.0), ring at (90.5, 129.3, 63.6) held with the part's support",
+      "rule": "rule 6 (assembly fastener)"
+    }
+  ],
+  "cases": [
+    {
+      "name": "press 20 N",
+      "note": "press",
+      "max_von_mises": 3.70270287918906,
+      "max_von_mises_raw": 5.148681970512271,
+      "von_mises_at": [
+        169.2923004815433,
+        143.56810479950445,
+        67.42700116710515
+      ],
+      "max_interlayer": 0.04434132474533529,
+      "utilisation": 0.08228228620420133,
+      "safety_factor": 12.1532840922563,
+      "mode": "in_layer",
+      "critical_at": [
+        169.2923004815433,
+        143.56810479950445,
+        67.42700116710515
+      ],
+      "max_displacement": 0.03249872499084344,
+      "displacement_at": [
+        147.6529373162863,
+        162.6985562934273,
+        67.74061512602192
+      ],
+      "applied": [
+        -5.433826849600521,
+        19.24245900266172,
+        -0.4486616759240566
+      ],
+      "requested": [
+        -5.433826849600521,
+        19.242459002661732,
+        -0.4486616759240563
+      ],
+      "iterations": 230,
+      "residual": 9.880385665837785e-7,
+      "warnings": [],
+      "rigid_share": 0.21311992209533648,
+      "rigid_rotation_deg": 0.0029340794092704643,
+      "pivot_share": 0.0,
+      "ill_posed": null
+    },
+    {
+      "name": "insert_m3_sleeve_1 preload",
+      "note": "screw preload",
+      "max_von_mises": 139.694395844781,
+      "max_von_mises_raw": 268.6825516487796,
+      "von_mises_at": [
+        126.01357415102932,
+        168.02999359501234,
+        16.621539822588726
+      ],
+      "max_interlayer": 1.7786475987812302,
+      "utilisation": 3.1043199076618,
+      "safety_factor": 0.3221317485778096,
+      "mode": "in_layer",
+      "critical_at": [
+        126.01357415102932,
+        168.02999359501234,
+        16.621539822588726
+      ],
+      "max_displacement": 0.582565678627531,
+      "displacement_at": [
+        126.95441602777962,
+        168.97083547176265,
+        16.307925863671958
+      ],
+      "applied": [
+        0.0,
+        -300.0,
+        0.0
+      ],
+      "requested": [
+        0.0,
+        -300.0,
+        0.0
+      ],
+      "iterations": 270,
+      "residual": 9.801772169812418e-7,
+      "warnings": [],
+      "rigid_share": 0.573739863468878,
+      "rigid_rotation_deg": 0.0107852429384687,
+      "pivot_share": 0.0,
+      "ill_posed": null
+    },
+    {
+      "name": "insert_m3_sleeve_2 preload",
+      "note": "screw preload",
+      "max_von_mises": 51.44372589099542,
+      "max_von_mises_raw": 51.44372589099542,
+      "von_mises_at": [
+        127.89525790452993,
+        88.99927594798679,
+        13.485400233421045
+      ],
+      "max_interlayer": 0.9985747538739491,
+      "utilisation": 2.0141080289286024,
+      "safety_factor": 0.4964976980564178,
+      "mode": "in_layer",
+      "critical_at": [
+        127.89525790452993,
+        89.62650386582033,
+        12.858172315587508
+      ],
+      "max_displacement": 0.0712659057994427,
+      "displacement_at": [
+        128.2088718634467,
+        88.05843407123649,
+        12.54455835667074
+      ],
+      "applied": [
+        0.0,
+        300.0,
+        0.0
+      ],
+      "requested": [
+        0.0,
+        300.0,
+        0.0
+      ],
+      "iterations": 194,
+      "residual": 9.300388325845834e-7,
+      "warnings": [],
+      "rigid_share": 0.4871240418038806,
+      "rigid_rotation_deg": 0.0008150848063216767,
+      "pivot_share": 0.0,
+      "ill_posed": null
+    },
+    {
+      "name": "screw_forearm_frame_elbow_1 preload",
+      "note": "screw preload",
+      "max_von_mises": 173.21583562601998,
+      "max_von_mises_raw": 173.21583562601998,
+      "von_mises_at": [
+        149.22100711087015,
+        152.97652356700746,
+        34.18392152192774
+      ],
+      "max_interlayer": 1.8391861823410784,
+      "utilisation": 3.8492407916893328,
+      "safety_factor": 0.25979148983327843,
+      "mode": "in_layer",
+      "critical_at": [
+        149.22100711087015,
+        152.97652356700746,
+        34.18392152192774
+      ],
+      "max_displacement": 6.650126398544942,
+      "displacement_at": [
+        128.2088718634467,
+        164.58024004692788,
+        48.92377759101584
+      ],
+      "applied": [
+        0.0,
+        -300.00000000000017,
+        0.0
+      ],
+      "requested": [
+        0.0,
+        -300.0,
+        0.0
+      ],
+      "iterations": 367,
+      "residual": 9.394283142242761e-7,
+      "warnings": [],
+      "rigid_share": 0.3538724501833931,
+      "rigid_rotation_deg": 1.316285085538629,
+      "pivot_share": 0.002741085448525693,
+      "ill_posed": null
+    },
+    {
+      "name": "screw_forearm_frame_elbow_2 preload",
+      "note": "screw preload",
+      "max_von_mises": 17.764123286135078,
+      "max_von_mises_raw": 41.835044104149695,
+      "von_mises_at": [
+        125.38634623319578,
+        126.63295101799896,
+        12.230944397753973
+      ],
+      "max_interlayer": 1.144520091084667,
+      "utilisation": 1.148586319499419,
+      "safety_factor": 0.8706354786080193,
+      "mode": "in_layer",
+      "critical_at": [
+        126.01357415102932,
+        126.63295101799896,
+        11.603716479920436
+      ],
+      "max_displacement": 0.05518191834461632,
+      "displacement_at": [
+        125.07273227427902,
+        126.31933705908219,
+        13.799014192337813
+      ],
+      "applied": [
+        10.93776555498613,
+        -2.7344413887465326,
+        -249.7456468388503
+      ],
+      "requested": [
+        13.125318665983366,
+        -3.2813296664958416,
+        -299.69477620662025
+      ],
+      "iterations": 288,
+      "residual": 9.635977613296932e-7,
+      "warnings": [
+        "17 % of the load lands on held nodes and is carried straight to the fixture"
+      ],
+      "rigid_share": 0.838426724487028,
+      "rigid_rotation_deg": 0.00717821642064992,
+      "pivot_share": 0.0747601464928771,
+      "ill_posed": null
+    },
+    {
+      "name": "screw_forearm_frame_elbow_3 preload",
+      "note": "screw preload",
+      "max_von_mises": 183.20169661658278,
+      "max_von_mises_raw": 183.20169661658278,
+      "von_mises_at": [
+        107.19673661602323,
+        152.97652356700746,
+        35.43837735759482
+      ],
+      "max_interlayer": 3.5701590905496707,
+      "utilisation": 4.071148813701839,
+      "safety_factor": 0.24563091298318665,
+      "mode": "in_layer",
+      "critical_at": [
+        107.19673661602323,
+        152.97652356700746,
+        35.43837735759482
+      ],
+      "max_displacement": 22.099866356055838,
+      "displacement_at": [
+        172.11482611179423,
+        129.45547664824988,
+        67.74061512602192
+      ],
+      "applied": [
+        -300.0,
+        0.0,
+        0.0
+      ],
+      "requested": [
+        -300.0,
+        0.0,
+        0.0
+      ],
+      "iterations": 391,
+      "residual": 9.880815705101813e-7,
+      "warnings": [],
+      "rigid_share": 0.8034270803550406,
+      "rigid_rotation_deg": 8.401940665008578,
+      "pivot_share": 0.0023751651666500395,
+      "ill_posed": null
+    },
+    {
+      "name": "screw_forearm_frame_elbow_4 preload",
+      "note": "screw preload",
+      "max_von_mises": 149.85632727524893,
+      "max_von_mises_raw": 149.85632727524893,
+      "von_mises_at": [
+        106.5695086981897,
+        153.603751484841,
+        35.43837735759482
+      ],
+      "max_interlayer": 3.3757886067045466,
+      "utilisation": 3.3757886067045466,
+      "safety_factor": 0.2962270795078613,
+      "mode": "interlayer",
+      "critical_at": [
+        103.43336910902201,
+        159.87603066317638,
+        36.69283319326188
+      ],
+      "max_displacement": 21.973279757081556,
+      "displacement_at": [
+        83.67568969726562,
+        129.45547664824988,
+        67.74061512602192
+      ],
+      "applied": [
+        300.0,
+        0.0,
+        0.0
+      ],
+      "requested": [
+        300.0,
+        0.0,
+        0.0
+      ],
+      "iterations": 404,
+      "residual": 9.61283140494392e-7,
+      "warnings": [],
+      "rigid_share": 0.805052921365108,
+      "rigid_rotation_deg": 8.708973674771574,
+      "pivot_share": 0.005428985762536032,
+      "ill_posed": null
+    }
+  ],
+  "min_safety_factor": 0.24563091298318665,
+  "governing_case": "screw_forearm_frame_elbow_3 preload",
+  "safety_target": 2.0,
+  "passed": false,
+  "seconds": 130.838474042,
+  "warnings": [],
+  "infill_fraction": 0.1300577572915585
+}

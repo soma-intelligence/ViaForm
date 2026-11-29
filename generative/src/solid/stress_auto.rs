@@ -8,6 +8,13 @@
 //! 1. Pins. The assembly's pins (or, without them, the bores found in the voxels, radius 0.6 to
 //!    8 mm) become bores. The first pin whose role is `support` (else the longest bore) is held
 //!    on its wall in every case.
+//! 1d. Secondary holds (on by default, `secondary_holds`): every case but the screw preloads
+//!    also holds the part's other pins (and, with fewer than two pins, its screw holes), and
+//!    the pin, press and hit cases hold the tendon ends on the part (`tendon_ends`): a tendon's
+//!    pull comes back through the joints it crosses and an actuator holds its position, so no
+//!    case hangs the part on a single pin it could turn about. The solver then fails any case
+//!    still held on one pin only whose displacement is mostly a turn about it, and any case
+//!    whose solve does not converge (a mechanism), as ill posed.
 //! 2. Every other pin takes a bearing load of the actuator's peak force in two directions across
 //!    its axis: along the part (support to pin, the tendon or link pull) and across it (bending
 //!    about the pin).
@@ -165,6 +172,16 @@ pub struct AutoParams {
     /// Moments about given pins (a joint driven at stall): the pin takes the torque, the part
     /// held at its support (or, when that pin is the support, at its farthest other pin).
     pub torques: Vec<PinTorque>,
+    /// Hold the part's other pins (and, with fewer than two pins, its screw holes) as well as
+    /// its support in every case but the screw preloads, and its tendon ends in the pin, press
+    /// and hit cases (rule 1d): a tendon's pull comes back through every joint it crosses, the
+    /// next link is held by its own tendons, and one pin alone would let the part turn about it.
+    #[serde(default = "yes")]
+    pub secondary_holds: bool,
+}
+
+fn yes() -> bool {
+    true
 }
 
 /// A torque on a pin, N mm.
@@ -179,7 +196,7 @@ pub struct PinTorque {
 
 impl Default for AutoParams {
     fn default() -> Self {
-        Self { actuator_force: 60.0, press_force: 20.0, hits: Vec::new(), fastener_preload: 300.0, detect_bores: true, max_pins: 4, end_depth: 5.0, contact_at: "farthest".into(), torques: Vec::new() }
+        Self { actuator_force: 60.0, press_force: 20.0, hits: Vec::new(), fastener_preload: 300.0, detect_bores: true, max_pins: 4, end_depth: 5.0, contact_at: "farthest".into(), torques: Vec::new(), secondary_holds: true }
     }
 }
 
@@ -196,6 +213,17 @@ pub struct AutoInput {
     /// Parts this one rests on (a shell on its core, a pad on its shell): the touching surface
     /// is held in every case, and hits and presses push the part onto them (rule 1c).
     pub contacts: Vec<Contact>,
+    /// Where tendons end on the part (their insertion): the actuator holds its position, so
+    /// each end holds the part in the pin, press and hit cases (rule 1d).
+    pub tendon_ends: Vec<TendonEnd>,
+}
+
+/// A tendon's insertion on the part, mesh frame mm.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct TendonEnd {
+    pub name: String,
+    pub point: [f64; 3],
 }
 
 /// Another part this one rests on: points over its surface in this part's mesh frame, mm.
@@ -226,6 +254,10 @@ fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
 fn scale(a: [f64; 3], s: f64) -> [f64; 3] {
     [a[0] * s, a[1] * s, a[2] * s]
 }
+fn d2(a: [f64; 3], b: [f64; 3]) -> f64 {
+    let d = sub(a, b);
+    dot(d, d)
+}
 fn fmt3(p: [f64; 3]) -> String {
     format!("({:.1}, {:.1}, {:.1})", p[0], p[1], p[2])
 }
@@ -248,6 +280,9 @@ struct Seat {
     role: String,
     force: Option<f64>,
     from: String,
+    /// False for a given pin with no bore found and no solid within its radius plus 1.5 voxels
+    /// of its axis: the axis only passes by the part (a joint of a neighbour).
+    seated: bool,
 }
 
 /// Infers the cases for one part.
@@ -282,11 +317,17 @@ pub fn infer(mesh: &Mesh, vox: &Voxels, bores: &[Bore], input: &AutoInput) -> Re
             role: pin.role.clone(),
             force: pin.force,
             from: if near.is_some() { "assembly pin, snapped to the bore found in the part".into() } else { "assembly pin (no bore found there: radius and length assumed)".into() },
+            seated: near.is_some() || {
+                // No bore found (a coarse voxel misses a small hole, a drilled hole is printed
+                // solid): seated when solid lies within reach of the axis along the seat.
+                let reach = radius + 1.5 * h;
+                g.elements_touching(&Region::Cylinder { base, axis: a, radius: reach, length }).iter().any(|&e| vox.solid[e])
+            },
         });
     }
     if input.pins.is_empty() && p.detect_bores {
         for (i, b) in bores.iter().enumerate() {
-            seats.push(Seat { name: format!("bore {}", i + 1), bore: *b, role: "auto".into(), force: None, from: "bore found in the voxels".into() });
+            seats.push(Seat { name: format!("bore {}", i + 1), bore: *b, role: "auto".into(), force: None, from: "bore found in the voxels".into(), seated: true });
         }
     }
     // The support: a support pin; with only load pins, the far end of the part (rule 1b);
@@ -297,7 +338,7 @@ pub fn infer(mesh: &Mesh, vox: &Voxels, bores: &[Bore], input: &AutoInput) -> Re
         Some(i) => {
             let s = &seats[i];
             note("all", "fixture", format!("{} held on its wall: axis {} through {}, radius {:.2} mm, length {:.1} mm", s.name, fmt3(s.bore.axis), fmt3(s.bore.center()), s.bore.radius, s.bore.length), &format!("rule 1 ({})", s.from));
-            (Fixture { name: s.name.clone(), target: Target::bore(&s.bore), fix: [true; 3] }, s.bore.center(), s.bore.axis)
+            (Fixture { name: s.name.clone(), target: Target::bore(&s.bore), fix: [true; 3], optional: false }, s.bore.center(), s.bore.axis)
         }
         None if only_loads => {
             // The end of the part farthest from its load pins, held over `end_depth`.
@@ -311,12 +352,23 @@ pub fn infer(mesh: &Mesh, vox: &Voxels, bores: &[Bore], input: &AutoInput) -> Re
                 dot(da, da).total_cmp(&dot(db, db))
             }).ok_or("the part has no surface")?;
             let n = unit(sub(far, c));
+            // An end is a face across the part: a direction within 25 deg of a grid axis (the
+            // print frame's) is snapped to it, so the plane takes the whole end, not the one rim
+            // corner the farthest point sits on.
+            let n = match (0..3).max_by(|&a, &b| n[a].abs().total_cmp(&n[b].abs())) {
+                Some(k) if n[k].abs() > 25f64.to_radians().cos() => {
+                    let mut e = [0.0; 3];
+                    e[k] = n[k].signum();
+                    e
+                }
+                _ => n,
+            };
             // Back the plane off to the farthest projection.
             let top = (0..g.nodes()).filter(|&v| surf[v]).map(|v| dot(sub(g.node_position(v), c), n)).fold(f64::NEG_INFINITY, f64::max);
             let point = [c[0] + n[0] * top, c[1] + n[1] * top, c[2] + n[2] * top];
             let depth = p.end_depth.max(1.5 * h);
             note("all", "fixture", format!("far end held: surface within {depth:.1} mm of the plane through {} facing {}", fmt3(point), fmt3(n)), "rule 1b: the part's pins all load it, so it is held at its other end (where it mounts)");
-            (Fixture { name: "far end".into(), target: Target::Slab { point, normal: n, depth }, fix: [true; 3] }, point, across(n, [0.0, 0.0, 1.0]))
+            (Fixture { name: "far end".into(), target: Target::Slab { point, normal: n, depth }, fix: [true; 3], optional: false }, point, across(n, [0.0, 0.0, 1.0]))
         }
         None if input.contacts.iter().any(|c| !c.points.is_empty()) => {
             // Rule 1c alone: the part rests on others and has no pin of its own (a pad).
@@ -326,7 +378,7 @@ pub fn infer(mesh: &Mesh, vox: &Voxels, bores: &[Bore], input: &AutoInput) -> Re
             note("all", "fixture", format!("surface within {reach:.1} mm of {} held ({} points sampled on it)", names.join(", "), pts.len()), "rule 1c (no pin: the part is held where it rests on its link's stiffer parts)");
             let n = pts.len().max(1) as f64;
             let c: [f64; 3] = std::array::from_fn(|a| pts.iter().map(|p| p[a]).sum::<f64>() / n);
-            (Fixture { name: "rests on".into(), target: Target::Near { points: pts, reach }, fix: [true; 3] }, c, [0.0, 0.0, 1.0])
+            (Fixture { name: "rests on".into(), target: Target::Near { points: pts, reach }, fix: [true; 3], optional: false }, c, [0.0, 0.0, 1.0])
         }
         None => {
             // The bed face: the lowest solid layer.
@@ -335,7 +387,7 @@ pub fn infer(mesh: &Mesh, vox: &Voxels, bores: &[Bore], input: &AutoInput) -> Re
             let region = Region::Box { min: [g.origin[0] - 1.0, g.origin[1] - 1.0, z - 0.25 * h], max: [g.origin[0] + g.n[0] as f64 * h + 1.0, g.origin[1] + g.n[1] as f64 * h + 1.0, z + 0.25 * h] };
             let c = solid_centroid(vox);
             note("all", "fixture", format!("bed face held (z = {z:.2} mm)"), "rule 1 fallback: no pin and no bore, the part is held on the face it is printed on (a guess)");
-            (Fixture { name: "bed face".into(), target: Target::Region { region }, fix: [true; 3] }, [c[0], c[1], z], [0.0, 0.0, 1.0])
+            (Fixture { name: "bed face".into(), target: Target::Region { region }, fix: [true; 3], optional: false }, [c[0], c[1], z], [0.0, 0.0, 1.0])
         }
     };
     // The exposed point: the surface farthest from the support.
@@ -359,8 +411,52 @@ pub fn infer(mesh: &Mesh, vox: &Voxels, bores: &[Bore], input: &AutoInput) -> Re
     for c in input.contacts.iter().filter(|c| !c.points.is_empty() && !rests_only) {
         let reach = c.reach.unwrap_or(0.6);
         note("all", "fixture", format!("surface within {reach:.1} mm of {} held ({} points sampled on it)", if c.name.is_empty() { "the part beneath" } else { &c.name }, c.points.len()), "rule 1c (the part rests on another part of its link)");
-        held.push(Fixture { name: if c.name.is_empty() { "rests on".into() } else { format!("rests on {}", c.name) }, target: Target::Near { points: c.points.clone(), reach }, fix: [true; 3] });
+        held.push(Fixture { name: if c.name.is_empty() { "rests on".into() } else { format!("rests on {}", c.name) }, target: Target::Near { points: c.points.clone(), reach }, fix: [true; 3], optional: false });
     }
+    // Rule 1d: secondary holds for the cases a tendon or a joint torque loads: the other pins
+    // (the joints a tendon crosses hand its pull back to the next link), and with fewer than
+    // two pins the screw holes (where the part is fastened to its neighbours).
+    let mut secondary: Vec<(Option<usize>, Fixture)> = Vec::new();
+    if p.secondary_holds {
+        let mut pins: Vec<usize> = (0..seats.len()).filter(|&i| Some(i) != support_ix && seats[i].seated).collect();
+        if input.pins.is_empty() {
+            pins.sort_by(|&a, &b| d2(seats[a].bore.center(), support_point).total_cmp(&d2(seats[b].bore.center(), support_point)));
+            pins.truncate(p.max_pins);
+        }
+        for i in pins {
+            let s = &seats[i];
+            note("all but preloads", "fixture", format!("{} also held on its wall (centre {}, radius {:.2} mm)", s.name, fmt3(s.bore.center()), s.bore.radius), "rule 1d (secondary hold: another pin of the part)");
+            secondary.push((Some(i), Fixture { name: format!("{} (secondary)", s.name), target: Target::bore(&s.bore), fix: [true; 3], optional: true }));
+        }
+        if seats.iter().filter(|s| s.seated).count() < 2 {
+            for (i, fz) in input.fasteners.iter().enumerate() {
+                let a = unit(fz.axis);
+                let name = if fz.name.is_empty() { format!("fastener {}", i + 1) } else { fz.name.clone() };
+                note("all but preloads", "fixture", format!("{name} hole wall held (from {} along {}, {:.1} mm, radius {:.2} mm)", fmt3(fz.base), fmt3(a), fz.length, fz.radius), "rule 1d (secondary hold: a screw that fastens the part, with fewer than two pins)");
+                let region = Region::Tube { base: fz.base, axis: a, inner: (fz.radius - 0.5 * h).max(0.0), outer: fz.radius + h, length: fz.length };
+                secondary.push((None, Fixture { name: format!("{name} hole (secondary)"), target: Target::Region { region }, fix: [true; 3], optional: true }));
+            }
+        }
+    }
+    // Tendon ends: held in the pin, press and hit cases (not in the tendon cases, which pull
+    // on them).
+    let mut ends: Vec<Fixture> = Vec::new();
+    if p.secondary_holds {
+        for t in &input.tendon_ends {
+            note("pins, presses and hits", "fixture", format!("{} end held at {} (1.5 mm)", t.name, fmt3(t.point)), "rule 1d (secondary hold: a tendon ends on the part and its actuator holds position)");
+            ends.push(Fixture { name: format!("{} end (secondary)", t.name), target: Target::Near { points: vec![t.point], reach: 1.5 }, fix: [true; 3], optional: true });
+        }
+    }
+    let held_with = |skip: Option<usize>| -> Vec<Fixture> {
+        let mut f = held.clone();
+        f.extend(secondary.iter().filter(|(i, _)| skip.is_none() || *i != skip).map(|(_, x)| x.clone()));
+        f
+    };
+    let held_all = |skip: Option<usize>| -> Vec<Fixture> {
+        let mut f = held_with(skip);
+        f.extend(ends.iter().cloned());
+        f
+    };
     // With a part beneath, a hit or press pushes this one onto it.
     let onto = |at: [f64; 3]| -> Option<[f64; 3]> {
         let q = rest.iter().copied().min_by(|a, b| dot(sub(*a, at), sub(*a, at)).total_cmp(&dot(sub(*b, at), sub(*b, at))))?;
@@ -385,6 +481,18 @@ pub fn infer(mesh: &Mesh, vox: &Voxels, bores: &[Bore], input: &AutoInput) -> Re
         }
         _ => tip,
     };
+    // A case that would still hang on one pin: the tendon cases also hold the object the part
+    // closes on (a patch at the contact point: the rigid object of the impact transient), the
+    // others the part's tendon sites (the tendons under tension hold it there).
+    let lone = |f: &[Fixture]| p.secondary_holds && f.len() == 1 && matches!(f[0].target, Target::Bore { .. });
+    let mut sites: Vec<[f64; 3]> = Vec::new();
+    for a in &input.anchors {
+        if sites.iter().all(|q| d2(*q, a.point) > 1.0) {
+            sites.push(a.point);
+        }
+    }
+    let site_hold = Fixture { name: "tendon sites (secondary)".into(), target: Target::Near { points: sites.clone(), reach: 1.5 }, fix: [true; 3], optional: true };
+    let object_hold = Fixture { name: "object at the contact point (secondary)".into(), target: Target::Patch { center: contact, radius: 3.0 }, fix: [true; 3], optional: true };
     let contact_rule = if contact == tip { "farthest surface point from the support, across the part" } else { "middle of the loaded face between the support and the far pin, across the part (a core under a shell)" };
 
     // Rule 2: the other pins.
@@ -394,15 +502,25 @@ pub fn infer(mesh: &Mesh, vox: &Voxels, bores: &[Bore], input: &AutoInput) -> Re
         let db = sub(b.bore.center(), support_point);
         dot(da, da).total_cmp(&dot(db, db))
     });
+    for s in others.iter().filter(|s| !s.seated) {
+        note(&s.name, "skipped", format!("{} takes no load: no bore in the part along its axis (it passes by the part)", s.name), "rule 2 (an unseated pin)");
+    }
+    others.retain(|s| s.seated);
     others.truncate(p.max_pins);
     for s in others {
+        let si = seats.iter().position(|x| std::ptr::eq(x, s));
         let f = s.force.unwrap_or(p.actuator_force);
         let d_along = across(s.bore.axis, sub(s.bore.center(), support_point));
         let d_across = unit(cross(s.bore.axis, d_along));
         for (tag, d) in [("along", d_along), ("across", d_across)] {
             let name = format!("{} bearing {tag}", s.name);
             note(&name, "load", format!("{f:.0} N bearing on {} (centre {}, radius {:.2} mm) toward {}", s.name, fmt3(s.bore.center()), s.bore.radius, fmt3(d)), &format!("rule 2 ({}); force: {}", s.from, if s.force.is_some() { "given" } else { "actuator peak" }));
-            cases.push(Case { name, note: format!("pin load, {tag} the part"), fixtures: held.clone(), loads: vec![Load::Bearing { target: Target::bore(&s.bore), force: scale(d, f) }], acceleration: None });
+            let mut fixtures = held_all(si);
+            if lone(&fixtures) && !sites.is_empty() {
+                note(&name, "fixture", format!("{} tendon sites held (1.5 mm)", sites.len()), "rule 1d (one pin left: the tendons crossing the part hold it)");
+                fixtures.push(site_hold.clone());
+            }
+            cases.push(Case { name, note: format!("pin load, {tag} the part"), fixtures, loads: vec![Load::Bearing { target: Target::bore(&s.bore), force: scale(d, f) }], acceleration: None });
         }
     }
     // Rule 3: anchors, grouped (one tendon's sites on the part pull together).
@@ -426,14 +544,24 @@ pub fn infer(mesh: &Mesh, vox: &Voxels, bores: &[Bore], input: &AutoInput) -> Re
         for w in &whats {
             note(&name, "load", w.clone(), "rule 3 (assembly anchor or tendon site)");
         }
-        cases.push(Case { name, note: "tendon or cable at peak force".into(), fixtures: held.clone(), loads, acceleration: None });
+        let mut fixtures = held_with(None);
+        if lone(&fixtures) {
+            note(&name, "fixture", format!("3 mm patch at {} held", fmt3(contact)), "rule 1d (one pin only: the part closes on an object there, the impact transient's rigid object)");
+            fixtures.push(object_hold.clone());
+        }
+        cases.push(Case { name, note: "tendon or cable at peak force".into(), fixtures, loads, acceleration: None });
     }
     // Rule 4: press.
     if p.press_force > 0.0 {
         let across_dir = onto(contact).unwrap_or(across_dir);
         let name = format!("press {:.0} N", p.press_force);
         note(&name, "load", format!("{:.0} N on a 2 mm patch at {} toward {}", p.press_force, fmt3(contact), fmt3(across_dir)), &format!("rule 4 ({contact_rule})"));
-        cases.push(Case { name, note: "press".into(), fixtures: held.clone(), loads: vec![Load::Force { target: Target::Patch { center: contact, radius: 2.0 }, force: scale(across_dir, p.press_force) }], acceleration: None });
+        let mut fixtures = held_all(None);
+        if lone(&fixtures) && !sites.is_empty() {
+            note(&name, "fixture", format!("{} tendon sites held (1.5 mm)", sites.len()), "rule 1d (one pin only: the tendons crossing the part hold it)");
+            fixtures.push(site_hold.clone());
+        }
+        cases.push(Case { name, note: "press".into(), fixtures, loads: vec![Load::Force { target: Target::Patch { center: contact, radius: 2.0 }, force: scale(across_dir, p.press_force) }], acceleration: None });
     }
     // Rule 5: hits.
     for hit in &p.hits {
@@ -441,10 +569,15 @@ pub fn infer(mesh: &Mesh, vox: &Voxels, bores: &[Bore], input: &AutoInput) -> Re
         let at = hit.point.unwrap_or(contact);
         let d = hit.direction.map(unit).or_else(|| onto(at)).unwrap_or(across_dir);
         note(&hit.name, "load", format!("{f:.0} N peak on a {:.1} mm patch at {} toward {} ({:.3} kg at {:.2} m/s, {:.1} ms contact, e = {:.2})", hit.contact_radius, fmt3(at), fmt3(d), hit.mass_kg, hit.speed(), hit.contact_ms, hit.restitution), &format!("rule 5 (half-sine impulse, quasi-static peak; {contact_rule})"));
+        let mut fixtures = held_all(None);
+        if lone(&fixtures) && !sites.is_empty() {
+            note(&hit.name, "fixture", format!("{} tendon sites held (1.5 mm)", sites.len()), "rule 1d (one pin only: the tendons crossing the part hold it)");
+            fixtures.push(site_hold.clone());
+        }
         cases.push(Case {
             name: hit.name.clone(),
             note: format!("impact, quasi-static peak force {f:.0} N"),
-            fixtures: held.clone(),
+            fixtures,
             loads: vec![Load::Force { target: Target::Patch { center: at, radius: hit.contact_radius.max(h) }, force: scale(d, f) }],
             acceleration: None,
         });
@@ -469,7 +602,7 @@ pub fn infer(mesh: &Mesh, vox: &Voxels, bores: &[Bore], input: &AutoInput) -> Re
             std::array::from_fn(|i| far[i] + rr * (t.cos() * e1[i] + t.sin() * e2[i]))
         }).collect();
         let mut fixtures = held.clone();
-        fixtures.push(Fixture { name: "nut side".into(), target: Target::Near { points: nut, reach: 1.5 }, fix: [true; 3] });
+        fixtures.push(Fixture { name: "nut side".into(), target: Target::Near { points: nut, reach: 1.5 }, fix: [true; 3], optional: false });
         cases.push(Case { name, note: "screw preload".into(), fixtures, loads: vec![Load::Force { target: ring(fz.base), force: scale(a, f) }], acceleration: None });
     }
     // Rule 2b: torques on pins.
@@ -485,14 +618,14 @@ pub fn infer(mesh: &Mesh, vox: &Voxels, bores: &[Bore], input: &AutoInput) -> Re
                 dot(da, da).total_cmp(&dot(db, db))
             });
             match other {
-                Some((_, o)) => vec![Fixture { name: o.name.clone(), target: Target::bore(&o.bore), fix: [true; 3] }],
+                Some((_, o)) => vec![Fixture { name: o.name.clone(), target: Target::bore(&o.bore), fix: [true; 3], optional: false }],
                 None => {
                     note(&tq.pin, "skipped", format!("torque on {}: it is the only pin and the support", s.name), "rule 2b");
                     continue;
                 }
             }
         } else {
-            held.clone()
+            held_with(Some(ti))
         };
         let name = if tq.name.is_empty() { format!("{} torque", s.name) } else { tq.name.clone() };
         note(&name, "load", format!("{:.0} N mm about {} (axis {}), held at {}", tq.moment, s.name, fmt3(s.bore.axis), fixtures[0].name), "rule 2b (joint torque at stall)");
@@ -598,5 +731,48 @@ mod tests {
         assert!(ball.applied[2] < -100.0, "pushed down onto the core: {:?}", ball.applied);
         // Held over its whole face, a 2 mm plate barely moves under a 178 N ball.
         assert!(ball.max_displacement < 0.05, "{}", ball.max_displacement);
+    }
+
+    #[test]
+    fn a_tendon_case_holds_every_pin_and_a_lone_pin_is_ill_posed() {
+        // A 40 mm bar on two pins; a tendon site pulls across its middle. With the secondary
+        // holds the tendon case holds both pins and is well posed; without them it hangs on the
+        // support pin alone, turns about it, and fails as ill posed.
+        let bar = box_mesh([0.0; 3], [40.0, 8.0, 4.0]);
+        // The pins sit in solid (a hole printed solid and drilled): seated. A third pin 12 mm
+        // beside the bar only passes by and takes nothing.
+        let pin = |name: &str, x: f64, role: &str| Pin { name: name.into(), center: [x, 4.0, 2.0], axis: [0.0, 0.0, 1.0], radius: Some(1.0), length: Some(4.0), role: role.into(), force: Some(50.0) };
+        let anchor = Anchor { name: "site".into(), point: [20.0, 8.0, 2.0], direction: [0.0, -1.0, 0.0], force: Some(60.0), group: Some("tendon t 60 N".into()) };
+        let hit = Hit { name: "ball".into(), mass_kg: 0.05, speed: Some(5.0), height_m: None, contact_ms: 6.0, restitution: 0.3, contact_radius: 2.0, point: Some([30.0, 8.0, 2.0]), direction: Some([0.0, -1.0, 0.0]) };
+        let input = |secondary: bool| AutoInput {
+            pins: vec![pin("root", 4.0, "support"), pin("tip", 36.0, "load"), Pin { name: "passer".into(), center: [20.0, 20.0, 2.0], axis: [1.0, 0.0, 0.0], radius: Some(1.0), length: Some(40.0), role: "load".into(), force: Some(50.0) }],
+            anchors: vec![anchor.clone()],
+            tendon_ends: vec![TendonEnd { name: "t".into(), point: [38.0, 8.0, 2.0] }],
+            params: AutoParams { press_force: 0.0, hits: vec![hit.clone()], secondary_holds: secondary, ..AutoParams::default() },
+            ..AutoInput::default()
+        };
+        let petg = PrintMaterial::preset("PETG").unwrap();
+        let opts = Options { voxel: Some(0.5), ..Options::default() };
+        let with = stress_test(&bar, &petg, &Setup::Auto(input(true)), &opts).unwrap();
+        let t = with.report.cases.iter().find(|c| c.name == "tendon t 60 N").unwrap();
+        assert!(t.ill_posed.is_none(), "{:?}", t.ill_posed);
+        assert!(with.report.inferred.iter().any(|i| i.rule.starts_with("rule 1d") && i.what.starts_with("tip also held")), "{:?}", with.report.inferred);
+        assert!(with.report.inferred.iter().any(|i| i.rule.starts_with("rule 1d") && i.what.starts_with("t end held")));
+        assert!(with.report.inferred.iter().any(|i| i.kind == "skipped" && i.case == "passer"));
+        assert!(!with.report.cases.iter().any(|c| c.name.starts_with("passer")));
+        let ball = with.report.cases.iter().find(|c| c.name == "ball").unwrap();
+        assert!(ball.ill_posed.is_none(), "{:?}", ball.ill_posed);
+        let without = stress_test(&bar, &petg, &Setup::Auto(input(false)), &opts).unwrap();
+        let t1 = without.report.cases.iter().find(|c| c.name == "tendon t 60 N").unwrap();
+        assert!(t1.ill_posed.as_deref().is_some_and(|w| w.contains("one pin")), "pivot share {} {:?}", t1.pivot_share, t1.ill_posed);
+        assert!(t1.max_displacement > 5.0 * t.max_displacement, "{} {}", t1.max_displacement, t.max_displacement);
+        assert!(!without.report.passed);
+        // One pin only (a distal phalanx): the tendon case holds the object the part closes on.
+        let mut one = input(true);
+        one.pins.truncate(1);
+        let alone = stress_test(&bar, &petg, &Setup::Auto(one), &opts).unwrap();
+        let t2 = alone.report.cases.iter().find(|c| c.name == "tendon t 60 N").unwrap();
+        assert!(t2.ill_posed.is_none(), "{:?}", t2.ill_posed);
+        assert!(alone.report.inferred.iter().any(|i| i.rule.starts_with("rule 1d (one pin only: the part closes")), "{:?}", alone.report.inferred);
     }
 }

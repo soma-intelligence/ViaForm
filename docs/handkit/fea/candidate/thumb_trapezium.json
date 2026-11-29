@@ -1,0 +1,453 @@
+{
+  "name": "",
+  "material": "PETG",
+  "build": [
+    0.0,
+    0.0,
+    1.0
+  ],
+  "voxel": 0.3,
+  "grid": [
+    59,
+    112,
+    59
+  ],
+  "elements": 158598,
+  "fill": 1.00133004019516,
+  "mesh_mm3": 4276.4581387825,
+  "open_columns": 0,
+  "pieces": 1,
+  "floating_mm3": 0.0,
+  "bores": [
+    {
+      "base": [
+        128.01344409336517,
+        135.99262005026327,
+        2.4
+      ],
+      "axis": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "radius": 1.652748101885523,
+      "length": 12.0
+    },
+    {
+      "base": [
+        123.3975814819336,
+        120.01057408266071,
+        8.508213155117833
+      ],
+      "axis": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "radius": 1.6476847451079806,
+      "length": 9.0
+    }
+  ],
+  "inferred": [
+    {
+      "case": "all",
+      "kind": "fixture",
+      "what": "thumb_cmc_abd held on its wall: axis (0.0, -0.0, 1.0) through (128.0, 136.0, 8.5), radius 1.65 mm, length 17.0 mm",
+      "rule": "rule 1 (assembly pin, snapped to the bore found in the part)"
+    },
+    {
+      "case": "all but preloads",
+      "kind": "fixture",
+      "what": "thumb_cmc_flex also held on its wall (centre (128.0, 120.0, 8.5), radius 1.65 mm)",
+      "rule": "rule 1d (secondary hold: another pin of the part)"
+    },
+    {
+      "case": "pins, presses and hits",
+      "kind": "fixture",
+      "what": "tab_abductor end held at (124.5, 129.9, 3.8) (1.5 mm)",
+      "rule": "rule 1d (secondary hold: a tendon ends on the part and its actuator holds position)"
+    },
+    {
+      "case": "pins, presses and hits",
+      "kind": "fixture",
+      "what": "tab_adductor end held at (134.1, 139.5, 13.1) (1.5 mm)",
+      "rule": "rule 1d (secondary hold: a tendon ends on the part and its actuator holds position)"
+    },
+    {
+      "case": "thumb_cmc_flex bearing along",
+      "kind": "load",
+      "what": "129 N bearing on thumb_cmc_flex (centre (128.0, 120.0, 8.5), radius 1.65 mm) toward (0.0, -1.0, -0.0)",
+      "rule": "rule 2 (assembly pin, snapped to the bore found in the part); force: given"
+    },
+    {
+      "case": "thumb_cmc_flex bearing across",
+      "kind": "load",
+      "what": "129 N bearing on thumb_cmc_flex (centre (128.0, 120.0, 8.5), radius 1.65 mm) toward (0.0, 0.0, -1.0)",
+      "rule": "rule 2 (assembly pin, snapped to the bore found in the part); force: given"
+    },
+    {
+      "case": "tendon tab_abductor 139 N (home)",
+      "kind": "load",
+      "what": "tab_abductor at tab_drum: 214 N at (134.4, 142.4, 3.8) toward (-1.0, -0.2, 0.0)",
+      "rule": "rule 3 (assembly anchor or tendon site)"
+    },
+    {
+      "case": "tendon tab_abductor 139 N (home)",
+      "kind": "load",
+      "what": "tab_abductor at drum_anchor: 139 N at (124.5, 129.9, 3.8) toward (0.6, 0.8, -0.0)",
+      "rule": "rule 3 (assembly anchor or tendon site)"
+    },
+    {
+      "case": "tendon tab_adductor 139 N (home)",
+      "kind": "load",
+      "what": "tab_adductor at tab_drum: 225 N at (121.6, 129.6, 13.1) toward (0.3, 1.0, -0.1)",
+      "rule": "rule 3 (assembly anchor or tendon site)"
+    },
+    {
+      "case": "tendon tab_adductor 139 N (home)",
+      "kind": "load",
+      "what": "tab_adductor at drum_anchor: 139 N at (134.1, 139.5, 13.1) toward (-0.8, -0.6, 0.0)",
+      "rule": "rule 3 (assembly anchor or tendon site)"
+    },
+    {
+      "case": "tendon tab_abductor 139 N (power_grasp)",
+      "kind": "load",
+      "what": "tab_abductor at tab_drum: 206 N at (134.4, 142.4, 3.8) toward (-1.0, -0.2, -0.0)",
+      "rule": "rule 3 (assembly anchor or tendon site)"
+    },
+    {
+      "case": "tendon tab_abductor 139 N (power_grasp)",
+      "kind": "load",
+      "what": "tab_abductor at drum_anchor: 139 N at (124.5, 129.9, 3.8) toward (0.6, 0.8, 0.0)",
+      "rule": "rule 3 (assembly anchor or tendon site)"
+    },
+    {
+      "case": "tendon tab_adductor 139 N (power_grasp)",
+      "kind": "load",
+      "what": "tab_adductor at tab_drum: 233 N at (121.6, 129.6, 13.1) toward (0.3, 0.9, -0.1)",
+      "rule": "rule 3 (assembly anchor or tendon site)"
+    },
+    {
+      "case": "tendon tab_adductor 139 N (power_grasp)",
+      "kind": "load",
+      "what": "tab_adductor at drum_anchor: 139 N at (134.1, 139.5, 13.1) toward (-0.8, -0.6, 0.0)",
+      "rule": "rule 3 (assembly anchor or tendon site)"
+    },
+    {
+      "case": "press 20 N",
+      "kind": "load",
+      "what": "20 N on a 2 mm patch at (123.4, 111.5, 6.9) toward (1.0, -0.2, -0.0)",
+      "rule": "rule 4 (farthest surface point from the support, across the part)"
+    }
+  ],
+  "cases": [
+    {
+      "name": "thumb_cmc_flex bearing along",
+      "note": "pin load, along the part",
+      "max_von_mises": 11.304455129547959,
+      "max_von_mises_raw": 15.096646956217555,
+      "von_mises_at": [
+        132.2475814819336,
+        128.45014495849608,
+        11.85
+      ],
+      "max_interlayer": 0.440479708721128,
+      "utilisation": 0.440479708721128,
+      "safety_factor": 2.2702521369335305,
+      "mode": "interlayer",
+      "critical_at": [
+        128.94758148193358,
+        130.5501449584961,
+        13.049999999999999
+      ],
+      "max_displacement": 0.06574331252865853,
+      "displacement_at": [
+        128.19758148193358,
+        118.7001449584961,
+        9.299999999999999
+      ],
+      "applied": [
+        2.1416201522499185e-14,
+        -128.59999626189165,
+        -0.03100712216456178
+      ],
+      "requested": [
+        2.1416201522499062e-14,
+        -128.59999626189096,
+        -0.031007122164561474
+      ],
+      "iterations": 36,
+      "residual": 8.690208579358273e-7,
+      "warnings": [],
+      "rigid_share": 0.5957949990238816,
+      "rigid_rotation_deg": 0.04805780233079513,
+      "pivot_share": 0.0,
+      "ill_posed": null
+    },
+    {
+      "name": "thumb_cmc_flex bearing across",
+      "note": "pin load, across the part",
+      "max_von_mises": 56.1046619490933,
+      "max_von_mises_raw": 62.71275296823769,
+      "von_mises_at": [
+        124.7475814819336,
+        128.1501449584961,
+        4.95
+      ],
+      "max_interlayer": 1.4138203657667439,
+      "utilisation": 1.4138203657667439,
+      "safety_factor": 0.7073034341655415,
+      "mode": "interlayer",
+      "critical_at": [
+        128.94758148193358,
+        130.5501449584961,
+        13.049999999999999
+      ],
+      "max_displacement": 0.5556776908238787,
+      "displacement_at": [
+        132.3975814819336,
+        111.5001449584961,
+        9.899999999999999
+      ],
+      "applied": [
+        7.133570117689903e-15,
+        0.03100712216456152,
+        -128.59999626189153
+      ],
+      "requested": [
+        7.133570117689852e-15,
+        0.031007122164561474,
+        -128.59999626189096
+      ],
+      "iterations": 39,
+      "residual": 7.543682804252642e-7,
+      "warnings": [],
+      "rigid_share": 0.8883080712581767,
+      "rigid_rotation_deg": 0.9981348108693314,
+      "pivot_share": 0.0,
+      "ill_posed": null
+    },
+    {
+      "name": "tendon tab_abductor 139 N (home)",
+      "note": "tendon or cable at peak force",
+      "max_von_mises": 108.63348916182386,
+      "max_von_mises_raw": 145.18586321364216,
+      "von_mises_at": [
+        132.8475814819336,
+        141.95014495849608,
+        2.85
+      ],
+      "max_interlayer": 1.4285031227641731,
+      "utilisation": 2.414077536929419,
+      "safety_factor": 0.41423690196461044,
+      "mode": "in_layer",
+      "critical_at": [
+        132.8475814819336,
+        141.95014495849608,
+        2.85
+      ],
+      "max_displacement": 0.345592505354096,
+      "displacement_at": [
+        134.4975814819336,
+        141.8001449584961,
+        3.0
+      ],
+      "applied": [
+        -122.95341709688554,
+        64.40417086027345,
+        4.2632564145605973e-14
+      ],
+      "requested": [
+        -122.95341709688559,
+        64.40417086027341,
+        4.263256414560601e-14
+      ],
+      "iterations": 34,
+      "residual": 6.121185454753757e-7,
+      "warnings": [],
+      "rigid_share": 0.3461239372764553,
+      "rigid_rotation_deg": 0.09844201999739742,
+      "pivot_share": 0.0,
+      "ill_posed": null
+    },
+    {
+      "name": "tendon tab_adductor 139 N (home)",
+      "note": "tendon or cable at peak force",
+      "max_von_mises": 138.94384562692898,
+      "max_von_mises_raw": 151.89869087546865,
+      "von_mises_at": [
+        122.04758148193359,
+        131.1501449584961,
+        13.95
+      ],
+      "max_interlayer": 1.4928623479375436,
+      "utilisation": 3.087641013931755,
+      "safety_factor": 0.32387184762992094,
+      "mode": "in_layer",
+      "critical_at": [
+        122.04758148193359,
+        131.1501449584961,
+        13.95
+      ],
+      "max_displacement": 0.4089776404663033,
+      "displacement_at": [
+        122.1975814819336,
+        129.5001449584961,
+        13.799999999999999
+      ],
+      "applied": [
+        -46.56531896850755,
+        129.7195762886706,
+        -16.429929910042464
+      ],
+      "requested": [
+        -46.565318968507555,
+        129.7195762886706,
+        -16.429929910042414
+      ],
+      "iterations": 35,
+      "residual": 7.594884440021067e-7,
+      "warnings": [],
+      "rigid_share": 0.27282665266605444,
+      "rigid_rotation_deg": 0.06122526296358803,
+      "pivot_share": 0.0,
+      "ill_posed": null
+    },
+    {
+      "name": "tendon tab_abductor 139 N (power_grasp)",
+      "note": "tendon or cable at peak force",
+      "max_von_mises": 104.91766204260561,
+      "max_von_mises_raw": 142.6951099942158,
+      "von_mises_at": [
+        132.8475814819336,
+        141.95014495849608,
+        2.85
+      ],
+      "max_interlayer": 1.3417536087235913,
+      "utilisation": 2.3315036009467915,
+      "safety_factor": 0.42890776561267746,
+      "mode": "in_layer",
+      "critical_at": [
+        132.8475814819336,
+        141.95014495849608,
+        2.85
+      ],
+      "max_displacement": 0.33454009289123043,
+      "displacement_at": [
+        134.4975814819336,
+        141.8001449584961,
+        3.0
+      ],
+      "applied": [
+        -116.9080842380205,
+        74.81938144488947,
+        -1.4210854715202004e-14
+      ],
+      "requested": [
+        -116.90808423802058,
+        74.81938144488956,
+        -1.4210854715202004e-14
+      ],
+      "iterations": 34,
+      "residual": 6.210260547667134e-7,
+      "warnings": [],
+      "rigid_share": 0.34829229768566217,
+      "rigid_rotation_deg": 0.09909489856486066,
+      "pivot_share": 0.0,
+      "ill_posed": null
+    },
+    {
+      "name": "tendon tab_adductor 139 N (power_grasp)",
+      "note": "tendon or cable at peak force",
+      "max_von_mises": 141.30910403687352,
+      "max_von_mises_raw": 155.3092671192101,
+      "von_mises_at": [
+        122.04758148193359,
+        131.1501449584961,
+        13.95
+      ],
+      "max_interlayer": 1.4973090584144386,
+      "utilisation": 3.1402023119305227,
+      "safety_factor": 0.31845081961780464,
+      "mode": "in_layer",
+      "critical_at": [
+        122.04758148193359,
+        131.1501449584961,
+        13.95
+      ],
+      "max_displacement": 0.4053705637990639,
+      "displacement_at": [
+        122.1975814819336,
+        129.5001449584961,
+        13.799999999999999
+      ],
+      "applied": [
+        -33.05479849588637,
+        133.92996055203955,
+        -15.34880982113605
+      ],
+      "requested": [
+        -33.05479849588647,
+        133.92996055203974,
+        -15.348809821136072
+      ],
+      "iterations": 35,
+      "residual": 7.401010373416997e-7,
+      "warnings": [],
+      "rigid_share": 0.26431140210663706,
+      "rigid_rotation_deg": 0.05713393721024382,
+      "pivot_share": 0.0,
+      "ill_posed": null
+    },
+    {
+      "name": "press 20 N",
+      "note": "press",
+      "max_von_mises": 6.031244830219249,
+      "max_von_mises_raw": 7.313443391049222,
+      "von_mises_at": [
+        125.6475814819336,
+        111.6501449584961,
+        7.05
+      ],
+      "max_interlayer": 0.11217385166559231,
+      "utilisation": 0.15738974607021214,
+      "safety_factor": 6.353654065582496,
+      "mode": "in_layer",
+      "critical_at": [
+        130.44758148193358,
+        117.05014495849609,
+        7.95
+      ],
+      "max_displacement": 0.03459064780550009,
+      "displacement_at": [
+        123.3975814819336,
+        111.5001449584961,
+        6.8999999999999995
+      ],
+      "applied": [
+        19.65655259222963,
+        -3.6905203141168275,
+        -2.0486503127896835e-16
+      ],
+      "requested": [
+        19.656552592229673,
+        -3.6905203141168257,
+        -2.0486503127896825e-16
+      ],
+      "iterations": 32,
+      "residual": 7.324156038259348e-7,
+      "warnings": [],
+      "rigid_share": 0.552199873882383,
+      "rigid_rotation_deg": 0.018603826172919356,
+      "pivot_share": 0.0,
+      "ill_posed": null
+    }
+  ],
+  "min_safety_factor": 0.31845081961780464,
+  "governing_case": "tendon tab_adductor 139 N (power_grasp)",
+  "safety_target": 2.0,
+  "passed": false,
+  "seconds": 6.892041375,
+  "warnings": [],
+  "infill_fraction": 0.5094957061249196
+}

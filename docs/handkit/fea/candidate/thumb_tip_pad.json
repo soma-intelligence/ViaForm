@@ -1,0 +1,192 @@
+{
+  "name": "",
+  "material": "TPU 85A",
+  "build": [
+    0.0,
+    0.0,
+    1.0
+  ],
+  "voxel": 0.3,
+  "grid": [
+    65,
+    65,
+    38
+  ],
+  "elements": 58862,
+  "fill": 0.9984280243604305,
+  "mesh_mm3": 1591.7762334626489,
+  "open_columns": 0,
+  "pieces": 1,
+  "floating_mm3": 0.0,
+  "bores": [],
+  "inferred": [
+    {
+      "case": "all",
+      "kind": "fixture",
+      "what": "surface within 0.6 mm of thumb_distal held (89835 points sampled on it)",
+      "rule": "rule 1c (no pin: the part is held where it rests on its link's stiffer parts)"
+    },
+    {
+      "case": "press 20 N",
+      "kind": "load",
+      "what": "20 N on a 2 mm patch at (124.9, 119.2, 9.3) toward (-0.1, 0.8, 0.6)",
+      "rule": "rule 4 (farthest surface point from the support, across the part)"
+    },
+    {
+      "case": "ball tennis 58 g 9 m/s",
+      "kind": "load",
+      "what": "178 N peak on a 6.0 mm patch at (124.9, 119.2, 9.3) toward (-0.1, 0.8, 0.6) (0.058 kg at 9.00 m/s, 6.0 ms contact, e = 0.30)",
+      "rule": "rule 5 (half-sine impulse, quasi-static peak; farthest surface point from the support, across the part)"
+    },
+    {
+      "case": "fall 1 m on the fingertips",
+      "kind": "load",
+      "what": "139 N peak on a 4.0 mm patch at (124.9, 119.2, 9.3) toward (-0.1, 0.8, 0.6) (0.100 kg at 4.43 m/s, 6.0 ms contact, e = 0.20)",
+      "rule": "rule 5 (half-sine impulse, quasi-static peak; farthest surface point from the support, across the part)"
+    }
+  ],
+  "cases": [
+    {
+      "name": "press 20 N",
+      "note": "press",
+      "max_von_mises": 1.5110176925398844,
+      "max_von_mises_raw": 2.48372333022754,
+      "von_mises_at": [
+        125.98169097900391,
+        119.62884216308593,
+        8.85
+      ],
+      "max_interlayer": 0.3091392916284353,
+      "utilisation": 0.3777544231349711,
+      "safety_factor": 2.6472224777701716,
+      "mode": "in_layer",
+      "critical_at": [
+        125.98169097900391,
+        119.62884216308593,
+        8.85
+      ],
+      "max_displacement": 0.37120379900610095,
+      "displacement_at": [
+        125.23169097900391,
+        118.87884216308593,
+        8.1
+      ],
+      "applied": [
+        -0.8332400558304501,
+        10.449319293849454,
+        7.345572632854776
+      ],
+      "requested": [
+        -1.301937587235075,
+        16.327061396639813,
+        11.477457238835548
+      ],
+      "iterations": 31,
+      "residual": 7.844820585750632e-7,
+      "warnings": [
+        "36 % of the load lands on held nodes and is carried straight to the fixture"
+      ],
+      "rigid_share": 0.12295803614774659,
+      "rigid_rotation_deg": 0.032852135313442714,
+      "pivot_share": 0.0,
+      "ill_posed": null
+    },
+    {
+      "name": "ball tennis 58 g 9 m/s",
+      "note": "impact, quasi-static peak force 178 N",
+      "max_von_mises": 3.486213822993989,
+      "max_von_mises_raw": 4.755059659665312,
+      "von_mises_at": [
+        121.78169097900391,
+        121.42884216308595,
+        7.05
+      ],
+      "max_interlayer": 1.6111949604094693,
+      "utilisation": 1.8576856041149112,
+      "safety_factor": 0.5383042199309322,
+      "mode": "in_layer",
+      "critical_at": [
+        123.8816909790039,
+        120.82884216308594,
+        6.45
+      ],
+      "max_displacement": 1.1717459428888184,
+      "displacement_at": [
+        124.9316909790039,
+        119.17884216308595,
+        4.5
+      ],
+      "applied": [
+        -5.959991924063019,
+        74.7417963977134,
+        52.54134539391378
+      ],
+      "requested": [
+        -11.56492049945835,
+        145.03089003130663,
+        101.95256808351088
+      ],
+      "iterations": 34,
+      "residual": 7.223593085712084e-7,
+      "warnings": [
+        "48 % of the load lands on held nodes and is carried straight to the fixture"
+      ],
+      "rigid_share": 0.1501386109769408,
+      "rigid_rotation_deg": 0.24613509491558472,
+      "pivot_share": 0.0,
+      "ill_posed": null
+    },
+    {
+      "name": "fall 1 m on the fingertips",
+      "note": "impact, quasi-static peak force 139 N",
+      "max_von_mises": 3.7843198483304943,
+      "max_von_mises_raw": 5.111683536071952,
+      "von_mises_at": [
+        125.3816909790039,
+        119.62884216308593,
+        8.249999999999998
+      ],
+      "max_interlayer": 1.556233491240427,
+      "utilisation": 1.855545206256554,
+      "safety_factor": 0.5389251615256722,
+      "mode": "in_layer",
+      "critical_at": [
+        124.78169097900391,
+        120.52884216308594,
+        7.35
+      ],
+      "max_displacement": 1.0149580297141387,
+      "displacement_at": [
+        124.9316909790039,
+        118.87884216308593,
+        7.2
+      ],
+      "applied": [
+        -4.730700225032726,
+        59.32575707199536,
+        41.704310617432725
+      ],
+      "requested": [
+        -9.05856789815218,
+        113.59975753742229,
+        79.85738081111072
+      ],
+      "iterations": 32,
+      "residual": 8.984659101454151e-7,
+      "warnings": [
+        "48 % of the load lands on held nodes and is carried straight to the fixture"
+      ],
+      "rigid_share": 0.060449011934117114,
+      "rigid_rotation_deg": 0.14447138204472815,
+      "pivot_share": 0.0,
+      "ill_posed": null
+    }
+  ],
+  "min_safety_factor": 0.5383042199309322,
+  "governing_case": "ball tennis 58 g 9 m/s",
+  "safety_target": 2.0,
+  "passed": false,
+  "seconds": 1.058727167,
+  "warnings": [],
+  "infill_fraction": 0.423346131629914
+}

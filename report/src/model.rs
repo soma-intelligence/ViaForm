@@ -174,6 +174,76 @@ impl Project {
             })
             .collect()
     }
+    /// World matrix of every part for an episode state: links with a recorded world pose are
+    /// placed by it, the others by forward kinematics from q and `world`.
+    pub fn frame_matrices(&self, q: &BTreeMap<String, f64>, world: &M4, links: &BTreeMap<String, M4>) -> Vec<M4> {
+        if links.is_empty() {
+            return self.part_matrices(q, world);
+        }
+        let t = self.fk(q);
+        let t0 = self.fk(&BTreeMap::new());
+        self.parts
+            .iter()
+            .map(|p| {
+                let b = t0.get(&p.link).copied().unwrap_or(M4::IDENTITY);
+                let a = match links.get(&p.link) {
+                    Some(m) => *m,
+                    None => world.mul(&t.get(&p.link).copied().unwrap_or(M4::IDENTITY)),
+                };
+                a.mul(&b.inverse()).mul(&p.home)
+            })
+            .collect()
+    }
+    /// Joint angles (degrees) that the recorded link poses imply, revolute joints only.
+    pub fn q_from_links(&self, links: &BTreeMap<String, M4>) -> BTreeMap<String, f64> {
+        let mut q = BTreeMap::new();
+        for j in &self.joints {
+            if j.kind == "prismatic" || j.coupled.is_some() {
+                continue;
+            }
+            let (Some(pa), Some(ch)) = (links.get(&j.parent), links.get(&j.child)) else { continue };
+            let r = j.origin.inverse().mul(&pa.inverse()).mul(ch);
+            let [w, x, y, z] = quat_wxyz(&r);
+            let a = j.axis.norm();
+            let ang = 2.0 * (x * a.x + y * a.y + z * a.z).atan2(w);
+            let mut d = ang.to_degrees();
+            if d > 180.0 {
+                d -= 360.0;
+            } else if d < -180.0 {
+                d += 360.0;
+            }
+            q.insert(j.name.clone(), d);
+        }
+        q
+    }
+    /// The project placement most recorded link poses agree on, and the links that agree with
+    /// it (within 2 mm and 2 degrees). See [`load_episode_mapped`].
+    pub fn fit_world(&self, q: &BTreeMap<String, f64>, links: &BTreeMap<String, M4>) -> (M4, Vec<String>) {
+        let t = self.fk(q);
+        let cand: Vec<(String, M4)> = links.iter().filter_map(|(k, m)| t.get(k).map(|f| (k.clone(), m.mul(&f.inverse())))).collect();
+        let close = |a: &M4, b: &M4| {
+            let r = a.inverse().mul(b);
+            let [w, ..] = quat_wxyz(&r);
+            (a.trans() - b.trans()).len() <= 2.0 && 2.0 * w.abs().min(1.0).acos().to_degrees() <= 2.0
+        };
+        // Ties go to the link furthest from the root, nearest the end where contact happens.
+        let depth = |l: &str| {
+            let (mut d, mut cur) = (0usize, l.to_string());
+            while let Some(j) = self.joints.iter().find(|j| j.child == cur) {
+                d += 1;
+                cur = j.parent.clone();
+                if d > self.joints.len() {
+                    break;
+                }
+            }
+            d
+        };
+        let best = cand.iter().max_by_key(|(k, a)| (cand.iter().filter(|(_, b)| close(a, b)).count(), depth(k)));
+        match best {
+            Some((_, w)) => (*w, cand.iter().filter(|(_, b)| close(w, b)).map(|x| x.0.clone()).collect()),
+            None => (M4::IDENTITY, vec![]),
+        }
+    }
     pub fn pose(&self, name: &str) -> BTreeMap<String, f64> {
         self.poses.get(name).cloned().unwrap_or_default()
     }
@@ -537,6 +607,13 @@ pub struct Episode {
     pub prop_kind: String,
     pub t_contact: Option<f64>,
     pub raw: Value,
+    /// The CAD the episode was recorded on, as it declares it (a sha256 or a prefix of one).
+    pub cad_sha: Option<String>,
+    /// Outcome when the episode states it: success, and the cause of a failure.
+    pub success: Option<bool>,
+    pub cause: Option<String>,
+    /// Free status text of the episode (for example INTERIM).
+    pub status: Option<String>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -548,6 +625,9 @@ pub struct EpFrame {
     pub contact: bool,
     pub contacts: Vec<EpContact>,
     pub series: BTreeMap<String, f64>,
+    /// World pose of each listed link (project units, mm), when the episode records body
+    /// poses instead of joint angles; these win over `q` and `world` for their link's parts.
+    pub links: BTreeMap<String, M4>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -557,6 +637,45 @@ pub struct EpContact {
     pub n: V3,
     pub force: f64,
     pub depth_mm: f64,
+}
+
+/// Rotation part of a rigid matrix as a unit quaternion [w, x, y, z].
+pub fn quat_wxyz(m: &M4) -> [f64; 4] {
+    let a = &m.0;
+    let tr = a[0][0] + a[1][1] + a[2][2];
+    if tr > 0.0 {
+        let s = (tr + 1.0).sqrt() * 2.0;
+        [0.25 * s, (a[2][1] - a[1][2]) / s, (a[0][2] - a[2][0]) / s, (a[1][0] - a[0][1]) / s]
+    } else if a[0][0] > a[1][1] && a[0][0] > a[2][2] {
+        let s = (1.0 + a[0][0] - a[1][1] - a[2][2]).sqrt() * 2.0;
+        [(a[2][1] - a[1][2]) / s, 0.25 * s, (a[0][1] + a[1][0]) / s, (a[0][2] + a[2][0]) / s]
+    } else if a[1][1] > a[2][2] {
+        let s = (1.0 + a[1][1] - a[0][0] - a[2][2]).sqrt() * 2.0;
+        [(a[0][2] - a[2][0]) / s, (a[0][1] + a[1][0]) / s, 0.25 * s, (a[1][2] + a[2][1]) / s]
+    } else {
+        let s = (1.0 + a[2][2] - a[0][0] - a[1][1]).sqrt() * 2.0;
+        [(a[1][0] - a[0][1]) / s, (a[0][2] + a[2][0]) / s, (a[1][2] + a[2][1]) / s, 0.25 * s]
+    }
+}
+
+/// A pose as `[x, y, z, qw, qx, qy, qz]` (metres) or `{pos | p: [x, y, z], quat | q: [w, x, y, z]}`.
+fn pose_any(v: &Value) -> Option<M4> {
+    if v.is_array() {
+        return if nums(v).len() >= 7 { Some(pose7(v)) } else { None };
+    }
+    let p = v.get("pos").or_else(|| v.get("p")).or_else(|| v.get("xpos"))?;
+    let pv = vec3(p) * 1000.0;
+    let q = v.get("quat").or_else(|| v.get("q")).or_else(|| v.get("xquat")).map(nums).unwrap_or_default();
+    Some(if q.len() >= 4 { M4::from_quat(q[0], q[1], q[2], q[3], pv) } else { M4::translation(pv) })
+}
+
+/// The CAD reference an episode declares: a string, or an object with a sha256 field.
+fn cad_ref(v: &Value) -> Option<String> {
+    let c = v.get("cad_assembly").or_else(|| v.get("cad_sha256")).or_else(|| v.get("assembly_sha256"))?;
+    if let Some(s) = c.as_str() {
+        return Some(s.to_string());
+    }
+    ["sha256", "assembly_sha256", "sha256_12", "sha"].iter().find_map(|k| c.get(*k).and_then(|x| x.as_str()).map(|s| s.to_string()))
 }
 
 fn pose7(v: &Value) -> M4 {
@@ -573,6 +692,19 @@ fn pose7(v: &Value) -> M4 {
 /// `prop` pose, `contact` flag, optional `contacts`, and any numeric map (`tendon_N`, ...) as
 /// named series.
 pub fn load_episode(path: &Path, project: &Project) -> Result<Episode, String> {
+    load_episode_mapped(path, project, &BTreeMap::new())
+}
+
+/// As [`load_episode`], with `link_map` naming the project link of a recorded body whose name
+/// differs (body name to link name).
+///
+/// Recorded body poses come from a simulator whose body origins need not sit where the CAD
+/// puts its link frames. Joint angles are read from the body orientations only, then every
+/// body gives a candidate placement of the project (its recorded pose times the inverse of its
+/// forward-kinematics pose). The placement most bodies agree on (2 mm, 2 degrees) becomes the
+/// frame's `world`; bodies that agree keep their recorded pose, the others and every link that
+/// was not recorded are placed by `world` and forward kinematics.
+pub fn load_episode_mapped(path: &Path, project: &Project, link_map: &BTreeMap<String, String>) -> Result<Episode, String> {
     let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
     let e: Value = serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?;
     let names: Vec<String> = arr(&e, "link_names").iter().filter_map(|x| x.as_str().map(|x| x.to_string())).collect();
@@ -586,9 +718,21 @@ pub fn load_episode(path: &Path, project: &Project) -> Result<Episode, String> {
     let root_home = home.get(&root).copied().unwrap_or(M4::IDENTITY);
     let mut ep = Episode { label: s(&e, "label").to_string(), raw: e.clone(), ..Default::default() };
     let ball = e.get("ball").or_else(|| e.get("prop"));
-    ep.prop_radius_mm = ball.and_then(|b| b.get("radius")).map(f).unwrap_or(0.0) * 1000.0;
+    ep.prop_radius_mm = ball.and_then(|b| b.get("radius").map(f).or_else(|| b.get("diameter_m").map(|d| f(d) / 2.0))).unwrap_or(0.0) * 1000.0;
     ep.prop_kind = ball.map(|b| s(b, "kind").to_string()).unwrap_or_default();
-    ep.t_contact = e.get("outcome").and_then(|o| o.get("t_contact")).and_then(|x| x.as_f64());
+    let outcome = e.get("outcome");
+    ep.t_contact = outcome.and_then(|o| o.get("t_contact").or_else(|| o.get("first_contact"))).and_then(|x| x.as_f64());
+    ep.success = outcome.and_then(|o| o.get("success")).and_then(|x| x.as_bool());
+    ep.cause = outcome.and_then(|o| o.get("cause")).and_then(|x| x.as_str()).map(|x| x.to_string());
+    ep.status = e.get("status").and_then(|x| x.as_str()).map(|x| x.to_string());
+    ep.cad_sha = cad_ref(&e);
+    // Body poses per frame: `body_names` plus `xpos` / `xquat` lists (world frame, metres).
+    let bodies: Vec<String> = arr(&e, "body_names").iter().filter_map(|x| x.as_str().map(|x| x.to_string())).collect();
+    // Named arrays: a frame array `x` is named by a top-level list `<stem>_names` of its length.
+    let name_lists: Vec<(String, Vec<String>)> = e
+        .as_object()
+        .map(|o| o.iter().filter(|(k, _)| k.ends_with("_names") && *k != "body_names" && *k != "link_names").map(|(k, v)| (k.trim_end_matches("_names").to_string(), v.as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(|x| x.to_string())).collect()).unwrap_or_default())).collect())
+        .unwrap_or_default();
     for fr in arr(&e, "frames") {
         let mut q = BTreeMap::new();
         let qv = fr.get("hand_q_deg").or_else(|| fr.get("q_deg"));
@@ -610,10 +754,39 @@ pub fn load_episode(path: &Path, project: &Project) -> Result<Episode, String> {
         } else {
             M4::IDENTITY
         };
-        let prop = fr.get("ball").or_else(|| fr.get("prop")).map(pose7);
+        let prop = fr.get("ball").or_else(|| fr.get("prop")).and_then(pose_any);
+        let mut links = BTreeMap::new();
+        if !bodies.is_empty() {
+            let (xp, xq) = (arr(&fr, "xpos"), arr(&fr, "xquat"));
+            for (k, n) in bodies.iter().enumerate() {
+                let n = link_map.get(n).unwrap_or(n);
+                if !project.links.contains(n) {
+                    continue;
+                }
+                let (Some(p), Some(qq)) = (xp.get(k), xq.get(k)) else { continue };
+                let qn = nums(qq);
+                if qn.len() >= 4 {
+                    links.insert(n.clone(), M4::from_quat(qn[0], qn[1], qn[2], qn[3], vec3(p) * 1000.0));
+                }
+            }
+        }
         let mut series = BTreeMap::new();
         if let Some(o) = fr.as_object() {
             for (k, v) in o {
+                if let Some(a) = v.as_array().filter(|a| !a.is_empty() && a.iter().all(|x| x.is_number())) {
+                    if k == "xpos" || k == "xquat" {
+                        continue;
+                    }
+                    let names = name_lists.iter().filter(|(stem, l)| l.len() == a.len() && k.starts_with(stem.as_str())).map(|x| &x.1).next();
+                    for (i, x) in a.iter().enumerate() {
+                        let n = names.and_then(|l| l.get(i)).cloned().unwrap_or_else(|| i.to_string());
+                        series.insert(format!("{k}.{n}"), f(x));
+                    }
+                    continue;
+                }
+                if k == "contact_truth" || k == "ball" || k == "prop" {
+                    continue;
+                }
                 if let Some(m) = v.as_object() {
                     for (kk, x) in m {
                         if let Some(n) = x.as_f64() {
@@ -630,17 +803,37 @@ pub fn load_episode(path: &Path, project: &Project) -> Result<Episode, String> {
         let contacts = arr(&fr, "contacts")
             .iter()
             .map(|c| EpContact {
-                link: s(c, "link").to_string(),
-                p: c.get("p").map(vec3).unwrap_or(V3::ZERO) * 1000.0,
+                link: if s(c, "link").is_empty() { s(c, "geom").to_string() } else { s(c, "link").to_string() },
+                p: c.get("p").or_else(|| c.get("pos")).map(vec3).unwrap_or(V3::ZERO) * 1000.0,
                 n: c.get("n").map(vec3).unwrap_or(V3::ZERO),
-                force: c.get("f_N").map(f).unwrap_or(0.0),
-                depth_mm: c.get("depth_m").map(f).unwrap_or(0.0) * 1000.0,
+                force: c.get("f_N").or_else(|| c.get("fn_n")).map(f).unwrap_or(0.0),
+                depth_mm: c.get("depth_m").map(|x| f(x) * 1000.0).or_else(|| c.get("dist_mm").map(|x| -f(x).min(0.0))).unwrap_or(0.0),
             })
             .collect::<Vec<_>>();
+        // Contacts without a normal: from the contact point toward the prop's centre.
+        let mut contacts = contacts;
+        if let Some(pm) = prop {
+            for ck in contacts.iter_mut().filter(|ck| ck.n.len() < 1e-9) {
+                let d = pm.trans() - ck.p;
+                if d.len() > 1e-9 {
+                    ck.n = d.norm();
+                }
+            }
+        }
+        let mut world = world;
+        if q.is_empty() && !links.is_empty() {
+            q = project.q_from_links(&links);
+            if !bodies.is_empty() {
+                let (w, inliers) = project.fit_world(&q, &links);
+                world = w;
+                links.retain(|k, _| inliers.contains(k));
+            }
+        }
         ep.frames.push(EpFrame {
             t: fr.get("t").map(f).unwrap_or(0.0),
             world,
             q,
+            links,
             prop,
             contact: fr.get("contact").and_then(|x| x.as_bool()).unwrap_or(!contacts.is_empty()),
             contacts,

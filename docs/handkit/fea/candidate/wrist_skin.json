@@ -1,0 +1,88 @@
+{
+  "name": "",
+  "material": "TPU 95A",
+  "build": [
+    0.0,
+    0.0,
+    1.0
+  ],
+  "voxel": 0.7041271208160091,
+  "grid": [
+    102,
+    67,
+    56
+  ],
+  "elements": 250180,
+  "fill": 1.00072,
+  "mesh_mm3": 87275.67686559653,
+  "open_columns": 0,
+  "pieces": 1,
+  "floating_mm3": 0.0,
+  "bores": [],
+  "inferred": [
+    {
+      "case": "all",
+      "kind": "fixture",
+      "what": "surface within 0.6 mm of forearm_frame, forearm_sleeve held (276551 points sampled on it)",
+      "rule": "rule 1c (no pin: the part is held where it rests on its link's stiffer parts)"
+    },
+    {
+      "case": "press 20 N",
+      "kind": "load",
+      "what": "20 N on a 2 mm patch at (93.0, 123.6, 38.0) toward (0.7, 0.0, -0.7)",
+      "rule": "rule 4 (farthest surface point from the support, across the part)"
+    }
+  ],
+  "cases": [
+    {
+      "name": "press 20 N",
+      "note": "press",
+      "max_von_mises": 2.7169876951760736,
+      "max_von_mises_raw": 5.96412379645946,
+      "von_mises_at": [
+        94.04674549079432,
+        123.90444011275706,
+        35.55841960120846
+      ],
+      "max_interlayer": 0.2756935412778489,
+      "utilisation": 0.3396234618970092,
+      "safety_factor": 2.944437331903913,
+      "mode": "in_layer",
+      "critical_at": [
+        94.04674549079432,
+        123.90444011275706,
+        35.55841960120846
+      ],
+      "max_displacement": 1.7984805137013948,
+      "displacement_at": [
+        92.99055480957031,
+        123.55237655234905,
+        37.318737403248484
+      ],
+      "applied": [
+        14.198548324012274,
+        0.06597877217522746,
+        -14.085342462727356
+      ],
+      "requested": [
+        14.19854832401228,
+        0.06597877217522746,
+        -14.085342462727352
+      ],
+      "iterations": 35,
+      "residual": 9.650734399227011e-7,
+      "warnings": [],
+      "rigid_share": 0.5693181148461199,
+      "rigid_rotation_deg": 0.05490670301846671,
+      "pivot_share": 0.0,
+      "ill_posed": null
+    }
+  ],
+  "min_safety_factor": 2.944437331903913,
+  "governing_case": "press 20 N",
+  "safety_target": 2.0,
+  "passed": true,
+  "seconds": 0.751089417,
+  "warnings": [],
+  "infill_fraction": 0.8284635062754816
+}

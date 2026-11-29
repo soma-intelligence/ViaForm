@@ -84,3 +84,17 @@ it prints the table.
   episodes keep the ball outside rigid parts (pads may compress up to 1.0 mm). If the sim's
   collision meshes differ from the CAD meshes, please export the CAD meshes to the sim or
   tell us the offset.
+
+## Update 2026-11-28, interim_513c episodes
+
+- CAD: the FDP anchor pin heads (`pin_ring_fdp_anchor`, `pin_little_fdp_anchor`,
+  `pin_thumb_fpl_anchor`) stand about 1 mm proud of the surface the sim collides with; a held
+  ball rests 1.1 mm into `pin_ring_fdp_anchor` for 62 frames of `catch_small`, which blocks its
+  film. Sinking the heads flush would clear it.
+- Sim: `palm_pad` compresses 2.8 to 2.9 mm on single impact frames (`catch_tennis`,
+  `fail_thumb_bounce`) against the 2.0 mm the episodes declare. The `elbow` and `forearm`
+  body origins sit at the elbow pivot, 317 mm behind the wrist, where the CAD puts its elbow
+  frame at the wrist and its forearm is 274 mm; the render reads angles from orientations and
+  places the hand from the palm and finger bodies, so this does not block anything, but a sim
+  forearm of the CAD length would make the two agree. Body names `forearm` and `wrist_cross`
+  are mapped to the CAD links `radius` and `carpus` in `handkit.report.json`.

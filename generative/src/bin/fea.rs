@@ -16,8 +16,10 @@
 //! plus `results.json` (the summary). `--params FILE`: the auto parameters (AssemblyParams for
 //! an assembly, AutoParams for one part).
 //!
-//! Exit codes: 0 every part keeps the safety target; 1 some part is under it; 2 bad arguments or
-//! input; 3 some part could not be solved (the others are still reported).
+//! Exit codes: 0 every part keeps the safety target; 1 some part is under it or has an ill-posed
+//! case (a case's `ill_posed` says why: held on one pin it turns about, or a solve that does not
+//! converge); 2 bad arguments or input; 3 some part could not be solved (the others are still
+//! reported).
 
 use std::path::{Path, PathBuf};
 
@@ -153,7 +155,7 @@ fn part_entry(name: &str, r: Result<StressResult, String>, out: Option<&Path>, i
             let cases: Vec<Value> = rep
                 .cases
                 .iter()
-                .map(|c| json!({"name": c.name, "max_von_mises_mpa": c.max_von_mises, "max_von_mises_raw_mpa": c.max_von_mises_raw, "max_interlayer": c.max_interlayer, "safety_factor": c.safety_factor, "mode": c.mode, "location_mm": c.critical_at, "von_mises_at_mm": c.von_mises_at, "max_displacement_mm": c.max_displacement, "displacement_at_mm": c.displacement_at, "warnings": c.warnings}))
+                .map(|c| json!({"name": c.name, "max_von_mises_mpa": c.max_von_mises, "max_von_mises_raw_mpa": c.max_von_mises_raw, "max_interlayer": c.max_interlayer, "safety_factor": c.safety_factor, "mode": c.mode, "location_mm": c.critical_at, "von_mises_at_mm": c.von_mises_at, "max_displacement_mm": c.max_displacement, "displacement_at_mm": c.displacement_at, "rigid_share": c.rigid_share, "pivot_share": c.pivot_share, "ill_posed": c.ill_posed, "warnings": c.warnings}))
                 .collect();
             let status = if rep.passed { "pass" } else { "fail" };
             (
@@ -222,7 +224,7 @@ fn main() {
                 if j.infill.is_some() {
                     oj.infill = j.infill;
                 }
-                let r = voxelize::load_stl(&j.stl).and_then(|mesh| stress::stress_test(&mesh, &material, &Setup::Auto(j.input.clone()), &oj));
+                let r = j.mesh.clone().map(Ok).unwrap_or_else(|| voxelize::load_stl(&j.stl)).and_then(|mesh| stress::stress_test(&mesh, &material, &Setup::Auto(j.input.clone()), &oj));
                 let (e, c) = part_entry(&j.name, r, a.out.as_deref(), a.images, &material.name);
                 entries.push(e);
                 code = code.max(c);

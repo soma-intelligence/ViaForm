@@ -1,0 +1,188 @@
+{
+  "name": "",
+  "material": "TPU 85A",
+  "build": [
+    0.0,
+    0.0,
+    1.0
+  ],
+  "voxel": 0.3,
+  "grid": [
+    58,
+    52,
+    40
+  ],
+  "elements": 46007,
+  "fill": 1.0097607384403604,
+  "mesh_mm3": 1230.181519949607,
+  "open_columns": 0,
+  "pieces": 1,
+  "floating_mm3": 0.0,
+  "bores": [],
+  "inferred": [
+    {
+      "case": "all",
+      "kind": "fixture",
+      "what": "surface within 0.6 mm of middle_distal held (33349 points sampled on it)",
+      "rule": "rule 1c (no pin: the part is held where it rests on its link's stiffer parts)"
+    },
+    {
+      "case": "press 20 N",
+      "kind": "load",
+      "what": "20 N on a 2 mm patch at (121.7, 122.0, 3.6) toward (0.0, 0.7, 0.7)",
+      "rule": "rule 4 (farthest surface point from the support, across the part)"
+    },
+    {
+      "case": "ball tennis 58 g 9 m/s",
+      "kind": "load",
+      "what": "178 N peak on a 6.0 mm patch at (121.7, 122.0, 3.6) toward (0.0, 0.7, 0.7) (0.058 kg at 9.00 m/s, 6.0 ms contact, e = 0.30)",
+      "rule": "rule 5 (half-sine impulse, quasi-static peak; farthest surface point from the support, across the part)"
+    },
+    {
+      "case": "fall 1 m on the fingertips",
+      "kind": "load",
+      "what": "139 N peak on a 4.0 mm patch at (121.7, 122.0, 3.6) toward (0.0, 0.7, 0.7) (0.100 kg at 4.43 m/s, 6.0 ms contact, e = 0.20)",
+      "rule": "rule 5 (half-sine impulse, quasi-static peak; farthest surface point from the support, across the part)"
+    }
+  ],
+  "cases": [
+    {
+      "name": "press 20 N",
+      "note": "press",
+      "max_von_mises": 3.243014564519021,
+      "max_von_mises_raw": 3.243014564519021,
+      "von_mises_at": [
+        121.27323760986329,
+        123.99976654052735,
+        5.55
+      ],
+      "max_interlayer": 0.8924664535600468,
+      "utilisation": 1.0829337693120984,
+      "safety_factor": 0.9234175056109114,
+      "mode": "in_layer",
+      "critical_at": [
+        122.47323760986329,
+        123.09976654052734,
+        5.25
+      ],
+      "max_displacement": 1.121552849177619,
+      "displacement_at": [
+        122.32323760986328,
+        121.74976654052735,
+        3.3
+      ],
+      "applied": [
+        0.4541586481257513,
+        14.094371012125299,
+        14.182469661342331
+      ],
+      "requested": [
+        0.45415864812574924,
+        14.09437101212535,
+        14.182469661342248
+      ],
+      "iterations": 35,
+      "residual": 9.322649257295083e-7,
+      "warnings": [],
+      "rigid_share": 0.12974708012077996,
+      "rigid_rotation_deg": 0.41601669496840293,
+      "pivot_share": 0.0,
+      "ill_posed": null
+    },
+    {
+      "name": "ball tennis 58 g 9 m/s",
+      "note": "impact, quasi-static peak force 178 N",
+      "max_von_mises": 6.47469573318584,
+      "max_von_mises_raw": 9.035056149349263,
+      "von_mises_at": [
+        120.37323760986328,
+        125.79976654052734,
+        5.85
+      ],
+      "max_interlayer": 1.6334612170062692,
+      "utilisation": 1.9896655811274637,
+      "safety_factor": 0.5025970240854949,
+      "mode": "in_layer",
+      "critical_at": [
+        121.57323760986328,
+        124.29976654052734,
+        4.95
+      ],
+      "max_displacement": 2.6367108543619406,
+      "displacement_at": [
+        123.82323760986328,
+        122.04976654052734,
+        1.8
+      ],
+      "applied": [
+        3.23744428446201,
+        100.47092808778972,
+        101.0989343352893
+      ],
+      "requested": [
+        4.034224613539346,
+        125.19822904204165,
+        125.98079641262261
+      ],
+      "iterations": 36,
+      "residual": 7.784105605332735e-7,
+      "warnings": [
+        "20 % of the load lands on held nodes and is carried straight to the fixture"
+      ],
+      "rigid_share": 0.2589701644026041,
+      "rigid_rotation_deg": 2.318294312322917,
+      "pivot_share": 0.0,
+      "ill_posed": null
+    },
+    {
+      "name": "fall 1 m on the fingertips",
+      "note": "impact, quasi-static peak force 139 N",
+      "max_von_mises": 11.892227799501688,
+      "max_von_mises_raw": 11.892227799501688,
+      "von_mises_at": [
+        120.37323760986328,
+        124.59976654052734,
+        6.75
+      ],
+      "max_interlayer": 2.7321348569876043,
+      "utilisation": 3.383200900327825,
+      "safety_factor": 0.29557807220466925,
+      "mode": "in_layer",
+      "critical_at": [
+        122.77323760986329,
+        122.79976654052734,
+        5.25
+      ],
+      "max_displacement": 4.004352809921863,
+      "displacement_at": [
+        123.22323760986329,
+        122.04976654052734,
+        2.1
+      ],
+      "applied": [
+        3.159926398097944,
+        98.06523603503061,
+        98.67820519998193
+      ],
+      "requested": [
+        3.159926398097979,
+        98.0652360350302,
+        98.67820519998193
+      ],
+      "iterations": 36,
+      "residual": 7.23734410043684e-7,
+      "warnings": [],
+      "rigid_share": 0.20477463020044973,
+      "rigid_rotation_deg": 2.6937966540030533,
+      "pivot_share": 0.0,
+      "ill_posed": null
+    }
+  ],
+  "min_safety_factor": 0.29557807220466925,
+  "governing_case": "fall 1 m on the fingertips",
+  "safety_target": 2.0,
+  "passed": false,
+  "seconds": 1.364708584,
+  "warnings": [],
+  "infill_fraction": 0.40652509400743364
+}

@@ -80,6 +80,8 @@ struct Ctx<'a> {
     stills: Vec<(String, PathBuf)>,
     /// The orthographic sheet came from viaform-drawing (exact B-rep).
     exact_views: bool,
+    /// Episode specs with folders expanded (see `EpisodeSpec::expand`).
+    ep_specs: Vec<crate::config::EpisodeSpec>,
 }
 
 fn rgba_u8(c: Rgba) -> [f32; 4] {
@@ -257,6 +259,7 @@ pub fn generate(input: Option<&Path>, cfg: &Config, out: &Path) -> Report {
         group_of,
         stills: vec![],
         exact_views: false,
+        ep_specs: cfg.episodes.iter().flat_map(|e| e.expand()).collect(),
         out: out.to_path_buf(),
         p,
     };
@@ -1408,6 +1411,70 @@ fn status_word(s: Status) -> &'static str {
 /// safety_factor, image (absolute)}. Accepts an array, {results: [...]}, {parts: [...]}, or a
 /// ViaForm stress report ({name, material, cases: [{name, max_von_mises, safety_factor}],
 /// safety_target}) with its <name>.png safety map next to it.
+fn fea_case_name(c: &Value) -> &str {
+    c.get("case").or_else(|| c.get("name")).and_then(|x| x.as_str()).unwrap_or("")
+}
+
+fn fea_case_ill(c: &Value) -> Option<String> {
+    match c.get("ill_posed") {
+        None | Some(Value::Null) | Some(Value::Bool(false)) => None,
+        Some(Value::String(s)) => Some(s.clone()),
+        Some(x) => Some(x.to_string()),
+    }
+}
+
+fn fea_worst<'a>(cs: &[&'a Value]) -> Option<&'a Value> {
+    let f = |c: &Value| c.get("safety_factor").and_then(|x| x.as_f64()).unwrap_or(f64::MAX);
+    cs.iter().copied().min_by(|a, b| f(a).total_cmp(&f(b)))
+}
+
+/// One table row for a part of a viaform-fea summary.
+fn fea_part_row(r: &Value, cases: &[Value], name: &str, v: &Value, dir: &Path) -> Value {
+    let sf_of = |c: &Value| c.get("safety_factor").and_then(|x| x.as_f64());
+    let well: Vec<&Value> = cases.iter().filter(|c| fea_case_ill(c).is_none() && sf_of(c).is_some()).collect();
+    let ill: Vec<String> = cases.iter().filter(|c| fea_case_ill(c).is_some()).map(|c| fea_case_name(c).to_string()).collect();
+    // The declared governing case, unless it is ill posed: then the worst well-posed case.
+    let gov_name = r.get("governing_case").and_then(|x| x.as_str()).unwrap_or("");
+    let worst = well.iter().copied().find(|c| fea_case_name(c) == gov_name).or_else(|| fea_worst(&well));
+    let primary: Vec<&Value> = well.iter().copied().filter(|c| c.get("kind").and_then(|x| x.as_str()).map(|k| k == "primary").unwrap_or(false)).collect();
+    let pgov = r.get("governing_primary_case").and_then(|x| x.as_str()).unwrap_or("");
+    let pworst = primary.iter().copied().find(|c| fea_case_name(c) == pgov).or_else(|| fea_worst(&primary));
+    let skipped = r.get("status").and_then(|x| x.as_str()) == Some("skipped");
+    let sf = if skipped { None } else { worst.and_then(|w| sf_of(w)).or_else(|| r.get("min_safety_factor").and_then(|x| x.as_f64())) };
+    let psf = if skipped { None } else { pworst.and_then(|w| sf_of(w)).or_else(|| r.get("min_primary_safety_factor").and_then(|x| x.as_f64())) };
+    let vm = worst.and_then(|w| w.get("max_von_mises_mpa").or_else(|| w.get("max_von_mises")).and_then(|x| x.as_f64()));
+    let rigid = worst.and_then(|w| w.get("rigid_share").and_then(|x| x.as_f64()));
+    let mut cands: Vec<PathBuf> = Vec::new();
+    if let Some(im) = r.get("images").and_then(|x| x.as_array()).and_then(|a| a.first()).and_then(|x| x.as_str()) {
+        cands.push(dir.join(im));
+    }
+    if let Some(rep) = r.get("report").and_then(|x| x.as_str()) {
+        cands.push(dir.join(rep).with_extension("png"));
+    }
+    if let Some(run) = v.get("run").and_then(|x| x.as_str()) {
+        cands.push(dir.join(run).join(format!("{name}.png")));
+    }
+    cands.push(dir.join(format!("{name}.png")));
+    let image = cands.into_iter().find(|c| c.exists()).map(|c| c.to_string_lossy().to_string());
+    let mut row = json!({
+        "part": name,
+        "load_case": worst.map(fea_case_name).unwrap_or(gov_name),
+        "material": r.get("material").cloned().unwrap_or(json!("")),
+        "max_von_mises_MPa": vm,
+        "safety_factor": sf,
+        "primary_safety_factor": psf,
+        "primary_case": pworst.map(fea_case_name).unwrap_or(pgov),
+        "rigid_share": rigid,
+        "ill_posed_cases": ill,
+        "joint": name.starts_with("joint_"),
+        "status": r.get("status").cloned().unwrap_or(Value::Null),
+    });
+    if let Some(i) = image {
+        row["image"] = json!(i);
+    }
+    row
+}
+
 fn fea_rows(v: &Value, dir: &Path) -> (Vec<Value>, Option<f64>) {
     let abs = |r: &mut Value| {
         if let Some(im) = r.get("image").and_then(|x| x.as_str()) {
@@ -1438,44 +1505,14 @@ fn fea_rows(v: &Value, dir: &Path) -> (Vec<Value>, Option<f64>) {
         return (rows, v.get("safety_target").and_then(|x| x.as_f64()));
     }
     let mut rows: Vec<Value> = v.as_array().cloned().or_else(|| v.get("results").and_then(|r| r.as_array()).cloned()).or_else(|| v.get("parts").and_then(|r| r.as_array()).cloned()).unwrap_or_default();
-    // viaform-fea summary ({run, safety_target, parts: [{name, material, min_safety_factor,
-    // governing_case, cases: [{case, max_von_mises_mpa, safety_factor}], report}]}): one row per
-    // part at its governing case, the part's safety map next to its report.
+    // viaform-fea summary ({run, safety_target, parts: [{name, status, material,
+    // min_safety_factor, governing_case, min_primary_safety_factor, governing_primary_case,
+    // ill_posed_cases, cases: [{case, kind, max_von_mises_mpa, safety_factor, rigid_share,
+    // ill_posed}], images, report}]}): one row per part at its governing case. Cases flagged
+    // ill_posed (a near-singular solve) are left out of the worst case and counted apart.
     for r in rows.iter_mut() {
         if let (Some(cases), Some(name)) = (r.get("cases").and_then(|x| x.as_array()).cloned(), r.get("name").and_then(|x| x.as_str()).map(|s| s.to_string())) {
-            let gov = r.get("governing_case").and_then(|x| x.as_str()).unwrap_or("");
-            let worst = cases.iter().find(|cs| cs.get("case").or_else(|| cs.get("name")).and_then(|x| x.as_str()) == Some(gov)).or_else(|| cases.iter().min_by(|a, b| {
-                let f = |c: &Value| c.get("safety_factor").and_then(|x| x.as_f64()).unwrap_or(f64::MAX);
-                f(a).total_cmp(&f(b))
-            }));
-            let vm = worst.and_then(|w| w.get("max_von_mises_mpa").or_else(|| w.get("max_von_mises")).cloned()).unwrap_or(Value::Null);
-            let sf = r.get("min_safety_factor").cloned().or_else(|| worst.and_then(|w| w.get("safety_factor").cloned())).unwrap_or(Value::Null);
-            let mut image = None;
-            let mut cands: Vec<PathBuf> = Vec::new();
-            if let Some(rep) = r.get("report").and_then(|x| x.as_str()) {
-                cands.push(dir.join(rep).with_extension("png"));
-            }
-            if let Some(run) = v.get("run").and_then(|x| x.as_str()) {
-                cands.push(dir.join(run).join(format!("{name}.png")));
-            }
-            cands.push(dir.join(format!("{name}.png")));
-            for c in cands {
-                if c.exists() {
-                    image = Some(c.to_string_lossy().to_string());
-                    break;
-                }
-            }
-            let mut row = json!({
-                "part": name,
-                "load_case": gov,
-                "material": r.get("material").cloned().unwrap_or(json!("")),
-                "max_von_mises_MPa": vm,
-                "safety_factor": sf,
-            });
-            if let Some(i) = image {
-                row["image"] = json!(i);
-            }
-            *r = row;
+            *r = fea_part_row(r, &cases, &name, v, dir);
         } else {
             abs(r);
         }
@@ -1522,45 +1559,78 @@ fn fea_sheets(c: &mut Ctx) {
     let gs = |r: &Value, ks: &[&str]| ks.iter().find_map(|k| r.get(*k).and_then(|x| x.as_str()).map(|s| s.to_string())).unwrap_or_default();
     let mut rows = Vec::new();
     let mut items = Vec::new();
-    let mut bad = 0;
+    let (mut bad, mut bad_primary, mut unsolved, mut ill_total, mut with_primary) = (0, 0, 0, 0usize, 0);
     let mut sfs = Vec::new();
-    let mut unsolved = 0;
     for r in &rows_v {
         let sf = g(r, &["safety_factor", "sf"]);
+        let psf = g(r, &["primary_safety_factor"]);
         let vm = g(r, &["max_von_mises_MPa", "max_stress_MPa", "von_mises_MPa"]);
+        let ill: Vec<String> = r.get("ill_posed_cases").and_then(|x| x.as_array()).map(|a| a.iter().filter_map(|x| x.as_str().map(|s| s.to_string())).collect()).unwrap_or_default();
+        ill_total += ill.len();
         // No safety factor: the part was not solved (no data), not a failure.
-        let ok = sf.map(|s| s >= min_sf).unwrap_or(true);
-        if !ok {
-            bad += 1;
-        }
         if sf.is_none() {
             unsolved += 1;
             continue;
         }
+        let ok = sf.map(|s| s >= min_sf).unwrap_or(true);
+        let pok = psf.map(|s| s >= min_sf).unwrap_or(true);
+        if !ok {
+            bad += 1;
+        }
+        if psf.is_some() {
+            with_primary += 1;
+        }
+        if !pok {
+            bad_primary += 1;
+        }
         let part = gs(r, &["part", "name"]);
         sfs.push((part.clone(), sf.unwrap_or(0.0)));
-        rows.push(vec![part.clone(), gs(r, &["load_case", "case"]), gs(r, &["material"]), vm.map(|x| format!("{x:.1}")).unwrap_or_default(), g(r, &["yield_MPa"]).map(|x| format!("{x:.0}")).unwrap_or_default(), sf.map(|x| format!("{x:.2}")).unwrap_or_default(), if ok { "ok".into() } else { "LOW".into() }]);
-        items.push(json!({"part": part, "safety_factor": sf, "max_von_mises_MPa": vm, "ok": ok}));
+        let f2 = |x: Option<f64>| x.map(|x| format!("{x:.2}")).unwrap_or_default();
+        rows.push(vec![
+            part.clone(),
+            gs(r, &["load_case", "case"]),
+            gs(r, &["material"]),
+            vm.map(|x| format!("{x:.1}")).unwrap_or_default(),
+            f2(sf),
+            f2(psf),
+            g(r, &["rigid_share"]).map(|x| format!("{:.0} %", x * 100.0)).unwrap_or_default(),
+            if ill.is_empty() { String::new() } else { ill.len().to_string() },
+            if !pok { "LOW".into() } else if !ok { "low".into() } else { "ok".into() },
+        ]);
+        items.push(json!({"part": part, "safety_factor": sf, "primary_safety_factor": psf, "governing_case": gs(r, &["load_case"]), "primary_case": gs(r, &["primary_case"]), "max_von_mises_MPa": vm, "rigid_share": g(r, &["rigid_share"]), "ill_posed_cases": ill, "ok": ok, "primary_ok": pok}));
+    }
+    let solved = rows_v.len() - unsolved;
+    let mut summary = format!("{solved} parts with results: {bad} under safety factor {min_sf} on some case");
+    if with_primary > 0 {
+        summary.push_str(&format!(", {bad_primary} on primary cases (real actuator and fastener loads)"));
+    }
+    if ill_total > 0 {
+        summary.push_str(&format!("; {ill_total} ill-posed cases left out"));
+    }
+    if unsolved > 0 {
+        summary.push_str(&format!("; {unsolved} without results"));
     }
     c.rep.checks.push(CheckResult {
         id: "fea".into(),
         name: "Strength (FEA results)".into(),
-        status: if rows_v.is_empty() { Status::Skipped } else if bad == 0 { Status::Pass } else { Status::Fail },
-        summary: format!("{} parts or cases with results, {} under safety factor {}{}", rows_v.len() - unsolved, bad, min_sf, if unsolved > 0 { format!("; {unsolved} without results") } else { String::new() }),
-        metrics: json!({"required_safety_factor": min_sf, "cases": rows_v.len(), "low": bad}),
+        status: if solved == 0 { Status::Skipped } else if bad == 0 { Status::Pass } else { Status::Fail },
+        summary,
+        metrics: json!({"required_safety_factor": min_sf, "parts": solved, "low": bad, "low_primary": bad_primary, "ill_posed_cases": ill_total, "without_results": unsolved}),
         items,
     });
+    // Summary sheet: the worst parts as bars and their stress maps; then every part in a table.
     let mut cv = c.new_content();
     let a = c.area.inset(6.0);
-    let (top, bottom) = a.split_y(0.5, 6.0);
-    cv.text(top.x, top.y + 3.5, &format!("Stress results per part and load case (required safety factor {min_sf} on yield)"), &TextStyle::new(2.8).bold());
-    sheet::table(&mut cv, top.x, top.y + 8.0, top.w, &["Part", "Load case", "Material", "Max von Mises MPa", "Yield MPa", "Safety factor", ""], &rows.iter().take((((top.h - 12.0) / sheet::table_row_height(2.2)) as usize).saturating_sub(1).max(1)).cloned().collect::<Vec<_>>(), &[2.6, 2.4, 1.0, 1.2, 0.9, 0.9, 0.5], 2.2, c.accent);
-    // Safety factors as bars, and the images the FEA wrote (stress maps), up to 6.
-    let (bl, br) = bottom.split_x(0.45, 6.0);
-    let bc = BarChart { title: "Safety factor per case".into(), labels: sfs.iter().map(|s| s.0.clone()).collect(), values: vec![sfs.iter().map(|s| s.1).collect()], series: vec!["safety factor".into()], y_label: "safety factor".into(), ref_line: Some((min_sf, format!("required {min_sf}"))) };
+    cv.text(a.x, a.y + 3.5, &format!("Strength results, worst parts first (required safety factor {min_sf} on yield)"), &TextStyle::new(2.8).bold());
+    sheet::note(&mut cv, a.x, a.y + 8.0, a.w, &c.rep.checks.last().map(|k| k.summary.clone()).unwrap_or_default(), 2.2);
+    let body = Rect::new(a.x, a.y + 14.0, a.w, a.h - 14.0);
+    let (bl, br) = body.split_x(0.45, 6.0);
+    let worst: Vec<&(String, f64)> = sfs.iter().take(16).collect();
+    let bc = BarChart { title: "Safety factor, worst 16 parts".into(), labels: worst.iter().map(|s| s.0.clone()).collect(), values: vec![worst.iter().map(|s| s.1).collect()], series: vec!["safety factor".into()], y_label: "safety factor".into(), ref_line: Some((min_sf, format!("required {min_sf}"))) };
     bc.draw(&mut cv, bl);
     let imgs: Vec<(String, Image)> = rows_v
         .iter()
+        .filter(|r| r.get("safety_factor").and_then(|x| x.as_f64()).is_some())
         .filter_map(|r| {
             let im = r.get("image").and_then(|x| x.as_str())?;
             Image::read_png(Path::new(im)).ok().map(|i| (gs(r, &["part", "name"]), i))
@@ -1575,6 +1645,15 @@ fn fea_sheets(c: &mut Ctx) {
         cv.text(got.x + got.w / 2.0, got.bottom() + 3.5, name, &TextStyle::new(2.2).centre());
     }
     c.add_page("fea", "Strength: stress results", "NTS", cv);
+    paged_table(
+        c,
+        "fea_table",
+        "Strength: every part",
+        "Governing case = worst well-posed case. Primary = what the actuators and fasteners really put on the part. Rigid share = part of the load taken by the rigid fixture. LOW: under target on a primary case; low: only on a bending or impact case.",
+        &["Part", "Governing case", "Material", "Max von Mises MPa", "Safety factor", "Primary SF", "Rigid share", "Ill-posed", ""],
+        &rows,
+        &[2.4, 2.6, 0.9, 1.1, 0.9, 0.9, 0.8, 0.7, 0.5],
+    );
 }
 
 // ---------------------------------------------------------------- charts from JSON files
@@ -1673,10 +1752,12 @@ fn charts_sheets(c: &mut Ctx) {
 // ---------------------------------------------------------------- episodes
 
 fn soft_list(c: &Ctx) -> Vec<(String, f64)> {
-    c.cfg.soft.iter().map(|s| (s.matches.clone(), s.compression_mm)).collect()
+    c.cfg.soft.iter().map(|s| (s.matches.clone(), if s.ignore { f64::INFINITY } else { s.compression_mm })).collect()
 }
 
 struct EpData {
+    /// Index into `Ctx::ep_specs`.
+    ci: usize,
     ep: Episode,
     label: String,
     frames: Vec<checks::FrameContact>,
@@ -1685,8 +1766,9 @@ struct EpData {
 
 fn load_episodes(c: &mut Ctx) -> Vec<EpData> {
     let mut out = Vec::new();
-    for es in c.cfg.episodes.clone() {
-        let ep = match model::load_episode(&es.file, &c.p) {
+    let cad_sha = if c.p.source.is_file() { crate::sha256::file_hex(&c.p.source).ok() } else { None };
+    for (ci, es) in c.ep_specs.clone().into_iter().enumerate() {
+        let ep = match model::load_episode_mapped(&es.file, &c.p, &es.link_map) {
             Ok(e) => e,
             Err(e) => {
                 c.warn(format!("episode {}: {e}", es.file.display()));
@@ -1694,23 +1776,46 @@ fn load_episodes(c: &mut Ctx) -> Vec<EpData> {
             }
         };
         let label = es.label.clone().unwrap_or_else(|| if ep.label.is_empty() { es.file.file_stem().unwrap().to_string_lossy().to_string() } else { ep.label.clone() });
+        let stem = es.file.file_stem().unwrap().to_string_lossy().to_string();
+        // The episode must have been recorded on this CAD: refuse it otherwise.
+        if c.cfg.check_episode_cad.unwrap_or(true) {
+            let (status, summary) = match (&ep.cad_sha, &cad_sha) {
+                (Some(d), Some(a)) if crate::sha256::matches(d, a) => (Status::Pass, format!("recorded on {} = {}", d, &a[..12])),
+                (Some(d), Some(a)) => (Status::Fail, format!("recorded on CAD {d}, project file {} is {a}: episode refused", c.p.source.display())),
+                (Some(d), None) => (Status::Fail, format!("recorded on CAD {d}, project source {} is not a file to hash: episode refused", c.p.source.display())),
+                (None, _) => (Status::Warn, "the episode does not say which CAD it was recorded on".to_string()),
+            };
+            let refused = status == Status::Fail;
+            c.rep.checks.push(CheckResult {
+                id: format!("episode_cad:{stem}"),
+                name: format!("Episode CAD, {label}"),
+                status,
+                summary: summary.clone(),
+                metrics: json!({"declared": ep.cad_sha, "actual": cad_sha}),
+                items: vec![],
+            });
+            if refused {
+                c.warn(format!("episode {stem} refused: {summary}"));
+                continue;
+            }
+        }
         let (mut r, frames) = checks::contact_truth(&c.p, &ep, &soft_list(c), es.gap_tol_mm.unwrap_or(0.5));
         r.id = format!("contact_truth:{}", es.file.file_stem().unwrap().to_string_lossy());
         r.name = format!("Contact truth, {label}");
         let ok = r.status != Status::Fail;
         c.rep.checks.push(r);
-        out.push(EpData { ep, label, frames, ok });
+        out.push(EpData { ci, ep, label, frames, ok });
     }
     out
 }
 
 fn episodes_sheets(c: &mut Ctx) {
-    if c.cfg.episodes.is_empty() {
+    if c.ep_specs.is_empty() {
         return;
     }
     let eps = if c.rep.checks.iter().any(|k| k.id.starts_with("contact_truth:")) { reload_episodes_no_check(c) } else { load_episodes(c) };
     for (ei, ed) in eps.iter().enumerate() {
-        let es = &c.cfg.episodes[ei.min(c.cfg.episodes.len() - 1)];
+        let es = &c.ep_specs[ed.ci];
         let ep = &ed.ep;
         let tc = ep.t_contact.or_else(|| ep.frames.iter().find(|f| f.contact).map(|f| f.t));
         let vl: Vec<(f64, String)> = tc.map(|t| vec![(t * 1000.0, "first contact".to_string())]).unwrap_or_default();
@@ -1738,8 +1843,8 @@ fn episodes_sheets(c: &mut Ctx) {
             let (la, lb) = (&es.aperture_links[0], &es.aperture_links[1]);
             let pts: Vec<(f64, f64)> = ep.frames.iter().map(|f| {
                 let t = c.p.fk(&f.q);
-                let pa = t.get(la).map(|m| m.trans()).unwrap_or(V3::ZERO);
-                let pb = t.get(lb).map(|m| m.trans()).unwrap_or(V3::ZERO);
+                let at = |l: &String| f.links.get(l).copied().or_else(|| t.get(l).copied()).map(|m| m.trans()).unwrap_or(V3::ZERO);
+                let (pa, pb) = (at(la), at(lb));
                 (ms(f.t), (pa - pb).len())
             }).collect();
             ac_series.push(Series::new(&format!("aperture {la} to {lb} frames"), pts).color(chart::palette(0)));
@@ -1793,7 +1898,13 @@ fn episodes_sheets(c: &mut Ctx) {
         let ty = a.y + 2.0 * (chh + 4.0);
         let bad = ed.frames.iter().filter(|f| !f.ok).count();
         cv.text(a.x, ty + 3.0, &format!("{}: {} frames, dt {:.1} ms, prop {} r {:.1} mm. Contact truth {}: {} frames out of bounds.", ed.label, ep.frames.len(), ep.dt * 1000.0, ep.prop_kind, ep.prop_radius_mm, if ed.ok { "PASS" } else { "FAIL" }, bad), &TextStyle::new(2.6).bold());
-        let txt = orow.iter().take(24).map(|(k, v)| format!("{k} {v}")).collect::<Vec<_>>().join("; ");
+        let mut txt = orow.iter().take(24).map(|(k, v)| format!("{k} {v}")).collect::<Vec<_>>().join("; ");
+        if let Some(fl) = outcome_failure(ep) {
+            txt = format!("{fl}. {txt}");
+        }
+        if let Some(b) = &c.cfg.film_banner {
+            txt = format!("{b}. {txt}");
+        }
         sheet::note(&mut cv, a.x, ty + 6.0, a.w, &txt, 2.0);
         c.add_page(&format!("episode_{ei}"), &format!("Episode: {}", ed.label), "NTS", cv);
         let path = c.out.join(format!("episode_{ei}_contact.json"));
@@ -1803,15 +1914,20 @@ fn episodes_sheets(c: &mut Ctx) {
 }
 
 fn reload_episodes_no_check(c: &mut Ctx) -> Vec<EpData> {
-    // Episodes were loaded and checked by the photo stage; reload with the stored results.
+    // Episodes were loaded and checked by the photo stage; reload with the stored results,
+    // leaving out the ones refused there.
     let mut out = Vec::new();
-    for es in c.cfg.episodes.clone() {
-        let Ok(ep) = model::load_episode(&es.file, &c.p) else { continue };
+    for (ci, es) in c.ep_specs.clone().into_iter().enumerate() {
+        let stem = es.file.file_stem().unwrap().to_string_lossy().to_string();
+        if c.rep.checks.iter().any(|k| k.id == format!("episode_cad:{stem}") && k.status == Status::Fail) {
+            continue;
+        }
+        let Ok(ep) = model::load_episode_mapped(&es.file, &c.p, &es.link_map) else { continue };
         let (_, frames) = checks::contact_truth(&c.p, &ep, &soft_list(c), es.gap_tol_mm.unwrap_or(0.5));
-        let id = format!("contact_truth:{}", es.file.file_stem().unwrap().to_string_lossy());
+        let id = format!("contact_truth:{stem}");
         let ok = c.rep.checks.iter().find(|k| k.id == id).map(|k| k.status != Status::Fail).unwrap_or(true);
         let label = es.label.clone().unwrap_or_else(|| ep.label.clone());
-        out.push(EpData { ep, label, frames, ok });
+        out.push(EpData { ci, ep, label, frames, ok });
     }
     out
 }
@@ -1875,16 +1991,12 @@ fn photo_set(c: &mut Ctx) {
     let job = photo::PhotoJob { project: &c.p, spec: &spec, out_dir: pdir.clone(), preview: c.cfg.preview() };
     let mut new_files: Vec<(PathBuf, String, String)> = Vec::new();
     let mut errors = Vec::new();
-    for (ei, ed) in eps.iter().enumerate() {
-        let es = &c.cfg.episodes[ei];
+    for ed in eps.iter() {
+        let es = &c.ep_specs[ed.ci];
         if !es.film {
             continue;
         }
         let stem = es.file.file_stem().unwrap().to_string_lossy().to_string();
-        if !ed.ok {
-            c.rep.warnings.push(format!("film {stem} not rendered: contact truth failed ({} frames out of bounds, see index.json checks)", ed.frames.iter().filter(|f| !f.ok).count()));
-            continue;
-        }
         let ep = &ed.ep;
         let tc = ep.t_contact.or_else(|| ep.frames.iter().find(|f| f.contact).map(|f| f.t)).unwrap_or(ep.frames.last().map(|f| f.t).unwrap_or(0.0) * 0.5);
         let t_end = es.after_contact_s.map(|d| (tc + d).min(ep.frames.last().unwrap().t)).unwrap_or(ep.frames.last().unwrap().t);
@@ -1894,6 +2006,30 @@ fn photo_set(c: &mut Ctx) {
         let samples = photo::resample_range(ep, fps, slow, t0, t_end);
         let frames = photo::film_frames(&c.p, ep, &samples);
         let (fw, fh) = if c.cfg.preview() { (640.0, 360.0) } else { (spec.width.unwrap_or(1920) as f64, spec.height.unwrap_or(1080) as f64) };
+        // Contact truth gates the film on the frames it shows (interpolated states): any shown
+        // frame with the prop sunk past an allowance blocks the film and its freeze-frame.
+        let recorded_bad = ed.frames.iter().filter(|f| !f.ok).count();
+        let shown: Vec<(&[M4], Option<M4>)> = frames.iter().map(|f| (f.mats.as_slice(), f.prop)).collect();
+        let shown_bad: Vec<(f64, String, f64)> = checks::prop_frames_truth(&c.p, &shown, ep.prop_radius_mm, &soft_list(c))
+            .into_iter()
+            .zip(&frames)
+            .filter_map(|(b, f)| b.map(|(p, d)| (f.t, p, d)))
+            .collect();
+        if let Some(w) = shown_bad.iter().max_by(|a, b| a.2.partial_cmp(&b.2).unwrap()) {
+            c.rep.warnings.push(format!(
+                "film {stem} not rendered: contact truth fails on {} of its {} frames (worst {} sunk {:.2} mm at {:.0} ms); {} recorded frames out of bounds in all",
+                shown_bad.len(), frames.len(), w.1, w.2, w.0 * 1000.0, recorded_bad
+            ));
+            continue;
+        }
+        let truth_line = if recorded_bad == 0 {
+            "Contact truth: every recorded frame within bounds".to_string()
+        } else {
+            format!("Contact truth: {recorded_bad} of {} recorded frames out of bounds, none of them shown", ep.frames.len())
+        };
+        if recorded_bad > 0 {
+            c.rep.warnings.push(format!("film {stem}: {recorded_bad} recorded frames out of contact truth bounds fall between the frames the film shows; none shown"));
+        }
         let cams = photo::film_cameras(&c.p, ep, &frames, fps, 50.0, fw / fh, &spec.frame_parts);
         // Freeze-frame still near the hold.
         let ts = es.still_t.unwrap_or(tc + 0.15);
@@ -1910,12 +2046,14 @@ fn photo_set(c: &mut Ctx) {
         }
         let mp4 = pdir.join(format!("{stem}.mp4"));
         let overlay = film_overlay(c, ed, &frames, &cams, tc, slow, (fw as u32, fh as u32));
-        match photo::render_episode_film(&job, ep, &frames, &cams, fps, &overlay, &mp4) {
+        let card = if c.cfg.title_card.is_empty() { None } else { Some(title_card_image(c, ed, slow, &truth_line, (fw as u32, fh as u32))) };
+        let card_n = (c.cfg.title_card_s.unwrap_or(2.5) * fps).round() as usize;
+        match photo::render_episode_film(&job, ep, &frames, &cams, fps, &overlay, card.as_ref().map(|i| (i, card_n)), &mp4) {
             Ok(f) => new_files.push((f, "film".into(), format!("{} ({}x slow motion, overlays)", ed.label, slow))),
             Err(e) => errors.push(format!("film {stem}: {e}")),
         }
     }
-    if c.cfg.episodes.iter().all(|e| !e.film) && spec.turntable.unwrap_or(false) {
+    if c.ep_specs.iter().all(|e| !e.film) && spec.turntable.unwrap_or(false) {
         let mp4 = pdir.join("turntable.mp4");
         match photo::render_turntable(&job, &c.vpose, if c.cfg.preview() { 48 } else { 240 }, &mp4) {
             Ok(f) => new_files.push((f, "film".into(), "turntable".into())),
@@ -1931,6 +2069,62 @@ fn photo_set(c: &mut Ctx) {
     c.rep.errors.extend(errors);
 }
 
+/// "FAILURE: <cause>" when the episode says it failed.
+fn outcome_failure(ep: &Episode) -> Option<String> {
+    match ep.success {
+        Some(false) => Some(match &ep.cause {
+            Some(c) if !c.is_empty() => format!("FAILURE: {c}"),
+            _ => "FAILURE".to_string(),
+        }),
+        _ => None,
+    }
+}
+
+/// The title card before an episode film: the config's lines, the episode label and outcome.
+fn title_card_image(c: &Ctx, ed: &EpData, slow: f64, truth: &str, size: (u32, u32)) -> Image {
+    let dpi = 96.0 * size.0 as f64 / 1920.0;
+    let mm = 25.4 / dpi;
+    let (w, h) = (size.0 as f64 * mm, size.1 as f64 * mm);
+    let mut cv = Canvas::new(w, h);
+    cv.rect(0.0, 0.0, w, h, Some(Rgba::grey(0.06)), None);
+    let s = 7.0;
+    let mut y = h * 0.32;
+    let title = c.cfg.title.clone().unwrap_or_else(|| c.p.name.clone());
+    cv.text(w / 2.0, y, &title, &TextStyle::new(s * 1.6).bold().centre().color(Rgba::grey(0.95)));
+    y += s * 2.6;
+    cv.text(w / 2.0, y, &format!("{}   {}x slow motion", ed.label, slow), &TextStyle::new(s).centre().color(Rgba::grey(0.8)));
+    y += s * 1.8;
+    let (txt, col) = match outcome_failure(&ed.ep) {
+        Some(f) => (f, Rgba::rgb(0.95, 0.3, 0.25)),
+        None if ed.ep.success == Some(true) => ("CATCH HELD".to_string(), c.accent),
+        None => (String::new(), Rgba::grey(0.8)),
+    };
+    if !txt.is_empty() {
+        cv.text(w / 2.0, y, &txt, &TextStyle::new(s).bold().centre().color(col));
+        y += s * 2.2;
+    }
+    for l in &c.cfg.title_card {
+        cv.text(w / 2.0, y, l, &TextStyle::new(s * 0.8).centre().color(Rgba::rgb(1.0, 0.78, 0.2)));
+        y += s * 1.4;
+    }
+    if !truth.is_empty() {
+        y += s * 0.6;
+        cv.text(w / 2.0, y, truth, &TextStyle::new(s * 0.75).centre().color(Rgba::grey(0.75)));
+    }
+    match cv.render(dpi, false) {
+        Ok(img) => {
+            if img.w == size.0 && img.h == size.1 {
+                img.flatten([15, 15, 15])
+            } else {
+                let mut out = Image::new(size.0, size.1, [15, 15, 15, 255]);
+                out.over(&img, 0, 0, 1.0);
+                out
+            }
+        }
+        Err(_) => Image::new(size.0, size.1, [15, 15, 15, 255]),
+    }
+}
+
 /// The film overlay: time, phase, contact truth bar, recorded series with a cursor, contact
 /// force arrows. Drawn with the canvas on each Blender frame.
 fn film_overlay<'b>(c: &'b Ctx, ed: &'b EpData, frames: &'b [photo::FilmFrame], cams: &'b [Camera], tc: f64, slow: f64, size: (u32, u32)) -> impl Fn(usize, &mut Image) + Sync + 'b {
@@ -1938,9 +2132,12 @@ fn film_overlay<'b>(c: &'b Ctx, ed: &'b EpData, frames: &'b [photo::FilmFrame], 
     let label = ed.label.clone();
     let ep = &ed.ep;
     let truth = &ed.frames;
+    let banner = c.cfg.film_banner.clone();
+    let fail = outcome_failure(ep);
     let keys: Vec<String> = {
         let ks: BTreeSet<String> = ep.frames.iter().flat_map(|f| f.series.keys().cloned()).collect();
-        ks.into_iter().filter(|k| k.contains('.')).take(8).collect()
+        let want = &c.ep_specs[ed.ci].series;
+        if want.is_empty() { ks.into_iter().filter(|k| k.contains('.')).take(8).collect() } else { want.iter().filter(|k| ks.contains(*k)).take(12).cloned().collect() }
     };
     move |i: usize, img: &mut Image| {
         let dpi = 96.0 * img.w as f64 / 1920.0;
@@ -1954,6 +2151,12 @@ fn film_overlay<'b>(c: &'b Ctx, ed: &'b EpData, frames: &'b [photo::FilmFrame], 
         let s = 4.2 * 1920.0 / img.w as f64 * (img.w as f64 / 1920.0);
         cv.text(8.0, 10.0, &label.to_uppercase(), &TextStyle::new(s).bold().color(white));
         cv.text(8.0, 10.0 + s * 1.5, &format!("t {:+.0} ms from first contact   {}x slow motion", t_ms, slow), &TextStyle::new(s * 0.8).color(dim));
+        if let Some(fl) = &fail {
+            cv.text(8.0, 10.0 + s * 3.0, fl, &TextStyle::new(s * 0.9).bold().color(Rgba::rgb(0.95, 0.3, 0.25)));
+        }
+        if let Some(b) = &banner {
+            cv.text(w - 8.0, h - 8.0, b, &TextStyle::new(s * 0.7).bold().right().color(Rgba::rgb(1.0, 0.78, 0.2)));
+        }
         // Contact truth for the nearest recorded frame.
         let k = truth.iter().enumerate().min_by(|a, b| (a.1.t - fr.t).abs().partial_cmp(&(b.1.t - fr.t).abs()).unwrap()).map(|x| x.0);
         if let Some(k) = k {
@@ -2090,7 +2293,8 @@ fn finish(c: &mut Ctx) {
             let tb = TitleBlock { subtitle: pg.title.clone(), sheet: (i + 1, n), scale: pg.scale.clone(), ..base.clone() };
             let (mut sh, _) = sheet::sheet(c.fmt, &tb, c.accent);
             sh.place(&pg.content, 0.0, 0.0, 1.0);
-            let path = sdir.join(format!("{:02}_{}.png", i + 1, pg.name));
+            let safe: String = pg.name.chars().map(|ch| if ch.is_ascii_alphanumeric() || ch == '_' || ch == '-' { ch } else { '_' }).collect();
+            let path = sdir.join(format!("{:02}_{}.png", i + 1, safe));
             (sh, path, pg.title, i + 1)
         })
         .collect();

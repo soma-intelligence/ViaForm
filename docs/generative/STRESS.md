@@ -98,7 +98,7 @@ StressReport {
   cases [{name, note, max_von_mises, max_von_mises_raw, von_mises_at, max_interlayer,
           utilisation, safety_factor (capped at 999), mode ("in_layer" | "interlayer"),
           critical_at, max_displacement, displacement_at, applied, requested, iterations,
-          residual, warnings}],
+          residual, warnings, rigid_share, rigid_rotation_deg, pivot_share, ill_posed}],
   min_safety_factor, governing_case, safety_target, passed, seconds, warnings,
   infill_fraction (share of the solid modelled as infill)
 }
@@ -108,15 +108,41 @@ Locations are element centres (or nodes for displacement) in the mesh frame, mm.
 `max_von_mises` and the safety factor leave out the `exclude_layers` rings of voxels touching
 loaded or held nodes (voxel contact peaks); `max_von_mises_raw` keeps them.
 
+Well-posedness check (every case): `rigid_share` is the share of the displacement field that
+the best rigid motion (translation plus small rotation) explains, `rigid_rotation_deg` that
+rotation. When everything that holds the case is one pin (bore fixtures on one axis),
+`pivot_share` is the share a turn about that pin's axis explains; over
+`options.pivot_share_limit` (0.8) the case is ill posed: a pin cannot hold a turn about its own
+axis, so the stress at its wall would judge the turn, not the walls. A solve that stops above a
+relative residual of 1e-3 (a near-singular stiffness: a mechanism) is ill posed too.
+`ill_posed` says why; an ill-posed case fails the part (`passed` false, and a report warning
+names the cases). A cantilever held over a whole face is not flagged: its rigid share is high
+but it is not held on one pin.
+
+Fixtures carry `optional` (default false): an optional hold that lands on no surface (a
+secondary pin or screw hole that misses the voxels) holds nothing instead of failing the case.
+
 ## 4. Automatic load cases (rules)
 
 1. Pins (given, or bores found in the voxels, radius 0.6 to 8 mm along the grid axes): the first
    `support` pin, else the longest bore, is held on its wall in every case.
    1b. When every pin loads the part, the far end of the part (surface within `end_depth` of its
-   farthest extent from the pins) is held.
+   farthest extent from the pins) is held; a direction within 25 deg of a print-frame axis is
+   snapped to it, so the whole end face is held and not one rim corner.
    1c. `contacts` (the parts this one rests on, as surface points in its frame): the surface
    touching them is held too, in every case; hits and presses push the part onto them. With no
    pin, the contacts alone hold the part (a pad on its shell).
+   1d. Secondary holds (`secondary_holds`, default true): every case but the screw preloads also
+   holds the part's other pins (the nearest `max_pins` when they are bores found in the voxels;
+   with fewer than two pins, the screw hole walls), and the pin, press and hit cases also hold
+   `tendon_ends` (where a tendon ends on the part, 1.5 mm): a tendon's pull comes back through
+   every joint it crosses and an actuator holds its position, so no case hangs the part on a
+   single pin it could turn about. A bearing case does not hold the pin it loads; a tendon case
+   does not hold tendon ends (it pulls on them). A case still held on one pin only then holds,
+   in a tendon case, a 3 mm patch at the contact point (the object the part closes on: the
+   rigid object of an impact transient), and in a pin, press or hit case the part's tendon
+   sites (1.5 mm). A joint pin along a grid axis with no bore found in the part only passes by
+   it: it takes no load and holds nothing. These holds are `optional`.
    Fallback: no pin and no bore: the bed face (lowest layer) is held; the report says it is a
    guess.
 2. Every other pin (nearest `max_pins`) takes a bearing load of its force (else
@@ -132,11 +158,14 @@ loaded or held nodes (voxel contact peaks); `max_von_mises_raw` keeps them.
 7. `extra_cases` run as given (with the support when they hold nothing).
 
 `AutoParams` defaults: actuator_force 60 N, press_force 20 N, no hits, fastener_preload 300 N,
-detect_bores true, max_pins 4, end_depth 5 mm, contact_at "farthest".
+detect_bores true, max_pins 4, end_depth 5 mm, contact_at "farthest", secondary_holds true.
 
 Assembly files (`stress_assembly::jobs`, CAD `assembly.json`): a joint whose child is the part's
 link is a support pin, whose parent is the part's link a load pin, the seat spans the part along
-the axis; joints whose axis misses the part's box by more than 3 mm are left out; the part's
+the axis; joints whose axis misses the part's box by more than 3 mm are left out, and so are
+joints whose axis runs along the part (seat longer than twice the part's width across it: a
+pronation bearing at one end, not a pin through it; the part then hangs at its end away from
+its load pins, rule 1b); the part's
 material picks the preset; cores with a shell or pad on their link take contacts between pins;
 `bed_file_to_hand` is read either as mapping the STL as written (CAD R5) or the STL moved to
 its lowest corner (pass 14): the reading that puts more of each link's joints inside its part's
@@ -148,7 +177,14 @@ per tendon and pose (`tendon <name> <T> N (<pose>)`), T from `tendon_forces` by 
 Fasteners (`fasteners[]`, kind screw or insert) in the part take their preload (rule 6, hole
 radius from the spec: M3 1.6 mm). A part with look Pad or Skin, or a Shell on a link with a
 Mech part, rests on its link's stiffer parts (Mech over Shell over Pad and Skin): their surface
-in this part's frame becomes a contact (rule 1c). `AssemblyParams { params, pin_force, rules
+in this part's frame becomes a contact (rule 1c). The last site of each tendon branch on the
+part's link (home pose) becomes a tendon end (rule 1d). A mate (`mates[]`, `part` onto `onto`)
+between two printed parts of one link and one stiffness rank (a frame split in two for the bed,
+joined by a spigot) adds a job `joint_<part>_on_<onto>`: both meshes in the first part's frame,
+voxelised as one body (bonded at the mate), with every load and support either part would get
+(its tendons, pins, screws, the set screws of the joint): the joint carries the full loads with
+the real supports, and is reported as its own entry (`PartJob::mesh` holds the merged mesh).
+`AssemblyParams { params, pin_force, rules
 [{matches, hits, torques [{joint, moment, name}], press_force, skip, material, infill}],
 options, cad_studies, tendon_forces [{matches, force}], tendon_poses, contacts }`.
 
@@ -182,12 +218,13 @@ Summary document (`schema` 1):
           governing_case, voxel_mm, elements, fill, seconds,
           cases: [{name, max_von_mises_mpa, max_von_mises_raw_mpa, max_interlayer,
                    safety_factor, mode, location_mm, von_mises_at_mm, max_displacement_mm,
-                   displacement_at_mm, warnings}],
+                   displacement_at_mm, rigid_share, pivot_share, ill_posed, warnings}],
           inferred, warnings, files, error?, reason?}],
  worst: [{part, safety_factor}] (ten lowest)}
 ```
 
-Exit codes: 0 every part keeps the target; 1 some part is under it; 2 bad arguments or input;
+Exit codes: 0 every part keeps the target; 1 some part is under it or has an ill-posed case;
+2 bad arguments or input;
 3 some part could not be solved (the rest are still reported).
 
 ## 7. C ABI and apps

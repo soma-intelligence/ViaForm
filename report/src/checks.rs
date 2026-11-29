@@ -1093,11 +1093,82 @@ pub struct FrameContact {
     pub ok: bool,
 }
 
+/// Allowed prop penetration per part from `soft` (see [`contact_truth`]).
+fn prop_allowance(project: &Project, soft: &[(String, f64)]) -> Vec<f64> {
+    project
+        .parts
+        .iter()
+        .map(|p| {
+            let (nm, mt) = (lc(&p.name), lc(&p.material));
+            soft.iter().filter(|(s, _)| s == "*" || (!s.is_empty() && (nm.contains(&lc(s)) || mt.contains(&lc(s))))).map(|x| x.1).fold(0.0, f64::max)
+        })
+        .collect()
+}
+
+/// For a sphere of radius `rad` at `c` against the parts placed by `mats`: the smallest signed
+/// gap and its part, and the part sunk furthest past its allowance (if any) with the excess.
+fn prop_gap(g: &Geo, mats: &[M4], allowance: &[f64], c: V3, rad: f64) -> Option<((f64, usize), Option<(usize, f64)>)> {
+    let n = allowance.len();
+    let rig = g.rigids(mats);
+    let mut order: Vec<(f64, usize)> = (0..n).filter(|&i| !g.bvh(i).is_empty() && allowance[i].is_finite()).map(|i| (box_point_dist(&g.bvh(i).aabb().transformed(&rig[i]), c), i)).collect();
+    order.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    let gap_of = |i: usize, maxd: f64| -> Option<f64> {
+        let lp = rig[i].inverse().pt(c);
+        let b = g.bvh(i);
+        let inside = b.inside(lp);
+        let d = b.nearest(lp, if inside { f64::INFINITY } else { maxd })?.1;
+        Some(if inside { -(d + rad) } else { d - rad })
+    };
+    let mut best = (f64::INFINITY, usize::MAX);
+    let mut bad: Option<(usize, f64)> = None;
+    for &(lb, i) in &order {
+        let near = lb <= rad + NUM_TOL_MM;
+        if !near && lb - rad > best.0 {
+            break;
+        }
+        let maxd = if near { f64::INFINITY } else { best.0 + rad };
+        if let Some(gp) = gap_of(i, maxd) {
+            if gp < best.0 {
+                best = (gp, i);
+            }
+            let lim = -(allowance[i] + NUM_TOL_MM);
+            if gp < lim && bad.map(|b| gp - lim < b.1).unwrap_or(true) {
+                bad = Some((i, gp - lim));
+            }
+        }
+    }
+    if best.1 == usize::MAX {
+        return None;
+    }
+    Some((best, bad))
+}
+
+/// Contact truth on rendered states (interpolated film frames): for each (part matrices, prop
+/// placement), the part the prop sinks into past its allowance, with the penetration (mm), or
+/// None when the frame is honest. Films are gated on the frames they show.
+pub fn prop_frames_truth(project: &Project, frames: &[(&[M4], Option<M4>)], rad: f64, soft: &[(String, f64)]) -> Vec<Option<(String, f64)>> {
+    if rad <= 0.0 || project.parts.is_empty() {
+        return vec![None; frames.len()];
+    }
+    let g = geometry(project);
+    let allowance = prop_allowance(project, soft);
+    frames
+        .par_iter()
+        .map(|(mats, prop)| {
+            let c = (*prop)?.trans();
+            let (_, bad) = prop_gap(&g, mats, &allowance, c, rad)?;
+            bad.map(|(i, excess)| (project.parts[i].name.clone(), allowance[i] + NUM_TOL_MM - excess))
+        })
+        .collect()
+}
+
 const NUM_TOL_MM: f64 = 0.05;
 
 /// Checks that a recorded episode is physically honest against the project geometry: the prop
 /// (a sphere) never sinks into a hard part, sinks into soft parts no more than their compression,
 /// and touches something in every frame flagged as contact (gap at most `gap_tol_mm`).
+/// `soft` pairs a part or material name substring ("*" for every part) with its allowed
+/// penetration in mm; an infinite allowance leaves the part out of the check.
 pub fn contact_truth(project: &Project, episode: &Episode, soft: &[(String, f64)], gap_tol_mm: f64) -> (CheckResult, Vec<FrameContact>) {
     let t0 = Instant::now();
     let mut r = CheckResult::new("contact_truth", "Contact truth");
@@ -1106,15 +1177,7 @@ pub fn contact_truth(project: &Project, episode: &Episode, soft: &[(String, f64)
         return (CheckResult::skipped("contact_truth", "Contact truth", "no frames with a spherical prop"), Vec::new());
     }
     let g = geometry(project);
-    let n = project.parts.len();
-    let allowance: Vec<f64> = project
-        .parts
-        .iter()
-        .map(|p| {
-            let (nm, mt) = (lc(&p.name), lc(&p.material));
-            soft.iter().filter(|(s, _)| !s.is_empty() && (nm.contains(&lc(s)) || mt.contains(&lc(s)))).map(|x| x.1).fold(0.0, f64::max)
-        })
-        .collect();
+    let allowance = prop_allowance(project, soft);
     struct Row {
         fc: FrameContact,
         bad_part: Option<(usize, f64)>,
@@ -1125,43 +1188,12 @@ pub fn contact_truth(project: &Project, episode: &Episode, soft: &[(String, f64)
         .enumerate()
         .filter_map(|(fi, f)| {
             let c = f.prop?.trans();
-            let mats = project.part_matrices(&f.q, &f.world);
-            let rig = g.rigids(&mats);
-            let mut order: Vec<(f64, usize)> = (0..n).filter(|&i| !g.bvh(i).is_empty()).map(|i| (box_point_dist(&g.bvh(i).aabb().transformed(&rig[i]), c), i)).collect();
-            order.sort_by(|a, b| a.partial_cmp(b).unwrap());
-            // Signed gap of part i.
-            let gap_of = |i: usize, maxd: f64| -> Option<f64> {
-                let lp = rig[i].inverse().pt(c);
-                let b = g.bvh(i);
-                let inside = b.inside(lp);
-                let d = b.nearest(lp, if inside { f64::INFINITY } else { maxd })?.1;
-                Some(if inside { -(d + rad) } else { d - rad })
-            };
-            let mut best = (f64::INFINITY, usize::MAX);
-            let mut bad: Option<(usize, f64)> = None;
-            for &(lb, i) in &order {
-                let near = lb <= rad + NUM_TOL_MM;
-                if !near && lb - rad > best.0 {
-                    break;
-                }
-                let maxd = if near { f64::INFINITY } else { best.0 + rad };
-                if let Some(gp) = gap_of(i, maxd) {
-                    if gp < best.0 {
-                        best = (gp, i);
-                    }
-                    let lim = -(allowance[i] + NUM_TOL_MM);
-                    if gp < lim && bad.map(|b| gp - lim < b.1).unwrap_or(true) {
-                        bad = Some((i, gp - lim));
-                    }
-                }
-            }
-            if best.1 == usize::MAX {
-                return None;
-            }
+            let mats = project.frame_matrices(&f.q, &f.world, &f.links);
+            let (best, bad) = prop_gap(&g, &mats, &allowance, c, rad)?;
             let ok = bad.is_none() && (!f.contact || best.0 <= gap_tol_mm);
             Some(Row {
                 fc: FrameContact { t: f.t, frame: fi, gap_mm: best.0, nearest_part: project.parts[best.1].name.clone(), allowed_pen_mm: allowance[best.1], contact: f.contact, ok },
-                bad_part: bad.map(|b| (b.0, b.1)),
+                bad_part: bad,
             })
         })
         .collect();
@@ -1191,7 +1223,7 @@ pub fn contact_truth(project: &Project, episode: &Episode, soft: &[(String, f64)
     r.metrics = json!({
         "frames": series.len(), "contact_frames": nc, "bad_frames": bad, "prop_radius_mm": rad,
         "min_gap_mm": r3(min_gap), "max_gap_in_contact_mm": if nc > 0 { json!(r3(max_float)) } else { Value::Null },
-        "gap_tol_mm": gap_tol_mm, "soft": soft.iter().map(|(s, c)| json!({"matches": s, "compression_mm": c})).collect::<Vec<_>>(),
+        "gap_tol_mm": gap_tol_mm, "soft": soft.iter().map(|(s, c)| if c.is_finite() { json!({"matches": s, "compression_mm": c}) } else { json!({"matches": s, "ignored": true}) }).collect::<Vec<_>>(),
         "time_s": r3(t0.elapsed().as_secs_f64()),
     });
     r.items = items;
@@ -1397,5 +1429,22 @@ pub(crate) mod tests {
         let (r2, s2) = contact_truth(&p, &ep, &[], 0.5);
         assert!(!s2[1].ok);
         assert_eq!(r2.items.len(), 3);
+        // "*" applies a tolerance to every part; a larger one for a match still wins.
+        let (_, s3) = contact_truth(&p, &ep, &[("*".into(), 0.6)], 0.5);
+        assert!(s3[1].ok && !s3[2].ok);
+        let (_, s4) = contact_truth(&p, &ep, &[("*".into(), 0.6), ("tpu".into(), 2.0)], 0.5);
+        assert!(s4[2].ok);
+        // The same states checked as rendered frames.
+        let mats = p.part_matrices(&Default::default(), &M4::IDENTITY);
+        let shown: Vec<(&[M4], Option<M4>)> = ep.frames.iter().map(|f| (mats.as_slice(), f.prop)).collect();
+        let fb = prop_frames_truth(&p, &shown, rad, &[("pad".into(), 1.0)]);
+        assert_eq!(fb.iter().map(|x| x.is_some()).collect::<Vec<_>>(), vec![false, false, true, false, false]);
+        let (name, depth) = fb[2].clone().unwrap();
+        assert_eq!(name, "pad");
+        assert!((depth - 1.5).abs() < 1e-6, "{depth}");
+        // An ignored part takes no part in the check.
+        let (r5, s5) = contact_truth(&p, &ep, &[("pad".into(), f64::INFINITY)], 0.5);
+        assert!(s5.is_empty());
+        assert!(r5.items.is_empty());
     }
 }

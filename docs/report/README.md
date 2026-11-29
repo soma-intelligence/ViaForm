@@ -39,11 +39,16 @@ Crate: `report/` (package `viaform-report`), a library plus a CLI.
 | `rom` | Each joint is swept over its limits; warns when a joint stops on a collision before a limit |
 | `dfm` | Printed parts: walls under `min_wall_mm` (default 0.8), overhangs above `max_overhang_deg` (default 50) in the print pose, holes under `min_hole_mm`, parts off the bed |
 | `targets` | A measured dimension is outside its tolerance |
+| `episode_cad:<episode>` | The episode declares the CAD it was recorded on (`cad_assembly`, a sha256 or a prefix of at least 8 hex digits) and it is not the sha256 of the project file. A failed episode is refused: no contact truth, sheet, film or still is made from it. An episode that declares nothing gets a warning. Turn off with `check_episode_cad: false` |
 | `contact_truth:<episode>` | In any frame, the prop (ball) sinks into a rigid part, sinks into a soft part deeper than its allowed compression, or floats more than `gap_tol_mm` away while the episode says it is in contact |
 | `fea` | A safety factor is under the required factor |
 
-A failed `contact_truth` blocks the film and freeze-frame of that episode: nothing is rendered
-that would show a hand passing through a ball. The block is a warning in `index.json`.
+Contact truth also gates the film on the frames it shows. Every film frame (an interpolated
+state between recorded frames) is checked against the same allowances before Blender starts; one
+bad frame blocks the film and the freeze-frame of that episode, so nothing is rendered that
+would show a ball passing through the hand. The block is a warning in `index.json`. Recorded
+frames out of bounds that fall between the frames the film shows still fail the
+`contact_truth` check (exit code 1), and the title card says how many there are.
 
 ## CLI
 
@@ -108,16 +113,43 @@ fastener table.
 ### Episode JSON
 
 One file per episode: `frames` with `t`, `q_deg` (or `hand_q_deg`), optional `root` or `links`
-poses, the prop as `ball` or `prop` (`[x, y, z, qw, qx, qy, qz]` in metres), `contact`, and
-optional `contacts` (`p`, `n`, `f_N`, `depth_m`). Top level: `ball.radius`, `t_contact`,
-`outcome`. Every other numeric map in a frame (for example `tendon_N`) becomes a chart series
-named `key.sub`.
+poses, the prop as `ball` or `prop` (`[x, y, z, qw, qx, qy, qz]` in metres, or `{pos, quat}`),
+`contact`, and optional `contacts` (`p` or `pos`, `n`, `f_N` or `fn_n`, `depth_m` or `dist_mm`,
+negative = compression; a missing normal points from the contact to the prop centre). Top
+level: `ball.radius` or `ball.diameter_m`, `t_contact` or `outcome.first_contact`,
+`outcome.success` and `outcome.cause` (a failed episode is labelled FAILURE on its sheet, film
+and title card), `status`, and `cad_assembly` (see the `episode_cad` check). Every other numeric
+map in a frame (for example `tendon_N`) becomes a chart series named `key.sub`; a numeric list
+`x` is named by a top-level list `<stem>_names` of the same length (`unit_names` names
+`unit_force_n`).
+
+Body poses (format r5/1 and any simulator dump like it): top-level `body_names` with per frame
+`xpos` (metres) and `xquat` (`[w, x, y, z]`) in the world frame. Bodies are matched to project
+links by name, or through the episode's `link_map` (`{"sim body": "link"}`). A simulator body
+origin need not sit where the CAD puts the link frame, so joint angles are read from body
+orientations only; each body then proposes a placement of the whole project (its pose times the
+inverse of its forward-kinematics pose), and the placement most bodies agree on (2 mm, 2
+degrees; ties go to the link furthest from the root) becomes the frame's world placement. Bodies
+that agree keep their recorded pose; the others and every unrecorded link are placed by forward
+kinematics.
+
+A folder in `episodes[].file` stands for every episode in it, in the order and with the labels
+of its `index.json` (`episodes: [{file, label}]`), else every other `*.json` by name. The
+folder entry's settings apply to each.
 
 ### FEA results
 
 A JSON array, or `{ "results": [...] }`, or `{ "parts": [...] }`, with per row `part`,
 `load_case`, `material`, `max_von_mises_MPa`, `yield_MPa`, `safety_factor` and optional `image`
 (a stress map PNG drawn on the sheet). Top level `required_safety_factor` (default 2.0).
+The viaform-fea summary (`{tool: "viaform-fea", run, safety_target, parts: [{name, status,
+material, min_safety_factor, governing_case, min_primary_safety_factor, governing_primary_case,
+ill_posed_cases, cases: [{case, kind, max_von_mises_mpa, safety_factor, rigid_share,
+ill_posed}], images, report}]}`) gives one row per part: cases flagged `ill_posed` are left out of
+the worst case and counted apart, `kind: "primary"` cases give a second safety factor (real
+actuator and fastener loads), `status: "skipped"` parts count as without results, and `joint_`
+entries are listed like parts. The check fails when any part is under the target on a
+well-posed case; its metrics give `low`, `low_primary`, `ill_posed_cases`, `without_results`.
 The ViaForm stress report (`vf_stress_write`: `<name>.json` with `cases`, `safety_target`, and
 `<name>.png`) is read as it is. `fea` may be a file or a folder of such files.
 viaform-report reads these results; it does not solve FEA.
@@ -136,12 +168,15 @@ Every key is optional. Relative paths resolve against the config file.
 | `targets` | `{name, value, axis, parts or links, tolerance, source}` |
 | `groups` | `{name, label, reference, match_names, color}` |
 | `rom` | `{name, joints, range, steps, view, up, pose, links}` |
-| `episodes` | `{file, label, gap_tol_mm, film, slow, after_contact_s, aperture_links, series, still_t}` |
-| `soft` | `{matches, compression_mm}`: allowed compression for soft parts in contact truth |
+| `episodes` | `{file, label, gap_tol_mm, film, slow, after_contact_s, aperture_links, series, still_t, link_map}`; `file` may be a folder |
+| `soft` | `{matches, compression_mm, ignore, reason}`: allowed prop penetration in contact truth for parts whose name or material contains `matches`; `"*"` matches every part (a tolerance between simulator collision shapes and CAD meshes); the largest match wins; `ignore: true` leaves the parts out (no collision body in the simulator) |
+| `film_banner` | Text drawn in the corner of every film frame and on the episode sheets (for example an INTERIM label) |
+| `title_card`, `title_card_s` | Lines on a title card before each film (default 2.5 s), under the title, the episode label and its outcome |
+| `check_episode_cad` | `false` turns off the `episode_cad` check (default on) |
 | `fea` | Path to the FEA results |
 | `charts` | `{title, file, pointer, x, y, x_label, y_label, kind, series: [{name, pointer, x, y, dashed, x_scale, y_scale}], note}` |
 | `checks` | `interference_tol_mm`, `allow_overlap`, `min_wall_mm`, `max_overhang_deg`, `min_hole_mm`, `rom_steps`, `skip` |
-| `photo` | `enabled`, `blender`, `ffmpeg`, `stills: [{name, pose, dir, up, lens_mm, fstop, frame, margin, width, height}]`, `turntable`, `background`, `frame_parts` (parts films and freeze-frames keep in frame; stills use their own `frame`), `width`, `height`, `samples`, `film_samples` |
+| `photo` | `enabled`, `blender`, `ffmpeg`, `stills: [{name, pose, dir, up, lens_mm, fstop, frame, margin, width, height}]`, `turntable`, `background`, `frame_parts` (parts films and freeze-frames keep in frame; stills use their own `frame`), `hide_posed` (parts, by name or material, left out of any image whose pose is not home: parts modelled in their home shape that bend in reality, such as tendons), `width`, `height`, `samples`, `film_samples` |
 | `exact_source`, `exact_max_mb` | Exact B-rep file for the orthographic drawing (viaform-drawing); sources over `exact_max_mb` (default 300) are skipped |
 | `only`, `quality`, `notes`, `exploded_view` | Stage filter, `preview` or `final`, free notes on the cover |
 

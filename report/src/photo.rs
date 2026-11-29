@@ -500,6 +500,12 @@ pub fn interp_pose(episode: &Episode, a: usize, b: usize, u: f64) -> (M4, BTreeM
     (world, q, prop)
 }
 
+/// Recorded link poses between frames a and b (slerp), for episodes that record body poses.
+pub fn interp_links(episode: &Episode, a: usize, b: usize, u: f64) -> BTreeMap<String, M4> {
+    let (fa, fb) = (&episode.frames[a], &episode.frames[b]);
+    fa.links.iter().map(|(k, ma)| (k.clone(), fb.links.get(k).map(|mb| interp_rigid(ma, mb, u)).unwrap_or(*ma))).collect()
+}
+
 /// One film frame: episode time, world matrix of every part, prop placement.
 #[derive(Clone, Debug)]
 pub struct FilmFrame {
@@ -516,7 +522,8 @@ pub fn film_frames(project: &Project, episode: &Episode, samples: &[(f64, usize,
         .map(|&(t, a, b, u)| {
             let (world, q, prop) = interp_pose(episode, a, b, u);
             let contact = episode.frames[if u < 0.5 { a } else { b }].contact;
-            FilmFrame { t, mats: project.part_matrices(&q, &world), prop, contact }
+            let links = interp_links(episode, a, b, u);
+            FilmFrame { t, mats: project.frame_matrices(&q, &world, &links), prop, contact }
         })
         .collect()
 }
@@ -774,11 +781,39 @@ pub fn run_blender(job: &PhotoJob, scene: &Scene, tag: &str) -> Result<Vec<PathB
 /// Builds the scene for a set of frames (shared by stills, films and turntables).
 fn build_scene(job: &PhotoJob, render: RenderSettings, kind: &str, dir: &Path, frames: Vec<(PathBuf, Option<[u32; 2]>, Vec<M4>, Option<&[bool]>, Vec<SceneProp>, SceneCamera)>) -> Scene {
     let (sources, objects, index) = scene_objects(job.project, job.preview);
+    let hide = posed_hidden(job.project, &job.spec.hide_posed);
+    let home = if hide.iter().any(|h| *h) { job.project.part_matrices(&BTreeMap::new(), &M4::IDENTITY) } else { vec![] };
     let frames = frames
         .into_iter()
-        .map(|(output, size, mats, vis, props, camera)| SceneFrame { output, size, objects: object_matrices(&objects, &index, &mats, vis), props, camera })
+        .map(|(output, size, mats, vis, props, camera)| {
+            let v: Option<Vec<bool>> = if !home.is_empty() && is_posed(&home, &mats) {
+                Some((0..mats.len()).map(|i| !hide[i] && vis.map(|v| v.get(i).copied().unwrap_or(true)).unwrap_or(true)).collect())
+            } else {
+                vis.map(|v| v.to_vec())
+            };
+            SceneFrame { output, size, objects: object_matrices(&objects, &index, &mats, v.as_deref()), props, camera }
+        })
         .collect();
     Scene { version: 1, units: "mm".into(), sources, objects, frames, render, outputs: Outputs { kind: kind.into(), dir: dir.to_path_buf() } }
+}
+
+/// Parts whose name or material contains one of `matches` (case-insensitive).
+fn posed_hidden(project: &Project, matches: &[String]) -> Vec<bool> {
+    let m: Vec<String> = matches.iter().filter(|x| !x.is_empty()).map(|x| x.to_lowercase()).collect();
+    project.parts.iter().map(|p| m.iter().any(|x| p.name.to_lowercase().contains(x) || p.material.to_lowercase().contains(x))).collect()
+}
+
+/// True when the parts do not sit where they sit at home relative to the first part (some
+/// joint moved), whatever the overall placement.
+fn is_posed(home: &[M4], mats: &[M4]) -> bool {
+    if home.is_empty() || mats.len() != home.len() {
+        return false;
+    }
+    let (h0, m0) = (home[0].inverse(), mats[0].inverse());
+    home.iter().zip(mats).any(|(h, m)| {
+        let (a, b) = (h0.mul(h), m0.mul(m));
+        (a.trans() - b.trans()).len() > 0.01 || (a.pt(V3::X * 100.0) - b.pt(V3::X * 100.0)).len() > 0.01 || (a.pt(V3::Y * 100.0) - b.pt(V3::Y * 100.0)).len() > 0.01
+    })
 }
 
 /// A still request: file name (without .png), joint angles, camera, image size, f-stop.
@@ -836,6 +871,7 @@ pub fn render_episode_film(
     cams: &[Camera],
     fps: f64,
     overlay: &(dyn Fn(usize, &mut Image) + Sync),
+    title_card: Option<(&Image, usize)>,
     out_mp4: &Path,
 ) -> Result<PathBuf, String> {
     if frames.len() != cams.len() || frames.is_empty() {
@@ -862,7 +898,23 @@ pub fn render_episode_film(
     let tag = out_mp4.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| "film".into());
     let pngs = run_blender(job, &scene, &tag)?;
     apply_overlay(&pngs, overlay)?;
+    if let Some((card, n)) = title_card {
+        prepend_card(&dir, pngs.len(), card, n)?;
+    }
     encode_mp4(job, &dir, fps, out_mp4)
+}
+
+/// Shifts the rendered frames f_00001.. up by n and writes the title card as the first n.
+fn prepend_card(dir: &Path, count: usize, card: &Image, n: usize) -> Result<(), String> {
+    for i in (1..=count).rev() {
+        let from = dir.join(format!("f_{i:05}.png"));
+        let to = dir.join(format!("f_{:05}.png", i + n));
+        std::fs::rename(&from, &to).map_err(|e| format!("{}: {e}", from.display()))?;
+    }
+    for i in 1..=n {
+        card.write_png(&dir.join(format!("f_{i:05}.png")))?;
+    }
+    Ok(())
 }
 
 fn apply_overlay(pngs: &[PathBuf], overlay: &(dyn Fn(usize, &mut Image) + Sync)) -> Result<(), String> {
@@ -931,6 +983,7 @@ mod tests {
                     contact: false,
                     contacts: vec![],
                     series: BTreeMap::new(),
+                    links: BTreeMap::new(),
                 }
             })
             .collect();
@@ -1030,6 +1083,27 @@ mod tests {
     }
 
     #[test]
+    fn hide_posed_only_when_a_joint_moved() {
+        let p = tiny_project();
+        let spec = PhotoSpec { hide_posed: vec!["pin".into()], ..Default::default() };
+        let job = PhotoJob { project: &p, spec: &spec, out_dir: PathBuf::from("/tmp/vf"), preview: false };
+        let cam = Camera::persp(v3(0.0, -300.0, 50.0), v3(0.0, 0.0, 40.0), V3::Z, 50.0);
+        let home = p.part_matrices(&BTreeMap::new(), &M4::IDENTITY);
+        // Moved as a whole: still the home pose.
+        let moved: Vec<M4> = home.iter().map(|m| M4::translation(v3(5.0, 0.0, 0.0)).mul(m)).collect();
+        // One link turned.
+        let mut bent = home.clone();
+        for m in bent.iter_mut().skip(1) {
+            *m = M4::rotation(V3::X, 0.5).mul(m);
+        }
+        let f = |m: &Vec<M4>| (PathBuf::from("/tmp/vf/a.png"), None, m.clone(), None, vec![], SceneCamera::from_camera(&cam, None));
+        let scene = build_scene(&job, job.render_settings(320, 200, 8, false, 30), "film", &job.out_dir, vec![f(&home), f(&moved), f(&bent)]);
+        let n: Vec<usize> = scene.frames.iter().map(|fr| fr.objects.len()).collect();
+        assert_eq!(n, vec![3, 3, 2]);
+        assert!(!scene.frames[2].objects.contains_key("pin_a"));
+    }
+
+    #[test]
     fn auto_camera_fits_everything() {
         let p = tiny_project();
         let mats = p.part_matrices(&BTreeMap::new(), &M4::IDENTITY);
@@ -1119,7 +1193,7 @@ mod tests {
                     img.blend(x, img.h - 2, [230, 230, 235, 160]);
                 }
             };
-            let mp4 = render_episode_film(&job, &ep, &ff, &cams, 30.0, &bar, &out.join("catch_preview.mp4")).unwrap();
+            let mp4 = render_episode_film(&job, &ep, &ff, &cams, 30.0, &bar, None, &out.join("catch_preview.mp4")).unwrap();
             eprintln!("film {} ({} frames) in {:.1} s", mp4.display(), n, t.elapsed().as_secs_f64());
         }
     }

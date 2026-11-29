@@ -1,0 +1,166 @@
+{
+  "name": "",
+  "material": "TPU 85A",
+  "build": [
+    0.0,
+    0.0,
+    1.0
+  ],
+  "voxel": 0.5083237716223145,
+  "grid": [
+    170,
+    124,
+    57
+  ],
+  "elements": 249283,
+  "fill": 0.9971319999999999,
+  "mesh_mm3": 32836.83329793297,
+  "open_columns": 0,
+  "pieces": 1,
+  "floating_mm3": 0.0,
+  "bores": [
+    {
+      "base": [
+        150.9256571032434,
+        131.75343254697754,
+        13.72474183380249
+      ],
+      "axis": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "radius": 0.5735819540380368,
+      "length": 1.016647543244629
+    },
+    {
+      "base": [
+        150.03609050290436,
+        130.2284612321106,
+        14.360146548330382
+      ],
+      "axis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "radius": 0.40558368926652644,
+      "length": 1.016647543244629
+    }
+  ],
+  "inferred": [
+    {
+      "case": "all",
+      "kind": "fixture",
+      "what": "surface within 0.6 mm of palm held (233584 points sampled on it)",
+      "rule": "rule 1c (no pin: the part is held where it rests on its link's stiffer parts)"
+    },
+    {
+      "case": "press 20 N",
+      "kind": "load",
+      "what": "20 N on a 2 mm patch at (170.8, 101.8, 11.7) toward (-0.5, 0.4, 0.8)",
+      "rule": "rule 4 (farthest surface point from the support, across the part)"
+    },
+    {
+      "case": "ball 150 g 9 m/s",
+      "kind": "load",
+      "what": "551 N peak on a 5.0 mm patch at (170.8, 101.8, 11.7) toward (-0.5, 0.4, 0.8) (0.150 kg at 9.00 m/s, 5.0 ms contact, e = 0.30)",
+      "rule": "rule 5 (half-sine impulse, quasi-static peak; farthest surface point from the support, across the part)"
+    }
+  ],
+  "cases": [
+    {
+      "name": "press 20 N",
+      "note": "press",
+      "max_von_mises": 7.502037302596877,
+      "max_von_mises_raw": 7.502037302596877,
+      "von_mises_at": [
+        168.97115099583556,
+        103.54146322193908,
+        11.945608633124388
+      ],
+      "max_interlayer": 1.1338040381638006,
+      "utilisation": 1.8755093256492192,
+      "safety_factor": 0.5331884978251674,
+      "mode": "in_layer",
+      "critical_at": [
+        168.97115099583556,
+        103.54146322193908,
+        11.945608633124388
+      ],
+      "max_displacement": 8.875027514137821,
+      "displacement_at": [
+        169.73363665326906,
+        101.76233002126098,
+        11.691446747313233
+      ],
+      "applied": [
+        -10.04241988355161,
+        8.36654185822175,
+        15.137727049232689
+      ],
+      "requested": [
+        -10.042419883551608,
+        8.366541858221746,
+        15.13772704923268
+      ],
+      "iterations": 157,
+      "residual": 9.278404650152639e-7,
+      "warnings": [],
+      "rigid_share": 0.03714417603015274,
+      "rigid_rotation_deg": 0.07827289757665884,
+      "pivot_share": 0.0,
+      "ill_posed": null
+    },
+    {
+      "name": "ball 150 g 9 m/s",
+      "note": "impact, quasi-static peak force 551 N",
+      "max_von_mises": 74.39505127087337,
+      "max_von_mises_raw": 78.09891804623197,
+      "von_mises_at": [
+        167.95450345259093,
+        104.55811076518371,
+        15.50387503448059
+      ],
+      "max_interlayer": 15.673666167402033,
+      "utilisation": 20.888155493316393,
+      "safety_factor": 0.047874021251899004,
+      "mode": "in_layer",
+      "critical_at": [
+        167.4461796809686,
+        106.59140585167297,
+        22.620407837192992
+      ],
+      "max_displacement": 122.95548375206909,
+      "displacement_at": [
+        170.7502841965137,
+        101.76233002126098,
+        11.691446747313233
+      ],
+      "applied": [
+        -276.8441644545222,
+        230.64443799117643,
+        417.30892008901947
+      ],
+      "requested": [
+        -276.8441644545215,
+        230.6444379911767,
+        417.30892008902066
+      ],
+      "iterations": 166,
+      "residual": 9.845448481973425e-7,
+      "warnings": [],
+      "rigid_share": 0.09178100139270695,
+      "rigid_rotation_deg": 3.0203881689475347,
+      "pivot_share": 0.0,
+      "ill_posed": null
+    }
+  ],
+  "min_safety_factor": 0.047874021251899004,
+  "governing_case": "ball 150 g 9 m/s",
+  "safety_target": 2.0,
+  "passed": false,
+  "seconds": 8.719945459,
+  "warnings": [],
+  "infill_fraction": 0.6922694287215735
+}

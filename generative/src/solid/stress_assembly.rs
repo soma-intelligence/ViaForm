@@ -6,7 +6,9 @@
 //!
 //! - a joint whose child is the part's link is a support pin (the part hangs on it);
 //! - a joint whose parent is the part's link is a load pin (the next link pushes on it);
-//! - joints whose axis passes farther than 3 mm from the part's box are left out;
+//! - joints whose axis passes farther than 3 mm from the part's box are left out, and so are
+//!   joints whose axis runs along the part (seat over twice the part's width across it: a
+//!   pronation bearing at one end, not a pin through it);
 //! - the part's material picks the preset (PETG, PLA+, TPU), PETG when unknown;
 //! - the CAD's own generative study of the part (`studies/<part>.json` beside the assembly, in
 //!   the link frame), when there is one, adds its load cases (rule 7);
@@ -17,7 +19,13 @@
 //!   (T (u_in + u_out)), in each pose the file gives, one case per tendon and pose (rule 3);
 //! - fasteners (`fasteners`, screws and inserts) on the part take their preload (rule 6);
 //! - a pad, skin or shell rests on the stiffer parts of its link (look Mech over Shell over
-//!   Pad and Skin): the touching surface is held (rule 1c).
+//!   Pad and Skin): the touching surface is held (rule 1c);
+//! - a mate between two printed parts of one link and one stiffness (a split frame on its
+//!   spigot) adds a job for the pair as one bonded body, `joint_<part>_on_<onto>`, with the
+//!   loads and supports of both: the joint is reported as its own entry;
+//! - where a tendon ends on the part (the last site of a branch, home pose) the part is also
+//!   held in its pin, press and hit cases, and its other pins in every case but the screw
+//!   preloads (rule 1d): no case hangs the part on one pin it could turn about.
 
 use std::path::{Path, PathBuf};
 
@@ -25,7 +33,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::stress::{Case, Fixture, Infill, Load, Options, PrintMaterial, Target};
-use super::stress_auto::{Anchor, AutoInput, AutoParams, Contact, Fastener, Hit, Pin, PinTorque};
+use super::stress_auto::{Anchor, AutoInput, AutoParams, Contact, Fastener, Hit, Pin, PinTorque, TendonEnd};
 use super::Region;
 
 /// Rules for the parts whose name contains any of `matches`.
@@ -99,6 +107,10 @@ pub struct PartJob {
     pub skip: Option<String>,
     /// The part's own infill, over the run's options.
     pub infill: Option<Infill>,
+    /// The mesh to test when it is not the STL alone (a joint pair, both parts in the first
+    /// one's print frame).
+    #[serde(skip)]
+    pub mesh: Option<super::Mesh>,
 }
 
 type M34 = [f64; 12];
@@ -180,7 +192,7 @@ fn move_region(r: &Region, m: &M34) -> Region {
 fn study_cases(path: &Path, link_to_bed: &M34) -> Vec<Case> {
     let Ok(text) = std::fs::read_to_string(path) else { return Vec::new() };
     let Ok(study) = serde_json::from_str::<super::Study>(&text) else { return Vec::new() };
-    let fixtures: Vec<Fixture> = study.supports.iter().map(|s| Fixture { name: "cad support".into(), target: Target::Region { region: move_region(&s.region, link_to_bed) }, fix: s.fix }).collect();
+    let fixtures: Vec<Fixture> = study.supports.iter().map(|s| Fixture { name: "cad support".into(), target: Target::Region { region: move_region(&s.region, link_to_bed) }, fix: s.fix, optional: false }).collect();
     study
         .cases
         .iter()
@@ -276,7 +288,33 @@ pub fn jobs(assembly: &Path, params: &AssemblyParams) -> Result<Vec<PartJob>, St
     let text = std::fs::read_to_string(assembly).map_err(|e| format!("{}: {e}", assembly.display()))?;
     let a: Value = serde_json::from_str(&text).map_err(|e| format!("{}: {e}", assembly.display()))?;
     let parts = a["parts"].as_array().ok_or("assembly: no parts")?;
-    let occ = a["occurrences"].as_array().cloned().unwrap_or_default();
+    let mut occ = a["occurrences"].as_array().cloned().unwrap_or_default();
+    // Joints between two printed parts of one link and one stiffness (a frame split for the
+    // bed, mated by a spigot): neither rests on the other (rule 1c), so the pair is also tested
+    // as one body, bonded at the mate, with the loads and supports of both (`joint_<a>_on_<b>`).
+    let mut pairs: Vec<(Value, String, String)> = Vec::new();
+    for m in a["mates"].as_array().cloned().unwrap_or_default() {
+        let (Some(pa), Some(pb)) = (m["part"].as_str(), m["onto"].as_str()) else { continue };
+        let (Some(qa), Some(qb)) = (parts.iter().find(|q| q["name"].as_str() == Some(pa)), parts.iter().find(|q| q["name"].as_str() == Some(pb))) else { continue };
+        if qa["link"] != qb["link"] || look_rank(qa["look"].as_str().unwrap_or("")) != look_rank(qb["look"].as_str().unwrap_or("")) {
+            continue;
+        }
+        let jname = format!("joint_{pa}_on_{pb}");
+        let mut v = qa.clone();
+        v["name"] = Value::String(jname.clone());
+        v["_merge"] = serde_json::json!([pa, pb, m["type"].as_str().unwrap_or("mate")]);
+        if v["files"]["stl"].is_null() {
+            v["files"] = serde_json::json!({"stl": format!("parts/{pa}.stl")});
+        }
+        let extra: Vec<Value> = occ.iter().filter(|o| o["part"].as_str() == Some(pa)).map(|o| {
+            let mut o = o.clone();
+            o["part"] = Value::String(jname.clone());
+            o
+        }).collect();
+        occ.extend(extra);
+        pairs.push((v, pa.to_string(), pb.to_string()));
+    }
+    let occ = occ;
     let joints = a["joints"].as_array().cloned().unwrap_or_default();
     let tendons = a["tendons"].as_array().cloned().unwrap_or_default();
     let fasteners = a["fasteners"].as_array().cloned().unwrap_or_default();
@@ -320,7 +358,18 @@ pub fn jobs(assembly: &Path, params: &AssemblyParams) -> Result<Vec<PartJob>, St
     };
     let corner = |lo: [f64; 3]| if shift_files { lo } else { [0.0; 3] };
     let mut out = Vec::new();
-    for p in parts {
+    let all: Vec<Value> = parts.iter().cloned().chain(pairs.iter().map(|p| p.0.clone())).collect();
+    // A part's file frame in the hand (home pose), with the cornering the files need.
+    let file_to_hand = |q: &Value, lo: [f64; 3]| -> Option<M34> {
+        let qn = q["name"].as_str().unwrap_or_default();
+        let mut q2h = occ.iter().find(|o| o["part"].as_str() == Some(qn) && o["pose"].as_str().unwrap_or("home") == "home").or_else(|| occ.iter().find(|o| o["part"].as_str() == Some(qn))).and_then(|o| m34(&o["bed_file_to_hand"]))?;
+        let shift = rotate(&q2h, corner(lo));
+        for r in 0..3 {
+            q2h[4 * r + 3] -= shift[r];
+        }
+        Some(q2h)
+    };
+    for p in &all {
         let name = p["name"].as_str().unwrap_or_default().to_string();
         let link = p["link"].as_str().unwrap_or_default();
         let stl = stl_of(p);
@@ -329,6 +378,7 @@ pub fn jobs(assembly: &Path, params: &AssemblyParams) -> Result<Vec<PartJob>, St
         let mat_name = rules.iter().find_map(|r| r.material.clone()).unwrap_or_else(|| p["material"].as_str().unwrap_or("PETG").to_string());
         let material = PrintMaterial::preset(&mat_name).unwrap_or_else(|| PrintMaterial::preset("PETG").expect("preset"));
         let mut skip = rules.iter().find_map(|r| r.skip.clone());
+        let mut merged: Option<super::Mesh> = None;
         if !stl.exists() {
             skip = Some(format!("no STL at {}", stl.display()));
         }
@@ -348,9 +398,40 @@ pub fn jobs(assembly: &Path, params: &AssemblyParams) -> Result<Vec<PartJob>, St
         }
         if let Some(b2h) = bed_to_hand {
             // The part's box in the print frame, for the joint filter.
-            let own = super::voxelize::load_stl(&stl).ok();
+            let file = super::voxelize::load_stl(&stl).ok();
+            let h2b = hand_to_bed(&b2h, corner(file.as_ref().map(|m| super::voxelize::bounds(m).0).unwrap_or([0.0; 3])));
+            // A joint pair: the other part's mesh moved into this one's frame and added.
+            let own = match (&file, p["_merge"][1].as_str()) {
+                (Some(m), Some(pb)) => {
+                    let qb = parts.iter().find(|q| q["name"].as_str() == Some(pb));
+                    let other = qb.map(|q| stl_of(q)).and_then(|f| super::voxelize::load_stl(&f).ok());
+                    match (qb, other) {
+                        (Some(qb), Some(om)) => {
+                            let q2h = file_to_hand(qb, super::voxelize::bounds(&om).0);
+                            q2h.map(|q2h| {
+                                let q2b = compose(&h2b, &q2h);
+                                let mut mm = m.clone();
+                                let base = (mm.positions.len() / 3) as u32;
+                                for v in om.positions.chunks(3) {
+                                    let w = apply(&q2b, [v[0] as f64, v[1] as f64, v[2] as f64]);
+                                    mm.positions.extend(w.iter().map(|&x| x as f32));
+                                }
+                                mm.indices.extend(om.indices.iter().map(|&i| i + base));
+                                mm
+                            })
+                        }
+                        _ => None,
+                    }
+                }
+                _ => file.clone(),
+            };
+            if p["_merge"].is_array() {
+                merged = own.clone();
+                if merged.is_none() {
+                    skip = Some("the joint's two parts could not be read".into());
+                }
+            }
             let bbox = own.as_ref().map(super::voxelize::bounds);
-            let h2b = hand_to_bed(&b2h, corner(bbox.map(|b| b.0).unwrap_or([0.0; 3])));
             // A pad or skin rests on its link's stiffer parts and takes no joint of its own.
             let soft = matches!(p["look"].as_str(), Some("Pad") | Some("Skin"));
             for j in joints.iter().filter(|_| !soft) {
@@ -382,6 +463,16 @@ pub fn jobs(assembly: &Path, params: &AssemblyParams) -> Result<Vec<PartJob>, St
                     }
                     None => (c, p["pins"].as_array().and_then(|ps| ps.iter().find(|x| x["joint"].as_str() == Some(&jname))).and_then(|x| x["length_mm"].as_f64())),
                 };
+                // A joint whose axis runs along the part (a pronation bearing down a forearm) is
+                // not a pin through it: the part turns on a bearing at one end. It is left out,
+                // so the part hangs at that end (rule 1b, the end away from its load pins).
+                if let (Some((lo, hi)), Some(len)) = (bbox, length) {
+                    let a = super::grid::unit(axis);
+                    let across = (0..3).map(|k| (hi[k] - lo[k]) * (1.0 - a[k] * a[k]).max(0.0).sqrt()).fold(0.0, f64::max);
+                    if len > 2.0 * across && bbox.is_some() {
+                        continue;
+                    }
+                }
                 input.pins.push(Pin {
                     name: jname,
                     center,
@@ -392,8 +483,9 @@ pub fn jobs(assembly: &Path, params: &AssemblyParams) -> Result<Vec<PartJob>, St
                     force: if role == "load" { params.pin_force } else { None },
                 });
             }
-            // A part on a link with no joint of its own hangs on its bores.
-            input.params.detect_bores = input.pins.is_empty();
+            // A part on a link with no joint of its own hangs on its bores; a pad or skin hangs
+            // on what it rests on (its holes are not pins).
+            input.params.detect_bores = input.pins.is_empty() && !soft;
             for r in &rules {
                 for t in &r.torques {
                     if input.pins.iter().any(|p| p.name == t.joint) {
@@ -491,6 +583,13 @@ pub fn jobs(assembly: &Path, params: &AssemblyParams) -> Result<Vec<PartJob>, St
                                     continue;
                                 }
                                 let Some(at) = pts[i] else { continue };
+                                // The tendon ends here (its insertion): a hold in the other cases.
+                                if i + 1 == els.len() && pose == &poses[0] && !soft {
+                                    let point = apply(&ph2b, at);
+                                    if near(point, 3.0) && !by_stiffer(point, 3.0) {
+                                        input.tendon_ends.push(TendonEnd { name: format!("{tname}{}", if t["branches"].as_array().map(|v| v.len()).unwrap_or(1) > 1 { format!(" branch {}", bi + 1) } else { String::new() }), point });
+                                    }
+                                }
                                 let mut f = [0.0; 3];
                                 for k in [i.wrapping_sub(1), i + 1] {
                                     if let Some(Some(q)) = pts.get(k) {
@@ -548,7 +647,7 @@ pub fn jobs(assembly: &Path, params: &AssemblyParams) -> Result<Vec<PartJob>, St
             }
         }
         let infill = rules.iter().find_map(|r| r.infill);
-        out.push(PartJob { name, stl, material, input, skip, infill });
+        out.push(PartJob { name, stl, material, input, skip, infill, mesh: merged });
     }
     Ok(out)
 }
@@ -643,6 +742,41 @@ mod tests {
         assert_eq!(p.input.contacts.len(), 1);
         // The shell's top face, in the pad's frame, is its bottom face (z = 0).
         assert!(p.input.contacts[0].points.iter().any(|q| q[2].abs() < 1e-6 && q[0] > 1.0 && q[0] < 9.0));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_split_part_is_also_tested_as_one_joined_body() {
+        // Two Mech halves of one link, the second spigoted onto the first: each is a job, and the
+        // pair is one more job whose mesh holds both, the second moved into the first's frame.
+        let dir = std::env::temp_dir().join(format!("vf-asm3-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("parts")).unwrap();
+        let half = super::super::voxelize::box_mesh([0.0; 3], [10.0, 10.0, 20.0]);
+        std::fs::write(dir.join("parts/lo.stl"), super::super::export::stl(&half, "lo")).unwrap();
+        std::fs::write(dir.join("parts/hi.stl"), super::super::export::stl(&half, "hi")).unwrap();
+        let id = [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0];
+        let up = [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 20.0];
+        let a = serde_json::json!({
+            "parts": [
+                {"name": "lo", "link": "a", "look": "Mech", "material": "PETG", "files": {"stl": "parts/lo.stl"}},
+                {"name": "hi", "link": "a", "look": "Mech", "material": "PETG", "files": {"stl": "parts/hi.stl"}}
+            ],
+            "occurrences": [
+                {"part": "lo", "link": "a", "pose": "home", "bed_file_to_hand": id, "link_to_hand": id},
+                {"part": "hi", "link": "a", "pose": "home", "bed_file_to_hand": up, "link_to_hand": id}
+            ],
+            "mates": [{"part": "hi", "onto": "lo", "type": "spigot"}, {"part": "x", "onto": "lo", "type": "spigot"}]
+        });
+        std::fs::write(dir.join("assembly.json"), a.to_string()).unwrap();
+        let jobs = jobs(&dir.join("assembly.json"), &AssemblyParams::default()).unwrap();
+        assert_eq!(jobs.len(), 3, "{:?}", jobs.iter().map(|j| &j.name).collect::<Vec<_>>());
+        let pair = jobs.iter().find(|j| j.name == "joint_hi_on_lo").unwrap();
+        let m = pair.mesh.as_ref().unwrap();
+        assert_eq!(m.indices.len(), 2 * half.indices.len());
+        // In hi's frame, lo sits below it: z from -20 to 20.
+        let (lo, hi) = super::super::voxelize::bounds(m);
+        assert!((lo[2] + 20.0).abs() < 1e-4 && (hi[2] - 20.0).abs() < 1e-4, "{lo:?} {hi:?}");
+        assert!(pair.skip.is_none() && jobs.iter().filter(|j| j.mesh.is_none()).count() == 2);
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

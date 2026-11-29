@@ -20,6 +20,7 @@ pub mod sheet;
 
 pub mod raster;
 pub mod section;
+pub mod sha256;
 pub mod views;
 
 pub mod checks;
