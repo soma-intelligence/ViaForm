@@ -6,7 +6,7 @@
 //!   I  = i0 + Q / Kt               current from shaft torque Q
 //!   rpm = (V_motor - I Rm) * KV    back-EMF balance
 //!   V_motor = esc_eff * V_bus      full throttle; esc_eff lumps ESC and switching losses
-//! Electrical power is battery side, V_bus * I. Shaft power is Q * omega (in `Performance`).
+//! Electrical power is battery side: P_bat = V_m I_m / esc_eff, I_bat = P_bat / V_bus. Shaft power is Q * omega (in `Performance`).
 //! With a pack, V_bus = cells * v_cell - I * r_int.
 
 use super::bemt::{rpm_for_thrust, solve, BemtOptions, Performance};
@@ -89,13 +89,17 @@ impl Supply {
 pub struct OperatingPoint {
     /// Rotor performance at the solved rpm.
     pub perf: Performance,
-    /// Battery-side current in A.
+    /// Battery-side current in A (I_bat = P_bat / V_bus).
     pub current: f64,
+    /// Motor phase-side current in A (i0 + Q / Kt). Equals `current` at full throttle, larger
+    /// below it because the ESC steps the voltage down.
+    pub motor_current: f64,
     /// Bus voltage under load in V.
     pub voltage: f64,
-    /// Electrical power V_bus * I in W.
+    /// Battery-side electrical power V_bus * I_bat in W.
     pub elec_power: f64,
-    /// Throttle needed, `(rpm / KV + I Rm) / (esc_eff V_bus)`. Exactly 1 at full throttle.
+    /// Throttle relative to full throttle, `V_m / (esc_eff V_bus)` with V_m = rpm / KV + I_m Rm.
+    /// Exactly 1 at full throttle (the duty cycle itself is `esc_eff` times this).
     pub throttle: f64,
 }
 
@@ -103,11 +107,27 @@ fn current_from_torque(m: &Motor, torque: f64) -> f64 {
     m.i0 + torque / m.kt()
 }
 
+/// Operating point from a solved rotor. Motor side: I_m = i0 + Q / Kt, V_m = rpm / KV + I_m Rm,
+/// P_m = V_m I_m. Battery side: P_bat = P_m / esc_eff, I_bat = P_bat / V_bus with
+/// V_bus = supply(I_bat), solved by fixed-point iteration (the pack sags with I_bat). At full
+/// throttle V_m = esc_eff V_bus, so I_bat = I_m exactly.
 fn point(m: &Motor, s: &Supply, perf: Performance) -> OperatingPoint {
-    let current = current_from_torque(m, perf.torque);
-    let voltage = s.bus_voltage(current);
-    let throttle = (perf.rpm / m.kv + current * m.rm) / (m.esc_eff * voltage);
-    OperatingPoint { elec_power: voltage * current, perf, current, voltage, throttle }
+    let motor_current = current_from_torque(m, perf.torque);
+    let v_m = perf.rpm / m.kv + motor_current * m.rm;
+    let p_bat = v_m * motor_current / m.esc_eff;
+    let mut current = motor_current;
+    let mut voltage = s.bus_voltage(current);
+    for _ in 0..100 {
+        let next = p_bat / voltage;
+        let done = (next - current).abs() < 1e-12;
+        current = next;
+        voltage = s.bus_voltage(current);
+        if done {
+            break;
+        }
+    }
+    let throttle = v_m / (m.esc_eff * voltage);
+    OperatingPoint { elec_power: voltage * current, perf, current, motor_current, voltage, throttle }
 }
 
 /// Rotor at full throttle: the rpm where the back-EMF balance and the prop torque agree.
@@ -169,10 +189,10 @@ mod tests {
         let rotor = gemfan_51466(&pol).unwrap();
         let m = Motor::xing2_2306_1755();
         let op = full_throttle(&rotor, &pol, &m, &Supply::Fixed(24.0), &Air::sea_level(), &BemtOptions::default()).unwrap();
-        let motor_q = (op.current - m.i0) * m.kt();
+        let motor_q = (op.motor_current - m.i0) * m.kt();
         assert!((motor_q - op.perf.torque).abs() < 1e-6, "{motor_q} vs {}", op.perf.torque);
         // back-EMF balance too
-        let rpm_emf = (m.esc_eff * op.voltage - op.current * m.rm) * m.kv;
+        let rpm_emf = (m.esc_eff * op.voltage - op.motor_current * m.rm) * m.kv;
         assert!((rpm_emf - op.perf.rpm).abs() < 1.0, "{rpm_emf} vs {}", op.perf.rpm);
         assert!((op.throttle - 1.0).abs() < 1e-3);
     }
@@ -190,8 +210,25 @@ mod tests {
         let h = hover(&rotor, &pol, &m, &s, &air, &o).unwrap();
         assert!((h.perf.thrust - HOVER_THRUST_N).abs() < 0.01 * HOVER_THRUST_N);
         assert!(h.throttle < 1.0 && h.throttle > 0.0);
-        assert!(h.elec_power < full.elec_power && h.current > m.i0);
+        assert!(h.elec_power < full.elec_power && h.motor_current > m.i0);
         println!("hover pack: rpm {:.0}, I {:.2} A, V {:.2} V, P {:.1} W, throttle {:.3}", h.perf.rpm, h.current, h.voltage, h.elec_power, h.throttle);
+    }
+
+    #[test]
+    fn hover_battery_power_consistent() {
+        let pol = polars();
+        let rotor = gemfan_51466(&pol).unwrap();
+        let m = Motor::xing2_2306_1755();
+        let o = BemtOptions::default();
+        let air = Air::sea_level();
+        for s in [Supply::Fixed(21.6), Supply::Pack(Pack::six_s_21700())] {
+            let h = hover(&rotor, &pol, &m, &s, &air, &o).unwrap();
+            let shaft = h.perf.torque * h.perf.rpm * 2.0 * PI / 60.0;
+            assert!(h.elec_power >= shaft);
+            assert!((h.elec_power - h.voltage * h.current).abs() < 1e-9);
+            assert!(h.current < h.motor_current, "{} vs {}", h.current, h.motor_current);
+            println!("hover {:?}: rpm {:.0}, I_m {:.2} A, I_bat {:.2} A, V_bus {:.2} V, P_bat {:.1} W, shaft {:.1} W, throttle {:.3}", s, h.perf.rpm, h.motor_current, h.current, h.voltage, h.elec_power, shaft, h.throttle);
+        }
     }
 
     /// Relative thrust and power errors against the iFlight table (24 V, 100 %).
