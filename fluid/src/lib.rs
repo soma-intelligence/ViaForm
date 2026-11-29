@@ -10,10 +10,15 @@
 // Index loops over the 19 directions and 3 axes read like the equations.
 #![allow(clippy::needless_range_loop)]
 
+pub mod acoustics;
 pub mod cases;
 pub mod facade;
+#[cfg(feature = "gpu")]
+pub mod gpu;
 pub mod geometry;
 pub mod lattice;
+pub mod mesh;
+pub mod motion;
 pub mod solver;
 pub mod thermal;
 pub mod units;
