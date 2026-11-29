@@ -207,7 +207,9 @@ fn taylor_couette_torque() {
     assert!((power + tq * omega).abs() < 1e-9 * power.abs().max(1e-30) + 1e-15);
     assert!(power > 0.0);
     assert!(reports >= 10);
-    assert_eq!(r.provenance["backend"], "cpu");
+    // `auto` picks the GPU when the crate is built with the `gpu` feature.
+    let backend = r.provenance["backend"].as_str().unwrap_or("");
+    assert!(backend == "cpu" || backend.starts_with("gpu"), "backend {backend}");
     assert_eq!(r.provenance["case_hash"], c.hash());
     let n = r.series["t_s"].as_array().unwrap().len();
     assert!(n > 100);
