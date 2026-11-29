@@ -1814,3 +1814,184 @@ impl Solver {
         }
     }
 }
+
+/// Coupling hooks: per-cell access to the populations, for grid refinement
+/// ([`crate::multigrid`]) and for handing a state over between solvers. None of these change
+/// what [`Solver::step`] computes.
+impl Solver {
+    /// Linear cell index to `(x, y, z)`.
+    pub fn cell_coords(&self, i: usize) -> [usize; 3] {
+        let (x, y, z) = coords(self.dims(), i);
+        [x, y, z]
+    }
+
+    /// Whether cell `i` (linear index) is solid, static or covered by a body.
+    pub fn is_solid_cell(&self, i: usize) -> bool {
+        self.is_solid_index(i)
+    }
+
+    /// Body force density acting on cell `i`: its entry of the force field when one is set,
+    /// otherwise the uniform [`Config::body_force`].
+    pub fn cell_force(&self, i: usize) -> [f64; 3] {
+        match &self.force_field {
+            Some(ff) => ff[i],
+            None => self.cfg.body_force,
+        }
+    }
+
+    /// The 19 populations of cell `i` in the current buffer (post-collision of the last step,
+    /// the values the next step pulls from).
+    pub fn cell_populations(&self, i: usize) -> [f64; Q] {
+        let (x, y, z) = coords(self.dims(), i);
+        let mut out = [0.0; Q];
+        for (q, v) in out.iter_mut().enumerate() {
+            *v = self.f[((z * Q + q) * self.ny + y) * self.nx + x];
+        }
+        out
+    }
+
+    /// Overwrites the populations of the listed cells in the current buffer, so the next step
+    /// streams these values out of them. The macroscopic field is left as it was.
+    ///
+    /// # Panics
+    /// When `cells` and `values` differ in length or a cell is out of range.
+    pub fn set_cell_populations(&mut self, cells: &[usize], values: &[[f64; Q]]) {
+        assert_eq!(cells.len(), values.len(), "one set of populations per cell");
+        let dims = self.dims();
+        for (&i, v) in cells.iter().zip(values) {
+            let (x, y, z) = coords(dims, i);
+            for q in 0..Q {
+                self.f[((z * Q + q) * dims[1] + y) * dims[0] + x] = v[q];
+            }
+        }
+    }
+
+    /// Replaces every population (the layout of [`Solver::populations`], for instance what a
+    /// GPU solver downloads). The macroscopic field keeps its last values until the next step.
+    pub fn set_populations(&mut self, f: &[f64]) -> Result<(), EngineError> {
+        if f.len() != self.f.len() {
+            return Err(EngineError::new(
+                "bad_mask",
+                format!(
+                    "{} populations given, the grid holds {}",
+                    f.len(),
+                    self.f.len()
+                ),
+            ));
+        }
+        self.f.copy_from_slice(f);
+        Ok(())
+    }
+
+    /// Adds `d` to the density of every fluid cell (`w_q d` to each population of the current
+    /// buffer), leaving the momentum as it is. Used by the refinement's optional mass
+    /// correction of closed domains.
+    pub fn add_density(&mut self, d: f64) {
+        let nxny = self.nx * self.ny;
+        let kind = &self.kind;
+        self.f
+            .par_chunks_mut(Q * nxny)
+            .enumerate()
+            .for_each(|(z, fp)| {
+                for c in 0..nxny {
+                    if kind[z * nxny + c] == SOLID {
+                        continue;
+                    }
+                    for q in 0..Q {
+                        fp[q * nxny + c] += W[q] * d;
+                    }
+                }
+            });
+    }
+
+    /// The pre-collision populations the next step will collide at each listed fluid cell:
+    /// the same pull, with the same boundary rules, as [`Solver::step`], on the current buffer
+    /// (solid cells give the rest weights). Moving bodies are taken at the pose of the last
+    /// step (the next step moves them first), so cells next to a moving body may differ from
+    /// what the step will see; the refinement keeps bodies away from the cells it reads.
+    pub fn pre_collision(&mut self, cells: &[usize]) -> Vec<[f64; Q]> {
+        if self.dirty {
+            self.classify();
+        }
+        let (nx, ny, nz) = (self.nx, self.ny, self.nz);
+        let (xm, xp) = wrap_tables(nx);
+        let (ym, yp) = wrap_tables(ny);
+        let (zm, zp) = wrap_tables(nz);
+        let faces = self.cfg.faces;
+        let periodic = self.periodic_axes();
+        let mut parabolic = [[false; 3]; 6];
+        for (fi, row) in parabolic.iter_mut().enumerate() {
+            for (b, v) in row.iter_mut().enumerate() {
+                *v = b != fi / 2 && !periodic[b];
+            }
+        }
+        let g = self.cfg.body_force;
+        let pass = Pass {
+            nx,
+            ny,
+            nz,
+            src: &self.f,
+            kind: &self.kind,
+            porosity: self.porosity.as_deref(),
+            force_field: self.force_field.as_deref(),
+            faces: &faces,
+            periodic,
+            parabolic,
+            xm: &xm,
+            xp: &xp,
+            ym: &ym,
+            yp: &yp,
+            zm: &zm,
+            zp: &zp,
+            reflect: &self.reflect,
+            center: self.torque_center,
+            col: Col {
+                tau: self.cfg.tau,
+                regularized: self.cfg.collision == Collision::Regularized,
+                smag: self.cfg.smagorinsky.filter(|c| *c > 0.0),
+                force: g,
+                has_force: g != [0.0; 3],
+            },
+            sponge: self.sponge,
+            links: &self.links,
+            mlinks: &self.mlinks,
+        };
+        let nb = self.bodies.len().max(1);
+        let dims = [nx, ny, nz];
+        let (kind, mac) = (&self.kind, &self.mac);
+        cells
+            .par_iter()
+            .map_init(
+                || vec![[0.0f64; 12]; nb],
+                |bstat, &i| {
+                    if kind[i] == SOLID {
+                        return W;
+                    }
+                    let (x, y, z) = coords(dims, i);
+                    let old = mac[i];
+                    let mut stat = PlaneStat::default();
+                    let mut f = [0.0; Q];
+                    for (q, v) in f.iter_mut().enumerate() {
+                        *v = pass.pull_edge(q, x, y, z, old, &mut stat, bstat);
+                    }
+                    f
+                },
+            )
+            .collect()
+    }
+
+    /// Collides one set of pre-collision populations in place with this solver's operator
+    /// (BGK or regularized, Smagorinsky when set, Guo forcing with the force acting on cell
+    /// `i`); returns density and velocity. Sponge and partial bounce-back are not applied.
+    pub fn collide_cell(&self, i: usize, f: &mut [f64; Q]) -> (f64, [f64; 3]) {
+        let g = self.cell_force(i);
+        let col = Col {
+            tau: self.cfg.tau,
+            regularized: self.cfg.collision == Collision::Regularized,
+            smag: self.cfg.smagorinsky.filter(|c| *c > 0.0),
+            force: g,
+            has_force: g != [0.0; 3],
+        };
+        collide(f, &col)
+    }
+}

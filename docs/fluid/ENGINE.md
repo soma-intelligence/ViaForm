@@ -678,3 +678,82 @@ tone at 60 dB in noise 0.22 tu.
 - W. Aures, Berechnungsverfahren fur den sensorischen Wohlklang beliebiger Schallsignale, Acustica 59 (1985) 130-141; E. Terhardt, G. Stoll, M. Seewann, Algorithm for extraction of pitch and pitch salience from complex tonal signals, J. Acoust. Soc. Am. 71 (1982) 679-688.
 - E. Zwicker, E. Terhardt, Analytical expressions for critical-band rate and critical bandwidth as a function of frequency, J. Acoust. Soc. Am. 68 (1980) 1523-1525.
 - H. Fastl, E. Zwicker, Psychoacoustics: Facts and Models, 3rd ed., Springer (2007), section 16.3 (psychoacoustic annoyance).
+
+## Grid refinement (VF-49)
+
+Static nested blocks on the CPU solver, so a small body (a 5-inch propeller blade, chord about
+10 mm, needing 0.2 to 0.3 mm cells near it) can sit in a domain several diameters wide. Code:
+`fluid/src/multigrid.rs` (`viaform_fluid::multigrid`) and the coupling hooks at the end of
+`fluid/src/solver.rs`; tests in `fluid/tests/multigrid.rs`
+(`cargo test --release -p viaform-fluid --test multigrid`; the cylinder comparison is
+`-- --ignored`).
+
+### Method
+
+| Piece | Choice |
+|---|---|
+| Levels | Level 0 is the whole domain; level `l + 1` is one axis-aligned block of level `l` cells (`Block { lo, hi }`, upper bound excluded), refinement ratio 2, one `Solver` per level. Cells nest by volume (cell-centred, each coarse cell holds 2 x 2 x 2 fine cells, fine cell `k` at coarse coordinate `lo - 1/4 + k/2`), so domain walls sit at the same place on every level and a block may run up to a wall, inlet or outlet face (it then takes that face's condition). An axis of one periodic cell (a 2D run) stays one cell thick on all levels. |
+| Scaling | Acoustic: `dx` and `dt` halve per level, the lattice velocity is the same everywhere, `tau_f = 2 (tau_c - 1/2) + 1/2` (equal physical viscosity), uniform body force `/ 2` per level. Loads come back to level 0 units by `2^-(d - 1)` per level for forces and `2^-d` for torques (`d` refined axes), averaged over the substeps of one level 0 step. |
+| Step | Recursive: one step of level `l`, then two of level `l + 1`. After `k` steps a level's buffer holds the post-collision populations of its state at time `k - 1`, and the pull of that buffer is its state at `k`. The parent's pull (state at `k`) is taken before its step; the child's ghosts are written with the mean of the parent's last two pulls (time `k - 1/2`) before its first substep and with the newest pull (time `k`) before its second; the parent's restriction band is rebuilt after the two substeps from the child's pull taken before the first (time `k`). Getting this half step wrong showed up as a velocity offset of a quarter of the coarse force per step in a uniformly forced box. |
+| Fine ghost layer | The outer fine layer on each interface face (fine depth 0). Its post-collision populations are rebuilt every fine step from the parent's moments, interpolated with a tensor-product quadratic Lagrange stencil (3 x 3 x 3 parent cells around the nearest one, weights 5/32, 30/32, -3/32 at the +-1/4 offsets; one-sided next to a domain face, wrapped on periodic axes) and linearly in time. |
+| Overlap and restriction | Parent cells at depth 0 are computed by the parent (overlap with the ghost and the first fine cell). Parent cells at depth 1 and 2 are rebuilt after each parent step from their children: density, momentum and strain rate from the cubic through the 4 fine cells around the parent centre along each refined axis (weights -1/16, 9/16, 9/16, -1/16; one-sided next to a domain face). A plain mean of the 2 x 2 x 2 children misses the centre value by `u'' dx^2 / 32` per axis; in the channel test that showed up as a pressure jump at each interface and a 1 % loss of flow rate over the whole domain at H = 8, and the cubic removed it (and cut the mass drift 20 fold). Two deep, because the interpolation stencil reaches depth 1 and its pull reads depth 2. Deeper parent cells keep running unread (1/16 of the block's cost). |
+| Rescaled non-equilibrium | Moments of the pre-collision state (`Solver::pre_collision`, the pull the next step will collide): density, velocity `(j + F/2) / rho`, strain rate `S = -(Pi_neq + (F u + u F)/2) / (2 rho cs^2 tau)` with the cell's effective `tau`. `S` halves in lattice units from coarse to fine. The target cell's state is rebuilt as `f_eq + w_i (Q_i : Pi / (2 cs^4) - F.c_i / (2 cs^2))` with `Pi = -2 rho cs^2 tau_t S - (F u + u F)/2` and collided by the target level's own operator (`Solver::collide_cell`): the Dupuis and Chopard (2003) rescaling `f_neq_f = tau_f / (2 tau_c) f_neq_c` in regularized form (as Lagrava et al. 2012 filter it), without the `1 / (tau_c - 1)` singularity of the post-collision form, and the same code for BGK and regularized levels. |
+| LES | Smagorinsky with the local cell as filter width on every level; the target's `tau_t = tau_0 + 3 sqrt(2) Cs^2 |S|` is the closed form of the solver's own quadratic, so the transferred stress matches what the target level would produce for that strain rate (`nu_t` rescales with the cell size squared). |
+| Bodies | Static shapes (`add_solid`, meshes included, Bouzidi distances optional) and moving bodies (`add_body`: geometry in frame units, motion in seconds, frame lengths and rad/s, wrapped into each level's lattice time) go to the finest level whose block holds their envelope with 8 of its cells to spare (`BODY_MARGIN`) and must stay 4 cells (`NEST_MARGIN`) clear of a finer block; otherwise `crosses_interface`. The envelope follows from the bounds for fixed bodies and bodies turning about a fixed axis (`swept_envelope`, the swept cylinder of the bounding box; pass a tighter one for bodies of revolution), and must be given for translating ones. `check_interfaces` refuses any solid cell in a stencil, restriction, ghost or child cell. |
+| Block rules | At least 6 parent cells per refined axis; 2 parent cells to a domain face it does not touch, 4 to an interface face of its parent; a periodic face only by spanning the whole axis; a block touching a parabolic inlet must span it. |
+| Physical front | `RefinementPlan::new(size, origin, finest_dx, boxes, periodic)` (boxes coarse to fine, snapped outward to parent cells, extended to a domain face within 2 cells), `boxes_around(min, max, finest_dx, levels, margin_cells)`, `plan.cells()`, `total_cells`, `uniform_cells`, `memory_bytes` (363 bytes per cell), `plan.units(fluid, u_ref, mach)` (level 0 units and every level's `tau`), `Hierarchy::from_plan`. |
+| Outputs | `force`, `torque`, `body_load`, `body_axis_torque` (level 0 units), `mass`, `momentum`, `relative_change`, `run_to_steady` over the owned cells (each point counted once, on its finest level), `sample`, `locate`, `report` (dims, cells, owned cells, `dx`, `dt`, `tau`, memory per level), `level` and `level_mut` for the solvers. `set_mass_correction(true)` holds the owned mass of a closed domain (see the limits). `Hierarchy::init` starts each level with momentum `rho u - F/2` of its own force so the velocity read is `u` on every level. |
+| Determinism | Every coupling operation is a per-cell map collected in index order; sums in fixed order. |
+
+New `Solver` hooks (additions only, `step` untouched): `pre_collision`, `collide_cell`,
+`cell_populations`, `set_cell_populations`, `set_populations` (the GPU hand-over back to the
+CPU), `cell_force`, `cell_coords`, `is_solid_cell`.
+
+### Validation (2026-11-29, loaded machine, load average 600 to 1000 on 18 cores)
+
+`cargo test --release -p viaform-fluid --test multigrid`: 7 tests in 609 s, plus the ignored
+cylinder comparison (632 s).
+
+| Test | Set-up | Result |
+|---|---|---|
+| Uniform states stay uniform | 24^3 periodic, three levels (blocks `[6, 18)^3` twice), regularized + Smagorinsky `Cs = 0.14`, `tau = 0.52`, 40 steps | Rest: max `|drho|` 3.6e-15, `|du|` 1.2e-15, mass change 0. Uniform flow (0.05, 0.02, -0.01): 2.2e-15, 9.2e-16, mass -1.3e-16. Same plus a body force (2e-6, -1e-6, 0): 1.9e-13 and 2.8e-13 from the expected `u0 + (k - 2^-l) g`, mass -1.8e-14 |
+| Mass drift, unsteady | Decaying shear wave, 48 x 48, 24 x 24 block, 600 steps | Mass change 2.2e-7 relative (2.1e-6 with the plain-mean restriction) |
+| Poiseuille across two interfaces | Periodic channel `4H x H`, regularized, `tau = 0.8`, peak 0.01, the middle half of the length refined (block spans the walls), steady to 1e-11, mass correction on | L2 velocity error: H = 8, 16, 32: uniform H 4.28e-3, 1.07e-3, 2.67e-4; uniform 2H 3.21e-3, 8.02e-4, 2.01e-4; refined 1.79e-3, 4.24e-4, 1.03e-4 (level 0 part 1.71e-3, 4.09e-4, 1.01e-4). Orders: uniform 2.00, 2.00; refined 2.08, 2.04 |
+| Cylinder, near field refined (ignored test) | Schafer-Turek 2D-1 at peak inflow 0.05: D = 8 everywhere with x from 0.5 D to 5 D and z from 0.5 D to 3.6 D on a D = 16 level, against `cases::schafer_turek_2d1` at D = 16 everywhere | Uniform D = 8: cD 5.8676, cL 0.0116. Uniform D = 16: cD 5.6606, cL 0.0134 (23 232 cells, 105 000 steps, 292 s). Refined: cD 5.6661, cL 0.0136 (9 408 cells, 52 550 level 0 steps, 290 s). Refined vs fine: cD +0.10 %, cL +1.2 % (1.6e-4 absolute on a small lift). Cell updates fine / refined 3.6; wall time ratio 1.0 on this small 2D case, where the coupling (per-cell moment, interpolation and rebuild on 5 % of the cells) and the per-level thread start-up eat the gain |
+| Rotating body in a refined block | Taylor-Couette, inner cylinder R1 = 6 turning (wall speed 0.01) on level 1 (block half-width 11), outer fixed R2 = 20 on level 0, 46^2 level 0 cells, against the whole domain at the fine spacing | Uniform fine torque 8.245489e-2 (-0.483 % of analytic, 7 400 fine steps); refined 8.246915e-2 (-0.466 %, 4 000 level 0 steps); refined vs fine +0.017 % |
+| Bodies and interfaces | Spheres, a spinning bar and a translating sphere around a 16^3 block in a 32^3 box | A sphere across the block face, one inside the 8-cell body margin and a bar whose sweep reaches the face are refused (`crosses_interface`); a translating body without an envelope is refused (`bad_parameter`) and placed on level 1 with one; bodies well inside go to level 1 and far outside to level 0; a block on a periodic face it does not span, a block of 4 cells and a child not nested in its parent are refused |
+| Physical plans | 5-inch propeller disk (127 mm, blades within 6 mm of the disk plane) in a 0.5 m cube of air, `boxes_around` with 8-cell margins, `units(AIR, 30 m/s, Mach 0.1)` | Finest 0.25 mm, 5 levels: dx0 4 mm, cells per level 1.95 M, 0.34 M, 0.97 M, 3.76 M, 17.6 M, total 24.6 M (uniform 0.25 mm would be 8.0e9), 8.9 GB, dt0 7.7e-6 s, `tau` 0.50002 to 0.50035. Finest 0.3 mm: 16.1 M cells, 5.8 GB. Finest 0.25 mm on 6 levels: 23.0 M cells, 8.4 GB. A small three-level plan with a spinning bar on level 2 runs |
+| Determinism | Three levels with a rotating sphere and a static box on level 1, 12 steps | Bit-identical populations on every level at 1, 2, 5 and 16 threads |
+
+The `tau` of the propeller plans is far too close to 1/2 for plain BGK or regularized
+collision at these cell sizes: such runs need the Smagorinsky model (the eddy viscosity then
+sets the effective `tau`) or a lower Mach number on the finest level. They are also far past
+what one CPU node steps in reasonable time (24.6 M cells times 2^4 substeps); they size the GPU
+port.
+
+### Limits and next steps
+
+- One block per level (nested); several blocks per level, and blocks that move with a body,
+  are not done.
+- Not conservative by construction (interpolation, not flux matching). In a closed box the
+  density drifts linearly even in a steady flow (8e-10 of the mass per step in the H = 8
+  channel), so `run_to_steady` never settles there unless `set_mass_correction(true)` adds
+  the missing mass back each step as a uniform density shift (momentum unchanged). With an
+  inlet or outlet the boundaries fix the density and no correction is needed. A volumetric
+  (Rohde et al. 2006) or flux-corrected coupling would make it exact.
+- Linear time interpolation (second order); the parent cells behind the restriction band keep
+  running unread (about 6 % of the fine cost).
+- The macroscopic field of each level is its state one of its own steps back, so at the same
+  hierarchy step levels differ by half a fine step: a uniformly accelerated flow reads
+  `u0 + (k - 2^-l) g` on level `l`. Steady results are not affected.
+- Force fields, porosity and sponges are per level (`level_mut`); `Hierarchy::set_sponge`
+  scales the length, other per-cell fields are not rescaled across levels.
+- Thermal (D3Q7) and the GPU backend do not know about levels yet; the GPU port is the route
+  to the propeller plans below.
+
+References for this section:
+
+- B. Dupuis, B. Chopard, Theory and applications of an alternative lattice Boltzmann grid refinement algorithm, Phys. Rev. E 67 (2003) 066707.
+- D. Lagrava, O. Malaspinas, J. Latt, B. Chopard, Advances in multi-domain lattice Boltzmann grid refinement, J. Comput. Phys. 231 (2012) 4808-4822.
+- G. Eitel-Amor, M. Meinke, W. Schroder, A lattice-Boltzmann method with hierarchically refined meshes, Comput. Fluids 75 (2013) 127-139.
+- M. Rohde, D. Kandhai, J. J. Derksen, H. E. A. van den Akker, A generic, mass conservative local grid refinement technique for lattice-Boltzmann schemes, Int. J. Numer. Meth. Fluids 51 (2006) 439-468.

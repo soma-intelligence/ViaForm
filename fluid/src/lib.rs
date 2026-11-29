@@ -19,6 +19,7 @@ pub mod geometry;
 pub mod lattice;
 pub mod mesh;
 pub mod motion;
+pub mod multigrid;
 pub mod solver;
 pub mod thermal;
 pub mod units;
