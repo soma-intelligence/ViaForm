@@ -3,6 +3,7 @@
 //! Everything inside `prop` is SI (m, s, N, W, Pa, kg/m^3, rad). Millimetres appear only where a
 //! mesh is built (`solid::Mesh` is in mm).
 
+pub mod bemt;
 pub mod blade;
 pub mod polar;
 
