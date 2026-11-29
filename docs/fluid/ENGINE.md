@@ -453,3 +453,161 @@ References for this section:
 - P. Lallemand, L.-S. Luo, Lattice Boltzmann method for moving boundaries, J. Comput. Phys. 184 (2003) 406-421.
 - A. Caiazzo, Analysis of lattice Boltzmann nodes initialisation in moving boundary problems, Prog. Comput. Fluid Dyn. 8 (2008) 3-10.
 - M. Bouzidi, M. Firdaouss, P. Lallemand (2001) and A. J. C. Ladd (1994), as above.
+
+## Aeroacoustics (VF-49)
+
+`fluid/src/acoustics.rs` turns sampled surface data into far-field noise and listening metrics.
+It does not depend on the solver: the input is a set of flat panels with pressure (solid wall)
+or density, velocity and pressure (permeable surface) per source time step.
+
+### API
+
+- `Panel { centroid, normal, area }`, `Motion::{Fixed, Spin { origin, axis, omega, angle0 },
+  Poses(Vec<Pose>)}`, `Surface::new(panels, motion, Kind::{Solid, Permeable}, t0, dt)`.
+  Data are time-major (`k * panels + i`), absolute pressure and density, fluid velocity in the
+  body frame.
+- Solver hook: `surface.record_permeable(|point| (rho, u, p))` or `record_solid(|point| p)`,
+  once per recorded step, with the body-frame panel centroid at that step;
+  `sample_permeable(panels, motion, t0, dt, steps, |point, t| (rho, u, p))` for a field given
+  as a function of time. Surface builders: `permeable_box(center, half, [nx, ny, nz])`,
+  `permeable_cylinder(center, axis, radius, length, n_theta, n_axial, n_rings)`.
+- `Medium { rho0, c0, p0, flight }`: `flight` is the body frame's velocity through the still
+  medium. `Observer::body(x)` moves with the body (wind tunnel), `Observer::medium(x)` is fixed
+  in still air (ground microphone, hears the Doppler shift).
+- `fwh(&surface, &medium, &observers, dt_obs) -> Vec<Signal { t0, dt, thickness, loading }>`.
+- Post-processing: `fft` (radix 2, Bluestein otherwise), `welch` (Hann, Pa^2/Hz, one-sided),
+  `Psd::narrowband`, `third_octaves(psd, k_lo, k_hi, BandFilter::{Ideal, Butterworth})`,
+  `oaspl`, `a_weight`, `overall_dba`, `tones(x, t0, dt, freqs)` (least-squares amplitude and
+  phase at given harmonics), `loudness_iso532_1`, `loudness_bands`, `sharpness_din45692`,
+  `tonality`, `psychoacoustic_annoyance`, and `psychoacoustics(p, fs, field)` for all at once.
+
+### Method
+
+- FW-H (Ffowcs Williams and Hawkings 1969) with Di Francescantonio's permeable sources
+  Q = rho0 v_n + rho (u_n - v_n), L_i = p' n_i + rho u_i (u_n - v_n), in Farassat's formulation
+  1A (NASA/TM-2007-214853): thickness Qdot / (r (1 - M_r)^2) + Q (r Mdot_r + c (M_r - M^2)) /
+  (r^2 (1 - M_r)^3), loading Ldot_r / (c r (1 - M_r)^2) + (L_r - L_M) / (r^2 (1 - M_r)^2) +
+  L_r (r Mdot_r + c (M_r - M^2)) / (c r^2 (1 - M_r)^3), over 4 pi, times the panel area. The
+  solid variant sets u = v (Q = rho0 v_n, L = p' n). Quadrupoles outside the surface are left
+  out. Thickness and loading are returned apart.
+- Everything runs in the still-medium frame: positions gain `flight t`, velocities `flight`.
+  Rigid motion: `Spin` has analytic velocity and acceleration, `Poses` uses fourth-order
+  central differences of the panel positions; Qdot and Ldot are fourth-order central
+  differences in source time (so the rotation of n is included).
+- Source-time dominant: for each panel and source sample the reception time solves
+  |x0 + v_obs t - y| = c (t - tau) exactly (a quadratic, also for an observer moving with the
+  body), and each panel's irregular (t_k, value) series goes onto the uniform observer grid
+  with a four-point Lagrange cubic. The observer window is the interval every panel covers
+  (source duration minus the spread of propagation times and a few stencil samples). Panels
+  run in parallel (rayon).
+- Third octaves: base-ten centres 1000 10^(k/10), edges 10^(+-1/20) (IEC 61260-1). `Ideal`
+  integrates the PSD between the edges; `Butterworth` weights it by the third-order
+  Butterworth power response 1 / (1 + (Q (f / f_c - f_c / f))^6), Q = 4.318.
+- A-weighting: IEC 61672-1:2013 annex E closed form.
+- Loudness: ISO 532-1:2017 section 5 (Zwicker, stationary; same tables as DIN 45631 and the
+  1991 program by Zwicker et al.), unrounded, specific loudness on the 0.1 Bark grid. Levels
+  come from Butterworth bands, as the standard expects real filters (see the numbers below).
+- Sharpness: DIN 45692:2009, S = 0.11 int N' g z dz / int N' dz, g = 1 up to 15.8 Bark,
+  0.15 exp(0.42 (z - 15.8)) + 0.85 above.
+- Tonality (simple, Aures-type): Terhardt tone picking (local PSD maximum 7 dB above the bins
+  3 to 6 away, above the threshold in quiet), excess dL over the noise in one critical band
+  (Zwicker and Terhardt bandwidth), w = (1 + 0.2 (f/700 + 700/f)^2)^-0.5 (1 - exp(-dL/15)),
+  w_T = sqrt(sum w^2), w_Gr = 1 - N_noise / N (loudness without the tonal lines),
+  T = (w_T / w(1 kHz))^0.29 w_Gr^0.79, so a 1 kHz pure tone is 1 tu. No partial masking between
+  tones and no tonal bandwidth: use it to rank designs.
+- Psychoacoustic annoyance (Fastl and Zwicker, Psychoacoustics 2007, 16.3; Widmann 1992):
+  PA = N5 (1 + sqrt(w_S^2 + w_FR^2)), w_S = (S - 1.75) 0.25 log10(N5 + 10) above 1.75 acum,
+  w_FR = 2.18 N5^-0.4 (0.4 F + 0.6 R). N5 is the stationary loudness; fluctuation strength F
+  and roughness R are inputs (0 by default), not computed.
+
+### Validation (2026-11-29, `cargo test --release -p viaform-fluid --test acoustics`, 2.8 s)
+
+Analytic fields are exact solutions of linear acoustics (rho' = p' / c^2), sampled on the
+surface and compared with the analytic pressure at the observer on the same grid
+(amplitude and phase from a least-squares fit at the source frequency, rms error relative to
+the analytic rms).
+
+Stationary poles at 500 Hz (lambda 0.68 m), permeable cube of half side 0.3 m, 32 samples per
+period, observers at 5 m (obs 0 on x, obs 1 off axis); worst of the two observers:
+
+| pole | panels per edge (total) | amplitude dB | phase deg | rms error |
+|---|---|---|---|---|
+| monopole | 4 (96) | 0.206 | 3.12 | 6.1e-2 |
+| monopole | 8 (384) | 0.048 | 0.71 | 1.4e-2 |
+| monopole | 16 (1536) | 0.011 | 0.17 | 3.3e-3 |
+| monopole | 32 (6144) | 0.0023 | 0.043 | 8.0e-4 |
+| dipole | 4 (96) | 0.140 | 0.64 | 2.0e-2 |
+| dipole | 8 (384) | 0.033 | 0.12 | 4.4e-3 |
+| dipole | 16 (1536) | 0.0079 | 0.027 | 1.0e-3 |
+| dipole | 32 (6144) | 0.0015 | 0.0068 | 2.1e-4 |
+
+Second order in panel size (midpoint panels), as expected.
+
+Rotating monopole (Lienard-Wiechert potential of a point source on a 0.2 m circle at Mach 0.3,
+strength at 400 Hz) through a permeable cylinder (R 0.35 m, L 0.3 m), fixed or spinning with
+the source (`Motion::Spin`), observers at about 4 m: 256 panels, rms error 4.3e-2 and
+2.2e-2 (amplitude at 400 Hz -0.43 and +0.11 dB); 1024 panels, 9.0e-3 and 5.6e-3 (-0.061 and
++0.032 dB). The spinning surface gives the same numbers to three digits.
+
+Convected monopole (500 Hz) in flight at Mach 0.3 (`Medium::flight`), 16 panels per cube edge:
+rms error 3.5e-3 ahead (body observer at (4, 0, 1)), 3.2e-3 behind, 4.0e-3 to the side, 3.2e-3
+for a ground observer; ahead is 5.3 dB louder than behind (convective amplification).
+
+Gutin tone: B = 3 compact forces (solid panels, 50 N thrust, 3 N m torque) at 0.8 R, R = 1 m,
+observer at 100 m, loading part against Gutin's far-field formula, harmonics 1 to 5 of the
+blade-passing frequency:
+
+| tip Mach | theta 105 deg, errors dB (m = 1..5) | theta 60 deg, errors dB (m = 1..5) |
+|---|---|---|
+| 0.2 | 0.005, 0.004, 0.004, 0.003, -0.16 | 3.2, 2.6, 2.4, 2.3, 1.9 |
+| 0.3 | 0.002, 0.002, 0.002, 0.002, 0.001 | 0.046, 0.034, 0.030, 0.028, 0.022 |
+| 0.4 | 0.002, 0.001, 0.001, 0.001, 0.001 | 0.012, 0.008, 0.007, 0.006, 0.006 |
+| 0.5 | 0.001, 0.001, 0.001, 0.001, 0.001 | 0.005, 0.004, 0.003, 0.003, 0.002 |
+
+At Mach 0.2 and 60 deg the thrust and torque terms of Gutin's formula nearly cancel
+(-T cos(theta) + Q c / (Omega Re^2) = -1.6 N against 25 N each), the tone is at -22 dB, and the
+near-field terms that Gutin drops but 1A keeps decide the level; elsewhere the worst error
+above -20 dB is 0.046 dB. The m = 5 level at Mach 0.2, 105 deg is -148 dB, at the floor of the
+interpolation.
+
+Post-processing: FFT equal to a direct DFT for N = 1, 2, 12, 64, 100, 127 (1e-9); Welch power
+of a 1 Pa sine 93.98 dB within 0.05 dB and white-noise Parseval within 2 %; A-weighting
+within 0.050 dB of every IEC 61672-1 table value from 10 Hz to 20 kHz (the table is rounded to
+0.1 dB). ISO 532-1: the 1 kHz 40 dB tone gives 1.017 sone (40.24 phon) through Butterworth
+bands (800 Hz and 1.25 kHz bands at 21.7 dB), and 0.927 sone if the tone is entered as a
+single band; 60 dB gives 4.10 sone (60.4 phon). Sharpness of the 1 kHz band at 60 dB 1.07
+acum, of the 4 kHz band 3.05 acum. Tonality: 1 kHz tone 1.000 tu, white noise 0.000 tu, the
+tone at 60 dB in noise 0.22 tu.
+
+### Limits and next steps
+
+- Quadrupoles outside the surface are neglected: place a permeable surface around the wake
+  region that matters, and expect wake crossings (end-cap errors) on open wakes; no end-cap
+  averaging (Shur et al. 2005) yet.
+- Rigid motion only (one pose per step for the whole surface); deforming surfaces need per
+  panel kinematics. Flight speed is constant.
+- Panels are midpoint quadrature (second order); a supersonic panel (M_r near 1) is not
+  handled (the Doppler factor blows up).
+- ISO 532-1 is the stationary method; time-varying loudness (N5 from a loudness history),
+  fluctuation strength and roughness are not computed, so PA takes F and R as inputs.
+  Levels come from ideal or Butterworth bands on a Welch PSD, not the standard's exact filter
+  bank. Tonality is a simplified Aures model.
+- No atmospheric absorption here (the prop module has ISO 9613-1).
+- Not yet wired to the solver or the JSON facade: the solver hook is a closure per recorded step.
+
+### References (aeroacoustics)
+
+- J. E. Ffowcs Williams, D. L. Hawkings, Sound generation by turbulence and surfaces in arbitrary motion, Phil. Trans. R. Soc. A 264 (1969) 321-342.
+- F. Farassat, Derivation of formulations 1 and 1A of Farassat, NASA/TM-2007-214853 (2007).
+- K. S. Brentner, F. Farassat, Modeling aerodynamically generated sound of helicopter rotors, Prog. Aerosp. Sci. 39 (2003) 83-120.
+- P. di Francescantonio, A new boundary integral formulation for the prediction of sound radiation, J. Sound Vib. 202 (1997) 491-509.
+- D. Casalino, An advanced time approach for acoustic analogy predictions, J. Sound Vib. 261 (2003) 583-612.
+- L. Gutin, On the sound field of a rotating propeller, NACA TM 1195 (1948, from the 1936 Russian original).
+- L. I. Bluestein, A linear filtering approach to the computation of discrete Fourier transform, IEEE Trans. Audio Electroacoust. 18 (1970) 451-455.
+- P. D. Welch, The use of fast Fourier transform for the estimation of power spectra, IEEE Trans. Audio Electroacoust. 15 (1967) 70-73.
+- IEC 61672-1:2013 Electroacoustics, Sound level meters, Part 1; IEC 61260-1:2014 Octave-band and fractional-octave-band filters.
+- ISO 532-1:2017 Methods for calculating loudness, Part 1: Zwicker method; E. Zwicker, H. Fastl, U. Widmann, K. Kurakata, S. Kuwano, S. Namba, Program for calculating loudness according to DIN 45631 (ISO 532B), J. Acoust. Soc. Jpn. (E) 12 (1991) 39-42.
+- DIN 45692:2009 Measurement technique for the simulation of the auditory sensation of sharpness.
+- W. Aures, Berechnungsverfahren fur den sensorischen Wohlklang beliebiger Schallsignale, Acustica 59 (1985) 130-141; E. Terhardt, G. Stoll, M. Seewann, Algorithm for extraction of pitch and pitch salience from complex tonal signals, J. Acoust. Soc. Am. 71 (1982) 679-688.
+- E. Zwicker, E. Terhardt, Analytical expressions for critical-band rate and critical bandwidth as a function of frequency, J. Acoust. Soc. Am. 68 (1980) 1523-1525.
+- H. Fastl, E. Zwicker, Psychoacoustics: Facts and Models, 3rd ed., Springer (2007), section 16.3 (psychoacoustic annoyance).
