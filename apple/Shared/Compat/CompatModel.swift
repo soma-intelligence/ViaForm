@@ -74,6 +74,8 @@ struct CompatItem: Identifiable, Hashable {
     let number: Int
     let dirty: Bool
     let worst: CompatEdgeState
+    /// The broken requirements Accept can fix, from the same edges `worst` rests on.
+    let brokenRequirements: [String]
     let versions: [CompatVersion]
 
     init?(_ d: [String: Any]) {
@@ -86,6 +88,7 @@ struct CompatItem: Identifiable, Hashable {
         number = (d["number"] as? NSNumber)?.intValue ?? 0
         dirty = d["dirty"] as? Bool ?? false
         worst = CompatEdgeState(rawValue: d["worst"] as? String ?? "") ?? .unknown
+        brokenRequirements = d["broken_requirements"] as? [String] ?? []
         versions = (d["versions"] as? [[String: Any]] ?? []).compactMap(CompatVersion.init)
     }
 }
@@ -259,8 +262,8 @@ final class CompatModel {
         guard let list = await run("compat.items", p, design: design) else { return }
         items = Self.dicts(list).compactMap(CompatItem.init)
         if let s = selected, !items.contains(where: { $0.id == s }) { selected = nil }
-        // The Accept counts follow the items (a save refreshes them).
-        await loadBroken(project: project)
+        // The Accept counts come with the items (a save refreshes them): no graph per item.
+        setBroken(from: items)
     }
 
     /// Items found in the project and not yet added.
@@ -316,14 +319,28 @@ final class CompatModel {
     /// How many times the counts were read (the self test watches that a refresh reads them).
     private(set) var brokenLoads = 0
 
-    /// Reads the broken requirement names Accept can fix, per broken item (one depth-1 graph each).
-    func loadBroken(project: URL) async {
+    private func setBroken(from items: [CompatItem]) {
         brokenLoads += 1
+        brokenRequirements = Dictionary(uniqueKeysWithValues: items.filter { !$0.brokenRequirements.isEmpty }.map { ($0.id, $0.brokenRequirements) })
+    }
+
+    /// Reads the broken requirement names Accept can fix, per item, from the last extraction (one
+    /// light call, no extraction). Used after an Accept, which changes them without a refresh.
+    func loadBroken(project: URL) async {
+        let history = Self.historyURL(for: project).path
+        guard let r = await run("compat.broken", ["history": history], quiet: true) as? [String: [String]] else { return }
+        brokenLoads += 1
+        brokenRequirements = r.filter { !$0.value.isEmpty }
+    }
+
+    /// The same counts the way they were read before (one depth-1 graph per broken item), for the
+    /// self test that compares the two.
+    func brokenByGraphs(project: URL) async -> [String: [String]] {
         var found: [String: [String]] = [:]
         for item in items where item.worst == .broken && canAccept(requirer: item.id) {
             if let names = await brokenNames(of: item.id, project: project, quiet: true), !names.isEmpty { found[item.id] = names }
         }
-        brokenRequirements = found
+        return found
     }
 
     /// Accept only helps where the requirement IS the accepted contract: a part's board outline and
@@ -479,6 +496,41 @@ final class CompatModel {
         let history = Self.historyURL(for: project)
         try? FileManager.default.createDirectory(at: history.deletingLastPathComponent(), withIntermediateDirectories: true)
         _ = await run("compat.record", ["project": project.path, "history": history.path, "message": message])
+    }
+
+    // MARK: History on Save As
+
+    /// What Save As did with the destination's history (`compat.history.adopt`).
+    struct HistoryAdoption {
+        var copied = false
+        var backup: String?
+        var error: String?
+    }
+
+    /// Save As from `source` to `dest`: the source's history comes along when the destination has
+    /// none; with one, `replace` false keeps it and true moves it aside and copies the source's
+    /// (`settleHistory` deletes the old one once the save is in place, or puts it back).
+    func adoptHistory(from source: URL?, to dest: URL, replace: Bool) async -> HistoryAdoption {
+        guard let source, source.path != dest.path else { return HistoryAdoption() }
+        let (reply, failure) = await historyCall("compat.history.adopt", ["from": source.path, "to": dest.path, "replace": replace])
+        guard let r = reply as? [String: Any] else { return HistoryAdoption(error: failure) }
+        return HistoryAdoption(copied: r["copied"] as? Bool ?? false, backup: r["backup"] as? String, error: nil)
+    }
+
+    func settleHistory(_ a: HistoryAdoption, to dest: URL, ok: Bool) async {
+        guard a.copied || a.backup != nil else { return }
+        var p: [String: Any] = ["to": dest.path, "copied": a.copied, "ok": ok]
+        if let b = a.backup { p["backup"] = b }
+        _ = await historyCall("compat.history.settle", p)
+    }
+
+    /// An engine call that keeps its error text for the caller and is never dropped by a reset
+    /// (a save finishes what it started).
+    private func historyCall(_ op: String, _ params: [String: Any]) async -> (Any?, String?) {
+        let json = CompatEngine.encode(params)
+        let engine = engine
+        let reply = await Task.detached { engine.callText(op, json, design: nil) }.value
+        do { return (try CompatEngine.parse(reply), nil) } catch { return (nil, error.localizedDescription) }
     }
 
     // MARK: Helpers

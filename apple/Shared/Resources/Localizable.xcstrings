@@ -19141,6 +19141,76 @@
         }
       }
     },
+    "%@ already has a history": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ a déjà un historique"
+          }
+        }
+      }
+    },
+    "Keep History and Add This Save": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Garder l’historique et ajouter cet enregistrement"
+          }
+        }
+      }
+    },
+    "Replace with This Project's History": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remplacer par l’historique de ce projet"
+          }
+        }
+      }
+    },
+    "Keep it and this save goes on top as one more version, or replace it with the history of the project you are saving from.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Garde-le et cet enregistrement s’ajoute par-dessus comme une version de plus, ou remplace-le par l’historique du projet que tu enregistres."
+          }
+        }
+      }
+    },
+    "Replace the history of %@?": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remplacer l’historique de %@ ?"
+          }
+        }
+      }
+    },
+    "Its current history is deleted once the save is in place. This cannot be undone.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Son historique actuel est supprimé une fois l’enregistrement terminé. Tu ne pourras pas revenir en arrière."
+          }
+        }
+      }
+    },
+    "Save cancelled": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistrement annulé"
+          }
+        }
+      }
+    },
     "Show %lld more": {
       "localizations": {
         "fr": {

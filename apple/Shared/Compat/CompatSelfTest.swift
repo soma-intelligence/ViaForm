@@ -298,6 +298,13 @@ enum CompatSelfTest {
         let broken = state.reasons.filter { $0.state == .broken && $0.provider == board }
         var out: [(Bool, String)] = [(saved && broken.count >= 2, "VF-42 two cables are broken after the board changed (\(broken.count) broken edges; saved \(saved); all \(state.reasons.map { "\($0.requirer)>\($0.interface):\($0.state):\($0.cause ?? "-")" }))")]
         out.append((followed, "VF-42 a refresh after a save re-reads the Accept counts (\(model.brokenLoads - loadsBefore) reads)"))
+        // The counts that come with the items equal the ones one depth 1 graph per item gave, and
+        // so do the ones the light call reads.
+        let fromItems = model.brokenRequirements
+        let fromGraphs = AssembleSelfTest.wait { await model.brokenByGraphs(project: a) }
+        AssembleSelfTest.wait { await model.loadBroken(project: a) }
+        out.append((fromItems == fromGraphs && model.brokenRequirements == fromGraphs,
+                    "VF-42 the Accept counts from compat.items equal the per-item graph counts on HandKit (\(fromItems.count) items by items, \(fromGraphs.count) by graphs, \(model.brokenRequirements.count) by compat.broken)"))
         let actions = broken.map { state.action(for: $0) }
         out.append((!actions.isEmpty && actions.allSatisfy { $0 == .hint("Edit the cable to match") } && model.brokenRequirements.isEmpty,
                     "VF-42 Accept is not offered on a broken cable edge, only a hint (\(actions.count) edges, accept counts \(model.brokenRequirements.mapValues(\.count)))"))
@@ -404,6 +411,24 @@ enum CompatSelfTest {
         out.append((copied && aVersions.count >= 2 && Set(aVersions).isSubset(of: Set(bVersions)) && bVersions.count >= aVersions.count,
                     "VF-42 Save As copies the history (board: \(aVersions.count) versions in the original, \(bVersions.count) in the copy)"))
         out.append((versions(a) == aVersions && files(a) == aFiles, "VF-42 Save As leaves the original's history untouched (\(files(a)) files)"))
+        // Save As onto a project that already has a history asks which one stays.
+        ctx.flow.adoptSavedProject(a)
+        let historyKey = ObjectIdentifier(ctx.design)
+        let bBefore = versions(b), bFiles = files(b)
+        var askedNames: [String] = []
+        ProjectFiles.confirmHistory[historyKey] = { name in askedNames.append(name); return .cancel }
+        let askCancelled = !AssembleSelfTest.wait { await ProjectFiles.save(b, in: ctx) }
+        out.append((askCancelled && askedNames == ["Hook Copy.viaform"] && versions(b) == bBefore && files(b) == bFiles && versions(a) == aVersions,
+                    "VF-42 Save As onto a project with a history asks, and Cancel leaves both untouched (asked \(askedNames), \(bBefore.count) versions kept)"))
+        ProjectFiles.confirmHistory[historyKey] = { _ in .keep }
+        let askKept = AssembleSelfTest.wait { await ProjectFiles.save(b, in: ctx) }
+        out.append((askKept && Set(bBefore).isSubset(of: Set(versions(b))), "VF-42 keeping the history records this save on top of it (\(versions(b).count) versions, was \(bBefore.count))"))
+        ProjectFiles.confirmHistory[historyKey] = { _ in .replace }
+        let askReplaced = AssembleSelfTest.wait { await ProjectFiles.save(b, in: ctx) }
+        let leftovers = ((try? fm.contentsOfDirectory(atPath: CompatModel.historyURL(for: b).deletingLastPathComponent().path)) ?? []).filter { $0.hasPrefix("history.replaced") }
+        out.append((askReplaced && Set(versions(b)) == Set(versions(a)) && leftovers.isEmpty,
+                    "VF-42 replacing the history gives the project the source's and leaves no backup (\(versions(b).count) versions, leftovers \(leftovers))"))
+        ProjectFiles.confirmHistory[historyKey] = nil
         // The window goes back to Hook.viaform: the checks below name it, and a save names the
         // file its window holds (the compat state follows that file).
         ctx.flow.adoptSavedProject(a)

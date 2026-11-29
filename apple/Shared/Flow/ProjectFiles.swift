@@ -139,6 +139,11 @@ enum ProjectFiles {
     /// (iPad and iPhone, a window that closed).
     static var confirmImpact: [ObjectIdentifier: @MainActor ([CompatBreak]) async -> Bool] = [:]
 
+    /// Asked when Save As lands on a project that already has a history and the source has one
+    /// too (VF-42), by window design, with the destination's file name. No entry keeps the
+    /// destination's history and records on top of it.
+    static var confirmHistory: [ObjectIdentifier: @MainActor (String) async -> HistoryChoice] = [:]
+
     /// The self tests' record of each save and open as it begins and ends ("save.begin", ...).
     static var trace: [String]?
 
@@ -192,27 +197,37 @@ enum ProjectFiles {
             // the Data Panel); a save that breaks links asks first.
             let compat = CompatModel.of(c.design)
             compat.error = nil
-            let copy = copyHistory(from: source, to: url)
-            let copied = copy.copied
+            // Save As onto a project that has its own history: ask which one stays.
+            var replace = false
+            if let source, source.path != url.path, historyExists(of: source), historyExists(of: url),
+               let ask = confirmHistory[ObjectIdentifier(c.design)] {
+                switch await ask(url.lastPathComponent) {
+                case .cancel: return failed(String(localized: "Save cancelled"))
+                case .replace: replace = true
+                case .keep: break
+                }
+            }
+            let adopted = await compat.adoptHistory(from: source, to: url, replace: replace)
             let breaks = await compat.stage(staging: staging, project: url, source: source, design: c.design)
             if let breaks {
                 if !breaks.isEmpty, let ask = confirmImpact[ObjectIdentifier(c.design)], !(await ask(breaks)) {
-                    if copied { try? FileManager.default.removeItem(at: CompatModel.historyURL(for: url)) }
+                    await compat.settleHistory(adopted, to: url, ok: false)
                     return failed(String(localized: "Save cancelled: \(breaks.count) links would break"))
                 }
                 drop += CompatModel.ownedEntries
             }
             if let e = await finish(staging: staging, source: source, dest: url, drop: drop) {
-                if copied { try? FileManager.default.removeItem(at: CompatModel.historyURL(for: url)) }
+                await compat.settleHistory(adopted, to: url, ok: false)
                 return failed(e)
             }
+            await compat.settleHistory(adopted, to: url, ok: true)
             // The file holds the staged edits now; a stage that failed keeps them for the next save.
             await compat.saved(project: url, staged: breaks != nil)
             // One history commit per save; a failure is reported and the save stays saved.
             let stageError = compat.error
             await compat.record(project: url, message: String(localized: "Saved \(url.lastPathComponent)"))
             let notRecorded = stageError == nil ? compat.error : nil
-            switch (copy.error, notRecorded) {
+            switch (adopted.error, notRecorded) {
             case let (copyError?, recordError?):
                 c.bom.say(String(localized: "Saved. History not copied: \(copyError). The version was not recorded: \(recordError)"), error: true)
             case let (copyError?, nil):
@@ -237,21 +252,8 @@ enum ProjectFiles {
         return true
     }
 
-    /// Save As from project A to B: A's history comes along when B has none (the old project keeps
-    /// its own). `copied` is true when it was copied; `error` says why a copy failed.
-    static func copyHistory(from source: URL?, to dest: URL) -> (copied: Bool, error: String?) {
-        guard let source, source.path != dest.path else { return (false, nil) }
-        let fm = FileManager.default
-        let from = CompatModel.historyURL(for: source), to = CompatModel.historyURL(for: dest)
-        guard fm.fileExists(atPath: from.path), !fm.fileExists(atPath: to.path) else { return (false, nil) }
-        do {
-            try fm.createDirectory(at: to.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try fm.copyItem(at: from, to: to)
-            return (true, nil)
-        } catch {
-            try? fm.removeItem(at: to)
-            return (false, error.localizedDescription)
-        }
+    static func historyExists(of project: URL) -> Bool {
+        FileManager.default.fileExists(atPath: CompatModel.historyURL(for: project).path)
     }
 
     /// The hidden sibling a save builds the project in.
@@ -411,13 +413,21 @@ private struct ProjectFilesContext: ViewModifier {
     let context: ProjectFiles.Context
     @Environment(\.scenePhase) private var phase
     @State private var activity: ProjectActivity?
+    @State private var historyPrompt = HistoryPrompt()
 
     func body(content: Content) -> some View {
         content
             .overlay(alignment: .top) {
                 if let activity { ProjectActivityView(activity: activity) }
             }
+            .historyChoiceDialog(historyPrompt)
+            .onDisappear {
+                ProjectFiles.confirmHistory[ObjectIdentifier(context.design)] = nil
+                historyPrompt.cancelPending()
+            }
             .onAppear {
+                let prompt = historyPrompt
+                ProjectFiles.confirmHistory[ObjectIdentifier(context.design)] = { name in await prompt.ask(name) }
                 ProjectFiles.register(context)
                 ProjectFiles.current = context
                 activity = ProjectFiles.activity(for: context.design)

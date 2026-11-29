@@ -92,3 +92,84 @@ final class ImpactPrompt {
 
     func cancelPending() { answer(false) }
 }
+
+// MARK: - Save As onto a project that has a history
+
+/// What a Save As does with the history the destination project already has (VF-42).
+enum HistoryChoice: Equatable {
+    /// Keep that history and record this save on top of it, as one more commit on its timeline.
+    case keep
+    /// Replace it with the history of the project being saved from (destructive, asked twice).
+    case replace
+    case cancel
+}
+
+/// A window's history question. `ask` suspends the save until it is answered; the window
+/// disappearing answers Cancel, so the save queue never hangs on a dialog nobody can answer.
+@MainActor @Observable
+final class HistoryPrompt {
+    /// The destination's file name while the question is on screen.
+    var project: String?
+    /// The second step: the replace is destructive and asked again.
+    var confirmingReplace = false
+    private var continuation: CheckedContinuation<HistoryChoice, Never>?
+
+    func ask(_ project: String) async -> HistoryChoice {
+        answer(.cancel)
+        return await withCheckedContinuation { (k: CheckedContinuation<HistoryChoice, Never>) in
+            continuation = k
+            confirmingReplace = false
+            self.project = project
+        }
+    }
+
+    func answer(_ choice: HistoryChoice) {
+        guard let k = continuation else { return }
+        continuation = nil
+        project = nil
+        confirmingReplace = false
+        k.resume(returning: choice)
+    }
+
+    func cancelPending() { answer(.cancel) }
+}
+
+extension View {
+    /// The Save As history question, on the Mac and the iPad alike.
+    func historyChoiceDialog(_ prompt: HistoryPrompt) -> some View { modifier(HistoryChoiceDialog(prompt: prompt)) }
+}
+
+private struct HistoryChoiceDialog: ViewModifier {
+    @Bindable var prompt: HistoryPrompt
+
+    /// A dismissal that no button answered (a tap outside, Escape) is Cancel. It is judged on the
+    /// next turn of the run loop, after a button's own action has run.
+    private func shown(_ step2: Bool) -> Binding<Bool> {
+        Binding(
+            get: { prompt.project != nil && prompt.confirmingReplace == step2 },
+            set: { on in
+                guard !on else { return }
+                DispatchQueue.main.async {
+                    if prompt.project != nil, prompt.confirmingReplace == step2 { prompt.answer(.cancel) }
+                }
+            })
+    }
+
+    func body(content: Content) -> some View {
+        let name = prompt.project ?? ""
+        content
+            .confirmationDialog("\(name) already has a history", isPresented: shown(false), titleVisibility: .visible) {
+                Button("Keep History and Add This Save") { prompt.answer(.keep) }
+                Button("Replace with This Project's History", role: .destructive) { prompt.confirmingReplace = true }
+                Button("Cancel", role: .cancel) { prompt.answer(.cancel) }
+            } message: {
+                Text("Keep it and this save goes on top as one more version, or replace it with the history of the project you are saving from.")
+            }
+            .alert("Replace the history of \(name)?", isPresented: shown(true)) {
+                Button("Replace", role: .destructive) { prompt.answer(.replace) }
+                Button("Cancel", role: .cancel) { prompt.answer(.cancel) }
+            } message: {
+                Text("Its current history is deleted once the save is in place. This cannot be undone.")
+            }
+    }
+}
