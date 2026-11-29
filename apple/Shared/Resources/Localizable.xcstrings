@@ -19240,6 +19240,1736 @@
           }
         }
       }
+    },
+    "Simulation": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Simulation"
+          }
+        }
+      }
+    },
+    "Fluid": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fluide"
+          }
+        }
+      }
+    },
+    "Fluid case in 3D": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cas fluide en 3D"
+          }
+        }
+      }
+    },
+    "Frame the case": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cadrer le cas"
+          }
+        }
+      }
+    },
+    "%@ vs %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ contre %2$@"
+          }
+        }
+      }
+    },
+    "Speed in the slice, m/s": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vitesse dans la coupe, m/s"
+          }
+        }
+      }
+    },
+    "Bodies turn %lld times slower than simulated": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les corps tournent %lld fois moins vite que simulé"
+          }
+        }
+      }
+    },
+    "Fluid setup and results": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configuration et résultats fluides"
+          }
+        }
+      }
+    },
+    "Stop the run at its next report; what it computed is kept": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arrêter le calcul à son prochain rapport ; ce qui est calculé est conservé"
+          }
+        }
+      }
+    },
+    "Cancelling…": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Annulation…"
+          }
+        }
+      }
+    },
+    "Run the fluid case": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lancer le cas fluide"
+          }
+        }
+      }
+    },
+    "Fluid run progress": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avancement du calcul fluide"
+          }
+        }
+      }
+    },
+    "%@: step %lld of %lld, %@, residual %@, %lld %%": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ : pas %2$lld sur %3$lld, %4$@, résidu %5$@, %6$lld %%"
+          }
+        }
+      }
+    },
+    "Thrust %@, power %@%@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Poussée %1$@, puissance %2$@%3$@"
+          }
+        }
+      }
+    },
+    "cD %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "cD %@"
+          }
+        }
+      }
+    },
+    "Pressure drop %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Perte de charge %@"
+          }
+        }
+      }
+    },
+    "Heat %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chaleur %@"
+          }
+        }
+      }
+    },
+    "Finished in %lld steps": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terminé en %lld pas"
+          }
+        }
+      }
+    },
+    "%@ cells, about %@ on the CPU%@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ cellules, environ %2$@ sur le CPU%3$@"
+          }
+        }
+      }
+    },
+    "Checking the case…": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vérification du cas…"
+          }
+        }
+      }
+    },
+    "Locked while the case runs. Cancel to edit.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verrouillé pendant le calcul. Annule pour modifier."
+          }
+        }
+      }
+    },
+    "Template": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modèle"
+          }
+        }
+      }
+    },
+    "Example: prop5 vs Gemfan 51466": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exemple : prop5 contre Gemfan 51466"
+          }
+        }
+      }
+    },
+    "Part of propeller B": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pièce de l'hélice B"
+          }
+        }
+      }
+    },
+    "Bodies of the design": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Corps du design"
+          }
+        }
+      }
+    },
+    "Built-in sphere": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sphère intégrée"
+          }
+        }
+      }
+    },
+    "Built-in test rotor": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rotor d'essai intégré"
+          }
+        }
+      }
+    },
+    "Open STL File…": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouvrir un fichier STL…"
+          }
+        }
+      }
+    },
+    "Millimetres, hub at the origin, turning about the axis below.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Millimètres, moyeu à l'origine, rotation autour de l'axe ci-dessous."
+          }
+        }
+      }
+    },
+    "Millimetres, in the tunnel as placed.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Millimètres, dans la veine telle que placée."
+          }
+        }
+      }
+    },
+    "Kinematic viscosity": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Viscosité cinématique"
+          }
+        }
+      }
+    },
+    "Speed of sound": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vitesse du son"
+          }
+        }
+      }
+    },
+    "ρ %@ kg/m³, ν %@ m²/s, c %@ m/s": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ρ %1$@ kg/m³, ν %2$@ m²/s, c %3$@ m/s"
+          }
+        }
+      }
+    },
+    "Blades": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pales"
+          }
+        }
+      }
+    },
+    "Free stream": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Écoulement amont"
+          }
+        }
+      }
+    },
+    "Length": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Longueur"
+          }
+        }
+      }
+    },
+    "Mean velocity": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vitesse moyenne"
+          }
+        }
+      }
+    },
+    "Block": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bloc"
+          }
+        }
+      }
+    },
+    "Inlet": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entrée"
+          }
+        }
+      }
+    },
+    "Air speed": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vitesse de l'air"
+          }
+        }
+      }
+    },
+    "Tip Mach": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mach en bout de pale"
+          }
+        }
+      }
+    },
+    "Cells per diameter": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cellules par diamètre"
+          }
+        }
+      }
+    },
+    "Cells across": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cellules en travers"
+          }
+        }
+      }
+    },
+    "Refinement levels": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Niveaux de raffinement"
+          }
+        }
+      }
+    },
+    "Automatic grid": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grille automatique"
+          }
+        }
+      }
+    },
+    "Domain and refinement": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Domaine et raffinement"
+          }
+        }
+      }
+    },
+    "The box, its faces and the refined blocks around the body follow the template. Estimates use 20 MLUPS on the CPU and 150 to 1,250 on the GPU.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La boîte, ses faces et les blocs raffinés autour du corps suivent le modèle. Les estimations prennent 20 MLUPS sur le CPU et 150 à 1 250 sur le GPU."
+          }
+        }
+      }
+    },
+    "Observer distance": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Distance de l'observateur"
+          }
+        }
+      }
+    },
+    "Far-field noise (FW-H)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bruit en champ lointain (FW-H)"
+          }
+        }
+      }
+    },
+    "Observer %lld angle": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Angle de l'observateur %lld"
+          }
+        }
+      }
+    },
+    "Remove observer %lld": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retirer l'observateur %lld"
+          }
+        }
+      }
+    },
+    "Add Observer": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajouter un observateur"
+          }
+        }
+      }
+    },
+    "Acoustics": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Acoustique"
+          }
+        }
+      }
+    },
+    "Angles from the thrust direction, in the plane of the first radial axis.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Angles depuis la direction de poussée, dans le plan du premier axe radial."
+          }
+        }
+      }
+    },
+    "Revolutions": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tours"
+          }
+        }
+      }
+    },
+    "Flow-throughs": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Traversées"
+          }
+        }
+      }
+    },
+    "Simulated time": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Temps simulé"
+          }
+        }
+      }
+    },
+    "Backend": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moteur de calcul"
+          }
+        }
+      }
+    },
+    "Run length": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Durée du calcul"
+          }
+        }
+      }
+    },
+    "Auto takes the GPU when the case has no refinement and no heat; refined and thermal cases run on the CPU.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto prend le GPU quand le cas n'a ni raffinement ni chaleur ; les cas raffinés et thermiques tournent sur le CPU."
+          }
+        }
+      }
+    },
+    "Speed of B": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vitesse de B"
+          }
+        }
+      }
+    },
+    "Blades of B": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pales de B"
+          }
+        }
+      }
+    },
+    "Runs each propeller also at %@ of its speed, one job after another, for the thrust slider.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calcule aussi chaque hélice à %@ de sa vitesse, un calcul après l’autre, pour le curseur de poussée."
+          }
+        }
+      }
+    },
+    "Compare two propellers": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comparer deux hélices"
+          }
+        }
+      }
+    },
+    "Part B": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pièce B"
+          }
+        }
+      }
+    },
+    "Name of B": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nom de B"
+          }
+        }
+      }
+    },
+    "Thrust sweep": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Balayage de poussée"
+          }
+        }
+      }
+    },
+    "Comparison": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comparaison"
+          }
+        }
+      }
+    },
+    "Two separate runs on identical boxes, so neither propeller disturbs the other's inflow or masks its noise.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deux calculs séparés sur des boîtes identiques : aucune hélice ne perturbe l'écoulement de l'autre ni ne masque son bruit."
+          }
+        }
+      }
+    },
+    "Cells": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cellules"
+          }
+        }
+      }
+    },
+    "Memory": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mémoire"
+          }
+        }
+      }
+    },
+    "Finest cell": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cellule la plus fine"
+          }
+        }
+      }
+    },
+    "CPU %@, GPU %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CPU %1$@, GPU %2$@"
+          }
+        }
+      }
+    },
+    "not available": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "indisponible"
+          }
+        }
+      }
+    },
+    "Sizing the case…": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dimensionnement du cas…"
+          }
+        }
+      }
+    },
+    "State": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "État"
+          }
+        }
+      }
+    },
+    "Step": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pas"
+          }
+        }
+      }
+    },
+    "Residual": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Résidu"
+          }
+        }
+      }
+    },
+    "Phase": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Phase"
+          }
+        }
+      }
+    },
+    "Elapsed": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Écoulé"
+          }
+        }
+      }
+    },
+    "Run progress": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avancement du calcul"
+          }
+        }
+      }
+    },
+    "Queued": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En attente"
+          }
+        }
+      }
+    },
+    "Cancelling": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Annulation"
+          }
+        }
+      }
+    },
+    "Cancelled": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Annulé"
+          }
+        }
+      }
+    },
+    "%@ of %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ sur %2$@"
+          }
+        }
+      }
+    },
+    "%@, %@ left": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, %2$@ restant"
+          }
+        }
+      }
+    },
+    "Progress": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avancement"
+          }
+        }
+      }
+    },
+    "Live loads": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Efforts en direct"
+          }
+        }
+      }
+    },
+    "Thrust of the first body at each report; the result averages over the last part of the run.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Poussée du premier corps à chaque rapport ; le résultat fait la moyenne sur la dernière partie du calcul."
+          }
+        }
+      }
+    },
+    "No run yet. Set up the case, then Run.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun calcul. Configure le cas, puis Lancer."
+          }
+        }
+      }
+    },
+    "Cancel Run": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Annuler le calcul"
+          }
+        }
+      }
+    },
+    "Waiting for reports…": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En attente des rapports…"
+          }
+        }
+      }
+    },
+    "ms": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ms"
+          }
+        }
+      }
+    },
+    "N": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "N"
+          }
+        }
+      }
+    },
+    "Live thrust chart": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Courbe de poussée en direct"
+          }
+        }
+      }
+    },
+    "Time (ms)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Temps (ms)"
+          }
+        }
+      }
+    },
+    "Thrust (N)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Poussée (N)"
+          }
+        }
+      }
+    },
+    "Warnings": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avertissements"
+          }
+        }
+      }
+    },
+    "Wall time": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Temps réel"
+          }
+        }
+      }
+    },
+    "Case hash": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Empreinte du cas"
+          }
+        }
+      }
+    },
+    "Provenance": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Provenance"
+          }
+        }
+      }
+    },
+    "No result yet.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun résultat."
+          }
+        }
+      }
+    },
+    "Open Result…": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouvrir un résultat…"
+          }
+        }
+      }
+    },
+    "Pressure drop": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Perte de charge"
+          }
+        }
+      }
+    },
+    "Heat to the fluid": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chaleur cédée au fluide"
+          }
+        }
+      }
+    },
+    "Outlet temperature": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Température de sortie"
+          }
+        }
+      }
+    },
+    "Cancelled: means since the last check": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Annulé : moyennes depuis le dernier contrôle"
+          }
+        }
+      }
+    },
+    "Thrust": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Poussée"
+          }
+        }
+      }
+    },
+    "Shaft torque": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couple sur l'arbre"
+          }
+        }
+      }
+    },
+    "Shaft power": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puissance sur l'arbre"
+          }
+        }
+      }
+    },
+    "CT": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CT"
+          }
+        }
+      }
+    },
+    "CP": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CP"
+          }
+        }
+      }
+    },
+    "Figure of merit": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Facteur de mérite"
+          }
+        }
+      }
+    },
+    "Drag": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Traînée"
+          }
+        }
+      }
+    },
+    "Lift": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Portance"
+          }
+        }
+      }
+    },
+    "cD": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "cD"
+          }
+        }
+      }
+    },
+    "cL": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "cL"
+          }
+        }
+      }
+    },
+    "Reynolds": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reynolds"
+          }
+        }
+      }
+    },
+    "Loads": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Efforts"
+          }
+        }
+      }
+    },
+    "Loads, %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Efforts, %@"
+          }
+        }
+      }
+    },
+    "B − A": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "B − A"
+          }
+        }
+      }
+    },
+    "The thrust slider appears once both sweeps have two finished runs with overlapping thrust.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le curseur de poussée apparaît quand les deux balayages ont deux calculs terminés aux poussées communes."
+          }
+        }
+      }
+    },
+    "Turn on Thrust sweep in Setup to compare at equal thrust.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Active Balayage de poussée dans Configuration pour comparer à poussée égale."
+          }
+        }
+      }
+    },
+    "At %@ thrust": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "À %@ de poussée"
+          }
+        }
+      }
+    },
+    "Read between the swept runs by linear interpolation.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lu entre les calculs balayés par interpolation linéaire."
+          }
+        }
+      }
+    },
+    "%@: %lld rpm, %@%@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ : %2$lld tr/min, %3$@%4$@"
+          }
+        }
+      }
+    },
+    "Observer": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Observateur"
+          }
+        }
+      }
+    },
+    "Loudness": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sonie"
+          }
+        }
+      }
+    },
+    "Sharpness": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Acuité"
+          }
+        }
+      }
+    },
+    "Tonality": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tonalité"
+          }
+        }
+      }
+    },
+    "Annoyance": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gêne"
+          }
+        }
+      }
+    },
+    "dBA": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "dBA"
+          }
+        }
+      }
+    },
+    "OASPL %@ dB": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OASPL %@ dB"
+          }
+        }
+      }
+    },
+    "Tone %lld × BPF": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Raie %lld × BPF"
+          }
+        }
+      }
+    },
+    "%@ Hz, %@ dB": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ Hz, %2$@ dB"
+          }
+        }
+      }
+    },
+    "Listen": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Écouter"
+          }
+        }
+      }
+    },
+    "Plays the computed FW-H pressure at this observer (%@ recorded, looped), level normalised.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Joue la pression FW-H calculée à cet observateur (%@ enregistrées, en boucle), niveau normalisé."
+          }
+        }
+      }
+    },
+    "The result has spectra only: synthesised from the blade tones plus noise shaped to the third-octave levels, level normalised.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le résultat n'a que des spectres : synthèse à partir des raies de pales et d'un bruit calé sur les niveaux en tiers d'octave, niveau normalisé."
+          }
+        }
+      }
+    },
+    "Acoustics, %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Acoustique, %@"
+          }
+        }
+      }
+    },
+    "No spectrum": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pas de spectre"
+          }
+        }
+      }
+    },
+    "Hz": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hz"
+          }
+        }
+      }
+    },
+    "dB": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "dB"
+          }
+        }
+      }
+    },
+    "Noise spectrum at %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spectre de bruit à %@"
+          }
+        }
+      }
+    },
+    "Frequency (Hz)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fréquence (Hz)"
+          }
+        }
+      }
+    },
+    "Level (dB)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Niveau (dB)"
+          }
+        }
+      }
+    },
+    ", GPU %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": ", GPU %@"
+          }
+        }
+      }
+    },
+    "Propeller bench": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Banc d'hélice"
+          }
+        }
+      }
+    },
+    "External aero": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aéro externe"
+          }
+        }
+      }
+    },
+    "Cooling": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Refroidissement"
+          }
+        }
+      }
+    },
+    "Air": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Air"
+          }
+        }
+      }
+    },
+    "Water": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eau"
+          }
+        }
+      }
+    },
+    "Custom": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personnalisé"
+          }
+        }
+      }
+    },
+    "Seconds": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Secondes"
+          }
+        }
+      }
+    },
+    "Plates": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plaques"
+          }
+        }
+      }
+    },
+    "Duct": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conduit"
+          }
+        }
+      }
+    },
+    "Pipe": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tuyau"
+          }
+        }
+      }
+    },
+    "Stored sample: 60 mm two-blade test rotor, 12,000 rpm, 16 cells per diameter.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exemple enregistré : rotor d'essai bipale de 60 mm, 12 000 tr/min, 16 cellules par diamètre."
+          }
+        }
+      }
+    },
+    "The prop5 meshes are not in this build (docs/generative/prop5 is generated); the built-in test rotors stand in.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les maillages prop5 ne sont pas dans cette version (docs/generative/prop5 est généré) ; les rotors d'essai intégrés les remplacent."
+          }
+        }
+      }
+    },
+    "The body %@ has no triangles.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le corps %@ n'a aucun triangle."
+          }
+        }
+      }
+    },
+    "Could not read %@: %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lecture impossible de %1$@ : %2$@"
+          }
+        }
+      }
+    },
+    "A run is in progress.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un calcul est en cours."
+          }
+        }
+      }
+    },
+    "No case yet.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pas encore de cas."
+          }
+        }
+      }
+    },
+    "The run failed.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le calcul a échoué."
+          }
+        }
+      }
+    },
+    "%@ is not a fluid result.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ n'est pas un résultat fluide."
+          }
+        }
+      }
+    },
+    "The fluid engine answered something unreadable.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le moteur fluide a répondu quelque chose d’illisible."
+          }
+        }
+      }
+    },
+    "The fluid engine did not answer.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le moteur fluide n'a pas répondu."
+          }
+        }
+      }
+    },
+    "The fluid case could not be written as JSON.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le cas fluide n'a pas pu être écrit en JSON."
+          }
+        }
+      }
+    },
+    "The fluid engine answered an unexpected shape for %@.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le moteur fluide a répondu une forme inattendue pour %@."
+          }
+        }
+      }
+    },
+    "The fluid engine started no job.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le moteur fluide n'a lancé aucun calcul."
+          }
+        }
+      }
+    },
+    "Show the run": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afficher le calcul"
+          }
+        }
+      }
+    },
+    "Show the results": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afficher les résultats"
+          }
+        }
+      }
+    },
+    "Loudest observer": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Observateur le plus exposé"
+          }
+        }
+      }
+    },
+    "Solve": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calcul"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -30,7 +30,10 @@ struct SimulationView: View {
                     viewport
                     VStack {
                         HStack(alignment: .top) {
-                            SimMissionCard(model: model).frame(maxWidth: VFSize.inspectorMin - VFSpace.xl)
+                            VStack(alignment: .leading, spacing: VFSpace.s) {
+                                SimulateModeSwitch()
+                                SimMissionCard(model: model).frame(maxWidth: VFSize.inspectorMin - VFSpace.xl)
+                            }
                             Spacer(minLength: narrow ? VFSpace.s : nil)
                             if narrow {
                                 SimTelemetryCard(model: model, foldable: true).frame(width: SimTelemetryCard.narrowWidth)
@@ -76,7 +79,10 @@ struct SimulationView: View {
                         viewport
                         VStack {
                             HStack(alignment: .top) {
-                                SimMissionCard(model: model).frame(maxWidth: VFSize.inspectorMin)
+                                VStack(alignment: .leading, spacing: VFSpace.s) {
+                                    SimulateModeSwitch()
+                                    SimMissionCard(model: model).frame(maxWidth: VFSize.inspectorMin)
+                                }
                                 Spacer()
                                 SimTelemetryCard(model: model).frame(width: VFSize.inspectorMin - VFSpace.xxl - VFSpace.xs)
                             }

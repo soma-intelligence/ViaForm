@@ -24,6 +24,10 @@ put() { # put <path relative to the repo>
 put docs/generative/drone-frame.json
 put docs/components
 put bom/tests/fixtures
+# VF-49: the prop5 study's two propellers, the Fluid workspace's ready example (generated meshes,
+# skipped when absent: cargo run --release -p viaform-generative --example prop5).
+put docs/generative/prop5/prop5.stl
+put docs/generative/prop5/baseline51466.stl
 for name in hand drone; do
     dir="docs/generative/$name"
     [ -f "$REPO/$dir/assembly.json" ] || continue

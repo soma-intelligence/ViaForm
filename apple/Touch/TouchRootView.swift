@@ -207,6 +207,9 @@ struct TouchShell: View {
             GenerateView(model: generate, design: model, theme: theme.viewportTheme, compact: true)
         case .electronics:
             TouchPCBView(model: pcb, design: model, showProject: $showBrowser, openDesign: { open(.design) }, flow: flow.pipelineHandle)
+        case .simulation where FluidModel.shared.shown:
+            // VF-49: the fluid workspace shares the Simulate stage with the flight.
+            FluidWorkspaceView(design: model, compact: compact)
         case .simulation where flow.isHandProduct:
             // The hand flies nothing: its Simulation stage is the grasp test.
             HandGraspView(generate: generate, design: model, theme: theme.viewportTheme, compact: true)

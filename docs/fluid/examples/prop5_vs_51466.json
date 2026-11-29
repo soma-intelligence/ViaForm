@@ -1,0 +1,17 @@
+{
+  "note": "The prop5 study as a propeller_bench template call (docs/fluid/CASE.md, Templates): prop5 (4 blades) at its hover rpm against the identified Gemfan 51466 (3 blades) at its hover rpm, both 131.8 mm, hub at the origin, axis +z. Paths are relative to the repository root; the app loads the same case from its bundle (Fluid workspace, Example: prop5 vs Gemfan 51466). Hover rpm and blade counts from docs/generative/prop5/README.md.",
+  "op": "template",
+  "params": {
+    "name": "propeller_bench",
+    "params": {
+      "diameter_mm": 131.8,
+      "axis": [0, 0, 1],
+      "observer_distance_m": 1.0,
+      "observer_angles_deg": [135, 90],
+      "compare": [
+        {"name": "prop5", "mesh": {"path": "docs/generative/prop5/prop5.stl"}, "rpm": 10917, "blades": 4},
+        {"name": "Gemfan 51466", "mesh": {"path": "docs/generative/prop5/baseline51466.stl"}, "rpm": 14233, "blades": 3}
+      ]
+    }
+  }
+}

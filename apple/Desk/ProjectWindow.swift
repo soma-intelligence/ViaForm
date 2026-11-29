@@ -881,6 +881,9 @@ struct ProjectWindow: View {
             ArmSimulationView(sim: armSim, assemble: assemble, flow: flow,
                               openGenerate: { workspace = .generate },
                               addLoadCases: { generate.addSimulatedCases($0) })
+        case .simulation where FluidModel.shared.shown:
+            // VF-49: the fluid workspace shares the Simulate stage with the flight.
+            FluidWorkspaceView(design: model, compact: embeddedCompact)
         case .design, .assemble, .render:
             DesignCanvas(model: model, pcb: pcb, flow: flow, workspace: workspace, actions: actions,
                          dialogInInspector: false,
