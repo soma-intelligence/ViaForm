@@ -317,9 +317,18 @@ impl Context {
     }
 }
 
-/// The design vector of a rotor (inverse of the decoding in `evaluate` for any rotor built from
-/// Bezier laws). The azimuth amplitude is not recoverable from the azimuths: 0 is written, exact
-/// for evenly spaced rotors.
+impl Context {
+    /// The identified 51466 evaluated at full acoustic settings (`refine_final`), the
+    /// like-for-like reference for a design from `refine_final` (Task 12 tables).
+    pub fn baseline_full_settings(&self) -> Design {
+        refine_final(&evaluate(&encode(&self.baseline), self), self)
+    }
+}
+
+/// The design vector of a rotor built from Bezier laws. The azimuth amplitude is not
+/// recoverable from the azimuths: 0 is written. So this is the inverse of the decoding in
+/// `evaluate` only for evenly spaced rotors (every B <= 3 rotor, and B >= 4 with even spacing);
+/// for a modulated rotor with B >= 4 the decoded rotor is the even one.
 pub fn encode(rotor: &Rotor) -> Vec<f64> {
     let b = &rotor.blade;
     let mut x = vec![0.0; N_VARS];
@@ -378,13 +387,30 @@ fn decode(x: &[f64]) -> Rotor {
 }
 
 /// The scalar objective (ruling R16, see the module doc): feasible designs
-/// w P/P_ref + (1 - w) 10^((dBA - dBA_ref)/20), infeasible ones 1e6 + violation.
+/// w P/P_ref + (1 - w) 10^((dBA - dBA_ref)/20), infeasible ones 1e6 + violation. At w = 1 only
+/// the power term is computed and at w = 0 only the noise term, so a NaN in the unused term
+/// cannot leak in (0 * NaN). A non-finite J of a design marked feasible scores 1e6 + 1, after
+/// every truly feasible design.
 pub fn score(feasible: bool, violation: f64, p: f64, dba: f64, w: f64, ctx: &Context) -> f64 {
     if !feasible {
         return INFEASIBLE + if violation.is_finite() { violation.max(0.0) } else { 1e6 };
     }
-    let j = w * p / ctx.ref_hover_power + (1.0 - w) * 10f64.powf((dba - ctx.ref_dba_1m) / 20.0);
-    if j.is_finite() { j } else { INFEASIBLE }
+    let power = || p / ctx.ref_hover_power;
+    let noise = || 10f64.powf((dba - ctx.ref_dba_1m) / 20.0);
+    let j = if w >= 1.0 {
+        power()
+    } else if w <= 0.0 {
+        noise()
+    } else {
+        w * power() + (1.0 - w) * noise()
+    };
+    if j.is_finite() { j } else { INFEASIBLE + 1.0 }
+}
+
+/// Violation of a design that passed every other constraint but whose hover dBA (1 m or 10 m)
+/// is not a finite number: 1. None when the design is already infeasible or the noise is finite.
+fn noise_violation(feasible: bool, dba_1m: f64, dba_10m: f64) -> Option<f64> {
+    (feasible && !(dba_1m.is_finite() && dba_10m.is_finite())).then_some(1.0)
 }
 
 fn nan_point() -> OperatingPoint {
@@ -515,8 +541,8 @@ fn evaluate_with(x: &[f64], ctx: &Context, noise: &NoiseSettings, full_fidelity:
         add("structure", 1.0);
     }
 
-    let violation = v.iter().fold(0.0, |s, e| s + e.1);
-    let feasible = v.is_empty();
+    let mut violation = v.iter().fold(0.0, |s, e| s + e.1);
+    let mut feasible = v.is_empty();
 
     // Noise.
     let (mut dba_1m, mut dba_10m, mut dba_full_1m, mut stall_share, mut low_re_share) = (f64::NAN, f64::NAN, f64::NAN, f64::NAN, f64::NAN);
@@ -533,6 +559,12 @@ fn evaluate_with(x: &[f64], ctx: &Context, noise: &NoiseSettings, full_fidelity:
         if let Ok(f) = &full {
             dba_full_1m = at(&f.perf, 1.0).dba;
         }
+    }
+    // A feasible design must carry a finite hover dBA, or it cannot be scored or picked.
+    if let Some(nv) = noise_violation(feasible, dba_1m, dba_10m) {
+        v.push(("noise", nv));
+        violation += nv;
+        feasible = false;
     }
 
     Design {
@@ -595,12 +627,19 @@ fn search_box(lo: &[f64], hi: &[f64], int_mask: &[bool]) -> (Vec<f64>, Vec<f64>)
 /// it crossed. A trial replaces its target when it scores no worse. Returns the best snapped
 /// vector and its score.
 pub fn de(f: impl Fn(&[f64]) -> f64 + Sync, lo: &[f64], hi: &[f64], int_mask: &[bool], seed: u64, generations: usize, pop: usize) -> (Vec<f64>, f64) {
-    de_seeded(&f, lo, hi, int_mask, seed, generations, pop, &[])
+    de_seeded(&f, lo, hi, int_mask, &vec![false; lo.len()], seed, generations, pop, &[])
 }
 
-/// `de` with some initial members given (snapped into the box; the rest random).
+/// Probability that a categorical variable on crossover takes a uniform random category
+/// instead of the base vector's.
+pub const DE_CAT_RESET: f64 = 0.1;
+
+/// `de` with some initial members given (snapped into the box; the rest random) and
+/// categorical variables (`cat_mask`, integers with no order): on crossover a categorical
+/// variable takes the base vector's (r1) category, or with probability `DE_CAT_RESET` a uniform
+/// random one, never an arithmetic difference. The draws stay on one thread (deterministic).
 #[allow(clippy::too_many_arguments)]
-fn de_seeded(f: &(impl Fn(&[f64]) -> f64 + Sync), lo: &[f64], hi: &[f64], int_mask: &[bool], seed: u64, generations: usize, pop: usize, init: &[Vec<f64>]) -> (Vec<f64>, f64) {
+fn de_seeded(f: &(impl Fn(&[f64]) -> f64 + Sync), lo: &[f64], hi: &[f64], int_mask: &[bool], cat_mask: &[bool], seed: u64, generations: usize, pop: usize, init: &[Vec<f64>]) -> (Vec<f64>, f64) {
     let n = lo.len();
     let np = pop.max(4);
     let (sl, sh) = search_box(lo, hi, int_mask);
@@ -633,6 +672,14 @@ fn de_seeded(f: &(impl Fn(&[f64]) -> f64 + Sync), lo: &[f64], hi: &[f64], int_ma
                     .map(|j| {
                         if j == jrand || rng.uniform() < DE_CR {
                             let base = xs[r1][j];
+                            if cat_mask[j] {
+                                return if rng.uniform() < DE_CAT_RESET {
+                                    let k = rng.below((hi[j] - lo[j]).round() as usize + 1);
+                                    lo[j] + k as f64
+                                } else {
+                                    base.round().clamp(lo[j], hi[j])
+                                };
+                            }
                             let m = base + DE_F * (xs[r2][j] - xs[r3][j]);
                             if m < sl[j] {
                                 0.5 * (base + sl[j])
@@ -769,10 +816,19 @@ pub fn pareto(ctx: &Context, weights: &[f64], seed: u64, generations: usize, pop
             let (mut l, mut h) = (lo.clone(), hi.clone());
             l[IX_BLADES] = b as f64;
             h[IX_BLADES] = b as f64;
+            if b <= 3 {
+                // Modulation has no effect for B <= 3 (R5: even spacing): hold it at 0.
+                l[IX_AZ_AMP] = 0.0;
+                h[IX_AZ_AMP] = 0.0;
+            }
             let f = |x: &[f64]| evaluate(x, ctx).objective(w, ctx);
             let mut start = encode(&ctx.baseline);
             start[IX_BLADES] = b as f64;
-            let (x, fx) = de_seeded(&f, &l, &h, &mask, run_seed(seed, b, k), generations, pop, &[start]);
+            start[IX_AZ_AMP] = start[IX_AZ_AMP].clamp(l[IX_AZ_AMP], h[IX_AZ_AMP]);
+            let mut cat = vec![false; N_VARS];
+            cat[IX_AIRFOIL_ROOT] = true;
+            cat[IX_AIRFOIL_TIP] = true;
+            let (x, fx) = de_seeded(&f, &l, &h, &mask, &cat, run_seed(seed, b, k), generations, pop, &[start]);
             let free: Vec<bool> = mask.iter().map(|m| !m).collect();
             let (x, _) = nelder_mead(&f, &x, fx, &l, &h, &free, ctx.nm_evals);
             let mut d = evaluate(&x, ctx);
@@ -784,20 +840,21 @@ pub fn pareto(ctx: &Context, weights: &[f64], seed: u64, generations: usize, pop
 
 /// The chosen design (spec 5): among feasible designs, the lowest hover dBA at 1 m among those
 /// within 2 % of the best feasible hover electrical power. With no feasible design, the least
-/// violating one (its `feasible` is false, so the caller sees it). Panics on an empty front.
+/// violating one (its `feasible` is false, so the caller sees it). Only feasible designs with a
+/// finite hover power and dBA count as feasible here. Panics on an empty front.
 pub fn pick(front: &[Design]) -> &Design {
     assert!(!front.is_empty(), "pick: empty front");
-    let ok: Vec<&Design> = front.iter().filter(|d| d.feasible).collect();
+    let ok: Vec<&Design> = front
+        .iter()
+        .filter(|d| d.feasible && d.hover.elec_power.is_finite() && d.dba_1m.is_finite())
+        .collect();
     if ok.is_empty() {
         return front.iter().min_by(|a, b| a.violation.total_cmp(&b.violation)).unwrap();
     }
     let p_best = ok.iter().map(|d| d.hover.elec_power).fold(f64::INFINITY, f64::min);
     ok.into_iter()
         .filter(|d| d.hover.elec_power <= 1.02 * p_best)
-        .min_by(|a, b| {
-            let k = |d: &Design| if d.dba_1m.is_nan() { f64::INFINITY } else { d.dba_1m };
-            k(a).total_cmp(&k(b))
-        })
+        .min_by(|a, b| a.dba_1m.total_cmp(&b.dba_1m))
         .unwrap()
 }
 
@@ -888,6 +945,49 @@ mod tests {
     }
 
     #[test]
+    fn non_finite_noise_is_never_feasible() {
+        let c = ctx();
+        // The evaluate hook: a design passing everything else but with NaN dBA gets "noise".
+        assert_eq!(noise_violation(true, f64::NAN, 40.0), Some(1.0));
+        assert_eq!(noise_violation(true, 60.0, f64::INFINITY), Some(1.0));
+        assert_eq!(noise_violation(true, 60.0, 40.0), None);
+        assert_eq!(noise_violation(false, f64::NAN, f64::NAN), None);
+        // score: w = 1 ignores a NaN noise term, w = 0 a NaN power term, and a NaN that does
+        // count ranks after every real infeasible design with violation below 1.
+        let p = c.ref_hover_power;
+        assert_eq!(score(true, 0.0, p, f64::NAN, 1.0, c), 1.0);
+        assert_eq!(score(true, 0.0, f64::NAN, c.ref_dba_1m, 0.0, c), 1.0);
+        let nan = score(true, 0.0, p, f64::NAN, 0.5, c);
+        assert!(nan > score(false, 0.5, p, 60.0, 0.5, c) && nan.is_finite());
+        // pick ignores a feasible design with NaN dBA, even with the lowest power.
+        let base = evaluate(&encode(&c.baseline), c);
+        let mut good = base.clone();
+        good.feasible = true;
+        good.violation = 0.0;
+        good.dba_1m = 70.0;
+        let mut bad = good.clone();
+        bad.hover.elec_power *= 0.5;
+        bad.dba_1m = f64::NAN;
+        let front = vec![bad.clone(), good.clone()];
+        let pk = pick(&front);
+        assert_eq!(pk.dba_1m, 70.0);
+        assert_eq!(pk.hover.elec_power, good.hover.elec_power);
+    }
+
+    #[test]
+    fn categorical_takes_existing_categories() {
+        // A categorical dimension only ever holds whole categories and still finds the optimum.
+        let f = |x: &[f64]| (x[0] - 0.3).powi(2) + if x[1] == 4.0 { 0.0 } else { 1.0 + x[1] };
+        let lo = [0.0, 0.0];
+        let hi = [1.0, 6.0];
+        let (x, y) = de_seeded(&f, &lo, &hi, &[false, true], &[false, true], 3, 60, 12, &[]);
+        assert_eq!(x[1], 4.0);
+        assert!((x[0] - 0.3).abs() < 1e-3 && y < 1e-6, "{x:?} {y}");
+        let again = de_seeded(&f, &lo, &hi, &[false, true], &[false, true], 3, 60, 12, &[]);
+        assert_eq!((x, y), again);
+    }
+
+    #[test]
     fn identified_51466_inside_bounds_and_reproduced() {
         let c = ctx();
         let x = encode(&c.baseline);
@@ -907,7 +1007,7 @@ mod tests {
         assert!(err.abs() < 0.01, "hover power {} vs {}", d.hover.elec_power, direct.elec_power);
         assert!((d.hover.elec_power / c.ref_hover_power - 1.0).abs() < 1e-9);
         assert!((d.full.perf.thrust / c.ref_full_thrust - 1.0).abs() < 1e-9);
-        let r = refine_final(&d, c);
+        let r = c.baseline_full_settings();
         eprintln!("51466 identified: x {x:?}");
         eprintln!(
             "  evaluate {dt:?}; hover {:.2} W at {:.0} rpm, full {:.2} N, violations {:?}; full settings: dBA 1 m {:.2}, 10 m {:.2}, full throttle 1 m {:.2}, stall share {:.2}, low-Re share {:.2}; loop dBA_ref {:.2}",
