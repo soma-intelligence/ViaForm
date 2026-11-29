@@ -20,10 +20,11 @@
 //!   unit span dq / r, both as cantilever moments of everything outboard of the section. The
 //!   centrifugal relief of the flap moment by coning and the offset of the section centroid from
 //!   the pitch axis are ignored (both conservative or small).
-//! - Stress: sigma = N / A + |M_flap| c_flap / I_flap + |M_lag| c_lag / I_lag at the worst fibre.
-//!   The three terms are added as magnitudes, so the corner fibre is assumed to carry the peak
-//!   of each term at once: a conservative sum. The blade root is at the hub radius (the hub is a
-//!   solid ring), so the first station is checked at r = hub radius.
+//! - Stress: unsymmetric bending of the twisted section, sigma = N / A + [(M_f I_tt - M_l I_zt) z'
+//!   - (M_l I_zz - M_f I_zt) t'] / (I_zz I_tt - I_zt^2), evaluated at every polygon vertex; the
+//!   largest |sigma| (tension or compression side) is reported. The blade root is at the hub
+//!   radius (the hub is a solid ring): moments are taken at the root face of each station and the
+//!   section at the station centre, which is conservative inboard where the section shrinks.
 //! - Frequencies: Euler-Bernoulli finite element beam, 20 equal elements, Hermite cubic shape
 //!   functions, consistent mass, clamped at the hub radius, 4 dof per node (w, w', v, v'), flap
 //!   and lag coupled through I_zt. Each mode is called flap-like or lag-like by its dominant
@@ -32,8 +33,9 @@
 //!   Structural Analysis, 1968, eq. 11.31 for the axial force matrix) at the tension of each
 //!   element midpoint. In lag the centrifugal softening term -Omega^2 M is added too (the
 //!   in-plane displacement sits in the rotating frame, so the radial inertia force has a
-//!   component along it). Torsion is a St-Venant rod, G J, with Ip as rotational inertia; the
-//!   propeller moment (tennis racket term) and the Coriolis coupling are ignored.
+//!   component along it). Torsion is a St-Venant rod, G J, with Ip as rotational inertia, plus the
+//!   propeller moment (tennis racket) stiffness Omega^2 rho (I_tt - I_zz) per unit length; the
+//!   Wagner (axial tension) torsion stiffening and the Coriolis coupling are ignored.
 //! - Campbell margin: smallest |f_mode - k n| / f_mode over harmonics k = 1..6 and the four
 //!   modes, n = rpm / 60, at full-throttle rpm. A pass needs at least 0.10.
 //! - Flutter screen: reduced frequency k = omega_theta c / (2 W_75) at 0.75 R, with W the
@@ -911,6 +913,7 @@ mod tests {
         let (sn, cs) = 30f64.to_radians().sin_cos();
         assert!((q.i_flap - (ib * cs * cs + ia * sn * sn)).abs() / q.i_flap < 1e-9);
         assert!((q.i_lag - (ia * cs * cs + ib * sn * sn)).abs() / q.i_lag < 1e-9);
+        assert!(q.i_zt > 0.0, "positive pitch gives positive I_zt in this convention");
         assert!((q.i_zt.abs() - (ia - ib) * sn * cs).abs() / q.i_zt.abs() < 1e-9, "{} vs {}", q.i_zt, (ia - ib) * sn * cs);
         assert!((q.ip - s.ip).abs() / s.ip < 1e-9);
     }
