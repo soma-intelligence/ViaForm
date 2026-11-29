@@ -87,6 +87,18 @@ pub struct Blade {
     pub tc_root: f64,
     /// Thickness ratio t/c at the tip.
     pub tc_tip: f64,
+    /// Hub thickening (ruling R12): t/c at the hub radius. From there t/c ramps with a
+    /// smoothstep down to the airfoil t/c at r/R = `HUB_BLEND_END`. Zero (or anything below the
+    /// airfoil t/c) switches it off. `Blade::DEFAULT_TC_HUB` is the design default.
+    ///
+    /// Only the geometry (`Station::tc`: structure, loft, thickness noise) sees the thick root.
+    /// BEMT keeps the polar of the plain airfoil, so the drag of the thick root is
+    /// underestimated (the root sees little dynamic pressure, so the thrust and power error is
+    /// small, but it is not zero).
+    pub tc_hub: f64,
+    /// Chord floor at the hub radius in m, blending back to the Bezier chord by r/R =
+    /// `HUB_BLEND_END`. Zero switches it off. `Blade::DEFAULT_ROOT_CHORD_MIN` is the default.
+    pub root_chord_min: f64,
     /// Radial position r/R where sweep and rake start.
     pub tip_start: f64,
     /// Quarter chord line sweep angle at the tip, degrees.
@@ -137,6 +149,9 @@ pub struct Station {
     pub z: f64,
 }
 
+/// r/R where the hub thickening and the root chord floor have faded out.
+pub const HUB_BLEND_END: f64 = 0.30;
+
 /// Airfoil blend ramp, in r/R: weight 0 below `BLEND_START`, 1 above `BLEND_END`, smoothstep
 /// in between (3s^2 - 2s^3), so the root airfoil rules the inboard part and the tip airfoil
 /// the outer part.
@@ -149,6 +164,26 @@ fn smoothstep(s: f64) -> f64 {
 }
 
 impl Blade {
+    /// Default t/c at the hub radius (real props thicken strongly toward the hub).
+    pub const DEFAULT_TC_HUB: f64 = 0.40;
+    /// Default chord floor at the hub radius, m.
+    pub const DEFAULT_ROOT_CHORD_MIN: f64 = 6.0e-3;
+
+    /// Weight of the hub effects at r/R = x: 1 at the hub radius, 0 from `HUB_BLEND_END` on,
+    /// smoothstep in between.
+    fn hub_weight(&self, x: f64) -> f64 {
+        let x_h = self.hub_radius / self.radius;
+        if HUB_BLEND_END <= x_h {
+            return 0.0;
+        }
+        1.0 - smoothstep((x - x_h) / (HUB_BLEND_END - x_h))
+    }
+
+    /// Chord floor lift in m at r/R = x, given the unfloored chord at the hub radius.
+    fn chord_lift(&self, x: f64, c_hub: f64) -> f64 {
+        (self.root_chord_min - c_hub).max(0.0) * self.hub_weight(x)
+    }
+
     /// Stations from hub to tip, cosine spaced toward the tip. Element boundaries sit at
     /// s_j = sin(pi/2 * j/n), so elements get thinner near the tip; each station sits at the
     /// middle of its element and the dr sum to R - rh exactly.
@@ -176,17 +211,20 @@ impl Blade {
                     Some(tab) => table_at(tab, x),
                     None => (self.chord.at(t), self.twist.at(t)),
                 };
+                let chord = c_r * self.radius + self.chord_lift(x, self.unfloored_root_chord());
+                let tc_air = self.tc_root + (self.tc_tip - self.tc_root) * t;
+                let tc = tc_air + (self.tc_hub - tc_air).max(0.0) * self.hub_weight(x);
                 Station {
                     r,
                     dr: (s1 - s0) * span,
-                    chord: c_r * self.radius,
+                    chord,
                     twist: twist_deg.to_radians(),
                     airfoil: (
                         self.airfoil_root,
                         self.airfoil_tip,
                         smoothstep((x - BLEND_START) / (BLEND_END - BLEND_START)),
                     ),
-                    tc: self.tc_root + (self.tc_tip - self.tc_root) * t,
+                    tc,
                     x_qc,
                     z,
                 }
@@ -196,6 +234,12 @@ impl Blade {
 
     /// Chord at the root in m.
     pub fn root_chord(&self) -> f64 {
+        let c = self.unfloored_root_chord();
+        c + self.chord_lift(self.hub_radius / self.radius, c)
+    }
+
+    /// Chord at the hub radius before the root chord floor, m.
+    fn unfloored_root_chord(&self) -> f64 {
         match &self.table {
             Some(tab) => table_at(tab, self.hub_radius / self.radius).0 * self.radius,
             None => self.chord.at(0.0) * self.radius,
@@ -236,6 +280,8 @@ impl Rotor {
                 airfoil_tip: airfoil,
                 tc_root: 0.12,
                 tc_tip: 0.12,
+                tc_hub: 0.0,
+                root_chord_min: 0.0,
                 tip_start: 1.0,
                 sweep_deg: 0.0,
                 rake: 0.0,
@@ -359,6 +405,8 @@ pub fn gemfan_51466(polars: &PolarSet) -> Result<Rotor, String> {
             airfoil_tip: clark,
             tc_root: 0.12,
             tc_tip: 0.12,
+            tc_hub: Blade::DEFAULT_TC_HUB,
+            root_chord_min: Blade::DEFAULT_ROOT_CHORD_MIN,
             tip_start: 0.85,
             sweep_deg: 0.0,
             rake: 0.0,
@@ -476,6 +524,8 @@ mod tests {
             airfoil_tip: 1,
             tc_root: 0.14,
             tc_tip: 0.08,
+            tc_hub: 0.0,
+            root_chord_min: 0.0,
             tip_start: 0.8,
             sweep_deg: 20.0,
             rake: 0.002,
@@ -499,6 +549,26 @@ mod tests {
             &[-0.5, 0.0, 0.5],
             |_, _, _| flat_coeffs(),
         )
+    }
+
+    #[test]
+    fn hub_thickening_and_chord_floor() {
+        let mut b = test_blade(0.04);
+        b.tc_hub = Blade::DEFAULT_TC_HUB;
+        b.root_chord_min = Blade::DEFAULT_ROOT_CHORD_MIN;
+        let plain = test_blade(0.04);
+        let (st, st0) = (b.stations(60), plain.stations(60));
+        // Thick and wide at the hub, back to the plain blade from r/R = 0.30 on, monotone between.
+        assert!(st[0].tc > 0.38 && st[0].chord >= 0.0059, "{} {}", st[0].tc, st[0].chord);
+        assert!(b.root_chord() >= Blade::DEFAULT_ROOT_CHORD_MIN - 1e-12);
+        for (a, p) in st.iter().zip(&st0) {
+            if a.r / b.radius >= HUB_BLEND_END {
+                assert_eq!((a.tc, a.chord), (p.tc, p.chord));
+            } else {
+                assert!(a.tc >= p.tc && a.chord >= p.chord);
+            }
+        }
+        assert!(st.windows(2).take_while(|w| w[1].r / b.radius < HUB_BLEND_END).all(|w| w[1].tc <= w[0].tc + 1e-12));
     }
 
     #[test]

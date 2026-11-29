@@ -556,6 +556,8 @@ mod tests {
             airfoil_tip: 0,
             tc_root: 0.1,
             tc_tip: 0.1,
+            tc_hub: 0.0,
+            root_chord_min: 0.0,
             tip_start: 1.0,
             sweep_deg: 0.0,
             rake: 0.0,
