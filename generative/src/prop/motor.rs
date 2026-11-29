@@ -107,12 +107,12 @@ fn current_from_torque(m: &Motor, torque: f64) -> f64 {
     m.i0 + torque / m.kt()
 }
 
-/// Operating point from a solved rotor. Motor side: I_m = i0 + Q / Kt, V_m = rpm / KV + I_m Rm,
+/// Operating point from a solved rotor (public so a caller can price any rpm of a sweep). Motor side: I_m = i0 + Q / Kt, V_m = rpm / KV + I_m Rm,
 /// P_m = V_m I_m. Battery side: P_bat = P_m / esc_eff and I_bat from V_bus = supply(I_bat),
 /// V_bus I_bat = P_bat. For a pack this is a quadratic, I_bat = (V0 - sqrt(V0^2 - 4 r P)) / (2 r),
 /// with no real root when P > V0^2 / (4 r): the pack cannot supply that power, `Err`. At full
 /// throttle V_m = esc_eff V_bus, so I_bat = I_m exactly.
-fn point(m: &Motor, s: &Supply, perf: Performance) -> Result<OperatingPoint, String> {
+pub fn point(m: &Motor, s: &Supply, perf: Performance) -> Result<OperatingPoint, String> {
     let motor_current = current_from_torque(m, perf.torque);
     let v_m = perf.rpm / m.kv + motor_current * m.rm;
     let p_bat = v_m * motor_current / m.esc_eff;
@@ -290,5 +290,18 @@ mod tests {
         let (_, et, ep) = reference_errors();
         assert!(et.abs() < 0.10, "thrust error {:+.1} %", et * 100.0);
         assert!(ep.abs() < 0.15, "power error {:+.1} %", ep * 100.0);
+    }
+
+    #[test]
+    fn point_reproduces_hover() {
+        let pol = polars();
+        let rotor = gemfan_51466(&pol).unwrap();
+        let (m, s, air, o) = (Motor::xing2_2306_1755(), Supply::Pack(Pack::six_s_21700()), Air::sea_level(), BemtOptions::default());
+        let h = hover(&rotor, &pol, &m, &s, &air, &o).unwrap();
+        let p = point(&m, &s, h.perf.clone()).unwrap();
+        assert_eq!((p.elec_power, p.current, p.voltage, p.throttle), (h.elec_power, h.current, h.voltage, h.throttle));
+        // A faster rpm costs more battery power.
+        let faster = point(&m, &s, solve(&rotor, &pol, 1.2 * h.perf.rpm, 0.0, &air, &o)).unwrap();
+        assert!(faster.elec_power > p.elec_power);
     }
 }

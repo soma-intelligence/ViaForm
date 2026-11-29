@@ -422,7 +422,7 @@ pub fn bars(title: &str, xlabel: &str, ylabel: &str, bars: &[(f64, f64)], tones:
     let xa = x_axis(&xs, true);
     let (mn, mx) = bounds(b.iter().chain(&t).map(|p| p.1)).unwrap_or((0.0, 1.0));
     let span = (mx - mn).max(1.0);
-    let (ylo, yhi, ystep) = nice_range(mn - 0.1 * span, mx + 0.05 * span, 7.0);
+    let (ylo, yhi, ystep) = nice_range(mn - 0.1 * span, mx + 0.3 * span, 7.0);
     let ax = Axes { r: plot_rect(), x: xa, y: Axis::linear(ylo, yhi, ystep) };
     let mut c = Canvas::new();
     ax.draw(&mut c, title, xlabel, ylabel, 2, 3);
@@ -438,6 +438,62 @@ pub fn bars(title: &str, xlabel: &str, ylabel: &str, bars: &[(f64, f64)], tones:
         c.disc(x, ytop, 6.0, tone_col);
     }
     legend(&mut c, ax.r, &[("THIRD-OCTAVE BAND", bar_col, Some(false)), ("TONE", tone_col, Some(true))], 2);
+    encode(&c.px, W, H)
+}
+
+/// Scatter plot of `series` (PNG, 1200 x 800), linear axes: every finite point a dot, one
+/// colour per series, a legend swatch per series. The ranges are padded by 5 % so dots on the
+/// extremes are not cut by the frame, and the top by 35 % more so the legend covers no dot.
+pub fn scatter(title: &str, xlabel: &str, ylabel: &str, series: &[Series]) -> Vec<u8> {
+    let pts: Vec<Vec<(f64, f64)>> = series.iter().map(|s| finite_pts(&s.xy, false)).collect();
+    let pad = |b: Option<(f64, f64)>| {
+        let (lo, hi) = b.unwrap_or((0.0, 1.0));
+        let p = 0.05 * (hi - lo).max(1e-9 * lo.abs().max(1.0));
+        (lo - p, hi + p)
+    };
+    let xb = pad(bounds(pts.iter().flatten().map(|p| p.0)));
+    let yb = pad(bounds(pts.iter().flatten().map(|p| p.1)));
+    // Headroom for the legend box in the upper right, so no dot hides under it.
+    let yb = (yb.0, yb.1 + 0.35 * (yb.1 - yb.0));
+    let (xlo, xhi, xstep) = nice_range(xb.0, xb.1, 8.0);
+    let (ylo, yhi, ystep) = nice_range(yb.0, yb.1, 7.0);
+    let ax = Axes { r: plot_rect(), x: Axis::linear(xlo, xhi, xstep), y: Axis::linear(ylo, yhi, ystep) };
+    let mut c = Canvas::new();
+    ax.draw(&mut c, title, xlabel, ylabel, 2, 3);
+    for (s, p) in series.iter().zip(&pts) {
+        for &(x, y) in p {
+            let (px, py) = ax.px(x, y);
+            c.disc(px, py, 7.0, s.color);
+        }
+    }
+    let entries: Vec<(&str, [u8; 3], Option<bool>)> = series.iter().map(|s| (s.label.as_str(), s.color, Some(false))).collect();
+    legend(&mut c, ax.r, &entries, 2);
+    encode(&c.px, W, H)
+}
+
+/// Column chart (PNG, 1200 x 800): `cols` are `(x, value, colour)` with x whole numbers (one
+/// column per x, tick labels are the x values), the y axis starts at 0 (or ends at 0 for
+/// negative values) so column heights compare honestly, and each value is printed above its
+/// column with `decimals` decimals. `entries` is the legend (label, colour).
+pub fn columns(title: &str, xlabel: &str, ylabel: &str, cols: &[(f64, f64, [u8; 3])], decimals: usize, entries: &[(&str, [u8; 3])]) -> Vec<u8> {
+    let ok: Vec<(f64, f64, [u8; 3])> = cols.iter().copied().filter(|c| c.0.is_finite() && c.1.is_finite()).collect();
+    let xb = bounds(ok.iter().map(|c| c.0)).unwrap_or((0.0, 1.0));
+    let (vmin, vmax) = bounds(ok.iter().map(|c| c.1)).unwrap_or((0.0, 1.0));
+    let (lo, hi) = (vmin.min(0.0), vmax.max(0.0));
+    let span = (hi - lo).max(1e-9);
+    let (ylo, yhi, ystep) = nice_range(lo, hi + 0.3 * span, 7.0);
+    let ax = Axes { r: plot_rect(), x: Axis::linear(xb.0 - 0.6, xb.1 + 0.6, 1.0), y: Axis::linear(ylo, yhi, ystep) };
+    let mut c = Canvas::new();
+    ax.draw(&mut c, title, xlabel, ylabel, 2, 3);
+    for &(x, v, col) in &ok {
+        let ((x0, ytop), (x1, ybase)) = (ax.px(x - 0.3, v.max(0.0)), ax.px(x + 0.3, v.min(0.0)));
+        c.rect(x0.round() as i32, ytop.round() as i32, x1.round() as i32, ybase.round() as i32, col);
+        c.unclip();
+        let (cx, cy) = ax.px(x, v.max(0.0));
+        c.text_centered(cx.round() as i32, cy.round() as i32 - 7 * 2 - 8, &format!("{v:.decimals$}"), BLACK, 2);
+    }
+    let e: Vec<(&str, [u8; 3], Option<bool>)> = entries.iter().map(|&(l, col)| (l, col, Some(false))).collect();
+    legend(&mut c, ax.r, &e, 2);
     encode(&c.px, W, H)
 }
 
@@ -609,6 +665,9 @@ mod tests {
         let bands: Vec<(f64, f64)> = (0..20).map(|i| (100.0 * 2f64.powf(i as f64 / 3.0), 40.0 + i as f64)).collect();
         check(&bars("T", "HZ", "DB", &bands, &[(190.0, 62.0), (380.0, 55.0)]));
         check(&blade_views(&rotor()));
+        check(&scatter("T", "X", "Y", &s));
+        let cols: Vec<(f64, f64, [u8; 3])> = (2..=6).map(|b| (b as f64, 40.0 + b as f64, [84, 130, 190])).collect();
+        check(&columns("T", "B", "W", &cols, 1, &[("FEASIBLE", [84, 130, 190])]));
     }
 
     #[test]
@@ -629,6 +688,10 @@ mod tests {
         check(&bars("T", "X", "Y", &[(f64::NAN, 1.0), (100.0, f64::NAN), (0.0, 3.0)], &[]));
         check(&bars("T", "X", "Y", &[(100.0, 50.0)], &[(100.0, 50.0)]));
         check(&bars("T", "X", "Y", &[(100.0, 50.0), (125.0, 50.0)], &[(1e9, 50.0)]));
+        check(&scatter("", "", "", &[]));
+        check(&scatter("T", "X", "Y", &[nan.clone(), one.clone(), empty.clone()]));
+        check(&columns("", "", "", &[], 0, &[]));
+        check(&columns("T", "X", "Y", &[(f64::NAN, 1.0, [0; 3]), (2.0, f64::NAN, [0; 3]), (3.0, -2.0, [0; 3]), (4.0, 0.0, [0; 3])], 2, &[]));
     }
 
     #[test]
