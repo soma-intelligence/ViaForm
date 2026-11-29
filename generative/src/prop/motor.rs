@@ -108,26 +108,34 @@ fn current_from_torque(m: &Motor, torque: f64) -> f64 {
 }
 
 /// Operating point from a solved rotor. Motor side: I_m = i0 + Q / Kt, V_m = rpm / KV + I_m Rm,
-/// P_m = V_m I_m. Battery side: P_bat = P_m / esc_eff, I_bat = P_bat / V_bus with
-/// V_bus = supply(I_bat), solved by fixed-point iteration (the pack sags with I_bat). At full
+/// P_m = V_m I_m. Battery side: P_bat = P_m / esc_eff and I_bat from V_bus = supply(I_bat),
+/// V_bus I_bat = P_bat. For a pack this is a quadratic, I_bat = (V0 - sqrt(V0^2 - 4 r P)) / (2 r),
+/// with no real root when P > V0^2 / (4 r): the pack cannot supply that power, `Err`. At full
 /// throttle V_m = esc_eff V_bus, so I_bat = I_m exactly.
-fn point(m: &Motor, s: &Supply, perf: Performance) -> OperatingPoint {
+fn point(m: &Motor, s: &Supply, perf: Performance) -> Result<OperatingPoint, String> {
     let motor_current = current_from_torque(m, perf.torque);
     let v_m = perf.rpm / m.kv + motor_current * m.rm;
     let p_bat = v_m * motor_current / m.esc_eff;
-    let mut current = motor_current;
-    let mut voltage = s.bus_voltage(current);
-    for _ in 0..100 {
-        let next = p_bat / voltage;
-        let done = (next - current).abs() < 1e-12;
-        current = next;
-        voltage = s.bus_voltage(current);
-        if done {
-            break;
+    if !(p_bat.is_finite() && p_bat >= 0.0) {
+        return Err("operating point: non-finite power".into());
+    }
+    let (current, voltage) = match s {
+        Supply::Fixed(v) => (p_bat / v, *v),
+        Supply::Pack(p) => {
+            let v0 = p.open_circuit();
+            let disc = v0 * v0 - 4.0 * p.r_int * p_bat;
+            if disc < 0.0 {
+                return Err(format!("pack cannot supply {p_bat:.0} W (limit {:.0} W)", v0 * v0 / (4.0 * p.r_int)));
+            }
+            let i = if p.r_int > 0.0 { (v0 - disc.sqrt()) / (2.0 * p.r_int) } else { p_bat / v0 };
+            (i, v0 - i * p.r_int)
         }
+    };
+    if !(voltage > 0.0 && current.is_finite()) {
+        return Err("operating point: bus voltage collapsed".into());
     }
     let throttle = v_m / (m.esc_eff * voltage);
-    OperatingPoint { elec_power: voltage * current, perf, current, motor_current, voltage, throttle }
+    Ok(OperatingPoint { elec_power: voltage * current, perf, current, motor_current, voltage, throttle })
 }
 
 /// Rotor at full throttle: the rpm where the back-EMF balance and the prop torque agree.
@@ -162,14 +170,18 @@ pub fn full_throttle(rotor: &Rotor, polars: &PolarSet, motor: &Motor, supply: &S
             break;
         }
     }
-    Ok(point(motor, supply, best.unwrap()))
+    point(motor, supply, best.unwrap())
 }
 
 /// Hover: rpm from `rpm_for_thrust(HOVER_THRUST_N)`, current from the torque, bus voltage from
-/// the supply. `throttle` in the result is below 1 and says how far from full throttle hover is.
+/// the supply. `Err` if the pack cannot supply it or the throttle would exceed 1. `throttle` in the result is below 1 and says how far from full throttle hover is.
 pub fn hover(rotor: &Rotor, polars: &PolarSet, motor: &Motor, supply: &Supply, air: &Air, o: &BemtOptions) -> Result<OperatingPoint, String> {
     let perf = rpm_for_thrust(rotor, polars, HOVER_THRUST_N, air, o)?;
-    Ok(point(motor, supply, perf))
+    let op = point(motor, supply, perf)?;
+    if op.throttle > 1.0 {
+        return Err(format!("hover needs throttle {:.2} (> 1) on this supply", op.throttle));
+    }
+    Ok(op)
 }
 
 #[cfg(test)]
@@ -189,6 +201,7 @@ mod tests {
         let rotor = gemfan_51466(&pol).unwrap();
         let m = Motor::xing2_2306_1755();
         let op = full_throttle(&rotor, &pol, &m, &Supply::Fixed(24.0), &Air::sea_level(), &BemtOptions::default()).unwrap();
+        // Tautological by construction (current came from torque); guards the Kt round trip.
         let motor_q = (op.motor_current - m.i0) * m.kt();
         assert!((motor_q - op.perf.torque).abs() < 1e-6, "{motor_q} vs {}", op.perf.torque);
         // back-EMF balance too
@@ -231,6 +244,23 @@ mod tests {
         }
     }
 
+    #[test]
+    fn weak_pack_and_small_rotor_are_errors() {
+        let pol = polars();
+        let rotor = gemfan_51466(&pol).unwrap();
+        let m = Motor::xing2_2306_1755();
+        let air = Air::sea_level();
+        let o = BemtOptions::default();
+        let weak = Supply::Pack(Pack { r_int: 5.0, ..Pack::six_s_21700() });
+        let e = hover(&rotor, &pol, &m, &weak, &air, &o).unwrap_err();
+        assert!(e.contains("pack cannot supply"), "{e}");
+        let mut small = gemfan_51466(&pol).unwrap();
+        for c in small.blade.chord.0.iter_mut() {
+            *c *= 0.2;
+        }
+        assert!(hover(&small, &pol, &m, &Supply::Fixed(6.0), &air, &o).is_err());
+    }
+
     /// Relative thrust and power errors against the iFlight table (24 V, 100 %).
     fn reference_errors() -> (OperatingPoint, f64, f64) {
         let pol = polars();
@@ -247,12 +277,15 @@ mod tests {
 
     #[test]
     fn reference_gap_is_reported() {
+        // Records the known over-prediction of the estimated 51466 geometry (a later task
+        // identifies the geometry): sign and a loose envelope, so drift is caught.
         let (_, et, ep) = reference_errors();
-        assert!(et.is_finite() && ep.is_finite());
+        assert!(et > 0.10 && et < 1.0, "thrust error {et}");
+        assert!(ep > 0.15 && ep < 1.0, "power error {ep}");
     }
 
     #[test]
-    #[ignore = "BEMT thrust is about 58 % high and power 47 % high against the iFlight table; polars and geometry are not tuned, see task-5 report"]
+    #[ignore = "known over-prediction of the estimated 51466 geometry, see reference_gap_is_reported"]
     fn iflight_reference_point() {
         let (_, et, ep) = reference_errors();
         assert!(et.abs() < 0.10, "thrust error {:+.1} %", et * 100.0);
