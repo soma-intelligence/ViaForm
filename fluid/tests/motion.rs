@@ -367,3 +367,74 @@ fn moving_bodies_bitwise_identical_on_any_thread_count() {
     }
     assert!(runs[0].0.iter().all(|b| f64::from_bits(*b).is_finite()));
 }
+
+/// Cylinder of radius 5 at `c` moving at 0.02 along x through a box periodic on every axis
+/// and `nz` cells along z: a finite cylinder of length `len` (bounds from its bounding sphere,
+/// so the solver sweeps a window along z) or an unbounded one (no bounds, whole-grid sweep).
+fn periodic_z_case(finite: Option<f64>, nz: usize) -> Solver {
+    let c = [20.0, 15.5, 0.5 * (nz as f64 - 1.0)];
+    let mut s = Solver::new(Config::periodic([48, 32, nz], 0.65)).unwrap();
+    let shape = Shape::Cylinder {
+        center: c,
+        axis: Z,
+        radius: 5.0,
+        length: finite,
+    };
+    s.add_body(Body::shapes(
+        vec![shape],
+        Motion::translation(c, [0.02, 0.0, 0.0]),
+    ))
+    .unwrap();
+    s
+}
+
+#[test]
+fn body_on_a_thin_periodic_axis_is_voxelized() {
+    // One cell along a periodic z: the finite cylinder (length 2) covers the same cells as the
+    // unbounded one, so the two runs agree bit for bit.
+    let mut a = periodic_z_case(Some(2.0), 1);
+    let mut b = periodic_z_case(None, 1);
+    let mut cells = 0;
+    for _ in 0..200 {
+        a.step();
+        b.step();
+    }
+    for y in 0..32 {
+        for x in 0..48 {
+            cells += usize::from(a.is_solid(x, y, 0));
+            assert_eq!(a.is_solid(x, y, 0), b.is_solid(x, y, 0), "mask at {x} {y}");
+        }
+    }
+    let (fa, fb) = (a.body_load(0).force, b.body_load(0).force);
+    println!("thin periodic axis: {cells} body cells, force finite {fa:?}, unbounded {fb:?}");
+    assert!(cells > 60, "the body is missing: {cells} cells");
+    assert!(fa[0] < 0.0, "no drag: {fa:?}");
+    assert!(a.populations() == b.populations(), "populations differ");
+}
+
+#[test]
+fn body_spanning_a_periodic_axis_is_voxelized() {
+    // Six cells along a periodic z, a finite cylinder exactly as long as the box: its sweep
+    // window must cover the period where the geometry is, not the cells below the domain.
+    let mut a = periodic_z_case(Some(6.0), 6);
+    let mut b = periodic_z_case(None, 6);
+    let (mut fa, mut fb) = (0.0, 0.0);
+    for k in 0..150 {
+        a.step();
+        b.step();
+        for z in 0..6 {
+            for y in 0..32 {
+                for x in 0..48 {
+                    assert_eq!(a.is_solid(x, y, z), b.is_solid(x, y, z), "mask at {x} {y} {z}, step {k}");
+                }
+            }
+        }
+        if k >= 50 {
+            fa += a.body_load(0).force[0];
+            fb += b.body_load(0).force[0];
+        }
+    }
+    println!("spanning periodic axis: mean drag finite {:.5e}, unbounded {:.5e}", fa / 100.0, fb / 100.0);
+    assert!(fb < 0.0);
+    assert!((fa / fb - 1.0).abs() < 0.02, "{fa} {fb}");
+}

@@ -1424,7 +1424,8 @@ impl Solver {
 
     /// Sweep box of a body at a pose: its world bounding box plus two cells, clamped to the
     /// domain on walled axes; on a periodic axis it may cross the faces (unwrapped
-    /// coordinates) and is at most one period long.
+    /// coordinates) and is at most one period long, that period placed over the bounding box
+    /// (not starting at its lower margin, which on a thin axis lies below the geometry).
     fn region_for(&self, body: &Body, st: &RigidState) -> Region {
         let n = [self.nx as i64, self.ny as i64, self.nz as i64];
         let periodic = self.periodic_axes();
@@ -1456,8 +1457,22 @@ impl Solver {
             let l = wl[a].floor() as i64 - 2;
             let h = wh[a].ceil() as i64 + 2;
             if periodic[a] {
-                r.lo[a] = l;
-                r.hi[a] = if h - l + 1 >= n[a] { l + n[a] - 1 } else { h };
+                if h - l + 1 >= n[a] {
+                    // One period is enough, but it must be the period where the geometry is:
+                    // centred on the cell centres inside the bounding box when they fill a
+                    // period (a thin box, or a body as long as the box), otherwise around them.
+                    let (ci, cj) = (wl[a].ceil() as i64, wh[a].floor() as i64);
+                    let span = cj - ci + 1;
+                    r.lo[a] = if span >= n[a] {
+                        ci + (span - n[a]) / 2
+                    } else {
+                        ci - (n[a] - span.max(0)) / 2
+                    };
+                    r.hi[a] = r.lo[a] + n[a] - 1;
+                } else {
+                    r.lo[a] = l;
+                    r.hi[a] = h;
+                }
             } else {
                 r.lo[a] = l.max(0);
                 r.hi[a] = h.min(n[a] - 1);

@@ -2459,14 +2459,6 @@ fn lattice_body(b: &BodyPlan, plan: &Plan) -> Body {
     if let Some((lo, hi)) = b.bounds {
         body = body.with_bounds(lo, hi);
     }
-    // Along a periodic axis the body spans, the solver sweeps a window that starts below the
-    // domain (in wrapped coordinates), where a finite geometry may be absent: sweep the whole
-    // grid instead (cheap, this is a thin or 2D case).
-    if let Some((lo, hi)) = b.bounds
-        && (0..3).any(|a| plan.periodic[a] && lo[a] <= plan.origin[a] && hi[a] >= plan.origin[a] + plan.size[a])
-    {
-        body.bounds = None;
-    }
     body
 }
 
