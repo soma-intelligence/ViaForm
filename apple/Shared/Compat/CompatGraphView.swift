@@ -18,6 +18,85 @@ enum CompatGraphLayout {
         return col
     }
 
+    /// Sizes of a node and the room one needs in a column.
+    enum Metrics {
+        static let nodeWidth: CGFloat = 128
+        static let nodeHeight: CGFloat = 30
+        /// Gap kept between two nodes of a column.
+        static let nodeGap: CGFloat = 6
+        /// Fewest nodes a column shows before it folds the rest into a "+N" node.
+        static let minSlots = 3
+        /// At most this many edges keep their interface label; more edges collide on the canvas
+        /// (the reasons list holds the same facts).
+        static let labelledEdges = 8
+    }
+
+    /// A "+N" node standing for the nodes a crowded column does not show.
+    struct More: Equatable {
+        let column: Int
+        let hidden: Int
+        let center: CGPoint
+    }
+
+    /// Where every node sits for a canvas of `size`.
+    struct Placement: Equatable {
+        var spots: [String: CGPoint] = [:]
+        var more: [More] = []
+        /// The height the nodes need; the canvas is at least this tall, so nodes never overlap.
+        var height: CGFloat = 0
+        var labelsEdges = true
+    }
+
+    /// The layout rule: a column shows as many nodes as fit its height, with one slot kept for a
+    /// "+N" node that stands for the rest and expands the column when tapped (`expanded`). The
+    /// nodes kept are the root, then the ones on a broken edge, then on an unknown one, then
+    /// the others in their order, so the problems are never the nodes folded away. An edge whose
+    /// end is folded away is not drawn. Edge labels are drawn only up to `Metrics.labelledEdges`
+    /// drawn edges.
+    static func place(_ graph: CompatGraph, root: String, size: CGSize, expanded: Set<Int> = []) -> Placement {
+        let columns = Self.columns(graph, root: root)
+        let lo = columns.values.min() ?? 0, hi = columns.values.max() ?? 0
+        let pitch = Metrics.nodeHeight + Metrics.nodeGap
+        let slots = max(Metrics.minSlots, Int(size.height / pitch) - 1)
+        func rank(_ id: String) -> Int {
+            if id == root { return 0 }
+            let states = graph.edges.filter { $0.requirer == id || $0.provider == id }.map(\.state)
+            return states.contains(.broken) ? 1 : states.contains(.unknown) ? 2 : 3
+        }
+        var out = Placement()
+        var shown: [String: Int] = [:]   // item to row in its column, for nodes that stay
+        var rows: [Int: (kept: [String], hidden: Int)] = [:]
+        for c in lo...hi {
+            let ids = graph.nodes.map(\.item).filter { columns[$0] == c }
+            if ids.count <= slots || expanded.contains(c) {
+                rows[c] = (ids, 0)
+            } else {
+                let order = ids.enumerated().sorted { (rank($0.element), $0.offset) < (rank($1.element), $1.offset) }
+                let keep = Set(order.prefix(slots - 1).map(\.element))
+                rows[c] = (ids.filter(keep.contains), ids.count - (slots - 1))
+            }
+        }
+        let tallest = rows.values.map { $0.kept.count + ($0.hidden > 0 ? 1 : 0) }.max() ?? 0
+        out.height = max(size.height, CGFloat(tallest + 1) * pitch)
+        let span = max(hi - lo, 1)
+        for c in lo...hi {
+            guard let r = rows[c] else { continue }
+            let total = r.kept.count + (r.hidden > 0 ? 1 : 0)
+            let x = hi == lo ? size.width / 2
+                : Metrics.nodeWidth / 2 + VFSpace.l + (size.width - Metrics.nodeWidth - 2 * VFSpace.l) * CGFloat(c - lo) / CGFloat(span)
+            for (i, id) in r.kept.enumerated() {
+                shown[id] = i
+                out.spots[id] = CGPoint(x: x, y: out.height * (CGFloat(i) + 1) / (CGFloat(total) + 1))
+            }
+            if r.hidden > 0 {
+                out.more.append(More(column: c, hidden: r.hidden, center: CGPoint(x: x, y: out.height * (CGFloat(total)) / (CGFloat(total) + 1))))
+            }
+        }
+        let drawn = graph.edges.filter { e in e.provider.map { out.spots[$0] != nil } == true && out.spots[e.requirer] != nil }
+        out.labelsEdges = drawn.count <= Metrics.labelledEdges
+        return out
+    }
+
     /// The accessibility sentence of one edge.
     static func sentence(_ e: CompatEdge, in graph: CompatGraph) -> String {
         let name = { (id: String) in graph.nodes.first { $0.item == id }?.label ?? id }
@@ -29,15 +108,15 @@ enum CompatGraphLayout {
 }
 
 /// The compat graph around one item: nodes as rounded labels in columns by distance from the
-/// root, edges coloured by their state (dashed when unknown, so colour is never alone).
+/// root, edges coloured by their state (dashed when unknown, so colour is never alone). A crowded
+/// column folds into a "+N" node that expands it (see `CompatGraphLayout.place`).
 struct CompatGraphView: View {
     @Environment(\.viaFormTheme) private var theme
     let graph: CompatGraph
     let root: String
+    @State private var expanded: Set<Int> = []
 
     private enum Metrics {
-        static let nodeWidth: CGFloat = 128
-        static let nodeHeight: CGFloat = 30
         static let labelInset: CGFloat = 6
         static let labelChars = 16
         static let arrow: CGFloat = 7
@@ -46,15 +125,34 @@ struct CompatGraphView: View {
         static let thick: CGFloat = 2.5
         static let dash: [CGFloat] = [4, 3]
     }
-    private let nodeSize = CGSize(width: Metrics.nodeWidth, height: Metrics.nodeHeight)
+    private let nodeSize = CGSize(width: CompatGraphLayout.Metrics.nodeWidth, height: CompatGraphLayout.Metrics.nodeHeight)
 
     var body: some View {
-        let columns = CompatGraphLayout.columns(graph, root: root)
-        Canvas { context, size in
-            let spots = positions(columns, in: size)
+        GeometryReader { geo in
+            let plan = CompatGraphLayout.place(graph, root: root, size: geo.size, expanded: expanded)
+            ScrollView(.vertical, showsIndicators: plan.height > geo.size.height) {
+                ZStack {
+                    canvas(plan)
+                    ForEach(plan.more, id: \.column) { m in
+                        Button { expanded.insert(m.column) } label: { Color.clear }
+                            .buttonStyle(.plain)
+                            .frame(width: nodeSize.width, height: nodeSize.height)
+                            .contentShape(Rectangle())
+                            .position(m.center)
+                            .accessibilityLabel(String(localized: "Show \(m.hidden) more"))
+                    }
+                }
+                .frame(width: geo.size.width, height: plan.height)
+            }
+        }
+    }
+
+    private func canvas(_ plan: CompatGraphLayout.Placement) -> some View {
+        Canvas { context, _ in
+            let spots = plan.spots
             for e in graph.edges {
                 guard let p = e.provider, let a = spots[e.requirer], let b = spots[p] else { continue }
-                draw(e, from: a, to: b, in: &context)
+                draw(e, from: a, to: b, labelled: plan.labelsEdges, in: &context)
             }
             for n in graph.nodes {
                 guard let at = spots[n.item] else { continue }
@@ -62,12 +160,14 @@ struct CompatGraphView: View {
                 let shape = Path(roundedRect: box, cornerRadius: VFRadius.control)
                 context.fill(shape, with: .color(n.item == root ? theme.selection : theme.well))
                 context.stroke(shape, with: .color(theme.hairline), lineWidth: VFSize.hairline)
-                let text = context.resolve(Text(Self.fit(n.label)).font(VFFont.small).foregroundStyle(theme.ink))
-                // The label stays inside the box: clipped to it, with room at both ends.
-                context.drawLayer { layer in
-                    layer.clip(to: Path(box.insetBy(dx: Metrics.labelInset, dy: 0)))
-                    layer.draw(text, in: box.insetBy(dx: Metrics.labelInset, dy: 0))
-                }
+                drawLabel(Self.fit(n.label), in: box, context: &context)
+            }
+            for m in plan.more {
+                let box = CGRect(x: m.center.x - nodeSize.width / 2, y: m.center.y - nodeSize.height / 2, width: nodeSize.width, height: nodeSize.height)
+                let shape = Path(roundedRect: box, cornerRadius: VFRadius.control)
+                context.fill(shape, with: .color(theme.well))
+                context.stroke(shape, with: .color(theme.inkSecondary), style: StrokeStyle(lineWidth: VFSize.hairline, dash: Metrics.dash))
+                drawLabel("+\(m.hidden)", in: box, context: &context)
             }
         }
         .accessibilityChildren {
@@ -77,29 +177,21 @@ struct CompatGraphView: View {
         }
     }
 
+    private func drawLabel(_ string: String, in box: CGRect, context: inout GraphicsContext) {
+        let text = context.resolve(Text(string).font(VFFont.small).foregroundStyle(theme.ink))
+        // The label stays inside the box: clipped to it, with room at both ends.
+        context.drawLayer { layer in
+            layer.clip(to: Path(box.insetBy(dx: Metrics.labelInset, dy: 0)))
+            layer.draw(text, in: box.insetBy(dx: Metrics.labelInset, dy: 0))
+        }
+    }
+
     /// A label cut with an ellipsis so it fits inside the node.
     private static func fit(_ label: String) -> String {
         label.count <= Metrics.labelChars ? label : String(label.prefix(Metrics.labelChars - 1)) + "…"
     }
 
-    /// Node centres: a column per step, the nodes of a column spread over the height.
-    private func positions(_ columns: [String: Int], in size: CGSize) -> [String: CGPoint] {
-        let lo = columns.values.min() ?? 0, hi = columns.values.max() ?? 0
-        let span = max(hi - lo, 1)
-        var out: [String: CGPoint] = [:]
-        for c in lo...hi {
-            let ids = graph.nodes.map(\.item).filter { columns[$0] == c }
-            for (i, id) in ids.enumerated() {
-                let x = hi == lo ? size.width / 2
-                    : nodeSize.width / 2 + VFSpace.l + (size.width - nodeSize.width - 2 * VFSpace.l) * CGFloat(c - lo) / CGFloat(span)
-                let y = size.height * (CGFloat(i) + 1) / (CGFloat(ids.count) + 1)
-                out[id] = CGPoint(x: x, y: y)
-            }
-        }
-        return out
-    }
-
-    private func draw(_ e: CompatEdge, from a: CGPoint, to b: CGPoint, in context: inout GraphicsContext) {
+    private func draw(_ e: CompatEdge, from a: CGPoint, to b: CGPoint, labelled: Bool, in context: inout GraphicsContext) {
         let dir: CGFloat = b.x >= a.x ? 1 : -1
         let start = CGPoint(x: a.x + dir * nodeSize.width / 2, y: a.y)
         let end = CGPoint(x: b.x - dir * nodeSize.width / 2, y: b.y)
@@ -118,6 +210,7 @@ struct CompatGraphView: View {
         head.addLine(to: CGPoint(x: end.x - Metrics.arrow * cos(angle + Metrics.arrowSpread), y: end.y - Metrics.arrow * sin(angle + Metrics.arrowSpread)))
         head.closeSubpath()
         context.fill(head, with: .color(color))
+        guard labelled else { return }
         let mid = CGPoint(x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 - VFSpace.s)
         context.draw(context.resolve(Text(e.interface).font(VFFont.micro).foregroundStyle(theme.inkSecondary)), at: mid, anchor: .bottom)
     }

@@ -72,6 +72,7 @@ enum CompatSelfTest {
         out.append((model.items.count == ours.count, "VF-42 a failed command leaves the items as they were"))
         model.error = nil
 
+        out += graphLayoutChecks()
         out += versionsChecks(project: url)
         out += saveHookChecks(dir: dir, ctx: ctx, model: model)
         #if os(macOS)
@@ -110,6 +111,33 @@ enum CompatSelfTest {
         out.append((hadHandItems && model.items.isEmpty && model.project == nil,
                     "VF-42 opening a design file shows none of the last project's items (had items \(hadHandItems), \(model.items.count) after open)"))
         return out
+    }
+
+    /// The graph layout rule for a crowded column (shared by Mac and iPad).
+    @MainActor private static func graphLayoutChecks() -> [(Bool, String)] {
+        // A crowded column folds into a "+N" node; the root's broken edge stays visible; expanding
+        // lists every node without overlap; edge labels go away past the threshold of drawn edges.
+        let crowdedNodes = (0..<20).map { CompatGraph.Node(id: "n\($0)", item: "n\($0)", kind: "part", label: "n\($0)") }
+            + [CompatGraph.Node(id: "root", item: "root", kind: "assembly", label: "root")]
+        let crowdedEdges = (0..<20).compactMap { i in
+            CompatEdge(["requirer_item": "root", "provider_item": "n\(i)", "requirer": "root@a", "provider": "n\(i)@a",
+                        "interface": "envelope.n\(i)", "state": i == 17 ? "broken" : "compatible"])
+        }
+        let crowded = CompatGraph(nodes: crowdedNodes, edges: crowdedEdges)
+        let small = CGSize(width: 420, height: 220)
+        let folded = CompatGraphLayout.place(crowded, root: "root", size: small)
+        let step = CompatGraphLayout.Metrics.nodeHeight
+        func apart(_ plan: CompatGraphLayout.Placement) -> Bool {
+            let ys = (Array(plan.spots.values) + plan.more.map(\.center)).filter { abs($0.x - (plan.spots["n0"]?.x ?? plan.more.first?.center.x ?? 0)) < 1 }.map(\.y).sorted()
+            return zip(ys, ys.dropFirst()).allSatisfy { $1 - $0 >= step }
+        }
+        let opened = CompatGraphLayout.place(crowded, root: "root", size: small, expanded: Set(folded.more.map(\.column)))
+        let fewer = CompatGraph(nodes: Array(crowdedNodes.prefix(3)) + [crowdedNodes[20]], edges: Array(crowdedEdges.prefix(3)))
+        let sparse = CompatGraphLayout.place(fewer, root: "root", size: small)
+        return [(folded.more.count == 1 && folded.spots["n17"] != nil && folded.spots.count + folded.more[0].hidden == 21
+                    && apart(folded) && folded.labelsEdges && !opened.labelsEdges && opened.more.isEmpty && opened.spots.count == 21 && apart(opened)
+                    && opened.height > small.height && sparse.more.isEmpty && sparse.labelsEdges,
+                    "VF-42 a crowded graph column folds into a +N node that expands, keeps the broken edge, and drops edge labels past \(CompatGraphLayout.Metrics.labelledEdges) drawn edges (shown \(folded.spots.count), hidden \(folded.more.first?.hidden ?? 0), opened height \(Int(opened.height)))")]
     }
 
     #if os(iOS)
@@ -268,7 +296,7 @@ enum CompatSelfTest {
         let state = ItemDetailState(item: board, compat: model, project: a)
         AssembleSelfTest.wait { await state.load() }
         let broken = state.reasons.filter { $0.state == .broken && $0.provider == board }
-        var out: [(Bool, String)] = [(saved && broken.count >= 2, "VF-42 two cables are broken after the board changed (\(broken.count) broken edges)")]
+        var out: [(Bool, String)] = [(saved && broken.count >= 2, "VF-42 two cables are broken after the board changed (\(broken.count) broken edges; saved \(saved); all \(state.reasons.map { "\($0.requirer)>\($0.interface):\($0.state):\($0.cause ?? "-")" }))")]
         out.append((followed, "VF-42 a refresh after a save re-reads the Accept counts (\(model.brokenLoads - loadsBefore) reads)"))
         let actions = broken.map { state.action(for: $0) }
         out.append((!actions.isEmpty && actions.allSatisfy { $0 == .hint("Edit the cable to match") } && model.brokenRequirements.isEmpty,
@@ -310,6 +338,11 @@ enum CompatSelfTest {
         let a = dir.appendingPathComponent("Hook.viaform"), b = dir.appendingPathComponent("Hook Copy.viaform")
         // The HandKit sample's board is empty: the drone sample's has connectors J1 to J6 with nets.
         ctx.pcb.loadSample()
+        // A plain design's first save starts the project from nothing (it takes no edit of the
+        // project the window held before, see `compat.stage`); the items are added to that project
+        // and its next Save records them.
+        _ = AssembleSelfTest.wait { await ProjectFiles.save(a, in: ctx) }
+        AssembleSelfTest.wait { await model.addSuggested(project: a) }
         let saved = AssembleSelfTest.wait { await ProjectFiles.save(a, in: ctx) }
         AssembleSelfTest.wait { await model.refresh(project: a) }
         let boardItem = model.firstItem(kind: "board")
@@ -371,6 +404,9 @@ enum CompatSelfTest {
         out.append((copied && aVersions.count >= 2 && Set(aVersions).isSubset(of: Set(bVersions)) && bVersions.count >= aVersions.count,
                     "VF-42 Save As copies the history (board: \(aVersions.count) versions in the original, \(bVersions.count) in the copy)"))
         out.append((versions(a) == aVersions && files(a) == aFiles, "VF-42 Save As leaves the original's history untouched (\(files(a)) files)"))
+        // The window goes back to Hook.viaform: the checks below name it, and a save names the
+        // file its window holds (the compat state follows that file).
+        ctx.flow.adoptSavedProject(a)
         AssembleSelfTest.wait { await model.refresh(project: a) }
 
         // A pending impact request is answered with Cancel when its window goes away.

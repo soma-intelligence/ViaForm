@@ -9,6 +9,11 @@ struct ImpactSheet: View {
     let onSave: () -> Void
     let onCancel: () -> Void
 
+    private enum Metrics {
+        static let listMaxHeight: CGFloat = 280
+        static let minWidth: CGFloat = 440
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: VFSpace.m) {
             Text(breaks.count == 1 ? String(localized: "1 link would break") : String(localized: "\(breaks.count) links would break"))
@@ -29,7 +34,7 @@ struct ImpactSheet: View {
                     }
                 }
             }
-            .frame(maxHeight: 280)
+            .frame(maxHeight: Metrics.listMaxHeight)
             .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: VFSpace.m) {
                 Button("Save Anyway", role: .destructive, action: onSave)
@@ -41,7 +46,7 @@ struct ImpactSheet: View {
             }
         }
         .padding(VFSpace.xl)
-        .frame(minWidth: 440)
+        .frame(minWidth: Metrics.minWidth)
         .background(theme.panel)
         #if os(macOS)
         .onExitCommand(perform: onCancel)

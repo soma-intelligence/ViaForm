@@ -1046,6 +1046,8 @@ final class BomModel {
             } else {
                 ok = await openProject(url, design: design, pcb: pcb)
                 if ok {
+                    // No window context: nothing of the last project's compat state stays.
+                    CompatModel.of(design).reset()
                     let scoped = url.startAccessingSecurityScopedResource()
                     NotificationCenter.default.post(name: .viaformProjectOpened, object: url)
                     if scoped { url.stopAccessingSecurityScopedResource() }

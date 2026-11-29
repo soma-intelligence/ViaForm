@@ -19141,6 +19141,16 @@
         }
       }
     },
+    "Show %lld more": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afficher %lld de plus"
+          }
+        }
+      }
+    },
     "Show all %lld": {
       "localizations": {
         "fr": {
