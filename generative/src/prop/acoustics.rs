@@ -551,7 +551,9 @@ pub fn total_dba(bands: &[(f64, f64)]) -> f64 {
 // the stall switch, or Rc < 4e4, or delta*/c > 0.1 on either side (`bpm_outside_data`). Its noise
 // is kept, the separation term being driven by the polar delta* (Zawodny, Boyd and Burley 2016
 // fed XFOIL boundary layers into BPM the same way), and `Spectrum::broadband_flagged_share`
-// gives the A-weighted fraction of the broadband energy that comes from flagged segments.
+// gives the A-weighted fraction of the broadband energy that comes from flagged segments. Ruling
+// R11 splits it: `broadband_stall_share` (stall switch or thick boundary layer, which separates
+// designs) and `broadband_low_re_share` (Rc < 4e4 only, true of every 5-inch prop at hover).
 //
 // The combined spectrum. Tones from `tonal_samples` (20 harmonics on 256 samples: 0.05 dB from
 // the 1024-sample result on the 51466, at a quarter of the cost) take the ISO 9613-1 absorption
@@ -1097,6 +1099,28 @@ pub struct Spectrum {
     /// that comes from segments outside the BPM data (`bpm_outside_data`). 0 when there is no
     /// broadband energy.
     pub broadband_flagged_share: f64,
+    /// As `broadband_flagged_share`, for segments flagged by the stall criterion only (alpha* at
+    /// or above the stall switch, or delta*/c above `BPM_DSTAR_MAX` on either side).
+    pub broadband_stall_share: f64,
+    /// As `broadband_flagged_share`, for segments flagged by the Reynolds criterion only
+    /// (Rc below `BPM_RE_MIN`).
+    pub broadband_low_re_share: f64,
+}
+
+/// Which BPM validity criteria a segment fails (rulings R10 and R11).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct BpmValidity {
+    /// alpha* at or above the stall switch, or delta*/c above `BPM_DSTAR_MAX` on either side.
+    pub stall: bool,
+    /// Rc below `BPM_RE_MIN`.
+    pub low_re: bool,
+}
+
+impl BpmValidity {
+    /// True when any criterion fails (the segment is outside the BPM data).
+    pub fn outside(&self) -> bool {
+        self.stall || self.low_re
+    }
 }
 
 /// Reynolds number below which a segment is outside the BPM data. The BPM tests ran NACA 0012
@@ -1108,16 +1132,17 @@ pub const BPM_RE_MIN: f64 = 4.0e4;
 /// tested; ruling R10).
 pub const BPM_DSTAR_MAX: f64 = 0.1;
 
-/// True when the BPM correlations are used outside their NACA 0012 data for `seg` (ruling R10):
+/// Which BPM validity criteria `seg` fails, i.e. where the correlations are used outside their
+/// NACA 0012 data (rulings R10, R11):
 /// alpha* at or above the stall switch angle (min(gamma_0, 12.5 deg), where the separation term
 /// becomes stall noise), or Rc below `BPM_RE_MIN`, or delta*/c above `BPM_DSTAR_MAX` on either
 /// side. The noise is still computed (the separation term driven by the polar delta*, as in
 /// Zawodny, Boyd and Burley 2016, AHS 72nd Forum, who fed XFOIL boundary layers into BPM); the
 /// flag only says how far to trust it.
-pub fn bpm_outside_data(seg: &BpmSegment, nu: f64, c0: f64) -> bool {
+pub fn bpm_outside_data(seg: &BpmSegment, nu: f64, c0: f64) -> BpmValidity {
     let pre = BpmPre::new(seg, nu, c0);
     let rc = seg.u * seg.chord / nu;
-    pre.stall || rc < BPM_RE_MIN || pre.dss / seg.chord > BPM_DSTAR_MAX || pre.dsp / seg.chord > BPM_DSTAR_MAX
+    BpmValidity { stall: pre.stall || pre.dss / seg.chord > BPM_DSTAR_MAX || pre.dsp / seg.chord > BPM_DSTAR_MAX, low_re: rc < BPM_RE_MIN }
 }
 
 /// The BPM segments of one blade with the station each comes from (section comment above for
@@ -1155,10 +1180,10 @@ fn rotor_segments(rotor: &Rotor, perf: &Performance, o: &NoiseOptions) -> Vec<(u
 }
 
 /// Per station of `perf.loads`, whether its BPM segment is outside the BPM data
-/// (`bpm_outside_data`); false for a skipped station.
-pub fn broadband_flags(rotor: &Rotor, perf: &Performance, air: &Air) -> Vec<bool> {
+/// (`bpm_outside_data`); nothing flagged for a skipped station.
+pub fn broadband_flags(rotor: &Rotor, perf: &Performance, air: &Air) -> Vec<BpmValidity> {
     let nu = air.mu / air.rho;
-    let mut out = vec![false; perf.loads.len()];
+    let mut out = vec![BpmValidity::default(); perf.loads.len()];
     for (i, _, seg) in rotor_segments(rotor, perf, &NoiseOptions::default()) {
         out[i] = bpm_outside_data(&seg, nu, air.c);
     }
@@ -1186,20 +1211,22 @@ fn emission_view(te: [f64; 3], xe: [f64; 3], ze: [f64; 3], omega: f64, xb: [f64;
     Some((r, cos_t, sin2_phi, 1.0 - mr))
 }
 
-/// Band energies (Pa^2 over p_ref^2) of the broadband terms that come from flagged segments, and
-/// of all segments, without and with LBL-VS.
+/// Band energies (Pa^2 over p_ref^2) of the broadband terms, without LBL-VS (index 0) and with
+/// it (index 1): from all segments, from flagged segments (any criterion), from stall-flagged
+/// and from low-Re-flagged segments.
 struct FlaggedEnergy {
-    flag: Vec<f64>,
-    all: Vec<f64>,
-    flag_lbl: Vec<f64>,
-    all_lbl: Vec<f64>,
+    all: [Vec<f64>; 2],
+    any: [Vec<f64>; 2],
+    stall: [Vec<f64>; 2],
+    low_re: [Vec<f64>; 2],
 }
 
 fn broadband_core(rotor: &Rotor, perf: &Performance, air: &Air, obs: &Observer, o: &NoiseOptions) -> (SpectrumParts, FlaggedEnergy) {
     let fc = third_octave_centres();
     let nb = fc.len();
     let mut e = vec![[0.0f64; 6]; nb];
-    let mut fe = FlaggedEnergy { flag: vec![0.0; nb], all: vec![0.0; nb], flag_lbl: vec![0.0; nb], all_lbl: vec![0.0; nb] };
+    let z = || [vec![0.0; nb], vec![0.0; nb]];
+    let mut fe = FlaggedEnergy { all: z(), any: z(), stall: z(), low_re: z() };
     let omega = omega_of(perf);
     let nu = air.mu / air.rho;
     let n_az = o.azimuth_steps.max(1);
@@ -1238,11 +1265,17 @@ fn broadband_core(rotor: &Rotor, perf: &Performance, air: &Air, obs: &Observer, 
                     }
                 }
                 let lbl = w * pow10(lv[3]);
-                fe.all[k] += sum;
-                fe.all_lbl[k] += sum + lbl;
-                if flagged {
-                    fe.flag[k] += sum;
-                    fe.flag_lbl[k] += sum + lbl;
+                for (j, v) in [sum, sum + lbl].into_iter().enumerate() {
+                    fe.all[j][k] += v;
+                    if flagged.outside() {
+                        fe.any[j][k] += v;
+                    }
+                    if flagged.stall {
+                        fe.stall[j][k] += v;
+                    }
+                    if flagged.low_re {
+                        fe.low_re[j][k] += v;
+                    }
                 }
             }
         }
@@ -1295,29 +1328,27 @@ pub fn spectrum_with(rotor: &Rotor, perf: &Performance, thick: &ThicknessModel, 
         b.1 = db10(*e);
     }
     // Share of the A-weighted broadband energy (after absorption) from flagged segments.
-    let (flag, all) = if o.include_lbl { (&fe.flag_lbl, &fe.all_lbl) } else { (&fe.flag, &fe.all) };
-    let (mut ef, mut ea) = (0.0, 0.0);
-    for (k, &(fc, _)) in parts.tbl_te.iter().enumerate() {
-        let wk = pow10(a_weight(fc) - absorption_db_per_m(fc, air) * obs.distance);
-        ef += wk * flag[k];
-        ea += wk * all[k];
-    }
-    let share = if ea > 0.0 { (ef / ea).clamp(0.0, 1.0) } else { 0.0 };
+    let j = o.include_lbl as usize;
+    let weights: Vec<f64> = parts.tbl_te.iter().map(|&(fc, _)| pow10(a_weight(fc) - absorption_db_per_m(fc, air) * obs.distance)).collect();
+    let weighted = |v: &[f64]| v.iter().zip(&weights).map(|(e, w)| e * w).sum::<f64>();
+    let ea = weighted(&fe.all[j]);
+    let share = |v: &[f64]| if ea > 0.0 { (weighted(v) / ea).clamp(0.0, 1.0) } else { 0.0 };
+    let (any, stall, low_re) = (share(&fe.any[j]), share(&fe.stall[j]), share(&fe.low_re[j]));
     let bb = parts.broadband(o.include_lbl);
     let bands: Vec<(f64, f64)> = bb.iter().zip(&parts.tonal).map(|(b, t)| (b.0, db10(pow10(b.1) + pow10(t.1)))).collect();
-    Spectrum { tones, dba: total_dba(&bands), tonal_dba: total_dba(&parts.tonal), broadband_dba: total_dba(&bb), bands, parts, broadband_flagged_share: share }
+    Spectrum { tones, dba: total_dba(&bands), tonal_dba: total_dba(&parts.tonal), broadband_dba: total_dba(&bb), bands, parts, broadband_flagged_share: any, broadband_stall_share: stall, broadband_low_re_share: low_re }
 }
 
 /// The full quad: four incoherent rotors at the same distance, +10 log10(4) dB on every band,
 /// term and tone, the dBA recomputed (spec 4.4, stated as a simplification). The flagged share
-/// is unchanged.
+/// and its split are unchanged.
 pub fn quad(s: &Spectrum) -> Spectrum {
     let k = 10.0 * 4f64.log10();
     let add = |l: f64| l + k;
     let tones = s.tones.iter().map(|t| Tone { f: t.f, spl: add(t.spl), loading: add(t.loading), thickness: add(t.thickness) }).collect();
     let parts = s.parts.map(add);
     let bands: Vec<(f64, f64)> = s.bands.iter().map(|&(f, l)| (f, add(l))).collect();
-    Spectrum { tones, dba: total_dba(&bands), tonal_dba: s.tonal_dba + k, broadband_dba: s.broadband_dba + k, bands, parts, broadband_flagged_share: s.broadband_flagged_share }
+    Spectrum { tones, dba: total_dba(&bands), tonal_dba: s.tonal_dba + k, broadband_dba: s.broadband_dba + k, bands, parts, broadband_flagged_share: s.broadband_flagged_share, broadband_stall_share: s.broadband_stall_share, broadband_low_re_share: s.broadband_low_re_share }
 }
 
 #[cfg(test)]
@@ -1810,7 +1841,7 @@ mod broadband_tests {
             let sides_floored = b.pressure.iter().chain(&b.suction).all(|&x| x == SPL_FLOOR_DB);
             if a >= switch {
                 assert!(sides_floored, "alpha {a} above the switch {switch}");
-                assert!(bpm_outside_data(&seg(a), BPM_NU, BPM_C0));
+                assert!(bpm_outside_data(&seg(a), BPM_NU, BPM_C0).stall);
             } else {
                 assert!(oaspl(&b.pressure) > 40.0 && oaspl(&b.suction) > 40.0, "alpha {a}");
             }
@@ -1827,14 +1858,41 @@ mod broadband_tests {
         let obs = Observer { distance: 1.0, theta: 135f64.to_radians() };
         let s = spectrum(&rotor, &perf, &tm, &air, &obs);
         let flags = broadband_flags(&rotor, &perf, &air);
-        eprintln!("51466 hover: flagged share {:.4}, flagged stations {} of {}", s.broadband_flagged_share, flags.iter().filter(|&&f| f).count(), flags.len());
+        let count = |f: fn(&BpmValidity) -> bool| flags.iter().filter(|v| f(v)).count();
+        eprintln!(
+            "51466 hover: flagged share {:.4} (stall {:.4}, low Re {:.4}); stations flagged {} (stall {}, low Re {}) of {}",
+            s.broadband_flagged_share, s.broadband_stall_share, s.broadband_low_re_share, count(|v| v.outside()), count(|v| v.stall), count(|v| v.low_re), flags.len()
+        );
         assert!(s.broadband_flagged_share > 0.0 && s.broadband_flagged_share <= 1.0);
-        assert_eq!(quad(&s).broadband_flagged_share, s.broadband_flagged_share);
+        assert!(s.broadband_stall_share > 0.9, "stall share {}", s.broadband_stall_share);
+        assert!(s.broadband_stall_share <= s.broadband_flagged_share + 1e-12 && s.broadband_low_re_share <= s.broadband_flagged_share + 1e-12);
+        let q = quad(&s);
+        assert_eq!((q.broadband_flagged_share, q.broadband_stall_share, q.broadband_low_re_share), (s.broadband_flagged_share, s.broadband_stall_share, s.broadband_low_re_share));
 
+        // Lightly loaded wide-chord rotor: nothing flagged.
+        let (light, perf) = alpha4_rotor(0.05, 24_000.0, &air);
+        assert!(broadband_flags(&light, &perf, &air).iter().all(|f| !f.outside()));
+        let s = spectrum(&light, &perf, &ThicknessModel::none(), &air, &obs);
+        assert!(s.broadband_dba.is_finite() && s.broadband_dba > 0.0);
+        assert_eq!((s.broadband_flagged_share, s.broadband_stall_share, s.broadband_low_re_share), (0.0, 0.0, 0.0));
+        // Hover-size rotor (6 mm chord, 12,000 rpm, Re 5k to 34k) at alpha 4 deg: low Re only.
+        let (small, perf) = alpha4_rotor(0.006, 12_000.0, &air);
+        let flags = broadband_flags(&small, &perf, &air);
+        assert!(flags.iter().all(|f| f.low_re && !f.stall));
+        let s = spectrum(&small, &perf, &ThicknessModel::none(), &air, &obs);
+        eprintln!("alpha 4 deg 5-inch size: stall share {}, low Re share {}", s.broadband_stall_share, s.broadband_low_re_share);
+        assert_eq!(s.broadband_stall_share, 0.0);
+        assert!((s.broadband_low_re_share - 1.0).abs() < 1e-12);
+        assert!((s.broadband_flagged_share - 1.0).abs() < 1e-12);
+    }
+
+    /// Rotor of radius 66 mm, constant `chord`, 3 blades, hand-built loads at `rpm`: w = Omega r,
+    /// alpha 4 deg, thin attached boundary layers (delta*/c 0.012 suction, 0.006 pressure).
+    fn alpha4_rotor(chord: f64, rpm: f64, air: &Air) -> (Rotor, Performance) {
         let blade = Blade {
             radius: 0.066,
             hub_radius: 0.008,
-            chord: Bezier4([0.05 / 0.066; 4]),
+            chord: Bezier4([chord / 0.066; 4]),
             twist: Bezier4([8.0; 4]),
             airfoil_root: 3,
             airfoil_tip: 3,
@@ -1845,19 +1903,15 @@ mod broadband_tests {
             rake: 0.0,
             table: None,
         };
-        let light = Rotor { blade, azimuths: even_azimuths(3) };
-        let rpm = 24_000.0;
+        let rotor = Rotor { blade, azimuths: even_azimuths(3) };
         let omega = rpm * PI / 30.0;
-        let loads: Vec<StationLoad> = light
+        let loads: Vec<StationLoad> = rotor
             .stations(20)
             .iter()
             .map(|st| StationLoad { r: st.r, dt: 1.0, dq: 0.02, w: omega * st.r, phi: 0.07, alpha: 4f64.to_radians(), re: 0.0, cl: 0.5, cd: 0.02, dstar_top: 0.012, dstar_bot: 0.006, extrapolated: false })
             .collect();
         let perf = Performance { rpm, thrust: 1.0, torque: 0.02, power: 0.02 * omega, ct: 0.0, cp: 0.0, fm: 0.0, tip_mach: omega * 0.066 / air.c, loads };
-        assert!(broadband_flags(&light, &perf, &air).iter().all(|&f| !f));
-        let s = spectrum(&light, &perf, &ThicknessModel::none(), &air, &obs);
-        assert!(s.broadband_dba.is_finite() && s.broadband_dba > 0.0);
-        assert_eq!(s.broadband_flagged_share, 0.0);
+        (rotor, perf)
     }
 
     /// Doppler sign: a section moving toward the observer (in the disc plane, ahead of it along
