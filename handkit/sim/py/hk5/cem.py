@@ -14,6 +14,27 @@ from .params import RUNS
 from .pool import Pool, episode_job
 
 
+OBJ = os.environ.get("HK5_OBJ", "catch")
+SEAT_MM = 30.0  # ball centre this far off the seat axis scores zero seat credit
+WRIST_OK_DEG = 45.0  # wrist flexion (either way) free of penalty during the catch
+WRIST_BAD_DEG = 45.0  # flexion past WRIST_OK_DEG at which the penalty reaches 1
+
+
+def palm_seat_score(r):
+    pm = r.get("palm")
+    if not pm or r["first_contact"] is None:
+        return 0.0
+    held = min(r["held_s"], 1.0)
+    return held * float(pm["palm_end"]) * max(0.0, 1.0 - pm["seat_mm"] / SEAT_MM)
+
+
+def wrist_penalty(r):
+    pm = r.get("palm")
+    if not pm or r["first_contact"] is None:
+        return 0.0
+    return min(1.0, max(0.0, (pm["wflex_max_deg"] - WRIST_OK_DEG) / WRIST_BAD_DEG))
+
+
 def main():
     name = sys.argv[1] if len(sys.argv) > 1 else "base"
     iters = int(sys.argv[2]) if len(sys.argv) > 2 else 10
@@ -47,13 +68,20 @@ def main():
         # Shaping for ties: longer holds count a little.
         held = np.array([np.mean([min(r["held_s"], 1.0) for r in res[i * neps:(i + 1) * neps]]) for i in range(pop)])
         f = score + 0.5 * held
+        if OBJ == "palm":
+            # Palm catch (2026-11-28): a held ball counts more when it ends seated in the palm
+            # seat with the palm touching it, and extreme wrist flexion costs, so the search
+            # prefers a palm catch over a fingertip claw with the wrist bent near its stop.
+            seat = np.array([np.mean([palm_seat_score(r) for r in res[i * neps:(i + 1) * neps]]) for i in range(pop)])
+            wpen = np.array([np.mean([wrist_penalty(r) for r in res[i * neps:(i + 1) * neps]]) for i in range(pop)])
+            f = f + 0.5 * seat - 0.5 * wpen
         el = np.argsort(-f)[: max(4, pop // 4)]
         mu = 0.7 * cands[el].mean(0) + 0.3 * mu
         sd = np.maximum(0.7 * cands[el].std(0) + 0.3 * sd, 0.03)
         causes = {}
         for r in res:
             causes[str(r["cause"])] = causes.get(str(r["cause"]), 0) + 1
-        log.append({"iter": it, "best": float(score.max()), "mean": float(score.mean()), "mu_score": float(score[0]), "held": float(held.max()), "causes": causes, "s": time.time() - t0})
+        log.append({"iter": it, "best": float(score.max()), "mean": float(score.mean()), "mu_score": float(score[0]), "held": float(held.max()), "obj": OBJ, "causes": causes, "s": time.time() - t0})
         print(json.dumps(log[-1]), flush=True)
         json.dump({"mu": mu.tolist(), "sd": sd.tolist(), "params": dict(zip(PNAMES, params_from_unit(mu).tolist())), "log": log, "iter": it}, open(out, "w"), indent=1)
     pool.close()

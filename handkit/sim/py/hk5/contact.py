@@ -85,9 +85,23 @@ def configure(plant, R, mass, e_ball, mu, inertia_k=0.4):
                 k = k_cap
                 e_g = e_ball * h.pad_e_shell
             b = 2 * zeta_for(e_g) * math.sqrt(k)
-            m.geom_solref[g] = [-k, -b]
             allow = max(plant.allow[g], 0.0005)
-            m.geom_solimp[g] = [0.9, 0.9999, allow, 0.5, 2]
+            if mat.startswith("tpu") and h.pad_stiffen > 1.0:
+                # End-of-travel stiffening of the printed TPU pad (densification of the
+                # gyroid, then the PETG core behind it). In MuJoCo the constraint follows
+                # its reference spring k by the impedance d, so the dynamic stiffness is
+                # about d k: d rises from dmin to dmax over `pad_dens_strain` x the pad
+                # thickness (t = 2 x allow), with k and b scaled up by s = dmax / dmin so
+                # the small-strain law (0.9 k, the calibrated pad) is unchanged. s is
+                # capped by the stability limit k_cap.
+                t_pad = allow / max(h.pad_strain_max, 1e-6)
+                sc = min(h.pad_stiffen, k_cap / k)
+                dmin = 0.9 / sc
+                m.geom_solref[g] = [-k * sc, -b * sc ** h.pad_stiffen_bexp]
+                m.geom_solimp[g] = [dmin, 0.99, h.pad_dens_strain * t_pad, h.pad_dens_mid, h.pad_dens_power]
+            else:
+                m.geom_solref[g] = [-k, -b]
+                m.geom_solimp[g] = [0.9, 0.9999, allow, 0.5, 2]
             m.geom_friction[g] = fr if mat != "petg" else [min(mu, h.mu_shell * 1.5), fr[1], fr[2]]
             continue
         seg = M_SEG_PALM if name.startswith(("pad_", "palm_", "forearm", "elbow")) else M_SEG_FINGER

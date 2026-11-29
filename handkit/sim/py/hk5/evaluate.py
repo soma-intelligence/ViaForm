@@ -27,7 +27,7 @@ _FW = None
 def compact(o):
     th = o["throw"]
     keep = ("seed", "success", "cause", "held_s", "lead_ms", "pen_max_mm", "pen_excess_mm", "pen_ratio", "floating",
-            "give_mm", "peak_force_n", "ap_at_fire", "ap_max", "ap_max_before_ms", "plan_miss_mm", "e_contact", "fw_faults", "diag")
+            "give_mm", "peak_force_n", "ap_at_fire", "ap_max", "ap_max_before_ms", "plan_miss_mm", "e_contact", "fw_faults", "diag", "palm")
     r = {k: o.get(k) for k in keep}
     for k, v in r.items():
         if isinstance(v, float):

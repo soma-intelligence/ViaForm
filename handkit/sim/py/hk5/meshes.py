@@ -44,6 +44,10 @@ PARTS = {
     "carpus": ("carpus", "petg", (10.0, 10.0, 10.0)),
     "wrist_skin": ("radius", "skin", (12.0, 12.0, 12.0)),
     "forearm_sleeve": ("radius", "petg", (24.0, 24.0, 24.0)),
+    # Split at hand z -215 for the 256 mm bed (candidate 513c681e): the elbow half.
+    "forearm_sleeve_elbow": ("radius", "petg", (24.0, 24.0, 24.0)),
+    # Palmar pads on the proximal phalanx of the thumb (candidate 513c681e, cad_requests 14).
+    "thumb_proximal_pad": ("thumb_proximal", "tpu", (5.0, 60.0, 5.0)),
     "elbow_cap": ("elbow", "petg", (30.0, 30.0, 30.0)),
 }
 for _f in ("index", "middle", "ring", "little"):
@@ -51,6 +55,9 @@ for _f in ("index", "middle", "ring", "little"):
     PARTS[f"{_f}_middle"] = (f"{_f}_middle", "petg", (60.0, 60.0, 6.0))
     PARTS[f"{_f}_distal"] = (f"{_f}_distal", "petg", (60.0, 60.0, 5.0))
     PARTS[f"{_f}_tip_pad"] = (f"{_f}_distal", "tpu", (5.0, 60.0, 4.0))
+    # Palmar pads on the proximal and middle phalanges (candidate 513c681e, cad_requests 14).
+    PARTS[f"{_f}_proximal_pad"] = (f"{_f}_proximal", "tpu", (5.0, 60.0, 5.0))
+    PARTS[f"{_f}_middle_pad"] = (f"{_f}_middle", "tpu", (5.0, 60.0, 5.0))
 
 # Name prefix of the geoms per part: the hand-geom prefixes of plant.HAND_GEOM_PREFIX.
 def geom_prefix(part):
@@ -58,7 +65,7 @@ def geom_prefix(part):
         return "pad_palm"
     if part == "palm":
         return "palm_shell"
-    if part in ("forearm_sleeve", "wrist_skin"):
+    if part in ("forearm_sleeve", "forearm_sleeve_elbow", "wrist_skin"):
         return f"forearm_{part}"
     if part == "elbow_cap":
         return "elbow_cap"

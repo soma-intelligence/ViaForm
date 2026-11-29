@@ -13,6 +13,7 @@ from .plant import CTRL_DT, NU, Plant, U
 from .throws import Envelope, Throw, aero_accel, make_throw
 
 HOLD_S = 1.0
+DEGR = math.pi / 180
 
 
 class World:
@@ -87,6 +88,12 @@ def run(world: World, th: Throw, params=None, policy=None, record=False, fw=None
     diag = {"first_geom": None, "v_in": None, "vn_in": None, "t_sep": None, "v_out": None, "vn_out": None,
             "mcp_first": None, "mcp_sep": None, "touches": 0, "ball_palm_first": None}
     in_contact = False
+    # Catch style (2026-11-28, palm catch objective): wrist flexion and WFX force from the
+    # first touch on, and where the ball sits relative to the palm seat at the end.
+    wflex_max = 0.0
+    wfx_peak = 0.0
+    palm_ticks = 0
+    i_wfx = U["WFX"]
     def palm_n():
         return -d.xmat[p.palm_body].reshape(3, 3)[:, 1]
     while True:
@@ -130,11 +137,20 @@ def run(world: World, th: Throw, params=None, policy=None, record=False, fw=None
                 contact_geoms.add(int(g))
                 pen = -dist
                 pen_max = max(pen_max, pen)
+                if pen - allow[g] > pen_excess:
+                    diag["pen_geom"] = p.m.geom(int(g)).name
+                    diag["pen_t_ms"] = round((t - (first or t)) * 1000, 1)
+                    diag["pen_fn"] = round(float(fn), 1)
                 pen_excess = max(pen_excess, pen - allow[g])
                 pen_ratio = max(pen_ratio, pen / max(allow[g], 1e-6))
                 peak_force = max(peak_force, fn)
                 if fn > 0.01 and dist > 1e-4:
                     floating += 1
+        if first is not None:
+            wflex_max = max(wflex_max, abs(p.q("wrist_flex")))
+            wfx_peak = max(wfx_peak, abs(float(p.last_force[i_wfx])))
+            if any(p.m.geom_bodyid[int(c[0])] == p.palm_body for c in contacts):
+                palm_ticks += 1
         if first is not None and t - first <= 0.12:
             give.append(float(np.dot(d.site_xpos[p.cup_site] - cup0, vhat)))
             if not contacts:
@@ -174,8 +190,25 @@ def run(world: World, th: Throw, params=None, policy=None, record=False, fw=None
     if success and floating > 0:
         success = False
         cause = "floating"
+    # Seat offset: ball centre from the seat axis (cup site = seat apex on the CAD palm), in
+    # the palm plane (palm frame x radial, z distal), and the normal gap past the radius.
+    Rp = d.xmat[p.palm_body].reshape(3, 3)
+    rel = Rp.T @ (d.qpos[q0:q0 + 3] - d.site_xpos[p.cup_site])
+    palm_end = any(p.m.geom_bodyid[int(c[0])] == p.palm_body for c in contacts)
+    palm = {
+        "seat_mm": float(math.hypot(rel[0], rel[2]) * 1000), "seat_dz_mm": float(rel[2] * 1000),
+        "seat_gap_mm": float((-rel[1] - th.D / 2) * 1000), "palm_end": bool(palm_end),
+        "palm_frac": 0.0 if not n_contact_ticks else palm_ticks / n_contact_ticks,
+        "wflex_end_deg": float(p.q("wrist_flex") / DEGR), "wflex_max_deg": float(wflex_max / DEGR),
+        "wfx_peak_n": wfx_peak,
+        "stop_tau_max_nm": float(getattr(p, "stop_tau_max", 0.0)), "stop_vel_dps": float(getattr(p, "stop_vel_dps", 0.0)),
+        "stop_hard_max_nm": float(getattr(p, "stop_hard_max", 0.0)), "stop_ms": int(getattr(p, "stop_ticks", 0) * p.m.opt.timestep * 1000),
+        "elb_tau_peak_nm": float(getattr(p, "elb_tau_peak", 0.0)), "elb_w_peak_dps": float(getattr(p, "elb_w_peak", 0.0) / DEGR),
+        "elb_power_peak_w": float(getattr(p, "elb_power_peak", 0.0)), "elb_energy_j": float(getattr(p, "elb_energy", 0.0)),
+        "elb_end_deg": [float(p.q(j) / DEGR) for j in getattr(p, "elb_names", [])],
+    }
     out = {
-        "seed": th.seed, "success": success, "cause": cause, "held_s": held,
+        "seed": th.seed, "palm": palm, "success": success, "cause": cause, "held_s": held,
         "first_contact": first, "t_c_pred": ctl.t_c, "fired": ctl.fired,
         "lead_ms": None if (first is None or ctl.fired is None) else (first - ctl.fired) * 1000,
         "pen_max_mm": pen_max * 1000, "pen_excess_mm": pen_excess * 1000, "pen_ratio": pen_ratio, "floating": floating,

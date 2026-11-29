@@ -25,7 +25,15 @@ def job(world, payload):
         from .policy import load_policy
         pol = load_policy(pol_path)
     from .throws import STAGES
-    th = make_throw(seed, world.env, ranges=STAGES[os.environ.get("HK5_STAGE", "full")])
+    rg = dict(STAGES[os.environ.get("HK5_STAGE", "full")])
+    # Sensing what-if (elbow study, 2026-11-28): HK5_SENSE_NOISE (m), HK5_SENSE_LAT (s) and
+    # HK5_SENSE_DROP fix the camera noise, latency and dropout (the throw itself is unchanged:
+    # they are the last draws of make_throw).
+    for k, e in (("noise", "HK5_SENSE_NOISE"), ("lat", "HK5_SENSE_LAT"), ("drop", "HK5_SENSE_DROP")):
+        if os.environ.get(e):
+            v = float(os.environ[e])
+            rg[k] = v if k == "drop" else (v, v)
+    th = make_throw(seed, world.env, ranges=rg)
     o = run(world, th, params=params, policy=pol)
     o.pop("frames", None); o.pop("ap_log", None)
     o["throw"] = throw_summary(th)
@@ -51,7 +59,23 @@ def summary(rows):
             "median_lead_ms (first contact - fire)": round(float(np.median([r["lead_ms"] for r in rows if r["lead_ms"] is not None])), 1) if any(r["lead_ms"] is not None for r in rows) else None,
             "bounce: median t_sep ms": med("t_sep", b), "bounce: median v_in": med("v_in", b), "bounce: median v_out": med("v_out", b),
             "bounce: median vn_out": med("vn_out", b), "bounce: median mcp_first deg": med("mcp_first", b), "bounce: median mcp_sep deg": med("mcp_sep", b),
-            "bounce: median touches": med("touches", b)}
+            "bounce: median touches": med("touches", b), "palm": palm_summary(rows)}
+
+
+def palm_summary(rows):
+    """Catch style: seat offset, palm contact and wrist flexion on held catches."""
+    ok = [r["palm"] for r in rows if r["success"] and r.get("palm")]
+    allc = [r["palm"] for r in rows if r.get("palm") and r.get("first_contact") is not None]
+    if not allc:
+        return None
+    md = lambda v: None if not v else round(float(np.median(v)), 1)
+    return {"catches": len(ok), "catch: median seat_mm": md([p["seat_mm"] for p in ok]),
+            "catch: palm_end": sum(p["palm_end"] for p in ok),
+            "catch: median wflex_max_deg": md([p["wflex_max_deg"] for p in ok]),
+            "catch: median wflex_end_deg": md([p["wflex_end_deg"] for p in ok]),
+            "catch: median wfx_peak_n": md([p["wfx_peak_n"] for p in ok]),
+            "touched: median wflex_max_deg": md([p["wflex_max_deg"] for p in allc]),
+            "touched: wflex_max > 60 deg": sum(p["wflex_max_deg"] > 60 for p in allc), "touched": len(allc)}
 
 
 def main():

@@ -23,7 +23,12 @@ import numpy as np
 
 from .params import DEG, FINGERS, RUNS, UNITS
 from .plant import CTRL_DT, NU, U, Cmd
-from .vision import BallEKF, Camera
+from .vision import BallEKF, BallFit, Camera
+
+# Perception study (2026-11-29): plan freeze before the predicted contact, rolling freeze.
+FREEZE_S = float(os.environ.get("HK5_FREEZE_S", "0.06"))
+ROLL = int(os.environ.get("HK5_ROLL", "0"))
+ROLL_STEP = float(os.environ.get("HK5_ROLL_STEP", "0.05"))
 
 # name: (lo, hi, start value: the best oracle grid of 2026-11-27 after the friction fix)
 PARAMS = [
@@ -56,6 +61,16 @@ PARAMS = [
     # the CAD seat is 19 mm ulnar of the palm centre, so the old ulnar rule (catch_ulnar, made
     # for the flat placeholder palm) puts the ball beside the seat; 2026-11-27 mesh pass.
     ("ulnar_mm", -15.0, 25.0, 0.0),
+    # Palm catch (2026-11-28): weight of a planner cost on wrist flexion past WRIST_FREE, so
+    # the intercept turns the forearm (pronation) and keeps the wrist near neutral instead of
+    # flexing it toward 70 deg (a fingertip claw with the ball off the seat). 0 = old planner.
+    ("neutral", 0.0, 3.0, 0.0),
+    # Wrist budget (2026-11-28): the finger flexors (FDP x4, FPL) cross the wrist palmar at
+    # about 11 to 19 mm, so a full grip puts 3 to 5 N m of flexion on a wrist whose WFX unit
+    # gives 1.1 N m (91 N on 12 mm): the wrist then collapses onto its 70 deg flexion stop
+    # and the hand ends in a fingertip claw. The flexor force commands are scaled so their
+    # wrist moment stays under `wbudget` x the WFX capacity. 6 = no cap (the old controller).
+    ("wbudget", 0.3, 6.0, 6.0),
 ]
 PNAMES = [p[0] for p in PARAMS]
 PLO = np.array([p[1] for p in PARAMS])
@@ -72,6 +87,8 @@ FDP_PRE_RANGE = 0.020
 WRIST_VMAX = 5.0  # rad/s (about 290 deg/s)
 WRIST_AMAX = 150.0  # rad/s^2
 FDP_TAUT = 1.0  # N
+WRIST_FREE = 30 * DEG  # wrist flexion (either way) the palm-catch planner cost leaves free
+WRIST_SCALE = 0.35  # rad of flexion past WRIST_FREE worth one unit of planner cost x neutral
 FDP_TONE = 2.5  # N, flexor tone in the preshape (tendon kept taut)
 
 
@@ -114,7 +131,7 @@ class Preshape:
                 kp[U["TAB"]] = KP_WRIST; kd[U["TAB"]] = 2 * math.sqrt(KP_WRIST * plant.act.reflected_mass)
                 ff = np.zeros(NU); ff[U["EDC"]] = 8.0; ff[U["EPL"]] = 4.0; ff[U["OPP"]] = o * OPP_TONE; ff[U["FPL"]] = 0.5
                 for wj, uj in (("wrist_flex", "WFX"), ("wrist_dev", "WDV"), ("pro", "PRO")):
-                    kp[U[uj]] = KP_WRIST; kd[U[uj]] = 2 * math.sqrt(KP_WRIST * plant.act.reflected_mass)
+                    kp[U[uj]] = KP_WRIST; kd[U[uj]] = 2 * math.sqrt(KP_WRIST * plant.act.refl_u(U[uj]))
                 for _ in range(350):
                     plant.step(Cmd(x=x, kp=kp, kd=kd, ff=ff))
                 A[i, j] = aperture(plant)
@@ -166,7 +183,7 @@ class Controller:
         self.rng = rng
         self.cam = Camera(throw, rng)
         self.D_est = throw.D * (1 + throw.d_est_err)
-        self.ekf = BallEKF(self.D_est, throw.noise)
+        self.ekf = (BallFit if os.environ.get("HK5_EST") == "fit" else BallEKF)(self.D_est, throw.noise)
         self.plan = None
         self.t_c = None
         self.fired = None
@@ -183,6 +200,44 @@ class Controller:
         self.P_n = env.n[sel]
         self.P_z = env.zax[sel]
         self.P_x = np.cross(-self.P_n, self.P_z)
+        # Elbow study (params.py elbow_*): the planning table is the fixed-elbow one turned
+        # about the elbow axes through the pivot, one copy per elbow pose.
+        self.ne = len(plant.elb_names) if os.environ.get("HK5_ELBOW_PLAN", "1") != "0" else 0
+        self.n_el = len(plant.elb_names)
+        h = plant.hand
+        if self.n_el:
+            rg = h.elbow_range_deg * DEG
+            self.elb_lo = np.full(self.n_el, -rg)
+            self.elb_hi = np.full(self.n_el, rg)
+            T, Ie = h.elbow_tau, plant.elb_I
+            g = np.abs(plant.d.qfrc_bias[plant.elb_v])
+            self.elb_amax = np.maximum(0.6 * (T - g) / Ie, 1.0)
+            self.elb_vmax = np.full(self.n_el, 0.85 * h.elbow_wmax_dps * DEG)
+        if self.ne:
+            E = np.array([0.0, 0.0, h.elbow_height])
+            ge = np.linspace(-rg, rg, int(round(2 * h.elbow_range_deg / 10)) + 1)
+            gh = np.linspace(-rg, rg, int(round(2 * h.elbow_range_deg / 15)) + 1) if self.ne == 2 else [0.0]
+            if self.ne == 2:
+                # Variant B: a 16 deg base grid (the refinement steps are continuous) so the
+                # table stays about 40k poses.
+                k2 = np.isclose(np.mod(np.round(self.P_pose[:, 0] / DEG), 16), 0) & np.isclose(np.mod(np.round(self.P_pose[:, 1] / DEG), 16), 0)
+                self.P_pose, self.P_cup, self.P_n, self.P_z = self.P_pose[k2], self.P_cup[k2], self.P_n[k2], self.P_z[k2]
+            poses, cups, ns, zs = [], [], [], []
+            for hh in gh:
+                ch, sh = math.cos(hh), math.sin(hh)
+                Rh = np.array([[ch, -sh, 0], [sh, ch, 0], [0, 0, 1.0]])
+                for ee in ge:
+                    ce, se = math.cos(ee), math.sin(ee)
+                    Rr = Rh @ np.array([[ce, 0, se], [0, 1.0, 0], [-se, 0, ce]])
+                    ext = [ee] if self.ne == 1 else [ee, hh]
+                    poses.append(np.hstack([self.P_pose, np.tile(ext, (len(self.P_pose), 1))]))
+                    cups.append(E + (self.P_cup - E) @ Rr.T)
+                    ns.append(self.P_n @ Rr.T)
+                    zs.append(self.P_z @ Rr.T)
+            self.P_pose = np.vstack(poses); self.P_cup = np.vstack(cups); self.P_n = np.vstack(ns); self.P_z = np.vstack(zs)
+            self.P_x = np.cross(-self.P_n, self.P_z)
+        self.nq = 3 + self.ne
+        self.target = np.zeros(self.nq)
         import mujoco
         self.fk_d = mujoco.MjData(plant.m)
         self.cmd_x = np.zeros(NU)
@@ -231,13 +286,23 @@ class Controller:
         dmin = dd[np.arange(len(C)), k]
         vhat = Vs[k] / np.maximum(np.linalg.norm(Vs[k], axis=1, keepdims=True), 1e-6)
         align = np.einsum("ij,ij->i", self.P_n, -vhat)
-        cur = np.array([self.p.q("pro"), self.p.q("wrist_flex"), self.p.q("wrist_dev")])
+        cur = self.cur_q()
         dq = np.abs(self.P_pose - cur)
-        t_move = np.max(dq / np.array([4.0, 5.0, 5.0]), axis=1) + 0.03
+        t_move = dq[:, :3] / np.array([4.0, 5.0, 5.0])
+        if self.ne:
+            # Elbow: trapezoid move under its speed and acceleration limits.
+            vm, am = self.elb_vmax[:self.ne], self.elb_amax[:self.ne]
+            de = dq[:, 3:]
+            te = np.where(de > vm * vm / am, de / vm + vm / am, 2 * np.sqrt(de / am))
+            t_move = np.hstack([t_move, te])
+        t_move = np.max(t_move, axis=1) + 0.03
         ttc = tss[k] - t
         late = np.maximum(0.0, t_move - ttc)
         stay = np.sum(((self.P_pose - (self.target if self.plan is not None else cur)) / 0.5) ** 2, axis=1)
         cost = (dmin / 0.01) ** 2 + (1 - align) / 0.01 + (late / 0.02) ** 2 + 0.3 * stay
+        wn = self.par.get("neutral", 0.0)
+        if wn > 0:
+            cost = cost + wn * (np.maximum(0.0, np.abs(self.P_pose[:, 1]) - WRIST_FREE) / WRIST_SCALE) ** 2
         # Ball must still be ahead (not already past the catch point).
         cost[ttc < 0.005] += 1e6
         i = int(np.argmin(cost))
@@ -259,12 +324,19 @@ class Controller:
             self.retreat_target = self.target
             self.retreat_dt = 1.0
 
+    def cur_q(self):
+        p = self.p
+        q = [p.q("pro"), p.q("wrist_flex"), p.q("wrist_dev")]
+        return np.array(q + [p.q(j) for j in p.elb_names[:self.ne]])
+
     def fk(self, q, R, hgt):
         import mujoco
         from .throws import catch_ulnar
         p = self.p
         d = self.fk_d
-        d.qpos[p.qadr["pro"]], d.qpos[p.qadr["wrist_flex"]], d.qpos[p.qadr["wrist_dev"]] = q
+        d.qpos[p.qadr["pro"]], d.qpos[p.qadr["wrist_flex"]], d.qpos[p.qadr["wrist_dev"]] = q[:3]
+        for k, j in enumerate(p.elb_names[:self.ne]):
+            d.qpos[p.qadr[j]] = q[3 + k]
         mujoco.mj_kinematics(p.m, d)
         Rm = d.xmat[p.palm_body].reshape(3, 3)
         n = -Rm[:, 1]
@@ -273,8 +345,8 @@ class Controller:
         return d.site_xpos[p.cup_site] + n * R + z * hgt + x * self.aim_x(), n
 
     def refine(self, q, Pp, Vp, ts, R, hgt, iters=3):
-        lo = np.array([self.env.pro[0], self.env.flex[0], self.env.dev[0]])
-        hi = np.array([self.env.pro[-1], self.env.flex[-1], self.env.dev[-1]])
+        lo = np.array([self.env.pro[0], self.env.flex[0], self.env.dev[0]] + list(self.elb_lo[:self.ne] if self.ne else []))
+        hi = np.array([self.env.pro[-1], self.env.flex[-1], self.env.dev[-1]] + list(self.elb_hi[:self.ne] if self.ne else []))
         wa = 0.03  # m of offset worth one unit of (1 - align)
 
         def resid(qq):
@@ -283,15 +355,20 @@ class Controller:
             v = Vp[j] / max(np.linalg.norm(Vp[j]), 1e-6)
             off = C - Pp[j]
             off = off - np.dot(off, v) * v  # perpendicular to the path
-            return np.concatenate([off, [wa * (1 - float(np.dot(n, -v)))]]), j, float(np.dot(n, -v))
+            # Palm catch: wrist flexion past WRIST_FREE costs like the grid pick (1 cm of
+            # path offset = one unit there, so 0.01 x sqrt(neutral) per WRIST_SCALE here).
+            wpen = 0.01 * math.sqrt(wn) * max(0.0, abs(qq[1]) - WRIST_FREE) / WRIST_SCALE
+            return np.concatenate([off, [wa * (1 - float(np.dot(n, -v))), wpen]]), j, float(np.dot(n, -v))
 
+        wn = self.par.get("neutral", 0.0)
         for _ in range(iters):
             r0, j, al = resid(q)
-            J = np.empty((4, 3))
-            for a in range(3):
-                dq = np.zeros(3); dq[a] = 0.01
+            nq = len(q)
+            J = np.empty((5, nq))
+            for a in range(nq):
+                dq = np.zeros(nq); dq[a] = 0.01
                 J[:, a] = (resid(q + dq)[0] - r0) / 0.01
-            step = np.linalg.lstsq(J.T @ J + 1e-4 * np.eye(3), -J.T @ r0, rcond=None)[0]
+            step = np.linalg.lstsq(J.T @ J + 1e-4 * np.eye(nq), -J.T @ r0, rcond=None)[0]
             q = np.clip(q + np.clip(step, -0.3, 0.3), lo, hi)
         r0, j, al = resid(q)
         return q, float(np.linalg.norm(r0[:3])), al, ts[j]
@@ -324,8 +401,25 @@ class Controller:
                 act = self.policy(self.obs)
                 self.par = par = dict(zip(PNAMES, act))
                 self.decided = True
-            if self.t_c is not None and self.t_c - t < 0.06 and self.ekf.n >= 12:
+            if self.t_c is not None and self.t_c - t < FREEZE_S and self.ekf.n >= 12:
                 self.frozen = True
+        elif self.frozen and ROLL and self.fired is None and t - self.last_plan_t >= 0.01:
+            # Rolling freeze (perception study, 2026-11-29): after the freeze the pose plan
+            # stays (ROLL=1) or takes one bounded correction step (ROLL=2), and the contact
+            # time t_c (closure timing, retreat) follows the newest estimate.
+            self.last_plan_t = t
+            pr = self.ekf.predict(t, horizon=0.3, dt=0.002)
+            if pr is not None:
+                ts_, Pp, Vp = pr
+                R = self.D_est / 2 + self.par["depth_mm"] / 1000.0
+                hgt = self.aim_z()
+                if ROLL >= 2:
+                    q, dm, al, tc = self.refine(self.target.copy(), Pp, Vp, ts_, R, hgt, iters=1)
+                    self.target = self.target + np.clip(q - self.target, -ROLL_STEP, ROLL_STEP)
+                C, _ = self.fk(self.target, R, hgt)
+                j = int(np.argmin(np.sum((Pp - C) ** 2, axis=1)))
+                if 0 < j < len(ts_) - 1:
+                    self.t_c = float(ts_[j])
         x = np.zeros(NU); kp = np.zeros(NU); kd = np.zeros(NU); ff = np.zeros(NU)
         mref = p.act.reflected_mass
         # Wrist and pronation: impedance to the target pose, gravity feed-forward.
@@ -337,18 +431,20 @@ class Controller:
         if self.hold_from is not None:
             # Cradle: wrist extension rotates the palm up under the ball.
             f = min(1.0, (t - self.hold_from) / 0.35)
-            tgt = self.hold_pose + f * np.array([0.0, -par["cradle_deg"] * DEG, 0.0])
+            tgt = self.hold_pose + f * np.array([0.0, -par["cradle_deg"] * DEG, 0.0] + [0.0] * self.ne)
             tgt[1] = max(tgt[1], -55 * DEG)
         # Smooth reach (SPEC 4T wrist 300 deg/s): the pose command moves toward the plan at
         # a bounded speed and acceleration, so a re-plan never jerks the hand (a jerk flings
         # the light fingers and spoils the preshape).
         if self.tgt_f is None:
-            self.tgt_f = np.array([p.q("pro"), p.q("wrist_flex"), p.q("wrist_dev")])
-            self.tgt_v = np.zeros(3)
+            self.tgt_f = self.cur_q()
+            self.tgt_v = np.zeros(self.nq)
+            self.vmax = np.array([WRIST_VMAX] * 3 + (list(self.elb_vmax[:self.ne]) if self.ne else []))
+            self.amax = np.array([WRIST_AMAX] * 3 + (list(self.elb_amax[:self.ne]) if self.ne else []))
         dt = CTRL_DT
         err = tgt - self.tgt_f
-        v_des = np.clip(err / 0.04, -WRIST_VMAX, WRIST_VMAX)
-        self.tgt_v += np.clip(v_des - self.tgt_v, -WRIST_AMAX * dt, WRIST_AMAX * dt)
+        v_des = np.clip(err / 0.04, -self.vmax, self.vmax)
+        self.tgt_v += np.clip(v_des - self.tgt_v, -self.amax * dt, self.amax * dt)
         self.tgt_f = self.tgt_f + self.tgt_v * dt
         tgt = self.tgt_f
         kw = KP_WRIST
@@ -356,14 +452,20 @@ class Controller:
             kw = KP_WRIST * par["give"]
         if contact_now and self.give_until < 0:
             self.give_until = t + par["soft_ms"] / 1000.0
+        if self.n_el:
+            # Elbow: the joint motor tracks the filtered pose (planner off: held at 0), with
+            # the same give as the wrist around contact.
+            qe = np.zeros(self.n_el); ve = np.zeros(self.n_el)
+            qe[:self.ne] = tgt[3:]; ve[:self.ne] = self.tgt_v[3:]
+            p.elbow_ref = (qe, ve, kw / KP_WRIST)
         bias = p.d.qfrc_bias
         h = p.hand
-        for j, uname, r, sgn in (("pro", "PRO", h.r_pro, 1.0), ("wrist_flex", "WFX", h.r_wrist, 1.0), ("wrist_dev", "WDV", h.r_wrist, 1.0)):
+        for j, uname, r, sgn in (("pro", "PRO", h.r_pro, 1.0), ("wrist_flex", "WFX", h.r_wrist, 1.0), ("wrist_dev", "WDV", h.r_wdv, 1.0)):
             ui = U[uname]
             qi = {"pro": 0, "wrist_flex": 1, "wrist_dev": 2}[j]
             x[ui] = r * tgt[qi]
             kp[ui] = kw
-            kd[ui] = 2 * math.sqrt(kw * mref)
+            kd[ui] = 2 * math.sqrt(kw * p.act.refl_u(ui))
             # Feed-forward: gravity and the torque the finger and thumb tendons put on this
             # joint (they cross the wrist): the wrist co-contracts as a human wrist does when
             # the hand grips, else a strong closure flexes the wrist and dumps the ball.
@@ -386,7 +488,7 @@ class Controller:
             self.fired = t
         if self.fired is not None and self.hold_from is None and t >= self.fired + 0.13:
             self.hold_from = t
-            self.hold_pose = np.array([p.q("pro"), p.q("wrist_flex"), p.q("wrist_dev")])
+            self.hold_pose = self.cur_q()
         if not closing:
             # Fingers: spool position control (stable through the reflected rotor mass and
             # the series spring), with a slow outer loop on the MCP angle (the wrist moves the
@@ -452,6 +554,19 @@ class Controller:
             kp[U["TAB"]] = KP_WRIST
             kd[U["TAB"]] = 2 * math.sqrt(KP_WRIST * p.act.reflected_mass)
             kd[FDP] = 0.0
+            # Wrist budget: keep the flexors' wrist moment inside what WFX can resist.
+            # Capacity = WFX peak force (its own 6 mm spool) x the CAD WFX radius, 1.87 N m on
+            # 45c5fc18 as tendons.json wrist.wfx_capacity says; the flexors' moment uses their
+            # live wrist moment arms from the tendon Jacobian (so a re-routing through the
+            # wrist axis lifts the cap by itself).
+            wb = par.get("wbudget", 6.0)
+            if wb < 6.0:
+                m_cap = wb * p.act.f_peak_u(U["WFX"]) * p.hand.r_wrist
+                fl = FDP + [U["FPL"]]
+                arms = p.wrist_flexor_arms(fl)
+                m_flex = float(np.sum(arms * ff[fl]))
+                if m_flex > m_cap:
+                    ff[fl] = ff[fl] * (m_cap / m_flex)
         if len(self.ap_log) < 4000:
             self.ap_log.append((t, aperture(p)))
         return Cmd(x=x, kp=kp, kd=kd, ff=ff)

@@ -277,10 +277,22 @@ def make_throw(seed: int, env: Envelope, nunits=11, ranges=None) -> Throw:
         else:
             speed *= 0.93
             v_a = speed * u
-    return Throw(
+    th = Throw(
         seed=seed, D=D, mass=mass, e_ball=e_ball, mu=mu, speed=speed, spin_rps=spin, spin_axis=tuple(ax), inertia_k=inertia_k,
         pose=tuple(env.poses[i]), arrive=tuple(arrive), v_arrive=tuple(v_a), t_pre=t_pre, p0=tuple(p0), v0=tuple(v0), w=tuple(w),
         cone_deg=math.degrees(math.acos(max(-1, min(1, float(np.dot(u, A0)))))), aim_mm=rr * 1000,
         latency=rng.uniform(*r.get("lat", (0.020, 0.060))), noise=rng.uniform(*r.get("noise", (0.001, 0.004))), dropout=rng.uniform(0.0, r.get("drop", 0.10)),
         strength=tuple(rng.uniform(0.8, 1.2, nunits)), k_tendon=rng.uniform(0.8, 1.2), d_est_err=rng.normal(0, 0.03),
     )
+    # Sensing what-ifs (perception study, 2026-11-29), after every draw so the throw itself
+    # and the rest of the randomisation are unchanged: HK5_SENSE_NOISE (m), HK5_SENSE_LAT (s),
+    # HK5_SENSE_DROP (fraction), HK5_SENSE_NOISE_X scales the drawn noise.
+    if os.environ.get("HK5_SENSE_NOISE"):
+        th.noise = float(os.environ["HK5_SENSE_NOISE"])
+    if os.environ.get("HK5_SENSE_NOISE_X"):
+        th.noise *= float(os.environ["HK5_SENSE_NOISE_X"])
+    if os.environ.get("HK5_SENSE_LAT"):
+        th.latency = float(os.environ["HK5_SENSE_LAT"])
+    if os.environ.get("HK5_SENSE_DROP"):
+        th.dropout = float(os.environ["HK5_SENSE_DROP"])
+    return th

@@ -62,6 +62,66 @@ class Builder:
         # placeholder pads, and the palm pad thickness and modulus follow it unless the
         # what-if env vars set them.
         self.seat = None
+        # Forearm length from the CAD: the radius link frame sits `radius_off` proximal of the
+        # wrist pin (assembly.json forearm_pro origin), and the elbow pivot 43 mm further
+        # (265 mm on the exports up to b00df51e, 222 + 43). The candidate 513c681e has the
+        # 317 mm forearm (row D by the elbow).
+        self.radius_off = 0.222
+        jp = self.cad.joint("forearm_pro")
+        if jp and jp.get("origin_hand_at_home_m"):
+            self.radius_off = -float(jp["origin_hand_at_home_m"][2])
+            self.h.forearm_len = self.radius_off + 0.043
+        # Rest spread and extension stop from the CAD (export ca9aace2, params.py notes).
+        if "HK5_ABD_REST" not in os.environ:
+            for f in FINGERS:
+                j = self.cad.joint(f"{f}_abd")
+                if j and j.get("passive_rest_deg") is not None:
+                    self.h.abd_rest_deg[f] = float(j["passive_rest_deg"])
+        if "HK5_ABD_LIM" not in os.environ:
+            for f in FINGERS:
+                j = self.cad.joint(f"{f}_abd")
+                if j and j.get("limits_deg") and self.h.abd_rest_deg[f] > self.h.abd_lim_deg[f] - 5:
+                    self.h.abd_lim_deg[f] = max(self.h.abd_lim_deg[f], float(j["limits_deg"][1]))
+        es = self.cad.a.get("wrist_extension_stop")
+        if es and es.get("contact_deg") is not None and es.get("bottom_deg") is not None and "HK5_WFLEX_EXT" not in os.environ and os.environ.get("HK5_EXT_STOP", "1") != "0":
+            # HK5_EXT_STOP_X / _Y: what-if scales on the travel (deg, the bottom moves with it)
+            # and the torque, for sizing the bumper on training throws (two rings in series:
+            # X 2, Y 1).
+            sx = float(os.environ.get("HK5_EXT_STOP_X", "1"))
+            sy = float(os.environ.get("HK5_EXT_STOP_Y", "1"))
+            law = [(float(r["deg_past_contact"]) * sx, float(r["torque_n_m"]) * sy) for r in es["squeeze_law"]]
+            c0, b0 = float(es["contact_deg"]), float(es["bottom_deg"])
+            self.h.ext_stop = {"contact_deg": c0, "bottom_deg": c0 + (b0 - c0) * sx, "law": law}
+            self.h.wrist_ext_stop_deg = self.h.ext_stop["bottom_deg"]
+            self.notes.append(f"wrist extension stop from the CAD: O-ring contact {es['contact_deg']} deg, hard {es['bottom_deg']} deg")
+        # Wrist loop radii from the CAD (tendons.json crosses_at_home, 2026-11-28): the WFX
+        # and WDV pairs wrap rods on the carpus, so the moment arm the WFX unit drives through
+        # is the CAD one (14.5 / 14.6 mm on 8e8f9e73, was the 12 mm placeholder). The wrist
+        # budget in catch.py reads its capacity from this radius. HK5_WRIST_R_CAD=0 keeps 12 mm.
+        self.h.r_wdv = self.h.r_wrist
+        tj = getattr(self.cad, "tendons", None)
+        if tj and os.environ.get("HK5_WRIST_R_CAD", "1") != "0":
+            arms = {t.get("name"): {c["joint"]: abs(float(c["moment_arm_mm"])) for c in t.get("crosses_at_home") or [] if "moment_arm_mm" in c}
+                    for t in tj.get("tendons", [])}
+            def pair(a, b, joint):
+                v = [arms.get(n, {}).get(joint) for n in (a, b)]
+                v = [x for x in v if x]
+                return sum(v) / len(v) / 1000.0 if v else None
+            rw = pair("wfx_flexor", "wfx_extensor", "wrist_flex")
+            rd = pair("wdv_radial", "wdv_ulnar", "wrist_dev")
+            if rw:
+                self.h.r_wrist = rw
+            self.h.r_wdv = rd or self.h.r_wrist
+            self.notes.append(f"wrist loop radii from tendons.json: WFX {self.h.r_wrist * 1000:.1f} mm, WDV {self.h.r_wdv * 1000:.1f} mm")
+        # Tendon paths from the CAD (tendons.json branches, 2026-11-28): every site and wrap
+        # cylinder in its link frame, as MuJoCo sites and wrap geoms on the hk5 bodies, for
+        # FDP, FPL, EPL and the four EDC slips. The unit slider starts at the CAD spool site
+        # and pulls along the first segment. On by default since 2026-11-28 (validated by hk5.tendoncheck on 45c5fc18); HK5_TENDON_CAD=0 keeps the hand-placed sites.
+        self.cad_paths = {}
+        self.cad_items = {}
+        self.cad_spool = {}
+        if tj and os.environ.get("HK5_TENDON_CAD", "1") != "0":
+            self._cad_tendons(tj)
         # CAD part meshes as the contact geometry (meshes.py), default on; HK5_MESH=0 keeps
         # the primitive stand-ins (capsules, boxes, ellipsoids) of the earlier passes.
         self.meshes = None
@@ -106,7 +166,9 @@ class Builder:
     def body_open(self, name, pos, R=None, extra=""):
         q = quat_from_R(R) if R is not None else None
         qs = f' quat="{v(q)}"' if q is not None else ""
-        return f'<body name="{name}" pos="{v(pos)}"{qs} {extra}>'
+        tag = f'<body name="{name}" pos="{v(pos)}"{qs} {extra}>'
+        items = getattr(self, "cad_items", {}).get(name)
+        return tag if not items else "\n".join([tag] + items)
 
     # -- build ---------------------------------------------------------------------------
     def xml(self) -> str:
@@ -136,8 +198,35 @@ class Builder:
         P('<geom name="floor" type="plane" size="3 3 0.05" contype="1" conaffinity="2" friction="0.8 0.005 0.0001" rgba="0.8 0.8 0.78 1"/>')
         # Elbow cap: fixed to the world (the bench mount). The forearm turns in it (PRO).
         Rz90 = [[0, -1, 0], [1, 0, 0], [0, 0, 1]]
-        P(self.body_open("elbow", (0, 0, h.elbow_height), Rz90))
-        P('<inertial pos="0 0 0" mass="0.15" diaginertia="2e-4 2e-4 2e-4"/>')
+        if h.forearm_tilt_deg:
+            # Forearm tilted from vertical toward the thrower (+X) about world Y, turned half a
+            # turn about its axis first so the palm faces up at neutral pronation (a palm-up
+            # basket catch; the wrist extends to face the incoming ball).
+            ct, st = math.cos(h.forearm_tilt_deg * DEG), math.sin(h.forearm_tilt_deg * DEG)
+            Ry = np.array([[ct, 0, st], [0, 1, 0], [-st, 0, ct]])
+            Rz180 = np.diag([-1.0, -1.0, 1.0])
+            Rz90 = (Ry @ Rz180 @ np.array(Rz90, float)).tolist()
+        ev = h.elbow_variant
+        ez = h.elbow_height
+        if ev:
+            # Elbow study: humerus (B: humeral rotation) and elbow link (flexion) at the pivot.
+            rg = h.elbow_range_deg * DEG
+            jd = f'damping="0.05" armature="{h.elbow_armature:.6g}"'
+            P(f'<body name="humerus" pos="0 0 {ez}">')
+            P('<inertial pos="0 0 0" mass="0.01" diaginertia="1e-6 1e-6 1e-6"/>')
+            if ev == "B":
+                P(f'<joint name="humeral" type="hinge" axis="0 0 1" range="{-rg:.5f} {rg:.5f}" {jd}/>')
+            P('<body name="elbow_link" pos="0 0 0">')
+            P('<inertial pos="0 0 0" mass="0.01" diaginertia="1e-6 1e-6 1e-6"/>')
+            P(f'<joint name="elbow_flex" type="hinge" axis="0 1 0" range="{-rg:.5f} {rg:.5f}" {jd}/>')
+            ez = 0.0
+        P(self.body_open("elbow", (0, 0, ez), Rz90))
+        cad_el = self.cad.link_inertial("elbow") if ev else None
+        if cad_el:
+            m_, c_, I_ = cad_el
+            P(f'<inertial pos="{v(np.array(c_) + self.link_offset("elbow"))}" mass="{m_:.6g}" fullinertia="{v(I_)}"/>')
+        else:
+            P('<inertial pos="0 0 0" mass="0.15" diaginertia="2e-4 2e-4 2e-4"/>')
         if not self.mesh_geoms(P, "elbow", (0.0, 0.0, h.forearm_len)):
             P('<geom name="elbow_cap" class="shell" type="ellipsoid" size="0.045 0.038 0.03" pos="0 0 0"/>')
         # PRO slider (motor in the elbow cap), drives the pronation loop.
@@ -147,14 +236,19 @@ class Builder:
         # elbow to the ulnar head at the wrist (12 mm ulnar of centre).
         ax = np.array([-0.012, 0.0, h.forearm_len])
         ax /= np.linalg.norm(ax)
-        P(self.body_open("forearm", (0, 0, h.elbow_height), Rz90))
+        P(self.body_open("forearm", (0, 0, ez), Rz90))
         P(f'<joint name="pro" type="hinge" axis="{v(ax)}" range="{h.pro_range_deg[0]*DEG:.5f} {h.pro_range_deg[1]*DEG:.5f}" damping="0.01" armature="0.0005"/>')
-        # Forearm mass: 11 units (motor 32 g + stage and spool about 20 g), board, shell.
-        P('<inertial pos="0 0 0.11" mass="0.95" diaginertia="6.5e-3 6.5e-3 9e-4"/>')
+        cad_fa = self.cad.link_inertial("radius") if ev else None
+        if cad_fa:
+            m_, c_, I_ = cad_fa
+            P(f'<inertial pos="{v(np.array(c_) + self.link_offset("radius"))}" mass="{m_:.6g}" fullinertia="{v(I_)}"/>')
+        else:
+            # Forearm mass: 11 units (motor 32 g + stage and spool about 20 g), board, shell.
+            P('<inertial pos="0 0 0.11" mass="0.95" diaginertia="6.5e-3 6.5e-3 9e-4"/>')
         L = h.forearm_len
         # Human forearm: 95 x 75 belly one third from the elbow, 60 x 40 at the wrist.
-        # CAD radius link frame = 222 mm proximal of the wrist pin (assembly.json forearm_pro).
-        if not self.mesh_geoms(P, "radius", (0.0, 0.0, L - 0.222)):
+        # CAD radius link frame = radius_off proximal of the wrist pin (assembly.json forearm_pro).
+        if not self.mesh_geoms(P, "radius", (0.0, 0.0, L - self.radius_off)):
             P(f'<geom name="forearm_belly" class="shell" type="ellipsoid" size="0.0475 0.0375 {0.40*L:.4f}" pos="0 0 {0.36*L:.4f}"/>')
             P(f'<geom name="forearm_distal" class="shell" type="ellipsoid" size="0.030 0.020 {0.32*L:.4f}" pos="0 0 {0.74*L:.4f}"/>')
         # Muscle units at the place of their muscle (SPEC 4T): deep palmar layer (FDP, FPL),
@@ -175,7 +269,7 @@ class Builder:
         o, axf, lim, R = self.jframe("wrist_flex", [0, 0, 0], [1, 0, 0], [-60, 70])
         P(self.body_open("wrist_cross", (0, 0, L), R))
         P(self.inertial("wrist_cross", 0.005, (0, 0, 0.003), (3e-7, 3e-7, 3e-7)))
-        P(f'<joint name="wrist_flex" axis="{v(axf)}" range="{h.wrist_flex_deg[0]*DEG:.5f} {h.wrist_flex_deg[1]*DEG:.5f}" damping="0.01" armature="0.0002"/>')
+        P(f'<joint name="wrist_flex" axis="{v(axf)}" range="{h.wrist_ext_stop_deg*DEG:.5f} {h.wrist_flex_deg[1]*DEG:.5f}" damping="0.01" armature="0.0002"/>')
         self.mesh_geoms(P, "carpus")
         o, axd, lim, R = self.jframe("wrist_dev", [0, 0, 0.006], [0, -1, 0], [-20, 30])
         P(self.body_open("palm", o, R))
@@ -188,6 +282,9 @@ class Builder:
         P("</body>")  # palm
         P("</body>")  # wrist_cross
         P("</body>")  # forearm
+        if h.elbow_variant:
+            P("</body>")  # elbow_link
+            P("</body>")  # humerus
         # Ball (size, mass, inertia, friction, contact set per episode).
         P('<body name="ball" pos="1 0 1.2"><freejoint name="ball"/>')
         P('<inertial pos="0 0 0" mass="0.057" diaginertia="2.4e-5 2.4e-5 2.4e-5"/>')
@@ -203,13 +300,91 @@ class Builder:
             out[asset_at] = "<asset>\n" + "\n".join(self.assets) + "\n</asset>"
         return "\n".join(out)
 
+    LINK_BODY = {"radius": "forearm", "carpus": "wrist_cross"}
+    CAD_UNIT = {"fdp_index": "FDP2", "fdp_middle": "FDP3", "fdp_ring": "FDP4", "fdp_little": "FDP5", "fpl": "FPL", "epl": "EPL", "edc": "EDC"}
+
+    def link_offset(self, link):
+        """hk5 body frame minus CAD link frame (m), as in mesh_geoms."""
+        if link == "radius":
+            return np.array([0.0, 0.0, self.h.forearm_len - self.radius_off])
+        if link == "elbow":
+            return np.array([0.0, 0.0, self.h.forearm_len])
+        return np.zeros(3)
+
+    def _cad_tendons(self, tj):
+        mm = 0.001
+        def elem(tn, bi, k, e):
+            body = self.LINK_BODY.get(e["link"], e["link"])
+            off = self.link_offset(e["link"])
+            nm = f"c_{tn}_{bi}_{k}"
+            if e["type"] == "site":
+                p = np.array(e["pos_link_mm"]) * mm + off
+                self.cad_items.setdefault(body, []).append(f'<site name="{nm}" pos="{v(p)}" size="0.0008"/>')
+                return f'<site site="{nm}"/>', p, body, None
+            c = np.array(e["centre_link_mm"]) * mm + off
+            ss = np.array(e["sidesite_link_mm"]) * mm + off
+            r = e["radius_mm"] * mm
+            self.cad_items.setdefault(body, []).append(
+                f'<geom name="{nm}" class="wrap" type="cylinder" size="{r:.5g} 0.004" pos="{v(c)}" zaxis="{v(e["axis_link"])}"/>')
+            self.cad_items.setdefault(body, []).append(f'<site name="{nm}_s" pos="{v(ss)}" size="0.0005"/>')
+            cp = c + np.array(e["side_link"], float) * r  # contact point on the wrap side
+            return f'<geom geom="{nm}" sidesite="{nm}_s"/>', c, body, cp
+        for t in tj.get("tendons", []):
+            u = self.CAD_UNIT.get(t.get("name"))
+            if not u or not t.get("branches"):
+                continue
+            br = t["branches"]
+            tn = t["name"]
+            def chain(bi, els):
+                out = []
+                for k, e in enumerate(els):
+                    x = elem(tn, bi, k, e)
+                    # MuJoCo needs a site between two wrap geoms: put one midway between the
+                    # two contact points (the tendon runs between them, a carpal rod pair).
+                    if out and x[3] is not None and out[-1][3] is not None:
+                        mid = 0.5 * (out[-1][3] + x[3])
+                        nm = f"c_{tn}_{bi}_{k}_m"
+                        self.cad_items.setdefault(x[2], []).append(f'<site name="{nm}" pos="{v(mid)}" size="0.0005"/>')
+                        out.append((f'<site site="{nm}"/>', mid, x[2], None))
+                    out.append(x)
+                return out
+            trunk = chain(0, br[0]["elements"])
+            sp = br[0]["elements"][0]
+            if sp["type"] == "site" and sp["link"] == "radius" and len(trunk) > 1:
+                p0 = np.array(sp["pos_link_mm"]) * mm + self.link_offset("radius")
+                d = trunk[1][1] - p0
+                self.cad_spool[u] = (p0, -d / max(np.linalg.norm(d), 1e-9))
+                trunk = trunk[1:]
+            head = f'<site site="o_{u}"/>'
+            if u == "EDC":
+                for bi, b in enumerate(br[1:], start=1):
+                    els = chain(bi, b["elements"])
+                    f = next((e["link"].split("_")[0] for e in b["elements"] if e["link"].split("_")[0] in FINGERS), None)
+                    if f:
+                        self.cad_paths[f"t_EDC_{f}"] = head + "".join(x[0] for x in trunk + els)
+            else:
+                self.cad_paths[f"t_{u}"] = head + "".join(x[0] for x in trunk)
+        # Thumb loops (TAB on thumb_cmc_abd, OPP on thumb_cmc_flex): drum radius = half the
+        # difference of the two strands' dL/dq at home (one spool, two strands).
+        arms = {t.get("name"): {c["joint"]: float(c.get("dL_dq_mm_per_rad", 0.0)) for c in t.get("crosses_at_home") or []} for t in tj.get("tendons", [])}
+        for (a_, b_, jn, attr) in (("tab_abductor", "tab_adductor", "thumb_cmc_abd", "r_tab"), ("opp_opponens", "opp_reposition", "thumb_cmc_flex", "r_opp")):
+            if jn in arms.get(a_, {}) and jn in arms.get(b_, {}):
+                net = abs(arms[a_][jn] - arms[b_][jn]) / 2.0 / 1000.0
+                if net > 0.0005:
+                    setattr(self.h, attr, net)
+                    self.notes.append(f"{attr} from tendons.json: {net * 1000:.2f} mm")
+        if self.cad_paths:
+            self.notes.append(f"tendon paths from tendons.json: {sorted(self.cad_paths)}")
+
     def unit_body(self, P, name, pos, axis):
         """A muscle unit: the spool's tendon end as a slider whose mass is the rotor inertia
         reflected through the stage onto the spool radius (J N^2 / r^2)."""
         a = self.act
+        if name in self.cad_spool:
+            pos, axis = self.cad_spool[name]
         P(f'<body name="u_{name}" pos="{v(pos)}">')
         P('<inertial pos="0 0 0" mass="0.001" diaginertia="1e-8 1e-8 1e-8"/>')
-        P(f'<joint name="s_{name}" type="slide" axis="{v(axis)}" range="-0.03 0.07" armature="{a.reflected_mass:.5g}" damping="2.0" frictionloss="{a.gear_friction_n}"/>')
+        P(f'<joint name="s_{name}" type="slide" axis="{v(axis)}" range="-0.03 0.07" armature="{a.refl_u(UNITS.index(name)) if name in UNITS else a.reflected_mass:.5g}" damping="2.0" frictionloss="{a.gear_friction_n}"/>')
         P(f'<site name="o_{name}" pos="0 0 0"/>')
         P("</body>")
 
@@ -355,8 +530,10 @@ class Builder:
             P(f'<site name="pc_{f}" pos="{x} -0.008 0.012"/>')
             P(f'<site name="pd_{f}" pos="{x} 0.011 0.012"/>')
         P('<site name="pc_fpl" pos="0.014 -0.010 0.012"/>')
-        P('<site name="pd_epl" pos="0.020 0.010 0.010"/>')
-        P('<site name="epl_pulley" pos="0.032 0.006 0.000"/>')
+        # EPL on the CAD path (tendons.json epl, candidate 2026-11-27): palm dorsal_entry, then
+        # the thumb_dorsal_channel (after the dorsal carpal rod at x 8.4).
+        P('<site name="pd_epl" pos="0.0130 0.0120 0.0110"/>')
+        P('<site name="epl_pulley" pos="0.0172 -0.0161 0.0120"/>')
         self.unit_body(P, "OPP", (0.006, -0.004, 0.016), (1, 0, 0))
         P('<site name="opp_pulley" pos="-0.012 -0.009 0.020"/>')
 
@@ -402,7 +579,7 @@ class Builder:
             "little": ([-0.0402, -0.003, 0.0458], [0, -1, 0], [[0.988, 0, -0.156], [0, 1, 0], [0.156, 0, 0.988]]),
         }[f]
         o, ax, lim, R = self.jframe(f"{f}_abd", defaults[0], defaults[1], [-15, 15], defaults[2])
-        abd_lim = 10 if f == "middle" else 15
+        abd_lim = h.abd_lim_deg[f]
         rest = h.abd_rest_deg[f] * DEG
         P(self.body_open(f"{f}_knuckle", o, R))
         P(self.inertial(f"{f}_knuckle", 0.007, (0, 0, 0.012), (4e-7, 4e-7, 4e-7)))
@@ -436,7 +613,10 @@ class Builder:
         if not self.mesh_geoms(P, f"{f}_middle"):
             P(f'<geom name="{f}_mp" class="pad" type="capsule" size="{r*0.95:.4f}" fromto="0 0 0.003 0 0 {mp-0.003:.4f}"/>')
         P(f'<site name="{f}_a4" pos="0 {-rf[2]} {mp*0.5:.4f}"/>')
-        P(f'<site name="{f}_slip" pos="0 {r*0.6:.4f} 0.006"/>')
+        # EDC central slip: the CAD site in the dorsal tubercle (tendons.json central_slip,
+        # candidate 2026-11-27) when the CAD meshes are loaded.
+        slip = (0.0056, 0.0070) if self.meshes else (r * 0.6, 0.006)
+        P(f'<site name="{f}_slip" pos="0 {slip[0]:.4f} {slip[1]:.4f}"/>')
         P(f'<geom name="w_{f}_dip_f" class="wrap" type="cylinder" size="{rf[2]} 0.004" pos="0 0 {mp}" zaxis="1 0 0"/>')
         P(f'<site name="{f}_dip_fs" pos="0 {-rf[2]-0.004} {mp}"/>')
         P(self.body_open(f"{f}_distal", (0, 0, mp)))
@@ -531,7 +711,7 @@ class Builder:
         h = self.h
         k_f = 1.0 / (1.0 / h.k_se_flexor + 1.0 / h.k_cable)
         k_e = 1.0 / (1.0 / h.k_se_extensor + 1.0 / h.k_cable)
-        # Coil bind (FDP and FPL): a second tendon on the same path, k_cable - k_f, slack until
+        # Spring stop (FDP and FPL): a second tendon on the same path, k_cable - k_f, slack until
         # the chain stretch reaches h.se_x_solid(); past it the chain is the line alone.
         k_cb = h.k_cable - k_f
         s = ["<tendon>"]
@@ -541,6 +721,7 @@ class Builder:
                     f'<geom geom="w_{f}_mcp_f" sidesite="{f}_mcp_fs"/><site site="{f}_a2"/><site site="{f}_a2b"/>'
                     f'<geom geom="w_{f}_pip_f" sidesite="{f}_pip_fs"/><site site="{f}_a4"/>'
                     f'<geom geom="w_{f}_dip_f" sidesite="{f}_dip_fs"/><site site="{f}_ins"/>')
+            path = self.cad_paths.get(f"t_{u}", path)
             # springlength set at run time to the dead band [0, rest length + slack].
             s.append(f'<spatial name="t_{u}" stiffness="{k_f:.6g}" damping="5" springlength="0 1">{path}</spatial>')
             if h.se_coil_bind:
@@ -548,26 +729,40 @@ class Builder:
         for f in FINGERS:
             # EDC: one unit, four tendons (whiffletree), each with its hood slack spring.
             s.append(f'<spatial name="t_EDC_{f}" stiffness="{k_e:.6g}" damping="3" springlength="0 1">')
-            s.append(f'<site site="o_EDC"/><site site="ret_{f}"/><site site="pd_{f}"/><site site="{f}_hood0"/>')
-            s.append(f'<geom geom="w_{f}_mcp_e" sidesite="{f}_mcp_es"/><site site="{f}_hood1"/>')
-            s.append(f'<geom geom="w_{f}_pip_e" sidesite="{f}_pip_es"/><site site="{f}_slip"/>')
+            if f"t_EDC_{f}" in self.cad_paths:
+                s.append(self.cad_paths[f"t_EDC_{f}"])
+            else:
+                s.append(f'<site site="o_EDC"/><site site="ret_{f}"/><site site="pd_{f}"/><site site="{f}_hood0"/>')
+                s.append(f'<geom geom="w_{f}_mcp_e" sidesite="{f}_mcp_es"/><site site="{f}_hood1"/>')
+                s.append(f'<geom geom="w_{f}_pip_e" sidesite="{f}_pip_es"/><site site="{f}_slip"/>')
             s.append("</spatial>")
         path = ('<site site="o_FPL"/><site site="ct_fpl"/><site site="pc_fpl"/><site site="thumb_mc_f"/>'
                 '<geom geom="w_thumb_mcp_f" sidesite="thumb_mcp_fs"/><site site="thumb_pp_f"/>'
                 '<geom geom="w_thumb_ip_f" sidesite="thumb_ip_fs"/><site site="thumb_ins_f"/>')
+        path = self.cad_paths.get("t_FPL", path)
         s.append(f'<spatial name="t_FPL" stiffness="{k_f:.6g}" damping="5" springlength="0 1">{path}</spatial>')
         if h.se_coil_bind:
             s.append(f'<spatial name="t_FPL_cb" stiffness="{k_cb:.6g}" damping="0" springlength="0 1">{path}</spatial>')
         s.append(f'<spatial name="t_EPL" stiffness="{k_e:.6g}" damping="3" springlength="0 1">')
-        s.append('<site site="o_EPL"/><site site="ret_epl"/><site site="epl_pulley"/><site site="thumb_mc_rd"/><site site="thumb_mc_e"/>')
-        s.append('<geom geom="w_thumb_mcp_e" sidesite="thumb_mcp_es"/><site site="thumb_pp_e"/>')
-        s.append('<geom geom="w_thumb_ip_e" sidesite="thumb_ip_es"/><site site="thumb_ins_e"/>')
+        if "t_EPL" in self.cad_paths:
+            s.append(self.cad_paths["t_EPL"])
+        else:
+            s.append('<site site="o_EPL"/><site site="ret_epl"/><site site="epl_pulley"/><site site="thumb_mc_rd"/><site site="thumb_mc_e"/>')
+            s.append('<geom geom="w_thumb_mcp_e" sidesite="thumb_mcp_es"/><site site="thumb_pp_e"/>')
+            s.append('<geom geom="w_thumb_ip_e" sidesite="thumb_ip_es"/><site site="thumb_ins_e"/>')
         s.append("</spatial>")
-        s.append(f'<spatial name="t_OPP" stiffness="{k_f:.6g}" damping="5" springlength="0 1">')
-        s.append('<site site="o_OPP"/><site site="opp_pulley"/><site site="thumb_opp_ins"/>')
-        s.append("</spatial>")
-        # Wrist and pronation: closed cable loops (bilateral, pretensioned).
-        for u, j, r, kr in [("WFX", "wrist_flex", h.r_wrist, h.k_wrist_rad), ("WDV", "wrist_dev", h.r_wrist, h.k_wrist_rad), ("PRO", "pro", h.r_pro, h.k_pro_rad), ("TAB", "thumb_cmc_abd", h.r_tab, h.k_tab_rad)]:
+        loops = [("WFX", "wrist_flex", h.r_wrist, h.k_wrist_rad), ("WDV", "wrist_dev", h.r_wdv, h.k_wrist_rad), ("PRO", "pro", h.r_pro, h.k_pro_rad), ("TAB", "thumb_cmc_abd", h.r_tab, h.k_tab_rad)]
+        if getattr(self, "thumb_r5", False) and h.opp_loop:
+            # OPP as the CAD has it (tendons.json opp_opponens / opp_reposition): one spool, a
+            # closed loop round the 7 mm drum on the thumb metacarpal base, opponens strand
+            # flexes the CMC, reposition strand extends it. No series spring.
+            loops.append(("OPP", "thumb_cmc_flex", h.r_opp, h.k_opp_rad))
+        else:
+            s.append(f'<spatial name="t_OPP" stiffness="{k_f:.6g}" damping="5" springlength="0 1">')
+            s.append('<site site="o_OPP"/><site site="opp_pulley"/><site site="thumb_opp_ins"/>')
+            s.append("</spatial>")
+        # Wrist, pronation and thumb: closed cable loops (bilateral, pretensioned).
+        for u, j, r, kr in loops:
             k = kr / r ** 2
             s.append(f'<fixed name="t_{u}" stiffness="{k:.6g}" damping="{0.02/r**2:.6g}" springlength="0">')
             s.append(f'<joint joint="s_{u}" coef="1"/><joint joint="{j}" coef="{-r}"/>')
@@ -580,6 +775,9 @@ class Builder:
         for u in UNITS:
             # Force at the tendon end of the spool (N), computed by the motor model (motor.py).
             s.append(f'<motor name="m_{u}" joint="s_{u}" gear="1" ctrllimited="false"/>')
+        # Elbow study motors (torque at the joint, set by plant.elbow_torque), after the units.
+        for j in elbow_joints(self.h):
+            s.append(f'<motor name="m_{j}" joint="{j}" gear="1" ctrllimited="false"/>')
         s.append("</actuator>")
         return "\n".join(s)
 
@@ -589,6 +787,10 @@ class Builder:
             s.append(f'<jointpos name="x_{u}" joint="s_{u}"/>')
         s.append("</sensor>")
         return "\n".join(s)
+
+
+def elbow_joints(h):
+    return {"": [], "A": ["elbow_flex"], "B": ["elbow_flex", "humeral"]}[h.elbow_variant]
 
 
 def build_xml(hand: Hand | None = None):

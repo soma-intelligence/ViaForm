@@ -71,8 +71,8 @@ class FwHand:
 
     @staticmethod
     def fw_travel(u):
-        # fw-core r5::UnitParams: FINGER spool_max 4.6, spool_r 8.5 mm; WRIST 4.5, 6 mm; ratio 6.
-        return 4.6 * 0.0085 / 6.0 if u not in LOOPS else 4.5 * 0.006 / 6.0
+        # fw-core r5::UnitParams: FINGER spool_max 7.5, spool_r 8.5 mm; WRIST 4.5, 6 mm; ratio 6.
+        return 7.5 * 0.0085 / 6.0 if u not in LOOPS else 4.5 * 0.006 / 6.0
 
     def tick(self, t, cmd: Cmd, contacts):
         p = self.p
