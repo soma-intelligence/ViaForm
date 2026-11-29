@@ -8,6 +8,8 @@
 // - `refill`: equilibrium at the body velocity and the neighbours' mean density in the cells a
 //   body just uncovered, plus (`Refill::NonEquilibrium`) the non-equilibrium part of the old
 //   fluid cells `j1` and `j2` the host picks along the link nearest the wall normal.
+// - `reduce_strided`: the same sums in a fixed 64 workgroups, each thread striding over the
+//   entries (the device body update, whose entry count only the device knows).
 // - `reduce_bodies`: per-workgroup sums of the per-entry loads (links, covered, refilled), one
 //   set per body; the host adds the partials in f64 in workgroup order.
 //
@@ -33,7 +35,9 @@ struct BodyParams {
     dims: vec4<u32>,
 }
 
-@group(0) @binding(0) var<uniform> B: BodyParams;
+// A storage block (not a uniform) so the device body update can point it at the parameter
+// records its `setup` kernel writes.
+@group(0) @binding(0) var<storage, read> B: BodyParams;
 // Scatter records: cell, info word, moving slot + 1 (0 for none), unused.
 @group(0) @binding(1) var<storage, read> sc: array<vec4<u32>>;
 @group(0) @binding(2) var<storage, read_write> info: array<u32>;
@@ -67,11 +71,13 @@ fn scatter(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_inde
     mcell[r.x] = r.z;
 }
 
-fn put(e: u32, gf: vec3<f32>, gt: vec3<f32>, ef: vec3<f32>, et: vec3<f32>) {
-    lout[4u * e] = vec4<f32>(gf, 0.0);
-    lout[4u * e + 1u] = vec4<f32>(gt, 0.0);
-    lout[4u * e + 2u] = vec4<f32>(ef, 0.0);
-    lout[4u * e + 3u] = vec4<f32>(et, 0.0);
+// The w lanes count the covered (third vec4) and refilled (fourth) cells, so the reductions
+// also give the per-body counts.
+fn put(e: u32, ef: vec3<f32>, et: vec3<f32>, covered: f32, refilled: f32) {
+    lout[4u * e] = vec4<f32>(0.0);
+    lout[4u * e + 1u] = vec4<f32>(0.0);
+    lout[4u * e + 2u] = vec4<f32>(ef, covered);
+    lout[4u * e + 3u] = vec4<f32>(et, refilled);
 }
 
 @compute @workgroup_size(256)
@@ -88,7 +94,7 @@ fn covered(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_inde
     for (var q = 1u; q < 19u; q++) {
         m += pops[q * n + cell] * vec3<f32>(f32(CX[q]), f32(CY[q]), f32(CZ[q]));
     }
-    put(B.ctl.z + i, vec3<f32>(0.0), vec3<f32>(0.0), m, cross(rec.yzw, m));
+    put(B.ctl.z + i, m, cross(rec.yzw, m), 1.0, 0.0);
 }
 
 fn wrap(v: i32, n: i32) -> i32 {
@@ -172,7 +178,7 @@ fn refill(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_index
         m += h * c;
     }
     mac[cell] = vec4<f32>(d, uw);
-    put(B.ctl.z + i, vec3<f32>(0.0), vec3<f32>(0.0), -m, -cross(r, m));
+    put(B.ctl.z + i, -m, -cross(r, m), 0.0, 1.0);
 }
 
 var<workgroup> s0: array<vec4<f32>, 256>;
@@ -199,6 +205,50 @@ fn reduce_bodies(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocatio
             v1 = lout[4u * i + 1u];
             v2 = lout[4u * i + 2u];
             v3 = lout[4u * i + 3u];
+        }
+        workgroupBarrier();
+        s0[lid] = v0;
+        s1[lid] = v1;
+        s2[lid] = v2;
+        s3[lid] = v3;
+        for (var k = RW / 2u; k > 0u; k >>= 1u) {
+            workgroupBarrier();
+            if lid < k {
+                s0[lid] += s0[lid + k];
+                s1[lid] += s1[lid + k];
+                s2[lid] += s2[lid + k];
+                s3[lid] += s3[lid + k];
+            }
+        }
+        workgroupBarrier();
+        if lid == 0u {
+            let o = 4u * (g * nb + b);
+            partial[o] = s0[0];
+            partial[o + 1u] = s1[0];
+            partial[o + 2u] = s2[0];
+            partial[o + 3u] = s3[0];
+        }
+    }
+}
+
+@compute @workgroup_size(256)
+fn reduce_strided(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_index) lid: u32) {
+    let g = wid.x;
+    let nb = B.ctl.w;
+    let count = B.ctl.x;
+    let stride = 64u * RW;
+    for (var b = 0u; b < nb; b++) {
+        var v0 = vec4<f32>(0.0);
+        var v1 = vec4<f32>(0.0);
+        var v2 = vec4<f32>(0.0);
+        var v3 = vec4<f32>(0.0);
+        for (var i = g * RW + lid; i < count; i += stride) {
+            if ebody[i].y == b {
+                v0 += lout[4u * i];
+                v1 += lout[4u * i + 1u];
+                v2 += lout[4u * i + 2u];
+                v3 += lout[4u * i + 3u];
+            }
         }
         workgroupBarrier();
         s0[lid] = v0;

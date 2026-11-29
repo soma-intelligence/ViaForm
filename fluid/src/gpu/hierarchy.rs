@@ -47,7 +47,7 @@ use crate::multigrid::{
 use crate::solver::{BodyLoad, Config};
 
 use super::{
-    GpuContext, GpuSolver, MeshBody, RW, Recorded, STEP_WGSL, WG, entry, gpu_err, grid, loads_from,
+    BodyUpdate, GpuContext, GpuSolver, MeshBody, RW, Recorded, STEP_WGSL, WG, entry, gpu_err, grid, loads_from,
     storage,
 };
 
@@ -353,7 +353,7 @@ impl GpuSolver {
     }
 
     fn is_solid_index(&self, i: usize) -> bool {
-        self.solid[i] || self.movers.owner.get(i).is_some_and(|o| *o != 0)
+        self.solid[i] || self.with_owner(|o| o.get(i).is_some_and(|o| *o != 0))
     }
 
     /// Bytes of the device buffers this solver holds.
@@ -381,6 +381,7 @@ impl GpuSolver {
         .map(|b| b.size())
         .sum::<u64>()
             + self.prev.as_ref().map_or(0, |b| b.size())
+            + self.dev.as_ref().map_or(0, |d| d.bytes())
     }
 }
 
@@ -747,6 +748,13 @@ impl GpuHierarchy {
         b.motion = level_motion(&body.motion, &g);
         let index = self.levels[l].solver.add_body(b)?;
         self.push_body(l, index, body.motion.axis())
+    }
+
+    /// Where every level re-voxelizes its bodies ([`GpuSolver::set_body_update`]).
+    pub fn set_body_update(&mut self, mode: BodyUpdate) {
+        for lv in &mut self.levels {
+            lv.solver.set_body_update(mode);
+        }
     }
 
     /// Adds a mesh body on the GPU solver's fast path ([`GpuSolver::add_mesh_body`], the row

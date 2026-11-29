@@ -76,9 +76,9 @@ impl MeshBody {
 /// Row voxelisation data of a mesh body.
 #[derive(Clone)]
 pub(super) struct MeshVox {
-    mesh: Arc<Mesh>,
+    pub(super) mesh: Arc<Mesh>,
     /// Mesh to lattice body frame (shape transform, then the grid map).
-    to_lattice: Transform,
+    pub(super) to_lattice: Transform,
     /// Mesh to geometry units, and the grid map (for the ray hits, done in the same order of
     /// operations as `Body::ray_hit` on a `Shape::Mesh`, so the wall distances are the CPU's
     /// to the bit).
@@ -128,12 +128,12 @@ impl MeshVox {
 /// Inclusive box of cells in unwrapped integer coordinates (may cross periodic faces).
 #[derive(Clone, Copy, Debug, Default)]
 pub(super) struct Region {
-    lo: [i64; 3],
-    hi: [i64; 3],
+    pub(super) lo: [i64; 3],
+    pub(super) hi: [i64; 3],
 }
 
 impl Region {
-    fn width(&self, a: usize) -> usize {
+    pub(super) fn width(&self, a: usize) -> usize {
         if self.hi[a] < self.lo[a] {
             0
         } else {
@@ -141,12 +141,12 @@ impl Region {
         }
     }
 
-    fn len(&self) -> usize {
+    pub(super) fn len(&self) -> usize {
         self.width(0) * self.width(1) * self.width(2)
     }
 
     /// Cell `k` in z, y, x order.
-    fn at(&self, k: usize) -> [i64; 3] {
+    pub(super) fn at(&self, k: usize) -> [i64; 3] {
         let (w0, w1) = (self.width(0), self.width(1));
         [
             self.lo[0] + (k % w0) as i64,
@@ -160,7 +160,7 @@ pub(super) struct BodySlot {
     pub(super) body: Body,
     pub(super) vox: Option<MeshVox>,
     pub(super) state: RigidState,
-    region: Region,
+    pub(super) region: Region,
     pub(super) covered: usize,
     pub(super) refilled: usize,
 }
@@ -175,7 +175,7 @@ pub(super) struct Grid {
 impl Grid {
     /// Cell index of the unwrapped point `u`, wrapping periodic axes; `None` outside a
     /// non-periodic face.
-    fn wrap(&self, u: [i64; 3]) -> Option<usize> {
+    pub(super) fn wrap(&self, u: [i64; 3]) -> Option<usize> {
         let mut w = [0usize; 3];
         for a in 0..3 {
             let n = self.dims[a] as i64;
@@ -222,11 +222,11 @@ pub(super) fn kind_of(solid: &[bool], owner: &[u16], g: Grid, i: usize) -> u8 {
     BULK
 }
 
-fn f64x(u: [i64; 3]) -> [f64; 3] {
+pub(super) fn f64x(u: [i64; 3]) -> [f64; 3] {
     [u[0] as f64, u[1] as f64, u[2] as f64]
 }
 
-fn sub(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+pub(super) fn sub(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
     [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
 }
 
@@ -273,7 +273,7 @@ fn quaternion(m: &Mat3) -> [f64; 4] {
 /// Sweep box of a body at a pose, as the CPU's `region_for`: the world bounding box plus two
 /// cells, clamped on walled axes, at most one period long on periodic ones (that period placed
 /// on the geometry, so a body on a thin periodic axis is voxelized).
-fn region_for(body: &Body, st: &RigidState, g: Grid) -> Region {
+pub(super) fn region_for(body: &Body, st: &RigidState, g: Grid) -> Region {
     let n = g.dims.map(|v| v as i64);
     let mut r = Region {
         lo: [0; 3],
@@ -328,7 +328,7 @@ fn region_for(body: &Body, st: &RigidState, g: Grid) -> Region {
 }
 
 /// Inside test of every cell of the region at a pose, region order.
-fn inside(slot_body: &Body, vox: Option<&MeshVox>, st: &RigidState, reg: &Region) -> Vec<bool> {
+pub(super) fn inside(slot_body: &Body, vox: Option<&MeshVox>, st: &RigidState, reg: &Region) -> Vec<bool> {
     let len = reg.len();
     if len == 0 {
         return Vec::new();

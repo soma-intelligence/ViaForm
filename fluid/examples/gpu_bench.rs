@@ -1,7 +1,7 @@
 //! MLUPS of the CPU solver and the GPU solver (feature `gpu`) on the same cases.
 //!
 //! `cargo run --release -p viaform-fluid --features gpu --example gpu_bench [sizes] [cpu=0]
-//! [static=0] [prop=0] [body=none|mesh|generic] [steps=N]` (sizes default `128,256`; `cpu=0`
+//! [static=0] [prop=0] [body=none|mesh|device|generic] [steps=N]` (sizes default `128,256`; `cpu=0`
 //! skips the CPU runs, `static=0` the static cases, `prop=0` the spinning prop5 cases, `body=`
 //! runs one prop5 variant only, `steps=` sets the timed prop5 steps; one variant per process
 //! under `/usr/bin/time` gives the host CPU time apart from the wall time). MLUPS = million cell updates per second,
@@ -16,13 +16,14 @@
 //! hover plan, a 0.5 m cube of air with prop5 (131.7 mm) in its middle spinning at 10,917 rpm,
 //! five levels from `boxes_around` with 8-cell margins, regularized + Smagorinsky LES, lattice
 //! Mach 0.1 at the tip speed, slip side faces and pressure top and bottom, on
-//! [`GpuHierarchy`]: without the body (device only) and with it on the mesh path. `hsteps=N`
-//! sets the timed level 0 steps (default 3).
+//! [`GpuHierarchy`]: without the body, with it on the mesh path updated on the host
+//! ([`BodyUpdate::Host`]) and on the device ([`BodyUpdate::Device`]). `hsteps=N` sets the timed
+//! level 0 steps (default 3), `hbody=none|host|device` runs one variant only.
 
 use std::time::Instant;
 
 use viaform_fluid::geometry::Shape;
-use viaform_fluid::gpu::{GpuContext, GpuHierarchy, GpuSolver, MeshBody};
+use viaform_fluid::gpu::{BodyUpdate, GpuContext, GpuHierarchy, GpuSolver, MeshBody};
 use viaform_fluid::mesh::{MeshRef, Transform};
 use viaform_fluid::motion::Motion;
 use viaform_fluid::multigrid::{RefinementPlan, boxes_around};
@@ -136,7 +137,7 @@ fn prop5(n: usize) -> MeshBody {
     }
 }
 
-/// (body = 0 none, 1 mesh path, 2 generic path) -> (MLUPS, host ms per step split as
+/// (body = 0 none, 1 mesh path updated on the host, 3 on the device, 2 generic path) -> (MLUPS, host ms per step split as
 /// (total, inside tests, links), links, scatter records and kB uploaded per step).
 fn prop_mlups(
     ctx: &GpuContext,
@@ -153,6 +154,10 @@ fn prop_mlups(
     let mb = prop5(n);
     match body {
         1 => {
+            s.set_body_update(BodyUpdate::Host);
+            s.add_mesh_body(&mb).expect("body");
+        }
+        3 => {
             s.add_mesh_body(&mb).expect("body");
         }
         2 => {
@@ -189,9 +194,10 @@ fn uptime() -> String {
         .unwrap_or_default()
 }
 
-/// The prop5 hover plan at `finest` (m) on the GPU hierarchy, `body` on the mesh path or none;
-/// prints one table row.
-fn hierarchy_bench(ctx: &GpuContext, finest: f64, body: bool, steps: u64) {
+/// The prop5 hover plan at `finest` (m) on the GPU hierarchy, the body on the mesh path updated
+/// as `update`, or none; prints one table row.
+fn hierarchy_bench(ctx: &GpuContext, finest: f64, update: Option<BodyUpdate>, steps: u64) {
+    let body = update.is_some();
     let rpm = 10_917.0;
     let path = concat!(
         env!("CARGO_MANIFEST_DIR"),
@@ -237,6 +243,9 @@ fn hierarchy_bench(ctx: &GpuContext, finest: f64, body: bool, steps: u64) {
     let load0 = uptime();
     let t = Instant::now();
     let mut h = GpuHierarchy::from_plan(ctx, &plan, cfg, u.dt).expect("hierarchy");
+    if let Some(m) = update {
+        h.set_body_update(m);
+    }
     if body {
         let motion = Motion::Steady {
             center: c,
@@ -262,6 +271,8 @@ fn hierarchy_bench(ctx: &GpuContext, finest: f64, body: bool, steps: u64) {
     let st = h.level(fine).body_stats();
     let sub = (st.steps - before.steps).max(1) as f64;
     let host_ms = (st.host_seconds - before.host_seconds) / sub * 1e3;
+    let wait_ms = (st.wait_seconds - before.wait_seconds) / sub * 1e3;
+    let amb = (st.ambiguous_total - before.ambiguous_total) as f64 / sub;
     if body {
         let l = h.body_load(0).expect("load");
         assert!(l.force.iter().all(|v| v.is_finite()), "diverged");
@@ -272,7 +283,11 @@ fn hierarchy_bench(ctx: &GpuContext, finest: f64, body: bool, steps: u64) {
     println!(
         "| {:.2} mm | {} | {} | {:.1} M ({:.2} M updates / step) | {:.2} GB ({:.2} GB estimated) | {:.4} to {:.4} | {:.3e} s | {:.1} | {} | {:.3e} | {:.1} h | {:.1} s | {} / {} |",
         finest * 1e3,
-        if body { "mesh path" } else { "no body" },
+        match update {
+            None => "no body",
+            Some(BodyUpdate::Host) => "mesh, host update",
+            Some(BodyUpdate::Device) => "mesh, device update",
+        },
         cells
             .iter()
             .map(|c| format!("{:.2}", *c as f64 / 1e6))
@@ -298,11 +313,21 @@ fn hierarchy_bench(ctx: &GpuContext, finest: f64, body: bool, steps: u64) {
         uptime()
     );
     println!(
-        "    tip {tip:.1} m/s, dx0 {:.2} mm, dt0 {:.3e} s, 10 revolutions = {:.0} level 0 steps, {:.1} MLUPS",
+        "    tip {tip:.1} m/s, dx0 {:.2} mm, dt0 {:.3e} s, 10 revolutions = {:.0} level 0 steps, {:.1} MLUPS{}",
         plan.dx0 * 1e3,
         u.dt,
         ten_revs / u.dt,
-        h.updates_per_step() as f64 / wall / 1e6
+        h.updates_per_step() as f64 / wall / 1e6,
+        if update == Some(BodyUpdate::Device) {
+            format!(
+                ", device update on {} of {} finest substeps, host waits {wait_ms:.1} ms per substep, {amb:.0} ambiguous cells per substep, {} capacity overflows",
+                st.device_steps - before.device_steps,
+                st.steps - before.steps,
+                st.overflows
+            )
+        } else {
+            String::new()
+        }
     );
 }
 
@@ -315,11 +340,22 @@ fn main() {
     let mut prop = true;
     let mut only: Option<u8> = None;
     let mut steps_arg: Option<u64> = None;
+    let mut hbody: Vec<Option<BodyUpdate>> =
+        vec![None, Some(BodyUpdate::Host), Some(BodyUpdate::Device)];
     for a in std::env::args().skip(1) {
+        if let Some(v) = a.strip_prefix("hbody=") {
+            hbody = vec![match v {
+                "none" => None,
+                "host" => Some(BodyUpdate::Host),
+                _ => Some(BodyUpdate::Device),
+            }];
+            continue;
+        }
         if let Some(v) = a.strip_prefix("body=") {
             only = Some(match v {
                 "none" => 0,
                 "mesh" => 1,
+                "device" => 3,
                 _ => 2,
             });
             continue;
@@ -361,8 +397,8 @@ fn main() {
         );
         println!("|---|---|---|---|---|---|---|---|---|---|---|---|---|");
         for &mm in &hier {
-            for body in [false, true] {
-                hierarchy_bench(&ctx, mm * 1e-3, body, hsteps);
+            for &update in &hbody {
+                hierarchy_bench(&ctx, mm * 1e-3, update, hsteps);
             }
         }
         return;
@@ -374,7 +410,12 @@ fn main() {
         println!("|---|---|---|---|---|---|---|");
         for &n in &sizes {
             let steps = steps_arg.unwrap_or(if n >= 256 { 40 } else { 100 });
-            for (body, name) in [(0u8, "no body"), (1, "mesh path"), (2, "generic path")] {
+            for (body, name) in [
+                (0u8, "no body"),
+                (1, "mesh path"),
+                (3, "mesh, device update"),
+                (2, "generic path"),
+            ] {
                 if only.is_some_and(|o| o != body) {
                     continue;
                 }

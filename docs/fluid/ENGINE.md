@@ -373,13 +373,9 @@ covers keeps its static slot (zero loads while covered), so static solids and bo
 step kernel reads the body buffers only on a link into a body cell (kind 3), so a solver
 without bodies runs the static step unchanged.
 
-A GPU voxelization kernel for meshes (BVH traversal in WGSL, then compaction of the changed
-cells and links on the device) is the alternative. It was not built: the host update is 8.5 ms of
-CPU time per step at 128^3 and 36 ms at 256^3 for prop5 on the mesh path (measured with
-`/usr/bin/time`, so independent of the load), which 18 free cores spread to about 0.5 and 2 ms,
-under the device's 1.3 and 10 ms per step. On the machine as measured (load 950 on 18 cores) the
-host threads get a small share of the CPU and the runs with a body are host-bound (table below);
-that is the case where the kernel would pay.
+That was the host update (`BodyUpdate::Host`). Since 2026-11-29 mesh bodies are updated on the
+device by default (`BodyUpdate::Device`, next subsection), because on the loaded machine the host
+update bounded every propeller run.
 
 Validation (`tests/gpu.rs`, 2026-11-29, same machine; CPU figures from `tests/motion.rs`):
 
@@ -810,6 +806,76 @@ port.
 - Thermal (D3Q7) does not know about levels yet. The GPU runs the same hierarchy
   (`GpuHierarchy`, below).
 
+#### Device body update (`BodyUpdate::Device`)
+
+`GpuSolver::set_body_update(BodyUpdate::Host | BodyUpdate::Device)` and
+`GpuHierarchy::set_body_update` choose where the bodies are re-voxelized. `Device` is the
+default and runs when every body is a mesh body (`add_mesh_body`) and there are at most 31;
+otherwise the step falls back to the host path. Switching hands the owners over and rebuilds
+the cell words, so the two paths can alternate. Code: `fluid/src/gpu/voxel.rs` (host half) and
+`fluid/src/gpu/voxel.wgsl`; the `bodies.wgsl` kernels (covered, refill) and the step kernel are
+shared with the host path, so loads, refill (`NonEquilibrium` default), Galilean and exchange
+forces keep their definitions.
+
+Design:
+
+| Piece | Choice |
+|---|---|
+| Mesh on the device | Uploaded once in the lattice body frame, minus its box centre, axes permuted cyclically so that body x is the thinnest axis (the ray axis). f32 triangles with their vertex indices. Two CSR lists rebuilt from the public triangles and vertices: a 2D bin grid over body (y, z), about one triangle per bin, for the inside test; a 3D grid, about two triangles per voxel, for the link ray hits. |
+| Inside test | Every cell of each body's sweep box (the host's `region_for`), one thread per cell: centre to the body frame (`A (u - p) + t`, the reference point split in high and low f32 parts), ray parity along +x through the bin's triangles with the CPU row voxeliser's exact canonical edge functions and tie rule, inside when the count of signed crossings below the point is at least 1. |
+| Ties | A cell whose f32 answer could differ from the exact one goes on an ambiguous list: within `tau = 32 ulp x (R + |d| + |t| + 1)` of a projected triangle edge, a crossing within `tau (1 + slope)` of the cell centre, or a row whose crossings do not sum to zero (a leaky mesh). The host decides those cells with the body's own `contains` (the winding number of the CPU solver), so the mask is the CPU's cell for cell. |
+| Pipelining | The inside test of step `n + 1` (poses at `n + 3/2`, double-buffered) is submitted before the main kernels of step `n`; the host reads its ambiguous list one step later, so the device always has a step queued. |
+| Work box | One box covering every body's previous and new sweep box plus one cell, at most one period on a periodic axis. |
+| Main kernels | `fix` (host decisions), `finalize` (new owner, lowest body wins, static solids never owned; covered and uncovered flags), `kinds` (cell kinds of the box, links into bodies, one pass over the neighbours with a fast path for interior cells), an exclusive prefix sum of (links, moving slots, covered, uncovered) in up to four levels, `setup` (totals, parameter records and indirect dispatch sizes), `emit` (moving slots, link records, covered and refill records in the `bodies.wgsl` formats), `links` (wall distance per link, one thread per link, Moller-Trumbore in f32 through the 3D grid, the host's clamp to [1e-3, 1] and 0.5 without a hit), then `covered`, `refill` and `unmark` by indirect dispatch, the step, and `reduce_strided` (per-body loads in a fixed 64 workgroups). |
+| Refill source | The host's choice of `j1` (the old fluid link closest to the discrete wall normal) comes from a table of 2^18 solid-neighbour masks by 18 directions, ranked in f64 exactly as the host scores them, ties by increasing `q`. |
+| Counts | The covered and refilled counts per body travel in the w lanes of the per-entry loads and come out of the same reduction. |
+| Capacities | Links `6A + 65536`, moving slots `3A + 65536`, covered and refilled `2A + 16384` per step (`A` the mesh area in lattice units). An overflow sets a sticky flag; the host reads it two steps later, doubles the capacities and counts it in `BodyStats::overflows`. |
+
+Validation (`tests/gpu.rs`, 2026-11-29, Apple M5 Max, load average 8 to 19 on 18 cores):
+
+| Check | Result |
+|---|---|
+| Sphere r 9.3 (48 x 48 x 48, moving 0.37, -0.23, 0.11 per step and spinning 0.21 rad per step about a tilted axis), 12 poses | mask equal to the CPU in every cell, links equal, worst wall distance 7.4e-5 from the f64 hit; 0.6 ambiguous cells per step |
+| Cylinder r 6.2, length 19, tumbling 0.17 rad per step and drifting, 12 poses | mask equal, links equal, wall distance within 1.6e-4; 0.2 ambiguous cells per step |
+| prop5, 77 cells across, tumbling 7 degrees per step about a tilted axis, 12 poses | mask equal, links equal, wall distance within 4.9e-5; 1.5 ambiguous cells per step |
+| Same three with the f32 answer kept near the surface (no host decision) | 0 cells differ on these meshes |
+| prop5 spinning, 96 x 96 x 24 periodic, 300 steps (the uniform test above) | thrust 3.8e-6 and axis torque 1.8e-6 from the CPU, masks equal, covered and refilled counts equal every step |
+| prop5 in the 3-level hierarchy, 160 level 0 steps | thrust 6.7e-6 and axis torque 1.4e-6 from the CPU, level 2 masks equal, counts equal every step |
+
+The pure f32 parity gave no wrong cell on these meshes; at the 0.3 mm hover plan about 214 cells
+per finest substep land on the ambiguous list and go to the host, so the resolution is what
+guarantees the CPU mask, not the f32 margin.
+
+Performance, `gpu_bench -- hier=0.5,0.3` (the hover plan below), 2026-11-29 14:04, `uptime`
+load averages 10 to 18 on 18 cores during the runs:
+
+| Finest | Body | ms / level 0 step | host ms / finest substep | 10 revolutions |
+|---|---|---|---|---|
+| 0.5 mm | none | 65 | | 0.2 h |
+| 0.5 mm | mesh, host update | 206 | 12 | 0.5 h |
+| 0.5 mm | mesh, device update | 92 | 6 (5.4 waiting for the device) | 0.2 h |
+| 0.3 mm | none | 174 | | 0.7 h |
+| 0.3 mm | mesh, host update | 653 | 40 | 2.8 h |
+| 0.3 mm | mesh, device update | 273 | 16 (16.2 waiting) | 1.2 h |
+
+At 0.3 mm the body costs 99 ms per level 0 step on top of the bodyless 174 (16 finest
+substeps, about 6 ms each: the inside test over the 1.3 M-cell sweep box of the spinning disk
+is the largest part, then the kinds and the link ray hits). The host only waits; the step is
+device-bound.
+
+Limits of the device update:
+
+- Mesh bodies only, at most 31 per solver; other bodies use the host path.
+- The tie bound is an estimate of f32 rounding (32 ulps of the coordinate magnitude), checked
+  on the meshes above, not a proof; a mesh with many near-degenerate triangles may need more.
+  A leaky mesh sends whole rows to the host winding number, which is slow.
+- Wall distances are f32 ray hits, within about 2e-4 of the host's f64 hits.
+- Link records are in box order, not the host's `(cell, q)` order, so per-body sums differ in
+  the last f32 digits.
+- The work box covers the whole sweep box every step (the full disk for a rotor), and the host
+  still syncs once per substep for the ambiguous list (one step behind).
+- A capacity overflow is seen two steps late; the loads of those steps miss the cut entries.
+
 ### Grid refinement on the GPU
 
 `viaform_fluid::gpu::GpuHierarchy` (`fluid/src/gpu/hierarchy.rs`, kernels in
@@ -871,9 +937,9 @@ time.
 
 Limits of the GPU hierarchy:
 
-- The host re-voxelization of the moving body bounds the body runs (816 ms per level 0 step
-  against 156 ms without the body at 0.3 mm, on a loaded machine); a GPU voxelizer is the next
-  step for the propeller runs.
+- The host re-voxelization bounded the body runs (816 ms per level 0 step against 156 ms
+  without the body at 0.3 mm, on a loaded machine); the device update (above) brings it to
+  273 ms against 174 ms in the run of 2026-11-29 14:04.
 - The mass correction syncs once per level 0 step, and its shift is applied in f32.
 - No thermal levels, no hand-over from a CPU hierarchy, one block per level (as on the CPU).
 

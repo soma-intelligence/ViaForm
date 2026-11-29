@@ -60,10 +60,12 @@ use crate::solver::{
 
 mod bodies;
 mod hierarchy;
+mod voxel;
 
 pub use bodies::MeshBody;
 use bodies::{Grid, MeshVox, Movers, StepData};
 pub use hierarchy::GpuHierarchy;
+pub use voxel::BodyUpdate;
 
 const STEP_WGSL: &str = include_str!("step.wgsl");
 const REDUCE_WGSL: &str = include_str!("reduce.wgsl");
@@ -186,6 +188,14 @@ pub struct GpuSolver {
     recording: Option<Vec<Recorded>>,
     inflight: VecDeque<wgpu::SubmissionIndex>,
     stats: BodyStats,
+    /// Where the bodies are re-voxelized, the device state of [`BodyUpdate::Device`], whether
+    /// the last body step used it, and its test switches (host resolution, pipelining).
+    body_update: BodyUpdate,
+    dev: Option<voxel::DeviceBodies>,
+    dev_was_active: bool,
+    dev_options: (bool, bool),
+    /// The device's owners, read back on demand while they are newer than the host's.
+    owner_cache: RefCell<Option<Vec<u16>>>,
 }
 
 /// Host cost of the moving bodies since the solver was made, for benchmarks.
@@ -205,6 +215,17 @@ pub struct BodyStats {
     pub links: usize,
     /// Changed cells (scatter records) of the last step.
     pub scattered: usize,
+    /// Steps whose body update ran on the device ([`BodyUpdate::Device`]).
+    pub device_steps: u64,
+    /// Cells of the last device step whose f32 inside test was within the rounding bound of
+    /// the surface (decided on the host), and their total.
+    pub ambiguous: usize,
+    pub ambiguous_total: u64,
+    /// Of `host_seconds`, the time the host waited for the device's inside tests.
+    pub wait_seconds: f64,
+    /// Device steps that overflowed a list capacity (grown for the next steps; the loads of
+    /// such a step miss the cut entries).
+    pub overflows: u64,
 }
 
 /// One recorded body step: its partials buffer (none without entries), workgroups, and the
@@ -393,14 +414,7 @@ impl GpuSolver {
                 scatter: storage(d, "fluid body scatter", 16, none),
                 covered: storage(d, "fluid covered", 16, none),
                 fill: storage(d, "fluid refill", 48, none),
-                uni: std::array::from_fn(|_| {
-                    d.create_buffer(&wgpu::BufferDescriptor {
-                        label: Some("fluid body params"),
-                        size: 32,
-                        usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-                        mapped_at_creation: false,
-                    })
-                }),
+                uni: std::array::from_fn(|_| storage(d, "fluid body params", 32, none)),
             },
             body_pipes: None,
             last_partials: None,
@@ -408,6 +422,11 @@ impl GpuSolver {
             recording: None,
             inflight: VecDeque::new(),
             stats: BodyStats::default(),
+            body_update: BodyUpdate::default(),
+            dev: None,
+            dev_was_active: false,
+            dev_options: (true, true),
+            owner_cache: RefCell::new(None),
             nx,
             ny,
             nz,
@@ -521,6 +540,7 @@ impl GpuSolver {
     /// Refill scheme for the cells moving bodies uncover, as [`Solver::set_refill`] (default
     /// [`Refill::NonEquilibrium`]).
     pub fn set_refill(&mut self, r: Refill) {
+        self.drop_prepared();
         self.movers.refill = r;
     }
 
@@ -934,6 +954,10 @@ impl GpuSolver {
         if !self.dirty {
             return;
         }
+        self.sync_owner();
+        if let Some(d) = self.dev.as_mut() {
+            d.upload_solid = true;
+        }
         self.classify();
         let (nx, ny, nz) = (self.nx, self.ny, self.nz);
         let periodic = self.periodic();
@@ -1320,7 +1344,7 @@ fn entry(binding: u32, buf: &wgpu::Buffer) -> wgpu::BindGroupEntry<'_> {
 /// in f64 in workgroup order.
 fn loads_from(partial: &[f32], groups: u32, counts: &[(usize, usize)]) -> Vec<BodyLoad> {
     let nb = counts.len();
-    let mut acc = vec![[0.0f64; 12]; nb];
+    let mut acc = vec![[0.0f64; 14]; nb];
     // Never more groups than the partials hold (an empty buffer reads as zero loads).
     let groups = (groups as usize).min(partial.len() / (16 * nb.max(1)));
     for g in 0..groups {
@@ -1331,11 +1355,19 @@ fn loads_from(partial: &[f32], groups: u32, counts: &[(usize, usize)]) -> Vec<Bo
                     a[3 * k + c] += partial[o + 4 * k + c] as f64;
                 }
             }
+            // Covered and refilled cells counted in the w lanes.
+            a[12] += partial[o + 11] as f64;
+            a[13] += partial[o + 15] as f64;
         }
     }
     acc.iter()
         .zip(counts)
-        .map(|(a, &(covered, refilled))| BodyLoad {
+        .map(|(a, &c)| (a, if c == voxel::COUNTS_ON_DEVICE {
+            (a[12].round() as usize, a[13].round() as usize)
+        } else {
+            c
+        }))
+        .map(|(a, (covered, refilled))| BodyLoad {
             force: [a[0], a[1], a[2]],
             torque: [a[3], a[4], a[5]],
             exchange_force: [a[6], a[7], a[8]],
@@ -1374,7 +1406,11 @@ impl GpuSolver {
     ) -> Result<usize, EngineError> {
         let g = self.grid_info();
         let first = self.movers.slots.is_empty();
+        self.sync_owner();
+        self.drop_prepared();
         let b = self.movers.add(body, vox, st, &self.solid, g)?;
+        // The device update is rebuilt with the new body (its owners come from the host).
+        self.dev = None;
         if first {
             self.gb.mcell = storage(
                 &self.ctx.device,
@@ -1437,13 +1473,14 @@ impl GpuSolver {
     pub fn set_body_motion(&mut self, i: usize, motion: Motion) -> Result<(), EngineError> {
         motion.validate()?;
         self.movers.slots[i].body.motion = motion;
+        self.drop_prepared();
         Ok(())
     }
 
     /// Whether a cell is solid, static or covered by a body (as of the last step).
     pub fn is_solid(&self, x: usize, y: usize, z: usize) -> bool {
         let i = self.index(x, y, z);
-        self.solid[i] || self.movers.owner.get(i).is_some_and(|o| *o != 0)
+        self.solid[i] || self.with_owner(|o| o.get(i).is_some_and(|o| *o != 0))
     }
 
     /// Loads on every body during the last step (one small readback, cached until the next
@@ -1527,12 +1564,33 @@ impl GpuSolver {
     /// readback of the macroscopic field).
     pub fn fluid_momentum(&self) -> Result<[f64; 3], EngineError> {
         let mac = self.macroscopic()?;
-        let (solid, owner) = (&self.solid, &self.movers.owner);
-        Ok(bodies::momentum(
-            &mac,
-            |i| solid[i] || owner.get(i).is_some_and(|o| *o != 0),
-            self.nx * self.ny,
-        ))
+        let solid = &self.solid;
+        Ok(self.with_owner(|owner| {
+            bodies::momentum(
+                &mac,
+                |i| solid[i] || owner.get(i).is_some_and(|o| *o != 0),
+                self.nx * self.ny,
+            )
+        }))
+    }
+
+    /// Hands the body state over when the update moves between host and device: the owners
+    /// to the side that runs next, the cell words and moving slots rebuilt from them.
+    fn switch_body_update(&mut self) {
+        if self.movers.slots.is_empty() {
+            return;
+        }
+        let active = self.device_active();
+        if active == self.dev_was_active {
+            return;
+        }
+        self.sync_owner();
+        self.drop_prepared();
+        if let Some(d) = self.dev.as_mut() {
+            d.upload_owner = true;
+        }
+        self.dirty = true;
+        self.dev_was_active = active;
     }
 
     /// Writes one step's body data, growing buffers as needed.
@@ -1618,6 +1676,14 @@ impl GpuSolver {
     /// One step with moving bodies: host update, uploads, then scatter, covered, refill, step
     /// and load reduction in one command buffer.
     fn body_step(&mut self) {
+        self.switch_body_update();
+        if self.dirty {
+            self.rebuild();
+        }
+        if self.device_active() {
+            self.body_step_device();
+            return;
+        }
         let g = self.grid_info();
         let t = self.steps as f64 + 0.5;
         let clock = std::time::Instant::now();

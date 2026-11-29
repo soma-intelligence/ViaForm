@@ -10,9 +10,9 @@ use std::sync::OnceLock;
 
 use viaform_fluid::cases::{GHIA_U, GHIA_V};
 use viaform_fluid::geometry::{Shape, wall_distance};
-use viaform_fluid::gpu::{GpuContext, GpuHierarchy, GpuSolver, MeshBody};
+use viaform_fluid::gpu::{BodyUpdate, GpuContext, GpuHierarchy, GpuSolver, MeshBody};
 use viaform_fluid::lattice::CS2;
-use viaform_fluid::mesh::{MeshRef, Transform};
+use viaform_fluid::mesh::{Mesh, MeshRef, Transform};
 use viaform_fluid::motion::{Body, Motion};
 use viaform_fluid::multigrid::{Block, Frame, Hierarchy};
 use viaform_fluid::solver::Refill;
@@ -1086,12 +1086,18 @@ fn gpu_spinning_prop5_matches_cpu() {
     let lg = generic.run_with_loads(steps).unwrap();
     let t_gen = t.elapsed().as_secs_f64();
     let t = std::time::Instant::now();
-    let mut fast = GpuSolver::with_context(ctx(), cfg).unwrap();
+    let mut fast = GpuSolver::with_context(ctx(), cfg.clone()).unwrap();
+    fast.set_body_update(BodyUpdate::Host);
     fast.add_mesh_body(&mb).unwrap();
     let lf = fast.run_with_loads(steps).unwrap();
     let t_fast = t.elapsed().as_secs_f64();
-    let mut mask_gen = 0;
-    let mut mask_fast = 0;
+    let t = std::time::Instant::now();
+    let mut dev = GpuSolver::with_context(ctx(), cfg).unwrap();
+    dev.add_mesh_body(&mb).unwrap();
+    let ld = dev.run_with_loads(steps).unwrap();
+    let t_dev = t.elapsed().as_secs_f64();
+    assert!(dev.body_update_on_device());
+    let (mut mask_gen, mut mask_fast, mut mask_dev) = (0, 0, 0);
     let mut solid = 0;
     for z in 0..nz {
         for y in 0..n {
@@ -1100,6 +1106,7 @@ fn gpu_spinning_prop5_matches_cpu() {
                 solid += usize::from(s);
                 mask_gen += usize::from(s != generic.is_solid(x, y, z));
                 mask_fast += usize::from(s != fast.is_solid(x, y, z));
+                mask_dev += usize::from(s != dev.is_solid(x, y, z));
             }
         }
     }
@@ -1108,7 +1115,20 @@ fn gpu_spinning_prop5_matches_cpu() {
     let (fz_c, tq_c) = (mean(&|s| lc[s].force[2]), mean(&|s| axis(&lc[s])));
     let (fz_g, tq_g) = (mean(&|s| lg[s][0].force[2]), mean(&|s| axis(&lg[s][0])));
     let (fz_f, tq_f) = (mean(&|s| lf[s][0].force[2]), mean(&|s| axis(&lf[s][0])));
+    let (fz_d, tq_d) = (mean(&|s| ld[s][0].force[2]), mean(&|s| axis(&ld[s][0])));
     let rel = |a: f64, b: f64| (a / b - 1.0).abs();
+    let counts_ok = (0..steps as usize)
+        .all(|s| ld[s][0].covered == lc[s].covered && ld[s][0].refilled == lc[s].refilled);
+    let sd = dev.body_stats();
+    println!(
+        "prop5 spinning, device update: thrust {fz_d:.5e} ({:.2e} from the CPU), axis torque {tq_d:.5e} ({:.2e}); mask differs in {mask_dev} cells; covered and refilled counts equal the CPU's every step: {counts_ok}; {} ambiguous cells decided on the host ({} per step); wall time {t_dev:.1} s (host {:.2} s, of which waiting {:.2} s)",
+        rel(fz_d, fz_c),
+        rel(tq_d, tq_c),
+        sd.ambiguous_total,
+        sd.ambiguous_total as f64 / sd.device_steps as f64,
+        sd.host_seconds,
+        sd.wait_seconds,
+    );
     // Largest step-to-step deviation of the GPU thrust from the CPU's, relative to the mean.
     let worst = (150..steps as usize)
         .map(|s| (lg[s][0].force[2] - lc[s].force[2]).abs())
@@ -1126,6 +1146,12 @@ fn gpu_spinning_prop5_matches_cpu() {
         st.uploaded_bytes as f64 / st.steps as f64 / 1e3
     );
     assert_eq!(mask_gen, 0, "the generic GPU path voxelizes as the CPU");
+    assert_eq!(mask_dev, 0, "the device update voxelizes as the CPU");
+    assert!(counts_ok, "covered and refilled counts of the device update");
+    assert!(
+        rel(fz_d, fz_c) < 1e-3 && rel(tq_d, tq_c) < 1e-3,
+        "device update GPU vs CPU"
+    );
     assert!(
         mask_fast <= solid / 200,
         "row voxeliser against the winding number: {mask_fast}"
@@ -1536,6 +1562,7 @@ fn gpu_hierarchy_spinning_prop5_matches_cpu() {
     let t_gen = t.elapsed().as_secs_f64();
     let t = std::time::Instant::now();
     let mut fast = GpuHierarchy::new(ctx(), p.cfg.clone(), Frame::LATTICE, &p.blocks).unwrap();
+    fast.set_body_update(BodyUpdate::Host);
     let bf = fast
         .add_mesh_body(
             p.mesh.clone(),
@@ -1547,9 +1574,21 @@ fn gpu_hierarchy_spinning_prop5_matches_cpu() {
     assert_eq!(fast.body_level(bf), 2);
     let lf = fast.run_with_loads(steps).unwrap();
     let t_fast = t.elapsed().as_secs_f64();
+    let t = std::time::Instant::now();
+    let mut dev = GpuHierarchy::new(ctx(), p.cfg.clone(), Frame::LATTICE, &p.blocks).unwrap();
+    dev.add_mesh_body(
+        p.mesh.clone(),
+        p.transform,
+        p.motion.clone(),
+        Some(p.envelope),
+    )
+    .unwrap();
+    let ld = dev.run_with_loads(steps).unwrap();
+    let t_dev = t.elapsed().as_secs_f64();
+    assert!(dev.level(2).body_update_on_device());
     let fine = cpu.level(2);
     let d = fine.dims();
-    let (mut solid, mut mask_gen, mut mask_fast) = (0, 0, 0);
+    let (mut solid, mut mask_gen, mut mask_fast, mut mask_dev) = (0, 0, 0, 0);
     for z in 0..d[2] {
         for y in 0..d[1] {
             for x in 0..d[0] {
@@ -1557,6 +1596,7 @@ fn gpu_hierarchy_spinning_prop5_matches_cpu() {
                 solid += usize::from(s);
                 mask_gen += usize::from(s != generic.level(2).is_solid(x, y, z));
                 mask_fast += usize::from(s != fast.level(2).is_solid(x, y, z));
+                mask_dev += usize::from(s != dev.level(2).is_solid(x, y, z));
             }
         }
     }
@@ -1565,7 +1605,15 @@ fn gpu_hierarchy_spinning_prop5_matches_cpu() {
     let (fz_c, tq_c) = (mean(&|s| lc[s].force[2]), mean(&|s| lc[s].torque[2]));
     let (fz_g, tq_g) = (mean(&|s| lg[s][0].force[2]), mean(&|s| lg[s][0].torque[2]));
     let (fz_f, tq_f) = (mean(&|s| lf[s][0].force[2]), mean(&|s| lf[s][0].torque[2]));
+    let (fz_d, tq_d) = (mean(&|s| ld[s][0].force[2]), mean(&|s| ld[s][0].torque[2]));
     let rel = |x: f64, y: f64| (x / y - 1.0).abs();
+    let counts_ok = (0..steps as usize)
+        .all(|s| ld[s][0].covered == lc[s].covered && ld[s][0].refilled == lc[s].refilled);
+    println!(
+        "prop5 in a 3-level hierarchy, device update: thrust {fz_d:.5e} ({:.2e} from the CPU), axis torque {tq_d:.5e} ({:.2e}); level 2 mask differs in {mask_dev} cells; counts equal: {counts_ok}; wall time {t_dev:.1} s",
+        rel(fz_d, fz_c),
+        rel(tq_d, tq_c),
+    );
     let worst = (a..steps as usize)
         .map(|s| (lg[s][0].force[2] - lc[s].force[2]).abs())
         .fold(0.0, f64::max)
@@ -1584,6 +1632,12 @@ fn gpu_hierarchy_spinning_prop5_matches_cpu() {
         rel(tq_f, tq_c),
     );
     assert_eq!(mask_gen, 0, "the generic GPU path voxelizes as the CPU");
+    assert_eq!(mask_dev, 0, "the device update voxelizes as the CPU");
+    assert!(counts_ok, "covered and refilled counts of the device update");
+    assert!(
+        rel(fz_d, fz_c) < 1e-3 && rel(tq_d, tq_c) < 1e-3,
+        "device update GPU vs CPU"
+    );
     assert!(mask_fast <= solid / 200, "row voxeliser: {mask_fast}");
     assert!(
         rel(fz_g, fz_c) < 1e-3 && rel(tq_g, tq_c) < 1e-3,
@@ -1593,4 +1647,196 @@ fn gpu_hierarchy_spinning_prop5_matches_cpu() {
         rel(fz_f, fz_c) < 2e-2 && rel(tq_f, tq_c) < 2e-2,
         "mesh path GPU vs CPU"
     );
+}
+
+/// Closed UV sphere of radius `r` about `c` (lattice units), `n` segments around.
+fn sphere_mesh(c: [f64; 3], r: f64, n: usize) -> Mesh {
+    let m = n / 2;
+    let mut v = vec![[c[0], c[1], c[2] + r], [c[0], c[1], c[2] - r]];
+    for i in 1..m {
+        let th = std::f64::consts::PI * i as f64 / m as f64;
+        for j in 0..n {
+            let ph = 2.0 * std::f64::consts::PI * j as f64 / n as f64;
+            v.push([
+                c[0] + r * th.sin() * ph.cos(),
+                c[1] + r * th.sin() * ph.sin(),
+                c[2] + r * th.cos(),
+            ]);
+        }
+    }
+    let at = |i: usize, j: usize| (2 + (i - 1) * n + j % n) as u32;
+    let mut t = Vec::new();
+    for j in 0..n {
+        t.push([0, at(1, j), at(1, j + 1)]);
+        t.push([1, at(m - 1, j + 1), at(m - 1, j)]);
+        for i in 1..m - 1 {
+            t.push([at(i, j), at(i + 1, j), at(i + 1, j + 1)]);
+            t.push([at(i, j), at(i + 1, j + 1), at(i, j + 1)]);
+        }
+    }
+    Mesh::from_indexed(v, t).unwrap()
+}
+
+/// Closed cylinder of radius `r` and length `l` along z about `c`, `n` segments around.
+fn cylinder_mesh(c: [f64; 3], r: f64, l: f64, n: usize) -> Mesh {
+    let mut v = vec![[c[0], c[1], c[2] - 0.5 * l], [c[0], c[1], c[2] + 0.5 * l]];
+    for k in 0..2 {
+        for j in 0..n {
+            let ph = 2.0 * std::f64::consts::PI * j as f64 / n as f64;
+            v.push([
+                c[0] + r * ph.cos(),
+                c[1] + r * ph.sin(),
+                c[2] + (k as f64 - 0.5) * l,
+            ]);
+        }
+    }
+    let at = |k: usize, j: usize| (2 + k * n + j % n) as u32;
+    let mut t = Vec::new();
+    for j in 0..n {
+        t.push([0, at(0, j + 1), at(0, j)]);
+        t.push([1, at(1, j), at(1, j + 1)]);
+        t.push([at(0, j), at(0, j + 1), at(1, j + 1)]);
+        t.push([at(0, j), at(1, j + 1), at(1, j)]);
+    }
+    Mesh::from_indexed(v, t).unwrap()
+}
+
+/// A mesh given in lattice units moving with `motion`.
+fn lattice_body(mesh: Mesh, motion: Motion) -> MeshBody {
+    MeshBody {
+        mesh: MeshRef::new(mesh),
+        transform: Transform::IDENTITY,
+        motion,
+        h: 1.0,
+        origin: [-0.5; 3],
+    }
+}
+
+/// Device body update against the CPU mask and the generic GPU path's links, step by step
+/// (each step a new pose): cells that differ, links that one side has and the other not,
+/// worst wall distance difference, ambiguous cells per step; then the same with the f32 answer
+/// kept near the surface (no host decision).
+fn device_vox_case(name: &str, mb: &MeshBody, dims: [usize; 3], steps: usize) -> (usize, usize, f64, usize) {
+    let cfg = Config::periodic(dims, 0.8);
+    let mut cpu = Solver::new(cfg.clone()).unwrap();
+    cpu.add_body(mb.body()).unwrap();
+    let mut generic = GpuSolver::with_context(ctx(), cfg.clone()).unwrap();
+    generic.add_body(mb.body()).unwrap();
+    let mut dev = GpuSolver::with_context(ctx(), cfg.clone()).unwrap();
+    dev.add_mesh_body(mb).unwrap();
+    let mut raw = GpuSolver::with_context(ctx(), cfg).unwrap();
+    raw.add_mesh_body(mb).unwrap();
+    raw.set_device_body_options(false, true);
+    let (mut mask, mut mask_raw, mut link_diff, mut worst, mut solid) = (0, 0, 0, 0.0f64, 0);
+    for _ in 0..steps {
+        cpu.step();
+        generic.step();
+        dev.step();
+        raw.step();
+        let (od, or) = (dev.body_owners(), raw.body_owners());
+        for z in 0..dims[2] {
+            for y in 0..dims[1] {
+                for x in 0..dims[0] {
+                    let i = (z * dims[1] + y) * dims[0] + x;
+                    let s = cpu.is_solid(x, y, z);
+                    solid += usize::from(s);
+                    mask += usize::from(s != (od[i] != 0));
+                    mask_raw += usize::from(s != (or[i] != 0));
+                }
+            }
+        }
+        let lg = generic.body_links().unwrap();
+        let ld = dev.body_links().unwrap();
+        let (mut a, mut b) = (0, 0);
+        while a < lg.len() || b < ld.len() {
+            let ka = lg.get(a).map(|l| (l.0, l.1));
+            let kb = ld.get(b).map(|l| (l.0, l.1));
+            match (ka, kb) {
+                (Some(x), Some(y)) if x == y => {
+                    worst = worst.max((lg[a].2 - ld[b].2).abs() as f64);
+                    a += 1;
+                    b += 1;
+                }
+                (Some(x), Some(y)) if x < y => {
+                    link_diff += 1;
+                    a += 1;
+                }
+                (Some(_), None) => {
+                    link_diff += 1;
+                    a += 1;
+                }
+                _ => {
+                    link_diff += 1;
+                    b += 1;
+                }
+            }
+        }
+    }
+    let st = dev.body_stats();
+    println!(
+        "{name}: {steps} poses, {} solid cells per pose; device mask differs from the CPU in {mask} cells ({mask_raw} with the f32 answer kept near the surface); links differ in {link_diff}, worst wall distance difference {worst:.2e}; {:.1} ambiguous cells per step",
+        solid / steps,
+        st.ambiguous_total as f64 / st.device_steps.max(1) as f64
+    );
+    (mask, link_diff, worst, mask_raw)
+}
+
+#[test]
+fn gpu_device_voxelizer_matches_cpu_on_poses() {
+    let n = |v: [f64; 3]| {
+        let l = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
+        v.map(|x| x / l)
+    };
+    let c = [24.0, 24.0, 24.0];
+    let cases = [
+        (
+            "sphere r 9.3, moving and spinning",
+            lattice_body(
+                sphere_mesh(c, 9.3, 48),
+                Motion::Steady {
+                    center: c,
+                    axis: n([0.3, -0.5, 1.0]),
+                    omega: 0.21,
+                    velocity: [0.37, -0.23, 0.11],
+                    ramp: 0.0,
+                },
+            ),
+            [48, 48, 48],
+        ),
+        (
+            "cylinder r 6.2 l 19, tumbling",
+            lattice_body(
+                cylinder_mesh(c, 6.2, 19.0, 40),
+                Motion::Steady {
+                    center: c,
+                    axis: n([1.0, 0.4, 0.2]),
+                    omega: 0.17,
+                    velocity: [0.0, 0.13, 0.29],
+                    ramp: 0.0,
+                },
+            ),
+            [48, 48, 48],
+        ),
+    ];
+    for (name, mb, dims) in &cases {
+        let (mask, links, worst, _) = device_vox_case(name, mb, *dims, 12);
+        assert_eq!(mask, 0, "{name}: mask");
+        assert_eq!(links, 0, "{name}: links");
+        assert!(worst < 1e-3, "{name}: wall distance {worst}");
+    }
+    // prop5 tumbling about a tilted axis, 7 degrees per step.
+    let mut mb = prop5_body(96, 40, 77.0, 0.0, 0.0);
+    if let Motion::Steady { center, .. } = mb.motion {
+        mb.motion = Motion::Steady {
+            center,
+            axis: n([0.15, 0.1, 1.0]),
+            omega: 0.123,
+            velocity: [0.0; 3],
+            ramp: 0.0,
+        };
+    }
+    let (mask, links, worst, _) = device_vox_case("prop5 tumbling", &mb, [96, 96, 40], 12);
+    assert_eq!(mask, 0, "prop5: mask");
+    assert_eq!(links, 0, "prop5: links");
+    assert!(worst < 1e-3, "prop5: wall distance {worst}");
 }
