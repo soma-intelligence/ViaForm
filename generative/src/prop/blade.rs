@@ -149,6 +149,19 @@ pub struct Station {
     pub z: f64,
 }
 
+/// Places a section point in the rotor frame `(t, z)`: t tangential (the direction of
+/// rotation), z out of the plane (the thrust direction). `(x, y)` are in chord units, x from
+/// the leading edge toward the trailing edge, y the airfoil height already scaled to the
+/// station t/c; the origin is the leading edge. The leading edge leads in the direction of
+/// rotation and sits higher than the trailing edge for a positive pitch `twist` (rad), so the
+/// chord direction (leading edge to trailing edge) is (-cos beta, -sin beta) and the
+/// upper-surface normal is (-sin beta, cos beta). The structure check and the loft share it.
+pub(crate) fn section_point(chord: f64, twist: f64, x: f64, y: f64) -> (f64, f64) {
+    let (sb, cb) = twist.sin_cos();
+    let (xc, yc) = (x * chord, y * chord);
+    (-xc * cb - yc * sb, -xc * sb + yc * cb)
+}
+
 /// r/R where the hub thickening and the root chord floor have faded out.
 pub const HUB_BLEND_END: f64 = 0.30;
 

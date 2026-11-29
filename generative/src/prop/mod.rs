@@ -6,6 +6,7 @@
 pub mod acoustics;
 pub mod bemt;
 pub mod blade;
+pub mod loft;
 pub mod motor;
 pub mod polar;
 pub mod structure;

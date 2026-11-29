@@ -50,7 +50,7 @@ use std::f64::consts::PI;
 use std::path::Path;
 
 use super::bemt::{Performance, StationLoad};
-use super::blade::Rotor;
+use super::blade::{section_point, Rotor};
 
 /// Blade material, SI (Pa, kg/m^3) except the yield, in MPa.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -179,9 +179,9 @@ pub fn polygon_section(pts: &[(f64, f64)]) -> Result<Section, String> {
 
 /// Upper and lower surface heights on a cosine x/c grid, from a Selig `.dat`.
 #[derive(Clone, Debug)]
-struct AirfoilShape {
-    yu: Vec<f64>,
-    yl: Vec<f64>,
+pub(crate) struct AirfoilShape {
+    pub(crate) yu: Vec<f64>,
+    pub(crate) yl: Vec<f64>,
 }
 
 fn interp(xs: &[f64], ys: &[f64], x: f64) -> f64 {
@@ -206,6 +206,11 @@ fn grid() -> Vec<f64> {
 /// Reads a Selig file (name line, then x y from the trailing edge over the top to the leading
 /// edge and back along the bottom).
 fn read_shape(path: &Path) -> Result<AirfoilShape, String> {
+    read_shape_on(path, &grid())
+}
+
+/// As `read_shape`, sampled at the x/c values `g` (increasing, 0 to 1).
+pub(crate) fn read_shape_on(path: &Path, g: &[f64]) -> Result<AirfoilShape, String> {
     let text = std::fs::read_to_string(path).map_err(|e| format!("structure: cannot read {}: {e}", path.display()))?;
     let pts: Vec<(f64, f64)> = text
         .lines()
@@ -237,12 +242,11 @@ fn read_shape(path: &Path) -> Result<AirfoilShape, String> {
     };
     let (xu, yu) = side(&upper);
     let (xl, yl) = side(&lower);
-    let g = grid();
     Ok(AirfoilShape { yu: g.iter().map(|&x| interp(&xu, &yu, x)).collect(), yl: g.iter().map(|&x| interp(&xl, &yl, x)).collect() })
 }
 
 /// Airfoil names from `<airfoils>/../polars.json`, in `PolarSet::names()` order.
-fn airfoil_names(airfoils: &Path) -> Result<Vec<String>, String> {
+pub(crate) fn airfoil_names(airfoils: &Path) -> Result<Vec<String>, String> {
     let polars = airfoils.parent().unwrap_or(airfoils).join("polars.json");
     let text = std::fs::read_to_string(&polars).map_err(|e| format!("structure: cannot read {}: {e}", polars.display()))?;
     let v: serde_json::Value = serde_json::from_str(&text).map_err(|e| format!("structure: {} is not JSON: {e}", polars.display()))?;
@@ -308,11 +312,7 @@ impl Spanwise {
             // the trailing edge for a positive pitch beta, so the chord direction (leading edge
             // to trailing edge) is (-cos beta, -sin beta) and the upper-surface normal is
             // (-sin beta, cos beta) in (t, z).
-            let (sb, cb) = s.twist.sin_cos();
-            let place = |x: f64, y: f64| -> (f64, f64) {
-                let (xc, yc) = (x * s.chord, y * scale * s.chord);
-                (-xc * cb - yc * sb, -xc * sb + yc * cb)
-            };
+            let place = |x: f64, y: f64| -> (f64, f64) { section_point(s.chord, s.twist, x, y * scale) };
             let mut poly: Vec<(f64, f64)> = Vec::with_capacity(2 * g.len());
             for i in (0..g.len()).rev() {
                 poly.push(place(g[i], yu[i]));
