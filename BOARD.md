@@ -1,5 +1,5 @@
 # Board
-<!-- board v1 prefix:VF next:46 -->
+<!-- board v1 prefix:VF next:47 -->
 
 ## Roadmap
 
@@ -32,6 +32,7 @@
   Reste : agent de rendu lancé pour produire le film de rattrapage avec ViaScan, sur le candidat 513c681e… non figé. Résultat non reçu : vérifier le statut de l'agent et son dossier de sortie au début de la prochaine session. Le film doit porter la mention provisoire, la version de la main et le taux de 15,8 %, sur la carte de titre et dans la légende. Corriger la gestion des graines et des épisodes avant d'utiliser un résultat dans le film.
 - VF-44 P2 Invite d'accès au Bureau encore affichée dans l'app `since:2026-11-27`
   Reste : une ancienne demande d'accès au Bureau reste affichée. Cause : anciennes versions de l'app (builds de test). Dossier /tmp/vf-dd-fea supprimé (2,3 Go), aucune version lancée ; target/dd-a3 déjà absent. Exemples intégrés au bundle, l'app ne lit plus le Bureau (VF-37). À vérifier sur un build neuf. Taille de l'app +360 Mo (maillages d'échantillons) à surveiller avant une version publiée.
+- VF-46 P2 Hélice 5 pouces générative silencieuse (prop5) `since:2026-11-28`
 
 ## Blocked
 
