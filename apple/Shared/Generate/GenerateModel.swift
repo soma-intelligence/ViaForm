@@ -13,6 +13,7 @@ final class GenerateModel {
     enum Template: String, CaseIterable, Identifiable {
         case bracket = "Wall bracket", cantilever = "Cantilever", motorMount = "Motor mount", bridge = "Bridge"
         case crank = "Crank arm", droneArm = "Drone arm", hook = "Lifting hook", aArm = "Suspension arm"
+        case quadFrame = "5-inch quad frame"
         var id: String { rawValue }
         var title: String {
             switch self {
@@ -24,6 +25,7 @@ final class GenerateModel {
             case .droneArm: String(localized: "Drone arm")
             case .hook: String(localized: "Lifting hook")
             case .aArm: String(localized: "Suspension arm")
+            case .quadFrame: String(localized: "5-inch quad frame")
             }
         }
         var symbol: String {
@@ -36,6 +38,7 @@ final class GenerateModel {
             case .droneArm: "airplane"
             case .hook: "link"
             case .aArm: "car.side"
+            case .quadFrame: "fanblades.fill"
             }
         }
     }
@@ -1283,6 +1286,43 @@ final class GenerateModel {
             s.symmetry = [false, true, false]
             s.volumeFraction = 0.2
             s.variants = 4
+        case .quadFrame:
+            // A whole 5-inch quad frame (225 mm motor to motor) in one print, PA-CF.
+            // The stack bosses hold it; each pad carries its motor's thrust and spin reaction.
+            // The full free-flying study, with every part placed, is generative/examples/drone5.rs.
+            s.name = "5-inch quad frame"
+            let arm = 225.0 / 2 / 2.0.squareRoot()
+            s.min = Vec3(-96, -96, 0)
+            s.max = Vec3(96, 96, 12)
+            s.voxel = 2
+            s.material = StudyMaterial(name: "PA-CF", e: 3_500, nu: 0.35, density: 1.12e-3, allowable: 40, color: "#34363a")
+            let stack = 15.25
+            s.supports = [Vec3(stack, stack, 0), Vec3(-stack, stack, 0), Vec3(-stack, -stack, 0), Vec3(stack, -stack, 0)].map {
+                StudySupport(region: .cylinder(base: $0, axis: Vec3(0, 0, 1), radius: 3.5, length: 6))
+            }
+            let motors = [Vec3(arm, -arm, 0), Vec3(-arm, -arm, 0), Vec3(-arm, arm, 0), Vec3(arm, arm, 0)]
+            let spin: [Double] = [-1, 1, -1, 1]
+            let pads = motors.map { StudyRegion.cylinder(base: $0, axis: Vec3(0, 0, 1), radius: 15, length: 5) }
+            let thrust = 1.651 * 9.81 // N, one motor at full throttle (1651 g)
+            s.cases = [
+                StudyLoadCase(name: "Full-throttle punch", loads: pads.indices.flatMap { i in
+                    [StudyLoad.force(pads[i], Vec3(0, 0, thrust)),
+                     .torque(pads[i], center: motors[i] + Vec3(0, 0, 2.5), axis: Vec3(0, 0, 1), moment: 460 * spin[i])]
+                }),
+                StudyLoadCase(name: "Hard landing", loads: pads.map { .force($0, Vec3(0, 0, -0.8 * 9.81 * 20 / 4)) }, weight: 0.7),
+                StudyLoadCase(name: "Branch strike", loads: [.force(pads[0], Vec3(0, 150, 0))], weight: 0.5),
+            ]
+            s.keepIn = pads.map { Study.Keyed($0) } + [Study.Keyed(.box(Vec3(-22, -22, 0), Vec3(22, 22, 3)))]
+            s.keepOut = motors.map { Study.Keyed(.cylinder(base: $0, axis: Vec3(0, 0, 1), radius: 4.5, length: 12)) }
+                + [Study.Keyed(.box(Vec3(-20.5, -22.5, 6), Vec3(20.5, 22.5, 12)))]
+            s.manufacturing = StudyManufacturing(process: .additive, direction: Vec3(0, 0, 1))
+            s.symmetry = [false, true, false]
+            s.minFrequency = 200
+            s.frequencyModes = 3
+            s.dynamics.modes = 3
+            s.volumeFraction = 0.15
+            s.iterations = 50
+            s.variants = 3
         case .hook:
             // A forged lifting hook: the eye hangs on its pin, the sling pulls in the throat.
             s.name = "Lifting hook"
