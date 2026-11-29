@@ -6,15 +6,15 @@
     0.0,
     1.0
   ],
-  "voxel": 0.7041271208160091,
+  "voxel": 0.6863157594396649,
   "grid": [
-    102,
+    101,
     67,
-    56
+    58
   ],
-  "elements": 250180,
-  "fill": 1.00072,
-  "mesh_mm3": 87275.67686559653,
+  "elements": 248113,
+  "fill": 0.992452,
+  "mesh_mm3": 80818.71165254225,
   "open_columns": 0,
   "pieces": 1,
   "floating_mm3": 0.0,
@@ -23,66 +23,176 @@
     {
       "case": "all",
       "kind": "fixture",
-      "what": "surface within 0.6 mm of forearm_frame, forearm_sleeve held (299817 points sampled on it)",
-      "rule": "rule 1c (no pin: the part is held where it rests on its link's stiffer parts)"
+      "what": "far end held: surface within 5.0 mm of the plane through (161.4, 124.5, -0.0) facing (0.8, -0.1, -0.5)",
+      "rule": "rule 1b: the part's pins all load it, so it is held at its other end (where it mounts)"
+    },
+    {
+      "case": "all",
+      "kind": "fixture",
+      "what": "surface within 0.6 mm of forearm_frame held (187456 points sampled on it)",
+      "rule": "rule 1c (the part rests on another part of its link)"
+    },
+    {
+      "case": "all but preloads",
+      "kind": "fixture",
+      "what": "wrist_flex also held on its wall (centre (128.0, 128.0, 22.0), radius 1.50 mm)",
+      "rule": "rule 1d (secondary hold: another pin of the part)"
+    },
+    {
+      "case": "wrist_flex bearing along",
+      "kind": "load",
+      "what": "129 N bearing on wrist_flex (centre (128.0, 128.0, 22.0), radius 1.50 mm) toward (0.0, 0.2, 1.0)",
+      "rule": "rule 2 (assembly pin (no bore found there: radius and length assumed)); force: given"
+    },
+    {
+      "case": "wrist_flex bearing across",
+      "kind": "load",
+      "what": "129 N bearing on wrist_flex (centre (128.0, 128.0, 22.0), radius 1.50 mm) toward (0.0, -1.0, 0.2)",
+      "rule": "rule 2 (assembly pin (no bore found there: radius and length assumed)); force: given"
     },
     {
       "case": "press 20 N",
       "kind": "load",
-      "what": "20 N on a 2 mm patch at (93.0, 123.6, 38.0) toward (0.7, 0.0, -0.7)",
+      "what": "20 N on a 2 mm patch at (94.1, 132.0, 37.7) toward (0.7, 0.0, -0.7)",
       "rule": "rule 4 (farthest surface point from the support, across the part)"
     }
   ],
   "cases": [
     {
-      "name": "press 20 N",
-      "note": "press",
-      "max_von_mises": 2.7169869277761562,
-      "max_von_mises_raw": 5.96412477353459,
+      "name": "wrist_flex bearing along",
+      "note": "pin load, along the part",
+      "max_von_mises": 10.147286057272751,
+      "max_von_mises_raw": 12.435811163748857,
       "von_mises_at": [
-        94.04674549079432,
-        123.90444011275706,
-        35.55841960120846
+        99.95406054215121,
+        128.2446390128438,
+        25.05052521954777
       ],
-      "max_interlayer": 0.2756915377088406,
-      "utilisation": 0.33962336597201953,
-      "safety_factor": 2.9444381635461054,
-      "mode": "in_layer",
+      "max_interlayer": 1.6898985701557867,
+      "utilisation": 1.6898985701557867,
+      "safety_factor": 0.591751491870789,
+      "mode": "interlayer",
       "critical_at": [
-        94.04674549079432,
-        123.90444011275706,
-        35.55841960120846
+        100.64037630159088,
+        127.55832325340413,
+        22.991577941228776
       ],
-      "max_displacement": 1.7981914125885885,
+      "max_displacement": 3.3734258922221145,
       "displacement_at": [
-        92.99055480957031,
-        123.55237655234905,
-        37.318737403248484
+        100.29721842187105,
+        127.90148113312397,
+        24.021051580388274
       ],
       "applied": [
-        14.198548234649342,
-        0.06597877259717776,
-        -14.085342552806544
+        0.0,
+        20.420669471975433,
+        126.96832777632513
       ],
       "requested": [
-        14.198548234649342,
-        0.06597877259717774,
-        -14.08534255280654
+        0.0,
+        20.420669471975433,
+        126.9683277763251
+      ],
+      "iterations": 32,
+      "residual": 9.290383431108666e-7,
+      "warnings": [],
+      "rigid_share": 0.6980890089736748,
+      "rigid_rotation_deg": 0.5969827626463229,
+      "pivot_share": 0.0,
+      "ill_posed": null
+    },
+    {
+      "name": "wrist_flex bearing across",
+      "note": "pin load, across the part",
+      "max_von_mises": 8.164527306929017,
+      "max_von_mises_raw": 15.571496859453937,
+      "von_mises_at": [
+        158.9772158539624,
+        124.81306021564546,
+        22.30526218178911
+      ],
+      "max_interlayer": 0.7442309806642659,
+      "utilisation": 1.0558008428272267,
+      "safety_factor": 0.947148325172953,
+      "mode": "in_layer",
+      "critical_at": [
+        101.32669206103054,
+        127.55832325340413,
+        20.93263066290978
+      ],
+      "max_displacement": 4.5188988836287765,
+      "displacement_at": [
+        100.29721842187105,
+        127.2151653736843,
+        21.962104302069278
+      ],
+      "applied": [
+        0.0,
+        -126.96832777632508,
+        20.42066947197543
+      ],
+      "requested": [
+        0.0,
+        -126.9683277763251,
+        20.420669471975433
+      ],
+      "iterations": 33,
+      "residual": 8.544744195147969e-7,
+      "warnings": [],
+      "rigid_share": 0.9358114676568483,
+      "rigid_rotation_deg": 2.6076310772173685,
+      "pivot_share": 0.0,
+      "ill_posed": null
+    },
+    {
+      "name": "press 20 N",
+      "note": "press",
+      "max_von_mises": 2.9557545705094483,
+      "max_von_mises_raw": 6.395963262207629,
+      "von_mises_at": [
+        95.14985022607355,
+        131.67621781004212,
+        35.345261611142746
+      ],
+      "max_interlayer": 0.30279767884898495,
+      "utilisation": 0.36946932131368104,
+      "safety_factor": 2.7065846670148717,
+      "mode": "in_layer",
+      "critical_at": [
+        95.14985022607355,
+        131.67621781004212,
+        35.345261611142746
+      ],
+      "max_displacement": 1.8128955341439834,
+      "displacement_at": [
+        94.12037658691406,
+        132.01937568976194,
+        37.06105100974191
+      ],
+      "applied": [
+        13.843243619894354,
+        0.15864053608258477,
+        -14.433968243714734
+      ],
+      "requested": [
+        13.843243619894356,
+        0.15864053608258477,
+        -14.433968243714741
       ],
       "iterations": 35,
-      "residual": 9.65371739823484e-7,
+      "residual": 7.133985861922444e-7,
       "warnings": [],
-      "rigid_share": 0.5683576942740982,
-      "rigid_rotation_deg": 0.054459038514520976,
+      "rigid_share": 0.5709234928942366,
+      "rigid_rotation_deg": 0.07506555381510675,
       "pivot_share": 0.0,
       "ill_posed": null
     }
   ],
-  "min_safety_factor": 2.9444381635461054,
-  "governing_case": "press 20 N",
+  "min_safety_factor": 0.591751491870789,
+  "governing_case": "wrist_flex bearing along",
   "safety_target": 2.0,
-  "passed": true,
-  "seconds": 9.125276333,
+  "passed": false,
+  "seconds": 1.909458667,
   "warnings": [],
-  "infill_fraction": 0.8284635062754816
+  "infill_fraction": 0.8289650280315823
 }

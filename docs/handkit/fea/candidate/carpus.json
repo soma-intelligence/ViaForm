@@ -196,7 +196,7 @@
     {
       "case": "tendon wfx_extensor 129 N (home)",
       "kind": "load",
-      "what": "wfx_extensor at dorsal_rod_anchor: 129 N at (123.5, 143.4, 6.0) toward (0.2, -0.0, -1.0)",
+      "what": "wfx_extensor at dorsal_rod_anchor: 129 N toward (0.2, -0.0, -1.0) at (123.5, 143.4, 6.0): the cord ends there, its knot bears on a 2.0 mm patch of the face",
       "rule": "rule 3 (assembly anchor or tendon site)"
     },
     {
@@ -232,7 +232,7 @@
     {
       "case": "tendon wfx_extensor 129 N (power_grasp)",
       "kind": "load",
-      "what": "wfx_extensor at dorsal_rod_anchor: 129 N at (123.5, 143.4, 6.0) toward (0.2, -0.2, -1.0)",
+      "what": "wfx_extensor at dorsal_rod_anchor: 129 N toward (0.2, -0.2, -1.0) at (123.5, 143.4, 6.0): the cord ends there, its knot bears on a 2.0 mm patch of the face",
       "rule": "rule 3 (assembly anchor or tendon site)"
     },
     {
@@ -418,43 +418,43 @@
     {
       "name": "tendon wfx_extensor 129 N (home)",
       "note": "tendon or cable at peak force",
-      "max_von_mises": 28.038233327572232,
-      "max_von_mises_raw": 30.86331260673378,
+      "max_von_mises": 21.121451496581024,
+      "max_von_mises_raw": 23.1756895965125,
       "von_mises_at": [
-        124.18999858657189,
+        125.12981225940138,
         143.178215627923,
         7.67514499477414
       ],
-      "max_interlayer": 1.3631869612739782,
-      "utilisation": 1.3631869612739782,
-      "safety_factor": 0.733575091611382,
+      "max_interlayer": 1.1645982079479897,
+      "utilisation": 1.1645982079479897,
+      "safety_factor": 0.8586652402307831,
       "mode": "interlayer",
       "critical_at": [
         123.56345613801889,
-        143.178215627923,
-        7.67514499477414
+        142.55167317937003,
+        8.614958667603625
       ],
-      "max_displacement": 0.1330268962767321,
+      "max_displacement": 0.13378752480971512,
       "displacement_at": [
-        123.09354930160416,
-        143.96139368861424,
-        5.9521532612534145
+        109.62288665771484,
+        147.0941059313792,
+        16.60337488665426
       ],
       "applied": [
-        24.264842013173446,
-        -5.3382652428981645,
-        -126.17717846850189
+        24.2648420131735,
+        -5.338265242898152,
+        -126.1771784685023
       ],
       "requested": [
         24.264842013173457,
         -5.338265242898167,
         -126.17717846850198
       ],
-      "iterations": 22,
-      "residual": 9.857274091598283e-7,
+      "iterations": 23,
+      "residual": 7.424911670769788e-7,
       "warnings": [],
-      "rigid_share": 0.6416157388038952,
-      "rigid_rotation_deg": 0.12286981568175966,
+      "rigid_share": 0.64231087243516,
+      "rigid_rotation_deg": 0.12340404060787383,
       "pivot_share": 0.0,
       "ill_posed": null
     },
@@ -547,43 +547,43 @@
     {
       "name": "tendon wfx_extensor 129 N (power_grasp)",
       "note": "tendon or cable at peak force",
-      "max_von_mises": 29.37022637448746,
-      "max_von_mises_raw": 31.738723527680623,
+      "max_von_mises": 22.03714833700507,
+      "max_von_mises_raw": 24.88397984405561,
       "von_mises_at": [
-        124.18999858657189,
+        125.12981225940138,
         143.178215627923,
         7.67514499477414
       ],
-      "max_interlayer": 1.4241835422703901,
-      "utilisation": 1.4241835422703901,
-      "safety_factor": 0.702156688600565,
+      "max_interlayer": 1.1402559102621495,
+      "utilisation": 1.1402559102621495,
+      "safety_factor": 0.8769961120132199,
       "mode": "interlayer",
       "critical_at": [
         123.56345613801889,
-        143.178215627923,
-        7.67514499477414
+        143.4914868521995,
+        9.241501116156616
       ],
-      "max_displacement": 0.13429196559736462,
+      "max_displacement": 0.13055062903052947,
       "displacement_at": [
-        123.40682052588065,
-        143.96139368861424,
-        5.9521532612534145
+        109.62288665771484,
+        147.0941059313792,
+        16.60337488665426
       ],
       "applied": [
-        21.848344676579107,
-        -26.355993550256073,
-        -123.95955565777209
+        21.848344676579014,
+        -26.355993550255995,
+        -123.9595556577718
       ],
       "requested": [
         21.848344676579064,
         -26.35599355025603,
         -123.95955565777193
       ],
-      "iterations": 22,
-      "residual": 9.972229939501199e-7,
+      "iterations": 23,
+      "residual": 7.444788840537651e-7,
       "warnings": [],
-      "rigid_share": 0.6401368141216746,
-      "rigid_rotation_deg": 0.12089684322746162,
+      "rigid_share": 0.641316843484061,
+      "rigid_rotation_deg": 0.12132121014367042,
       "pivot_share": 0.0,
       "ill_posed": null
     },
@@ -631,11 +631,11 @@
       "ill_posed": null
     }
   ],
-  "min_safety_factor": 0.702156688600565,
-  "governing_case": "tendon wfx_extensor 129 N (power_grasp)",
+  "min_safety_factor": 0.8586652402307831,
+  "governing_case": "tendon wfx_extensor 129 N (home)",
   "safety_target": 2.0,
   "passed": false,
-  "seconds": 177.531334333,
+  "seconds": 5.239022,
   "warnings": [],
   "infill_fraction": 0.37675246495070097
 }

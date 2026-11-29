@@ -36,14 +36,45 @@ Exit code 0 when every part keeps SF 2, 1 when some part is under it or has an i
 forearm frame and the frame joint are the long ones). Add `--part NAME` to run one; the frame
 joint runs with `--part joint_forearm_frame_on_forearm_frame_elbow`.
 
+## Run of 2026-11-29 on the CAD CANDIDATE dc53ed5a (contact at every site)
+
+Input: `assembly.json` sha256
+`dc53ed5ab964f8cd6560f723a9dcac007271654643e695c511865135b5590613` (commit 57254c1, the
+forearm reshaped on 13 stations, separate frame liner, elbow race 33.5 mm), parts read from a
+copy of that export. The CAD was not changed. `results.json`, `candidate/*`,
+`candidate/table.md`, `candidate/requests.md` (every case under SF 2 with a sized change) and
+`cad_requests.md` (the requests in order, the TPU pads on their own line) are this run. Binary
+at commit 29982f2; `candidate/results.json` is rebuilt from the per-part reports (two
+invocations).
+
+Load model change since d420e8f4: no tendon site is a 1.5 mm patch any more. A site where the
+cord bends is a pressure over the arc of a virtual drum tangent to both legs and touching the
+real surface (its rim found by marching from the legs' corner along the resultant to the first
+solid voxel; a rounded lip gives its own radius, a sharp edge the cord's radius, 1 mm); a
+tendon end is its knot on a patch of the cord width (2 mm). Test: a 90 deg bend over a rounded
+beam end finds the 5 mm radius and loads it as the explicit arc does
+(`generative/tests/stress_loads.rs`). Of 125 bend sites in the home pose, 60 read the 1 mm
+floor: their edge is sharp where the cord turns.
+
+Result: 41 of 44 entries under SF 2 in some case (d420e8f4: 42), 26 in a primary case (27).
+spool_single (3.02), spool_loop (2.32) and little_middle_pad (5.27) pass. 11 cases are ill
+posed; two of them are fdp_little cases on the frame, whose `fdp_little_lane_bend` site has no
+surface within 10 mm (the cord is in air there).
+
+Worst primary SF, d420e8f4 then dc53ed5a: frame joint 0.27 / 0.20 (fdp_ring lane end),
+forearm_frame 0.19 / 0.21 (flange screw preload), thumb_metacarpal 0.31 / 0.31,
+forearm_frame_elbow 0.52 / 0.32 (tab_adductor lane), middle_middle 0.47 / 0.32 (A4_out),
+middle_proximal 0.73 / 0.38, index_proximal 0.43 / 0.39, ring_middle 0.49 / 0.40. The phalanges
+drop because their pulley entries and exits are sharp; elbow_cap rises 0.19 / 0.70 (its bosses
+in this export). The opp_opponens idler is now held by the frame's clevis cheeks.
+
 ## Run of 2026-11-29 on the CAD CANDIDATE d420e8f4 (load model VF-4)
 
 Input: `assembly.json` sha256
 `d420e8f43aff0cb6379849149ad55ad3bb748862f1f238be48bb9df650862642`, read from a copy of that
 export (its `checks.json`, `tendons.json` and README match the committed CANDIDATE). The CAD was
-not changed. `results.json`, `candidate/*` and `candidate/table.md` are this run; the sections
-below (2026-11-28, 513c681e) are kept for the record. `candidate/requests.md` and
-`cad_requests.md` still describe the 513c681e run.
+not changed. Its figures are superseded by the dc53ed5a run above; at the time
+`candidate/requests.md` and `cad_requests.md` still described the 513c681e run.
 
 What changed in the load model (generic, `docs/generative/STRESS.md`, tests in
 `generative/tests/stress_loads.rs`):

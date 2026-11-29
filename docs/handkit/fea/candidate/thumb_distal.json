@@ -84,7 +84,7 @@
     {
       "case": "tendon fpl 131 N (home)",
       "kind": "load",
-      "what": "fpl at insertion: 131 N at (123.4, 123.4, 9.6) toward (-0.4, -0.9, 0.0)",
+      "what": "fpl at insertion: 131 N toward (-0.4, -0.9, 0.0) at (123.4, 123.4, 9.6): the cord ends there, its knot bears on a 2.0 mm patch of the face",
       "rule": "rule 3 (assembly anchor or tendon site)"
     },
     {
@@ -102,7 +102,7 @@
     {
       "case": "tendon epl 139 N (home)",
       "kind": "load",
-      "what": "epl at insertion: 139 N at (133.5, 120.4, 9.6) toward (0.6, -0.8, 0.0)",
+      "what": "epl at insertion: 139 N toward (0.6, -0.8, 0.0) at (133.5, 120.4, 9.6): the cord ends there, its knot bears on a 2.0 mm patch of the face",
       "rule": "rule 3 (assembly anchor or tendon site)"
     },
     {
@@ -114,7 +114,7 @@
     {
       "case": "tendon fpl 131 N (power_grasp)",
       "kind": "load",
-      "what": "fpl at insertion: 131 N at (123.4, 123.4, 9.6) toward (-0.4, -0.9, 0.0)",
+      "what": "fpl at insertion: 131 N toward (-0.4, -0.9, 0.0) at (123.4, 123.4, 9.6): the cord ends there, its knot bears on a 2.0 mm patch of the face",
       "rule": "rule 3 (assembly anchor or tendon site)"
     },
     {
@@ -132,7 +132,7 @@
     {
       "case": "tendon epl 139 N (power_grasp)",
       "kind": "load",
-      "what": "epl at insertion: 139 N at (133.5, 120.4, 9.6) toward (0.6, -0.8, 0.0)",
+      "what": "epl at insertion: 139 N toward (0.6, -0.8, 0.0) at (133.5, 120.4, 9.6): the cord ends there, its knot bears on a 2.0 mm patch of the face",
       "rule": "rule 3 (assembly anchor or tendon site)"
     },
     {
@@ -164,32 +164,32 @@
     {
       "name": "tendon fpl 131 N (home)",
       "note": "tendon or cable at peak force",
-      "max_von_mises": 72.83213977586159,
-      "max_von_mises_raw": 77.05701032155146,
+      "max_von_mises": 77.37967696850293,
+      "max_von_mises_raw": 77.37967696850293,
       "von_mises_at": [
         121.70317077636719,
         123.79309844970703,
         15.149999999999999
       ],
-      "max_interlayer": 1.2021142140045862,
-      "utilisation": 1.6184919950191465,
-      "safety_factor": 0.6178590954280069,
+      "max_interlayer": 1.1580469722370943,
+      "utilisation": 1.719548377077843,
+      "safety_factor": 0.581548046760612,
       "mode": "in_layer",
       "critical_at": [
         121.70317077636719,
         123.79309844970703,
         15.149999999999999
       ],
-      "max_displacement": 0.23000236764736356,
+      "max_displacement": 0.24325282700770579,
       "displacement_at": [
         120.95317077636719,
         127.24309844970703,
         9.899999999999999
       ],
       "applied": [
-        -58.58498101049446,
-        -117.1699620209889,
-        8.704148513061226e-14
+        -58.58498101049454,
+        -117.16996202098908,
+        8.704148513061227e-14
       ],
       "requested": [
         -58.5849810104945,
@@ -197,42 +197,42 @@
         8.704148513061227e-14
       ],
       "iterations": 22,
-      "residual": 7.498795946874016e-7,
+      "residual": 8.824457661561164e-7,
       "warnings": [],
-      "rigid_share": 0.5423331396548742,
-      "rigid_rotation_deg": 0.09757102332785174,
+      "rigid_share": 0.5357543490831539,
+      "rigid_rotation_deg": 0.09963157681008912,
       "pivot_share": 0.0,
       "ill_posed": null
     },
     {
       "name": "tendon epl 139 N (home)",
       "note": "tendon or cable at peak force",
-      "max_von_mises": 38.129428763776815,
-      "max_von_mises_raw": 60.680985576522914,
+      "max_von_mises": 33.89704576035302,
+      "max_von_mises_raw": 43.30672471698682,
       "von_mises_at": [
-        133.7031707763672,
-        121.69309844970704,
-        10.049999999999999
+        134.0031707763672,
+        118.99309844970703,
+        14.249999999999998
       ],
-      "max_interlayer": 1.530809093533252,
-      "utilisation": 1.7553198481597563,
-      "safety_factor": 0.5696967427608027,
+      "max_interlayer": 1.1133699410328792,
+      "utilisation": 1.3258722713961713,
+      "safety_factor": 0.7542204641982436,
       "mode": "in_layer",
       "critical_at": [
-        133.7031707763672,
-        122.29309844970703,
-        10.049999999999999
+        133.40317077636718,
+        122.59309844970703,
+        10.95
       ],
-      "max_displacement": 0.15126890275182028,
+      "max_displacement": 0.18291981449723785,
       "displacement_at": [
         133.8531707763672,
         119.14309844970704,
         10.499999999999998
       ],
       "applied": [
-        -38.131292552156076,
-        -133.45952393254618,
-        1.5612511283791264e-14
+        -38.13129255215609,
+        -133.45952393254603,
+        1.5108125478638282e-14
       ],
       "requested": [
         -38.13129255215608,
@@ -240,42 +240,42 @@
         1.421085471520203e-14
       ],
       "iterations": 21,
-      "residual": 5.21779330846459e-7,
+      "residual": 6.080252427060424e-7,
       "warnings": [],
-      "rigid_share": 0.5693694105044994,
-      "rigid_rotation_deg": 0.06834435022889987,
+      "rigid_share": 0.560181050952584,
+      "rigid_rotation_deg": 0.07172070371472175,
       "pivot_share": 0.0,
       "ill_posed": null
     },
     {
       "name": "tendon fpl 131 N (power_grasp)",
       "note": "tendon or cable at peak force",
-      "max_von_mises": 72.83213977588177,
-      "max_von_mises_raw": 77.05701032155915,
+      "max_von_mises": 77.37967696844036,
+      "max_von_mises_raw": 77.37967696844036,
       "von_mises_at": [
         121.70317077636719,
         123.79309844970703,
         15.149999999999999
       ],
-      "max_interlayer": 1.202114214004567,
-      "utilisation": 1.6184919950195948,
-      "safety_factor": 0.6178590954278357,
+      "max_interlayer": 1.1580469722364801,
+      "utilisation": 1.7195483770764526,
+      "safety_factor": 0.5815480467610823,
       "mode": "in_layer",
       "critical_at": [
         121.70317077636719,
         123.79309844970703,
         15.149999999999999
       ],
-      "max_displacement": 0.23000236764739204,
+      "max_displacement": 0.24325282700769588,
       "displacement_at": [
         120.95317077636719,
         127.24309844970703,
         9.899999999999999
       ],
       "applied": [
-        -58.584981010494445,
-        -117.1699620209889,
-        4.263256414560605e-14
+        -58.58498101049453,
+        -117.16996202098908,
+        4.2632564145606005e-14
       ],
       "requested": [
         -58.584981010494474,
@@ -283,42 +283,42 @@
         4.2632564145606005e-14
       ],
       "iterations": 22,
-      "residual": 7.498797126064779e-7,
+      "residual": 8.824458642822291e-7,
       "warnings": [],
-      "rigid_share": 0.5423331396548488,
-      "rigid_rotation_deg": 0.09757102332785997,
+      "rigid_share": 0.5357543490831903,
+      "rigid_rotation_deg": 0.0996315768100936,
       "pivot_share": 0.0,
       "ill_posed": null
     },
     {
       "name": "tendon epl 139 N (power_grasp)",
       "note": "tendon or cable at peak force",
-      "max_von_mises": 50.91731016586229,
-      "max_von_mises_raw": 103.37722673866804,
+      "max_von_mises": 54.236993467376266,
+      "max_von_mises_raw": 87.91311531066528,
       "von_mises_at": [
         134.0031707763672,
         118.99309844970703,
         14.249999999999998
       ],
-      "max_interlayer": 1.199387404920134,
-      "utilisation": 1.4874102109014833,
-      "safety_factor": 0.6723094897902605,
+      "max_interlayer": 1.1071746091993862,
+      "utilisation": 1.2052665214972504,
+      "safety_factor": 0.8296920076712521,
       "mode": "in_layer",
       "critical_at": [
-        133.7031707763672,
-        121.99309844970703,
-        10.049999999999999
+        134.0031707763672,
+        118.99309844970703,
+        14.249999999999998
       ],
-      "max_displacement": 0.35918859204450615,
+      "max_displacement": 0.3936883771672275,
       "displacement_at": [
         133.8531707763672,
         119.14309844970704,
         10.499999999999998
       ],
       "applied": [
-        -108.87292763213883,
-        -86.0687134182922,
-        -2.074174372354163
+        -108.87292763213861,
+        -86.06871341829219,
+        -2.074174372354166
       ],
       "requested": [
         -108.87292763213892,
@@ -326,10 +326,10 @@
         -2.074174372354161
       ],
       "iterations": 21,
-      "residual": 8.025058734898369e-7,
+      "residual": 8.685963094358805e-7,
       "warnings": [],
-      "rigid_share": 0.26515877503871954,
-      "rigid_rotation_deg": 0.05290218553615655,
+      "rigid_share": 0.24079940854406157,
+      "rigid_rotation_deg": 0.055981497240245724,
       "pivot_share": 0.0,
       "ill_posed": null
     },
@@ -467,7 +467,7 @@
   "governing_case": "ball tennis 58 g 9 m/s",
   "safety_target": 2.0,
   "passed": false,
-  "seconds": 21.352217375,
+  "seconds": 2.399011417,
   "warnings": [],
   "infill_fraction": 0.4427209980214768
 }

@@ -6,191 +6,121 @@
     0.0,
     1.0
   ],
-  "voxel": 0.7212155282460776,
+  "voxel": 0.7206184287662142,
   "grid": [
-    136,
-    110,
+    141,
+    121,
     281
   ],
-  "elements": 250308,
-  "fill": 1.0012320000000001,
-  "mesh_mm3": 93785.3956858786,
+  "elements": 250532,
+  "fill": 1.002128,
+  "mesh_mm3": 93552.65168866924,
   "open_columns": 0,
   "pieces": 1,
   "floating_mm3": 0.0,
   "bores": [
     {
       "base": [
-        129.41478752141754,
-        162.8414954777796,
-        73.87557699767227
+        125.82196838161295,
+        168.29482536280213,
+        34.669860625801874
       ],
       "axis": [
         0.0,
         1.0,
         0.0
       ],
-      "radius": 6.3080792007261755,
-      "length": 2.163646584738233
+      "radius": 4.53340184018303,
+      "length": 2.1618552862986427
     },
     {
       "base": [
-        130.4488507625482,
-        162.8414954777796,
-        86.09730251220554
+        127.51535317227959,
+        168.29482536280213,
+        23.384486977666423
       ],
       "axis": [
         0.0,
         1.0,
         0.0
       ],
-      "radius": 6.642609758022305,
-      "length": 1.4424310564921552
+      "radius": 4.353604987411879,
+      "length": 2.1618552862986427
     },
     {
       "base": [
-        132.19166792691652,
-        163.56271100602567,
-        33.50208199608256
+        136.41877423816734,
+        168.29482536280213,
+        22.11088377424274
       ],
       "axis": [
         0.0,
         1.0,
         0.0
       ],
-      "radius": 5.428753640482522,
-      "length": 1.4424310564921552
+      "radius": 4.653353822988828,
+      "length": 1.4412368575324284
     },
     {
       "base": [
-        131.30835648250445,
-        163.56271100602567,
-        60.77353812399511
+        119.23341283084608,
+        168.29482536280213,
+        26.879630376127267
       ],
       "axis": [
         0.0,
         1.0,
         0.0
       ],
-      "radius": 5.1790206149894535,
-      "length": 1.4424310564921552
+      "radius": 4.599762548340654,
+      "length": 1.4412368575324284
     },
     {
       "base": [
-        125.1438282599523,
-        163.56271100602567,
-        54.235659018714195
+        134.15978049786077,
+        168.29482536280213,
+        34.11650741972095
       ],
       "axis": [
         0.0,
         1.0,
         0.0
       ],
-      "radius": 4.874342959917083,
-      "length": 1.4424310564921552
+      "radius": 4.536439295693113,
+      "length": 1.4412368575324284
     },
     {
       "base": [
-        123.68757599995718,
-        163.56271100602567,
-        43.48672058349476
+        120.0304898413208,
+        168.29482536280213,
+        16.079710405445308
       ],
       "axis": [
         0.0,
         1.0,
         0.0
       ],
-      "radius": 4.814532805730667,
-      "length": 1.4424310564921552
-    },
-    {
-      "base": [
-        133.15277222885055,
-        163.56271100602567,
-        45.47900272234091
-      ],
-      "axis": [
-        0.0,
-        1.0,
-        0.0
-      ],
-      "radius": 4.745255340633967,
-      "length": 1.4424310564921552
-    },
-    {
-      "base": [
-        120.0801060507572,
-        163.56271100602567,
-        26.825597650033174
-      ],
-      "axis": [
-        0.0,
-        1.0,
-        0.0
-      ],
-      "radius": 4.630469379787275,
-      "length": 1.4424310564921552
-    },
-    {
-      "base": [
-        135.10144274631628,
-        163.56271100602567,
-        23.477158490757375
-      ],
-      "axis": [
-        0.0,
-        1.0,
-        0.0
-      ],
-      "radius": 4.540198158130933,
-      "length": 1.4424310564921552
-    },
-    {
-      "base": [
-        131.93628347020018,
-        164.28392653427176,
-        14.959758457104261
-      ],
-      "axis": [
-        0.0,
-        1.0,
-        0.0
-      ],
-      "radius": 4.048626652166161,
-      "length": 1.4424310564921552
-    },
-    {
-      "base": [
-        126.47927197327442,
-        164.28392653427176,
-        22.48811397116229
-      ],
-      "axis": [
-        0.0,
-        1.0,
-        0.0
-      ],
-      "radius": 3.945064056080477,
-      "length": 1.4424310564921552
+      "radius": 4.518183932721879,
+      "length": 1.4412368575324284
     }
   ],
   "inferred": [
     {
       "case": "all",
       "kind": "fixture",
-      "what": "bore 1 held on its wall: axis (0.0, 1.0, 0.0) through (129.4, 163.9, 73.9), radius 6.31 mm, length 2.2 mm",
+      "what": "bore 1 held on its wall: axis (0.0, 1.0, 0.0) through (125.8, 169.4, 34.7), radius 4.53 mm, length 2.2 mm",
       "rule": "rule 1 (bore found in the voxels)"
     },
     {
       "case": "all",
       "kind": "fixture",
-      "what": "surface within 0.6 mm of forearm_frame_elbow held (93393 points sampled on it)",
+      "what": "surface within 0.6 mm of forearm_frame_elbow held (89876 points sampled on it)",
       "rule": "rule 1c (the part rests on another part of its link)"
     },
     {
       "case": "all",
       "kind": "fixture",
-      "what": "surface within 0.6 mm of forearm_frame held (5735411 points sampled on it)",
+      "what": "surface within 0.6 mm of forearm_frame held (4907862 points sampled on it)",
       "rule": "rule 1c (the part rests on another part of its link)"
     },
     {
@@ -214,378 +144,376 @@
     {
       "case": "all but preloads",
       "kind": "fixture",
-      "what": "bore 2 also held on its wall (centre (130.4, 163.6, 86.1), radius 6.64 mm)",
+      "what": "bore 5 also held on its wall (centre (134.2, 169.0, 34.1), radius 4.54 mm)",
       "rule": "rule 1d (secondary hold: another pin of the part)"
     },
     {
       "case": "all but preloads",
       "kind": "fixture",
-      "what": "bore 4 also held on its wall (centre (131.3, 164.3, 60.8), radius 5.18 mm)",
+      "what": "bore 4 also held on its wall (centre (119.2, 169.0, 26.9), radius 4.60 mm)",
       "rule": "rule 1d (secondary hold: another pin of the part)"
     },
     {
       "case": "all but preloads",
       "kind": "fixture",
-      "what": "bore 5 also held on its wall (centre (125.1, 164.3, 54.2), radius 4.87 mm)",
+      "what": "bore 2 also held on its wall (centre (127.5, 169.4, 23.4), radius 4.35 mm)",
       "rule": "rule 1d (secondary hold: another pin of the part)"
-    },
-    {
-      "case": "bore 2 bearing along",
-      "kind": "load",
-      "what": "91 N bearing on bore 2 (centre (130.4, 163.6, 86.1), radius 6.64 mm) toward (0.1, 0.0, 1.0)",
-      "rule": "rule 2 (bore found in the voxels); force: actuator peak"
-    },
-    {
-      "case": "bore 2 bearing across",
-      "kind": "load",
-      "what": "91 N bearing on bore 2 (centre (130.4, 163.6, 86.1), radius 6.64 mm) toward (1.0, 0.0, -0.1)",
-      "rule": "rule 2 (bore found in the voxels); force: actuator peak"
-    },
-    {
-      "case": "bore 4 bearing along",
-      "kind": "load",
-      "what": "91 N bearing on bore 4 (centre (131.3, 164.3, 60.8), radius 5.18 mm) toward (0.1, 0.0, -1.0)",
-      "rule": "rule 2 (bore found in the voxels); force: actuator peak"
-    },
-    {
-      "case": "bore 4 bearing across",
-      "kind": "load",
-      "what": "91 N bearing on bore 4 (centre (131.3, 164.3, 60.8), radius 5.18 mm) toward (-1.0, 0.0, -0.1)",
-      "rule": "rule 2 (bore found in the voxels); force: actuator peak"
     },
     {
       "case": "bore 5 bearing along",
       "kind": "load",
-      "what": "91 N bearing on bore 5 (centre (125.1, 164.3, 54.2), radius 4.87 mm) toward (-0.2, 0.0, -1.0)",
+      "what": "91 N bearing on bore 5 (centre (134.2, 169.0, 34.1), radius 4.54 mm) toward (1.0, 0.0, -0.1)",
       "rule": "rule 2 (bore found in the voxels); force: actuator peak"
     },
     {
       "case": "bore 5 bearing across",
       "kind": "load",
-      "what": "91 N bearing on bore 5 (centre (125.1, 164.3, 54.2), radius 4.87 mm) toward (-1.0, 0.0, 0.2)",
+      "what": "91 N bearing on bore 5 (centre (134.2, 169.0, 34.1), radius 4.54 mm) toward (-0.1, 0.0, -1.0)",
+      "rule": "rule 2 (bore found in the voxels); force: actuator peak"
+    },
+    {
+      "case": "bore 4 bearing along",
+      "kind": "load",
+      "what": "91 N bearing on bore 4 (centre (119.2, 169.0, 26.9), radius 4.60 mm) toward (-0.6, 0.0, -0.8)",
+      "rule": "rule 2 (bore found in the voxels); force: actuator peak"
+    },
+    {
+      "case": "bore 4 bearing across",
+      "kind": "load",
+      "what": "91 N bearing on bore 4 (centre (119.2, 169.0, 26.9), radius 4.60 mm) toward (-0.8, 0.0, 0.6)",
+      "rule": "rule 2 (bore found in the voxels); force: actuator peak"
+    },
+    {
+      "case": "bore 2 bearing along",
+      "kind": "load",
+      "what": "91 N bearing on bore 2 (centre (127.5, 169.4, 23.4), radius 4.35 mm) toward (0.1, 0.0, -1.0)",
+      "rule": "rule 2 (bore found in the voxels); force: actuator peak"
+    },
+    {
+      "case": "bore 2 bearing across",
+      "kind": "load",
+      "what": "91 N bearing on bore 2 (centre (127.5, 169.4, 23.4), radius 4.35 mm) toward (-1.0, 0.0, -0.1)",
       "rule": "rule 2 (bore found in the voxels); force: actuator peak"
     },
     {
       "case": "press 20 N",
       "kind": "load",
-      "what": "20 N on a 2 mm patch at (113.1, 106.6, 201.2) toward (0.3, 0.9, -0.3)",
+      "what": "20 N on a 2 mm patch at (134.9, 107.0, 201.1) toward (-0.2, 0.9, -0.4)",
       "rule": "rule 4 (farthest surface point from the support, across the part)"
     }
   ],
   "cases": [
     {
-      "name": "bore 2 bearing along",
-      "note": "pin load, along the part",
-      "max_von_mises": 21.78258685445792,
-      "max_von_mises_raw": 21.78258685445792,
-      "von_mises_at": [
-        132.18761615428593,
-        162.48088771365656,
-        94.11862643611315
-      ],
-      "max_interlayer": 0.607801665954334,
-      "utilisation": 0.607801665954334,
-      "safety_factor": 1.6452735423649414,
-      "mode": "interlayer",
-      "critical_at": [
-        138.67855590850064,
-        162.48088771365656,
-        86.18525562540628
-      ],
-      "max_displacement": 0.18337961033781328,
-      "displacement_at": [
-        135.4330860313933,
-        162.12027994953354,
-        90.87315655900579
-      ],
-      "applied": [
-        7.663541633053429,
-        0.0,
-        90.57637732675363
-      ],
-      "requested": [
-        7.663541633053436,
-        0.0,
-        90.57637732675367
-      ],
-      "iterations": 38,
-      "residual": 7.185562781365948e-7,
-      "warnings": [],
-      "rigid_share": 0.0034501231566743673,
-      "rigid_rotation_deg": 0.000163042715407847,
-      "pivot_share": 0.0,
-      "ill_posed": null
-    },
-    {
-      "name": "bore 2 bearing across",
-      "note": "pin load, across the part",
-      "max_von_mises": 19.239510264280792,
-      "max_von_mises_raw": 22.384013606060744,
-      "von_mises_at": [
-        140.1209869649928,
-        162.48088771365656,
-        86.90647115365236
-      ],
-      "max_interlayer": 0.4545227891511229,
-      "utilisation": 0.4545227891511229,
-      "safety_factor": 2.20010970597893,
-      "mode": "interlayer",
-      "critical_at": [
-        137.2361248520085,
-        163.92331877014874,
-        89.79133326663667
-      ],
-      "max_displacement": 0.16481722097648677,
-      "displacement_at": [
-        136.15430155963935,
-        164.28392653427176,
-        89.43072550251364
-      ],
-      "applied": [
-        83.06475184473882,
-        0.0,
-        -7.027993421562732
-      ],
-      "requested": [
-        90.57637732675367,
-        0.0,
-        -7.663541633053436
-      ],
-      "iterations": 38,
-      "residual": 7.035638137895581e-7,
-      "warnings": [
-        "8 % of the load lands on held nodes and is carried straight to the fixture"
-      ],
-      "rigid_share": 0.004578145104651599,
-      "rigid_rotation_deg": 0.00023263862354255954,
-      "pivot_share": 0.0,
-      "ill_posed": null
-    },
-    {
-      "name": "bore 4 bearing along",
-      "note": "pin load, along the part",
-      "max_von_mises": 12.629371758866647,
-      "max_von_mises_raw": 18.540946070419142,
-      "von_mises_at": [
-        134.35126273902418,
-        163.20210324190265,
-        53.7305568543328
-      ],
-      "max_interlayer": 0.2791664666573565,
-      "utilisation": 0.28065270575259216,
-      "safety_factor": 3.563122604923483,
-      "mode": "in_layer",
-      "critical_at": [
-        134.35126273902418,
-        163.20210324190265,
-        53.7305568543328
-      ],
-      "max_displacement": 0.06621537668633161,
-      "displacement_at": [
-        135.4330860313933,
-        165.00514206251785,
-        56.97602673144014
-      ],
-      "applied": [
-        8.018338803030325,
-        0.0,
-        -55.480729172553914
-      ],
-      "requested": [
-        13.002210800195453,
-        0.0,
-        -89.96528505099776
-      ],
-      "iterations": 40,
-      "residual": 9.129139833969981e-7,
-      "warnings": [
-        "38 % of the load lands on held nodes and is carried straight to the fixture"
-      ],
-      "rigid_share": 0.0011079344080513476,
-      "rigid_rotation_deg": 0.000021595652920142535,
-      "pivot_share": 0.0,
-      "ill_posed": null
-    },
-    {
-      "name": "bore 4 bearing across",
-      "note": "pin load, across the part",
-      "max_von_mises": 6.078319023197855,
-      "max_von_mises_raw": 16.934266821088272,
-      "von_mises_at": [
-        124.25424534357909,
-        164.6445342983948,
-        61.66392766503965
-      ],
-      "max_interlayer": 0.1032432084079633,
-      "utilisation": 0.13507375607106345,
-      "safety_factor": 7.403362644878932,
-      "mode": "in_layer",
-      "critical_at": [
-        124.25424534357909,
-        164.6445342983948,
-        61.66392766503965
-      ],
-      "max_displacement": 0.019905614753349978,
-      "displacement_at": [
-        126.77849969244036,
-        164.28392653427176,
-        61.30331990091661
-      ],
-      "applied": [
-        -52.98617902457739,
-        0.0,
-        -7.657814553512703
-      ],
-      "requested": [
-        -89.96528505099776,
-        0.0,
-        -13.002210800195453
-      ],
-      "iterations": 33,
-      "residual": 8.654403075167905e-7,
-      "warnings": [
-        "41 % of the load lands on held nodes and is carried straight to the fixture"
-      ],
-      "rigid_share": 0.0045788488036867525,
-      "rigid_rotation_deg": 0.00001695308037467524,
-      "pivot_share": 0.0,
-      "ill_posed": null
-    },
-    {
       "name": "bore 5 bearing along",
       "note": "pin load, along the part",
-      "max_von_mises": 21.504721814518025,
-      "max_von_mises_raw": 51.36030991863732,
+      "max_von_mises": 40.1086275472983,
+      "max_von_mises_raw": 47.24993717256373,
       "von_mises_at": [
-        122.81181428708693,
-        163.92331877014874,
-        48.68204815661025
+        135.95119739507476,
+        168.65513457718524,
+        28.464427936265466
       ],
-      "max_interlayer": 0.5260646230538643,
-      "utilisation": 0.5260646230538643,
-      "safety_factor": 1.9009071436792073,
+      "max_interlayer": 0.9335397855367987,
+      "utilisation": 0.9335397855367987,
+      "safety_factor": 1.0711916251378464,
       "mode": "interlayer",
       "critical_at": [
-        122.81181428708693,
-        163.92331877014874,
-        48.68204815661025
+        135.95119739507476,
+        168.65513457718524,
+        28.464427936265466
       ],
-      "max_displacement": 0.13901073213529483,
+      "max_displacement": 0.48206643588114223,
       "displacement_at": [
-        124.61485310770212,
-        165.00514206251785,
-        47.600224864241135
+        139.19398032452273,
+        167.5742069340359,
+        32.42782929447964
       ],
       "applied": [
-        -19.315951856749905,
+        90.70047249275,
         0.0,
-        -88.82400578597948
+        -6.019492469626892
       ],
       "requested": [
-        -19.315951856749898,
+        90.70047249275004,
         0.0,
-        -88.82400578597951
+        -6.019492469626892
       ],
-      "iterations": 47,
-      "residual": 9.03273679796578e-7,
+      "iterations": 64,
+      "residual": 8.873713768744381e-7,
       "warnings": [],
-      "rigid_share": 0.004929031559050556,
-      "rigid_rotation_deg": 0.00011763696727211739,
+      "rigid_share": 0.03786244653317894,
+      "rigid_rotation_deg": 0.0039034152257371633,
       "pivot_share": 0.0,
       "ill_posed": null
     },
     {
       "name": "bore 5 bearing across",
       "note": "pin load, across the part",
-      "max_von_mises": 29.82295586758478,
-      "max_von_mises_raw": 66.63207353825302,
+      "max_von_mises": 20.28015641476014,
+      "max_von_mises_raw": 20.28015641476014,
       "von_mises_at": [
-        119.92695217410261,
-        163.20210324190265,
-        59.50028108030142
+        133.06872368000992,
+        169.37575300595145,
+        27.02319107873304
       ],
-      "max_interlayer": 0.9368374614881322,
-      "utilisation": 0.9368374614881322,
-      "safety_factor": 1.0674210213707045,
-      "mode": "interlayer",
+      "max_interlayer": 0.4111321518306799,
+      "utilisation": 0.4506701425502253,
+      "safety_factor": 2.218917797263559,
+      "mode": "in_layer",
       "critical_at": [
-        119.92695217410261,
-        163.20210324190265,
-        52.28812579784064
+        133.06872368000992,
+        169.37575300595145,
+        27.02319107873304
       ],
-      "max_displacement": 0.39500283237652206,
+      "max_displacement": 0.14710033664740949,
       "displacement_at": [
-        120.28755993822566,
-        165.00514206251785,
-        54.091164618455835
+        137.03212503822408,
+        169.01544379156834,
+        32.42782929447964
       ],
       "applied": [
-        -88.05897048895507,
+        -5.435072499204739,
         0.0,
-        19.14958483878805
+        -81.89455277128654
       ],
       "requested": [
-        -88.82400578597951,
+        -6.019492469626892,
         0.0,
-        19.315951856749898
+        -90.70047249275004
       ],
-      "iterations": 46,
-      "residual": 8.864418286616289e-7,
+      "iterations": 59,
+      "residual": 8.534829033316191e-7,
+      "warnings": [
+        "10 % of the load lands on held nodes and is carried straight to the fixture"
+      ],
+      "rigid_share": 0.09151234238981754,
+      "rigid_rotation_deg": 0.0028591372871322024,
+      "pivot_share": 0.0,
+      "ill_posed": null
+    },
+    {
+      "name": "bore 4 bearing along",
+      "note": "pin load, along the part",
+      "max_von_mises": 23.38255747437413,
+      "max_von_mises_raw": 25.126262035186812,
+      "von_mises_at": [
+        117.93573667591942,
+        168.65513457718524,
+        32.78813850886275
+      ],
+      "max_interlayer": 0.6816573090997717,
+      "utilisation": 0.6816573090997717,
+      "safety_factor": 1.467012803428524,
+      "mode": "interlayer",
+      "critical_at": [
+        117.93573667591942,
+        168.65513457718524,
+        32.78813850886275
+      ],
+      "max_displacement": 0.2041376601988977,
+      "displacement_at": [
+        108.20738788757552,
+        167.5742069340359,
+        7.105427357601002e-15
+      ],
+      "applied": [
+        -58.568511228489434,
+        0.0,
+        -69.25071578055966
+      ],
+      "requested": [
+        -58.69964930287687,
+        0.0,
+        -69.40577189052267
+      ],
+      "iterations": 61,
+      "residual": 8.627897915425348e-7,
       "warnings": [],
-      "rigid_share": 0.00472668757200001,
-      "rigid_rotation_deg": 0.0004870383702560001,
+      "rigid_share": 0.06590319553603963,
+      "rigid_rotation_deg": 0.004811773762631101,
+      "pivot_share": 0.0,
+      "ill_posed": null
+    },
+    {
+      "name": "bore 4 bearing across",
+      "note": "pin load, across the part",
+      "max_von_mises": 40.484599416751344,
+      "max_von_mises_raw": 40.484599416751344,
+      "von_mises_at": [
+        120.09759196221806,
+        168.65513457718524,
+        32.78813850886275
+      ],
+      "max_interlayer": 0.7717195690129078,
+      "utilisation": 0.8996577648166966,
+      "safety_factor": 1.1115337844093949,
+      "mode": "in_layer",
+      "critical_at": [
+        120.09759196221806,
+        168.65513457718524,
+        32.78813850886275
+      ],
+      "max_displacement": 0.2999687003215382,
+      "displacement_at": [
+        114.69295374647146,
+        167.5742069340359,
+        30.986592436947216
+      ],
+      "applied": [
+        -68.91821039695215,
+        0.0,
+        58.28729615260398
+      ],
+      "requested": [
+        -69.40577189052267,
+        0.0,
+        58.69964930287687
+      ],
+      "iterations": 64,
+      "residual": 9.611776390703117e-7,
+      "warnings": [],
+      "rigid_share": 0.0679423548838336,
+      "rigid_rotation_deg": 0.00704954998810233,
+      "pivot_share": 0.0,
+      "ill_posed": null
+    },
+    {
+      "name": "bore 2 bearing along",
+      "note": "pin load, along the part",
+      "max_von_mises": 13.891586225578656,
+      "max_von_mises_raw": 16.496184068761792,
+      "von_mises_at": [
+        132.3481052512437,
+        169.37575300595145,
+        25.581954221200608
+      ],
+      "max_interlayer": 0.5572627274591262,
+      "utilisation": 0.5572627274591262,
+      "safety_factor": 1.794485707952444,
+      "mode": "interlayer",
+      "critical_at": [
+        132.3481052512437,
+        169.37575300595145,
+        25.581954221200608
+      ],
+      "max_displacement": 0.10785568380556071,
+      "displacement_at": [
+        137.03212503822408,
+        169.73606222033456,
+        7.105427357601002e-15
+      ],
+      "applied": [
+        13.488655692912447,
+        0.0,
+        -89.89363808189132
+      ],
+      "requested": [
+        13.488655692912449,
+        0.0,
+        -89.89363808189132
+      ],
+      "iterations": 54,
+      "residual": 9.024851268570871e-7,
+      "warnings": [],
+      "rigid_share": 0.08011129142322326,
+      "rigid_rotation_deg": 0.0029130061638407262,
+      "pivot_share": 0.0,
+      "ill_posed": null
+    },
+    {
+      "name": "bore 2 bearing across",
+      "note": "pin load, across the part",
+      "max_von_mises": 7.343440764105781,
+      "max_von_mises_raw": 9.348755818841353,
+      "von_mises_at": [
+        121.53882881975048,
+        169.37575300595145,
+        20.53762521983711
+      ],
+      "max_interlayer": 0.0792754646042148,
+      "utilisation": 0.163187572535684,
+      "safety_factor": 6.12791761321979,
+      "mode": "in_layer",
+      "critical_at": [
+        121.53882881975048,
+        169.37575300595145,
+        20.53762521983711
+      ],
+      "max_displacement": 0.025065794701773548,
+      "displacement_at": [
+        125.50223017796466,
+        169.73606222033456,
+        19.456697576687787
+      ],
+      "applied": [
+        -64.15105503293029,
+        0.0,
+        -9.625948088651095
+      ],
+      "requested": [
+        -89.89363808189132,
+        0.0,
+        -13.488655692912449
+      ],
+      "iterations": 53,
+      "residual": 8.120856824842943e-7,
+      "warnings": [
+        "29 % of the load lands on held nodes and is carried straight to the fixture"
+      ],
+      "rigid_share": 0.0873394352810517,
+      "rigid_rotation_deg": 0.0005991559885336238,
       "pivot_share": 0.0,
       "ill_posed": null
     },
     {
       "name": "press 20 N",
       "note": "press",
-      "max_von_mises": 4.5439123244046264,
-      "max_von_mises_raw": 14.930575538912063,
+      "max_von_mises": 19.538073812345196,
+      "max_von_mises_raw": 25.154231243154417,
       "von_mises_at": [
-        113.43601241988793,
-        108.38972309520074,
-        200.13730908828654
+        138.83367111013962,
+        108.84380498958946,
+        200.69223241139065
       ],
-      "max_interlayer": 0.06478608655122296,
-      "utilisation": 0.10097582943121391,
-      "safety_factor": 9.903360097489601,
+      "max_interlayer": 0.33483834778372706,
+      "utilisation": 0.43417941805211546,
+      "safety_factor": 2.3031953114828854,
       "mode": "in_layer",
       "critical_at": [
-        113.43601241988793,
-        108.38972309520074,
-        200.13730908828654
+        138.83367111013962,
+        108.84380498958946,
+        200.69223241139065
       ],
-      "max_displacement": 0.027275632504106667,
+      "max_displacement": 0.8240929816818104,
       "displacement_at": [
-        113.07540465576488,
-        106.58668427458555,
-        201.21913238065565
+        134.87026975192543,
+        108.48349577520635,
+        201.05254162577376
       ],
       "applied": [
-        6.717933291480149,
-        17.776461629081865,
-        -6.234323078009595
+        -3.285261005230641,
+        17.750211224000648,
+        -8.61028812705315
       ],
       "requested": [
-        6.717933291480152,
-        17.776461629081858,
-        -6.234323078009593
+        -3.2852610052306415,
+        17.750211224000648,
+        -8.610288127053149
       ],
-      "iterations": 27,
-      "residual": 8.770616297150004e-7,
+      "iterations": 55,
+      "residual": 9.896522106808132e-7,
       "warnings": [],
-      "rigid_share": 0.00777842257105843,
-      "rigid_rotation_deg": 0.000028692655536029782,
+      "rigid_share": 0.008272948716986028,
+      "rigid_rotation_deg": 0.0014986889093780412,
       "pivot_share": 0.0,
       "ill_posed": null
     }
   ],
-  "min_safety_factor": 1.0674210213707045,
-  "governing_case": "bore 5 bearing across",
+  "min_safety_factor": 1.0711916251378464,
+  "governing_case": "bore 5 bearing along",
   "safety_target": 2.0,
   "passed": false,
-  "seconds": 223.797157125,
+  "seconds": 57.366230625,
   "warnings": [],
-  "infill_fraction": 0.016627514901641178
+  "infill_fraction": 0.0176464483578944
 }

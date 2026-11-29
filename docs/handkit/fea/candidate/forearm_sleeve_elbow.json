@@ -6,15 +6,15 @@
     0.0,
     1.0
   ],
-  "voxel": 0.539278224343771,
+  "voxel": 0.5332309185183142,
   "grid": [
-    180,
-    173,
-    124
+    186,
+    163,
+    125
   ],
-  "elements": 249539,
-  "fill": 0.9981560000000002,
-  "mesh_mm3": 39208.358558818305,
+  "elements": 249430,
+  "fill": 0.9977199999999999,
+  "mesh_mm3": 37904.08162730435,
   "open_columns": 0,
   "pieces": 1,
   "floating_mm3": 0.0,
@@ -23,49 +23,49 @@
     {
       "case": "all",
       "kind": "fixture",
-      "what": "forearm_pro held on its wall: axis (-0.0, 0.0, 1.0) through (126.6, 128.3, 32.7), radius 1.50 mm, length 70.6 mm",
+      "what": "forearm_pro held on its wall: axis (-0.0, 0.0, 1.0) through (126.6, 127.7, 32.6), radius 1.50 mm, length 70.5 mm",
       "rule": "rule 1 (assembly pin (no bore found there: radius and length assumed))"
     },
     {
       "case": "all",
       "kind": "fixture",
-      "what": "surface within 0.6 mm of forearm_frame_elbow held (2568089 points sampled on it)",
+      "what": "surface within 0.6 mm of forearm_frame_elbow held (2167858 points sampled on it)",
       "rule": "rule 1c (the part rests on another part of its link)"
     },
     {
       "case": "all",
       "kind": "fixture",
-      "what": "surface within 0.6 mm of forearm_frame held (469426 points sampled on it)",
+      "what": "surface within 0.6 mm of forearm_frame held (608594 points sampled on it)",
       "rule": "rule 1c (the part rests on another part of its link)"
     },
     {
       "case": "all but preloads",
       "kind": "fixture",
-      "what": "screw_forearm_sleeve_elbow_1 hole wall held (from (128.0, 173.1, 4.5) along (0.0, -1.0, 0.0), 6.0 mm, radius 1.60 mm)",
+      "what": "screw_forearm_sleeve_elbow_1 hole wall held (from (128.0, 168.4, 4.3) along (0.0, -1.0, 0.0), 6.0 mm, radius 1.60 mm)",
       "rule": "rule 1d (secondary hold: a screw that fastens the part, with fewer than two pins)"
     },
     {
       "case": "all but preloads",
       "kind": "fixture",
-      "what": "screw_forearm_sleeve_elbow_2 hole wall held (from (128.0, 82.8, 4.5) along (0.0, 1.0, 0.0), 6.0 mm, radius 1.60 mm)",
+      "what": "screw_forearm_sleeve_elbow_2 hole wall held (from (128.0, 86.2, 4.3) along (0.0, 1.0, 0.0), 6.0 mm, radius 1.60 mm)",
       "rule": "rule 1d (secondary hold: a screw that fastens the part, with fewer than two pins)"
     },
     {
       "case": "press 20 N",
       "kind": "load",
-      "what": "20 N on a 2 mm patch at (173.9, 139.8, 65.3) toward (-1.0, -0.2, -0.0)",
+      "what": "20 N on a 2 mm patch at (174.6, 141.7, 65.1) toward (-0.9, -0.3, 0.0)",
       "rule": "rule 4 (farthest surface point from the support, across the part)"
     },
     {
       "case": "screw_forearm_sleeve_elbow_1 preload",
       "kind": "load",
-      "what": "300 N preload, hole at (128.0, 173.1, 4.5) along (0.0, -1.0, 0.0) (6.0 mm, wall radius 1.60 mm, part from -0.7 to 4.9 mm along it): bolt-head footprint pushing in, clamped face at the far end held",
+      "what": "300 N preload, hole at (128.0, 168.4, 4.3) along (0.0, -1.0, 0.0) (6.0 mm, wall radius 1.60 mm, part from -0.7 to 4.9 mm along it): bolt-head footprint pushing in, clamped face at the far end held",
       "rule": "rule 6 (assembly fastener, reacted on the clamped face)"
     },
     {
       "case": "screw_forearm_sleeve_elbow_2 preload",
       "kind": "load",
-      "what": "300 N preload, hole at (128.0, 82.8, 4.5) along (0.0, 1.0, 0.0) (6.0 mm, wall radius 1.60 mm, part from 3.3 to 5.2 mm along it): a middle member: the far face pushed back, the face toward the head held",
+      "what": "300 N preload, hole at (128.0, 86.2, 4.3) along (0.0, 1.0, 0.0) (6.0 mm, wall radius 1.60 mm, part from -0.5 to 5.1 mm along it): bolt-head footprint pushing in, clamped face at the far end held",
       "rule": "rule 6 (assembly fastener, reacted on the clamped face)"
     }
   ],
@@ -118,31 +118,31 @@
     {
       "name": "screw_forearm_sleeve_elbow_1 preload",
       "note": "screw preload",
-      "max_von_mises": 60.1159170461562,
-      "max_von_mises_raw": 80.55310597051886,
+      "max_von_mises": 59.978212388729844,
+      "max_von_mises_raw": 69.89666332733024,
       "von_mises_at": [
-        129.90583401840038,
-        172.47097116889023,
-        6.201699579953369
+        127.94253791893746,
+        168.08072264893377,
+        6.132155562960614
       ],
-      "max_interlayer": 1.1496017984047289,
-      "utilisation": 1.4844711819195884,
-      "safety_factor": 0.6736405611504612,
+      "max_interlayer": 0.6176685362804805,
+      "utilisation": 1.540955513423219,
+      "safety_factor": 0.648948000957217,
       "mode": "in_layer",
       "critical_at": [
-        128.28799934536906,
-        169.2353018228276,
-        6.74097780429714
+        126.34284516338252,
+        168.08072264893377,
+        6.665386481478928
       ],
-      "max_displacement": 0.9082638616669962,
+      "max_displacement": 1.1026834412419633,
       "displacement_at": [
-        117.23279574632176,
-        92.38815485384023,
-        65.2526651455963
+        118.07776592634866,
+        87.8294694119275,
+        65.05417205923433
       ],
       "applied": [
         0.0,
-        -299.99999999999994,
+        -300.0,
         0.0
       ],
       "requested": [
@@ -150,65 +150,65 @@
         -300.0,
         0.0
       ],
-      "iterations": 65,
-      "residual": 8.29295672920809e-7,
+      "iterations": 55,
+      "residual": 9.309514738515575e-7,
       "warnings": [],
-      "rigid_share": 0.9997236663229452,
-      "rigid_rotation_deg": 0.5443726842486385,
-      "pivot_share": 0.000044217116052625016,
+      "rigid_share": 0.9996712815058183,
+      "rigid_rotation_deg": 0.66441526601879,
+      "pivot_share": 5.936417200258504e-6,
       "ill_posed": null
     },
     {
       "name": "screw_forearm_sleeve_elbow_2 preload",
       "note": "screw preload",
-      "max_von_mises": 12.161676519151124,
-      "max_von_mises_raw": 23.73734437446538,
+      "max_von_mises": 75.92205704108,
+      "max_von_mises_raw": 97.93492633401587,
       "von_mises_at": [
-        128.28799934536906,
-        86.72573349823064,
-        6.74097780429714
+        128.47576883745577,
+        87.56285395266835,
+        7.198617399997243
       ],
-      "max_interlayer": 0.20021286228638435,
-      "utilisation": 0.4762192728054299,
-      "safety_factor": 2.099873014607228,
+      "max_interlayer": 1.234909976165887,
+      "utilisation": 1.7327864557695987,
+      "safety_factor": 0.5771051572283098,
       "mode": "in_layer",
       "critical_at": [
-        128.28799934536906,
-        86.72573349823064,
-        7.2802560286409115
+        128.47576883745577,
+        90.22900854525992,
+        7.198617399997243
       ],
-      "max_displacement": 0.3686341855893198,
+      "max_displacement": 1.9384004154408023,
       "displacement_at": [
-        136.10753359835374,
-        166.80854981328065,
-        65.2526651455963
+        121.81038235597686,
+        169.9470308637479,
+        65.05417205923433
       ],
       "applied": [
         0.0,
-        -300.0000000000004,
+        300.0,
         0.0
       ],
       "requested": [
         0.0,
-        -300.0,
+        300.0,
         0.0
       ],
-      "iterations": 63,
-      "residual": 8.554302284661014e-7,
+      "iterations": 55,
+      "residual": 8.531619474478449e-7,
       "warnings": [],
-      "rigid_share": 0.9999623361252383,
-      "rigid_rotation_deg": 0.2086466533623942,
-      "pivot_share": 0.001360547697378256,
+      "rigid_share": 0.9997859320174389,
+      "rigid_rotation_deg": 1.1350620735765589,
+      "pivot_share": 0.0015023217305457637,
       "ill_posed": null
     }
   ],
-  "min_safety_factor": 0.6736405611504612,
-  "governing_case": "screw_forearm_sleeve_elbow_1 preload",
+  "min_safety_factor": 0.5771051572283098,
+  "governing_case": "screw_forearm_sleeve_elbow_2 preload",
   "safety_target": 2.0,
   "passed": false,
-  "seconds": 100.630953667,
+  "seconds": 7.959184958,
   "warnings": [
     "1 ill-posed case(s), failed: press 20 N"
   ],
-  "infill_fraction": 0.11161381587647622
+  "infill_fraction": 0.118999318446057
 }

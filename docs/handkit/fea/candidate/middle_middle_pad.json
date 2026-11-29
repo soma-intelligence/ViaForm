@@ -135,7 +135,7 @@
   "governing_case": "ball tennis 58 g 9 m/s",
   "safety_target": 2.0,
   "passed": false,
-  "seconds": 3.349252625,
+  "seconds": 0.278438792,
   "warnings": [],
   "infill_fraction": 0.431371478488753
 }
