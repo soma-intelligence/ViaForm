@@ -4,6 +4,7 @@
 
 use viaform_fluid::geometry::Shape;
 use viaform_fluid::motion::{Body, Motion};
+use viaform_fluid::solver::Refill;
 use viaform_fluid::{Collision, Config, Face, Solver};
 
 const Z: [f64; 3] = [0.0, 0.0, 1.0];
@@ -108,12 +109,13 @@ fn taylor_couette_profile_and_torque() {
 /// moves at +U through fluid at rest; otherwise the body is a static solid and the fluid starts
 /// at -U. Returns the x force per step: for the moving body, the force (Galilean-invariant
 /// links) and the exchange force (plain links plus covered and refilled cells).
-fn galilean_case(moving: bool, steps: usize) -> Vec<[f64; 2]> {
+fn galilean_case(moving: bool, steps: usize, refill: Refill) -> Vec<[f64; 2]> {
     let (nx, ny) = (96, 48);
     let u0 = 0.02;
     let c = [30.0, 23.5, 0.0];
     let r = 5.0;
     let mut s = Solver::new(Config::periodic([nx, ny, 1], 0.65)).unwrap();
+    s.set_refill(refill);
     let shape = cylinder(c, r);
     if moving {
         let body = Body::new(shape, Motion::translation(c, [u0, 0.0, 0.0]))
@@ -143,13 +145,25 @@ fn galilean_case(moving: bool, steps: usize) -> Vec<[f64; 2]> {
     out
 }
 
-#[test]
-fn moving_body_matches_fixed_body_in_a_stream() {
-    let steps = 3000;
-    let a = galilean_case(true, steps);
-    let b = galilean_case(false, steps);
+/// Step-to-step jitter of a load history from `k0` on: rms of the second difference
+/// `f(k+1) - 2 f(k) + f(k-1)` over the mean. Slow waves (the acoustic ringing of a periodic box
+/// after an impulsive start) hardly enter it; a jump at one step does.
+fn jitter(a: &[f64], k0: usize) -> f64 {
+    let n = a.len();
+    let mean = a[k0..].iter().sum::<f64>() / (n - k0) as f64;
+    let d2: f64 = (k0 + 1..n - 1)
+        .map(|k| (a[k + 1] - 2.0 * a[k] + a[k - 1]).powi(2))
+        .sum();
+    (d2 / (n - k0 - 2) as f64).sqrt() / mean.abs()
+}
+
+/// Impulse error against the fixed body, worst 250-step window, scatter about a 50-step running
+/// mean and step-to-step jitter (both in mean drag) of the moving body's `force` and
+/// `exchange_force`.
+fn galilean_stats(a: &[[f64; 2]], b: &[[f64; 2]], label: &str) -> [[f64; 4]; 2] {
+    let steps = a.len();
     let names = ["force (GI links)", "exchange_force (links + cells)"];
-    let mut res = [(0.0f64, 0.0f64, 0.0f64); 2];
+    let mut res = [[0.0f64; 4]; 2];
     for (v, name) in names.iter().enumerate() {
         // Windows of 250 steps after the start-up (the body crosses 5 cells per window).
         let mut worst: f64 = 0.0;
@@ -161,28 +175,50 @@ fn moving_body_matches_fixed_body_in_a_stream() {
         }
         let ia: f64 = a[250..].iter().map(|f| f[v]).sum();
         let ib: f64 = b[250..].iter().map(|f| f[v]).sum();
-        // Step-to-step scatter of the moving body's force around a 50-step running mean.
         let mut sc = 0.0;
         for k in 300..steps - 25 {
             let m: f64 = a[k - 25..k + 25].iter().map(|f| f[v]).sum::<f64>() / 50.0;
             sc += (a[k][v] - m).powi(2);
         }
         let sc = (sc / (steps - 325) as f64).sqrt() / (ib / (steps - 250) as f64).abs();
+        let series: Vec<f64> = a.iter().map(|f| f[v]).collect();
+        let jt = jitter(&series, 300);
         println!(
-            "{name}: impulse 250..{steps} moving {ia:.6e}, fixed {ib:.6e}, {:+.3} %; worst 250-step window {:.3} %; step scatter {:.1} % of the mean drag",
+            "{label} refill, {name}: impulse 250..{steps} moving {ia:.6e}, fixed {ib:.6e}, {:+.3} %; worst 250-step window {:.3} %; scatter about a 50-step mean {:.1} %, step jitter {:.2} % of the mean drag",
             (ia / ib - 1.0) * 100.0,
             worst * 100.0,
-            sc * 100.0
+            sc * 100.0,
+            jt * 100.0
         );
-        res[v] = ((ia / ib - 1.0).abs(), worst, sc);
+        res[v] = [(ia / ib - 1.0).abs(), worst, sc, jt];
     }
+    res
+}
+
+#[test]
+fn moving_body_matches_fixed_body_in_a_stream() {
+    let steps = 3000;
+    let b = galilean_case(false, steps, Refill::default());
     // Drag points along -x in both frames.
     assert!(b[250..].iter().map(|f| f[0]).sum::<f64>() < 0.0);
-    assert!(res[0].0 < 0.03, "impulse {:?}", res[0]);
-    assert!(res[0].1 < 0.05, "worst window {:?}", res[0]);
-    assert!(res[1].0 < 0.03, "exchange impulse {:?}", res[1]);
-    // The Galilean-invariant force is the smooth one.
-    assert!(res[0].2 < 0.5 * res[1].2, "scatter {res:?}");
+    // The fixed body has the same slow scatter (the periodic box rings after the impulsive
+    // start) but almost no step jitter: that part is the moving body's own.
+    let fixed: Vec<f64> = b.iter().map(|f| f[0]).collect();
+    let fj = jitter(&fixed, 300);
+    println!("fixed body: step jitter {:.2} % of the mean drag", fj * 100.0);
+    let old = galilean_stats(&galilean_case(true, steps, Refill::Equilibrium), &b, "equilibrium");
+    let res = galilean_stats(&galilean_case(true, steps, Refill::NonEquilibrium), &b, "non-equilibrium");
+    for r in [old, res] {
+        assert!(r[0][0] < 0.03, "impulse {:?}", r[0]);
+        assert!(r[0][1] < 0.05, "worst window {:?}", r[0]);
+        assert!(r[1][0] < 0.03, "exchange impulse {:?}", r[1]);
+        // The Galilean-invariant force is the smooth one.
+        assert!(r[0][2] < 0.5 * r[1][2], "scatter {r:?}");
+        assert!(r[0][3] < 0.5 * r[1][3], "jitter {r:?}");
+    }
+    // The non-equilibrium refill takes most of the step jitter out of the force.
+    assert!(res[0][3] < 0.5 * old[0][3], "jitter {:.4} against {:.4}", res[0][3], old[0][3]);
+    assert!(fj < 0.5 * res[0][3]);
 }
 
 #[test]
@@ -437,4 +473,71 @@ fn body_spanning_a_periodic_axis_is_voxelized() {
     println!("spanning periodic axis: mean drag finite {:.5e}, unbounded {:.5e}", fa / 100.0, fb / 100.0);
     assert!(fb < 0.0);
     assert!((fa / fb - 1.0).abs() < 0.02, "{fa} {fb}");
+}
+
+/// prop5 (docs/generative/prop5/prop5.stl) 56 cells across, spinning at a tip speed of 0.04
+/// after a 100-step ramp in a periodic 72 x 72 x 20 box, regularized + LES at tau 0.52 (or
+/// `VF_TAU`): thrust and axis torque jitter with both refills. A measurement, not a check
+/// (`-- --ignored`, about 5 s).
+#[test]
+#[ignore]
+fn spinning_prop5_load_jitter() {
+    use viaform_fluid::mesh::{MeshRef, Transform};
+    let (n, nz, steps) = (72usize, 20usize, 500usize);
+    let diameter = 56.0;
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../docs/generative/prop5/prop5.stl");
+    let mesh = MeshRef::from_path(path).unwrap();
+    let (lo, hi) = mesh.mesh.bbox();
+    let h = (hi[0] - lo[0]).max(hi[1] - lo[1]) / diameter;
+    let c = [(n as f64 - 1.0) / 2.0, (n as f64 - 1.0) / 2.0, (nz as f64 - 1.0) / 2.0];
+    let mid = [0, 1, 2].map(|a| 0.5 * (lo[a] + hi[a]));
+    let origin = [0, 1, 2].map(|a| mid[a] - (c[a] + 0.5) * h);
+    let motion = Motion::Steady {
+        center: c,
+        axis: Z,
+        omega: 0.04 / (0.5 * diameter),
+        velocity: [0.0; 3],
+        ramp: 100.0,
+    };
+    let body = Body::new(
+        Shape::Mesh {
+            mesh: mesh.clone(),
+            transform: Transform::IDENTITY,
+        },
+        motion,
+    )
+    .on_grid(h, origin)
+    .with_bounds(lo, hi);
+    let tau: f64 = std::env::var("VF_TAU").ok().and_then(|v| v.parse().ok()).unwrap_or(0.52);
+    for refill in [Refill::Equilibrium, Refill::NonEquilibrium] {
+        let t = std::time::Instant::now();
+        let mut s = Solver::new(Config {
+            collision: Collision::Regularized,
+            smagorinsky: Some(0.14),
+            ..Config::periodic([n, n, nz], tau)
+        })
+        .unwrap();
+        s.set_refill(refill);
+        s.add_body(body.clone()).unwrap();
+        let (mut fz, mut tq, mut flips) = (vec![], vec![], 0);
+        for k in 0..steps {
+            s.step();
+            let l = s.body_load(0);
+            fz.push(l.force[2]);
+            tq.push(l.torque[2]);
+            if k >= 250 {
+                flips += l.covered + l.refilled;
+            }
+        }
+        let mean = |a: &[f64]| a[250..].iter().sum::<f64>() / (steps - 250) as f64;
+        println!(
+            "prop5, tau {tau}, {refill:?} refill: thrust {:.4e}, step jitter {:.1} %; axis torque {:.4e}, step jitter {:.1} %; {:.1} cells flip per step ({:.1} s)",
+            mean(&fz),
+            jitter(&fz, 250) * 100.0,
+            mean(&tq),
+            jitter(&tq, 250) * 100.0,
+            flips as f64 / (steps - 250) as f64,
+            t.elapsed().as_secs_f64()
+        );
+    }
 }

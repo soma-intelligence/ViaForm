@@ -169,6 +169,20 @@ pub struct BodyLoad {
     pub refilled: usize,
 }
 
+/// How a cell a moving body uncovers gets its populations back.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Refill {
+    /// Equilibrium at the body's velocity at the cell and the neighbours' mean density
+    /// (Lallemand and Luo 2003); the scheme of the first moving-body release.
+    Equilibrium,
+    /// The same equilibrium plus the non-equilibrium part of the fluid neighbour closest to the
+    /// wall normal (Caiazzo 2008; Fillion et al.), so the fresh cell starts with the shear
+    /// stress of the flow next to it. The default.
+    #[default]
+    NonEquilibrium,
+}
+
 /// Inclusive box of cells in unwrapped integer coordinates (may cross periodic faces).
 #[derive(Clone, Copy, Debug, Default)]
 struct Region {
@@ -238,6 +252,7 @@ pub struct Solver {
     owner: Vec<u16>,
     mlinks: Vec<MovingLink>,
     body_stats: Vec<BodyStat>,
+    refill: Refill,
 }
 
 /// Read-only view used by the parallel pass.
@@ -845,6 +860,7 @@ impl Solver {
             owner: Vec::new(),
             mlinks: Vec::new(),
             body_stats: vec![[0.0; 12]; nz],
+            refill: Refill::default(),
             cfg,
         };
         s.init(|_, _, _| (1.0, [0.0; 3]));
@@ -1530,6 +1546,16 @@ impl Solver {
         Ok(b)
     }
 
+    /// Refill scheme for the cells moving bodies uncover (default [`Refill::NonEquilibrium`]).
+    pub fn set_refill(&mut self, r: Refill) {
+        self.refill = r;
+    }
+
+    /// The refill scheme in use.
+    pub fn refill(&self) -> Refill {
+        self.refill
+    }
+
     /// Number of bodies.
     pub fn body_count(&self) -> usize {
         self.bodies.len()
@@ -1593,6 +1619,19 @@ impl Solver {
             })
             .collect();
         per.iter().fold([0.0; 3], |a, b| [a[0] + b[0], a[1] + b[1], a[2] + b[2]])
+    }
+
+    /// Post-collision populations of cell `i` (current buffer) minus the equilibrium of its last
+    /// macroscopic state.
+    fn non_equilibrium(&self, i: usize) -> [f64; Q] {
+        let (x, y, z) = coords(self.dims(), i);
+        let m = self.mac[i];
+        let mut n = [0.0; Q];
+        equilibrium(m[0], [m[1], m[2], m[3]], &mut n);
+        for (q, v) in n.iter_mut().enumerate() {
+            *v = self.f[((z * Q + q) * self.ny + y) * self.nx + x] - *v;
+        }
+        n
     }
 
     /// Momentum `sum c f` of the populations of cell `i` in the current buffer.
@@ -1696,23 +1735,33 @@ impl Solver {
         }
         let mut fresh_ids: Vec<usize> = fresh.iter().map(|e| e.0).collect();
         fresh_ids.sort_unstable();
+        // Old fluid: not solid, not owned, not refilled this step.
+        let is_old_fluid = |owner: &[u16], j: usize| {
+            !self.solid[j] && owner[j] == 0 && fresh_ids.binary_search(&j).is_err()
+        };
+        let mut fills: Vec<([f64; Q], f64)> = Vec::with_capacity(fresh.len());
         for &(i, b, u) in &fresh {
-            // Refill (Lallemand and Luo 2003): equilibrium at the wall velocity of the body at
-            // the cell and the density of the surrounding fluid (weighted mean over the
-            // neighbours that were fluid already).
+            // Equilibrium at the wall velocity of the body at the cell and the density of the
+            // surrounding fluid (weighted mean over the neighbours that were fluid already),
+            // as Lallemand and Luo (2003).
             let (x, y, z) = coords(dims, i);
             let (mut acc, mut wsum) = (0.0, 0.0);
+            // Discrete wall normal, pointing from the solid to the fluid.
+            let mut nrm = [0.0; 3];
             for q in 1..Q {
                 let v = [
                     x as i64 + C[q][0] as i64,
                     y as i64 + C[q][1] as i64,
                     z as i64 + C[q][2] as i64,
                 ];
-                if let Some(j) = wrap_cell(dims, periodic, v)
-                    && !self.solid[j]
-                    && self.owner[j] == 0
-                    && fresh_ids.binary_search(&j).is_err()
-                {
+                let Some(j) = wrap_cell(dims, periodic, v) else {
+                    continue;
+                };
+                if self.is_solid_index(j) {
+                    for a in 0..3 {
+                        nrm[a] -= W[q] * CF[q][a];
+                    }
+                } else if is_old_fluid(&self.owner, j) {
                     acc += W[q] * self.mac[j][0];
                     wsum += W[q];
                 }
@@ -1720,13 +1769,73 @@ impl Solver {
             let rho = if wsum > 0.0 { acc / wsum } else { 1.0 };
             let st = states[b];
             let uw = st.velocity_at(f64x(u));
-            let mut feq = [0.0; Q];
-            equilibrium(rho, uw, &mut feq);
+            let mut fi = [0.0; Q];
+            equilibrium(rho, uw, &mut fi);
+            if self.refill == Refill::NonEquilibrium {
+                // Plus the non-equilibrium part (post-collision populations minus their
+                // equilibrium) extrapolated along the link closest to the wall normal: second
+                // order, 2 n(x + c) - n(x + 2c), when both cells were fluid already, else the
+                // first cell's own (Caiazzo 2008).
+                let mut best: Option<(f64, usize)> = None;
+                for q in 1..Q {
+                    let v = [
+                        x as i64 + C[q][0] as i64,
+                        y as i64 + C[q][1] as i64,
+                        z as i64 + C[q][2] as i64,
+                    ];
+                    let Some(j) = wrap_cell(dims, periodic, v) else {
+                        continue;
+                    };
+                    if !is_old_fluid(&self.owner, j) {
+                        continue;
+                    }
+                    let len = if q < 7 { 1.0 } else { std::f64::consts::SQRT_2 };
+                    let score = dot(CF[q], nrm) / len;
+                    if best.is_none_or(|(s, _)| score > s) {
+                        best = Some((score, q));
+                    }
+                }
+                if let Some((_, q)) = best {
+                    let at = |k: i64| {
+                        wrap_cell(
+                            dims,
+                            periodic,
+                            [
+                                x as i64 + k * C[q][0] as i64,
+                                y as i64 + k * C[q][1] as i64,
+                                z as i64 + k * C[q][2] as i64,
+                            ],
+                        )
+                    };
+                    let j1 = at(1).unwrap_or(i);
+                    let j2 = at(2).filter(|&j| j != i && is_old_fluid(&self.owner, j));
+                    let n1 = self.non_equilibrium(j1);
+                    match j2 {
+                        Some(j2) => {
+                            let n2 = self.non_equilibrium(j2);
+                            for k in 0..Q {
+                                fi[k] += 2.0 * n1[k] - n2[k];
+                            }
+                        }
+                        None => {
+                            for k in 0..Q {
+                                fi[k] += n1[k];
+                            }
+                        }
+                    }
+                }
+            }
+            fills.push((fi, rho));
+        }
+        for (&(i, b, u), &(fi, rho)) in fresh.iter().zip(&fills) {
+            let (x, y, z) = coords(dims, i);
+            let st = states[b];
+            let uw = st.velocity_at(f64x(u));
             let mut m = [0.0; 3];
             for q in 0..Q {
-                self.f[((z * Q + q) * dims[1] + y) * dims[0] + x] = feq[q];
+                self.f[((z * Q + q) * dims[1] + y) * dims[0] + x] = fi[q];
                 for a in 0..3 {
-                    m[a] += feq[q] * CF[q][a];
+                    m[a] += fi[q] * CF[q][a];
                 }
             }
             self.mac[i] = [rho, uw[0], uw[1], uw[2]];
