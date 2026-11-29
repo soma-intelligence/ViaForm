@@ -764,6 +764,24 @@ pub fn generate_observed(study: &Study, report: &mut dyn FnMut(&Progress) -> boo
         };
         p.stage = "analysing".into();
         match stop {
+            Some(stop) if stop.broke.is_some() => {
+                // The optimiser broke down: this variant ends on its kept iterate, the rest run.
+                let why = stop.broke.unwrap_or_default();
+                match candidate(study, k, layout) {
+                    Ok(mut c) => {
+                        c.converged = false;
+                        c.stopped_at = Some(stop.iteration);
+                        c.kept_iteration = Some(stop.kept);
+                        warnings.push(format!(
+                            "variant {k}: {why}; candidate keeps iteration {}{}, not converged",
+                            stop.kept,
+                            if stop.feasible { "" } else { " (no iterate met every constraint yet)" }
+                        ));
+                        candidates.push(c);
+                    }
+                    Err(e) => warnings.push(format!("variant {k}: {why}; no usable shape kept ({e})")),
+                }
+            }
             Some(stop) => {
                 // Stopped mid-run: the kept iterate is analysed and surfaced, then the run ends.
                 p.iteration = stop.iteration;
@@ -1475,7 +1493,7 @@ pub struct Trace {
 }
 
 /// Where a stopped run was and which iterate it kept.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Stop {
     /// Iterations run (1-based count of the last one).
     pub iteration: usize,
@@ -1485,6 +1503,9 @@ pub struct Stop {
     pub kept: usize,
     /// Whether the kept iterate met every constraint (within 1 %).
     pub feasible: bool,
+    /// Set when the optimiser itself failed (not the caller): why. The variant then ends on its
+    /// kept iterate and the next variants still run.
+    pub broke: Option<String>,
 }
 
 /// The iterate a stopped run keeps, chosen as the run goes.
@@ -1605,7 +1626,7 @@ fn optimize_run(study: &Study, volume_fraction: f64, live: bool, report: &mut dy
             let k = kept.take().expect("set just above");
             trace.iterations = it + 1;
             trace.volume = e.vol;
-            trace.stopped = Some(Stop { iteration: it + 1, planned: total, kept: k.iteration, feasible: k.feasible });
+            trace.stopped = Some(Stop { iteration: it + 1, planned: total, kept: k.iteration, feasible: k.feasible, broke: None });
             let density = k.phys.iter().map(|&r| r as f32).collect();
             return Ok((Layout { grid: g, density, mesh: None, history }, trace));
         }
@@ -1643,7 +1664,19 @@ fn optimize_run(study: &Study, volume_fraction: f64, live: bool, report: &mut dy
             (true, true) => 0.03,
         };
         let before = x.clone();
-        mma.try_update(&mut x, &xmin, &xmax, &e.df0, &e.g, &e.dg, move_limit)?;
+        if let Err(err) = mma.try_update(&mut x, &xmin, &xmax, &e.df0, &e.g, &e.dg, move_limit) {
+            // What MMA was given, so the breakdown can be traced: the constraint values and the
+            // largest gradient of the objective and of each constraint.
+            let big = |v: &[f64]| v.iter().fold(0.0f64, |a, b| a.max(b.abs()));
+            let dg: Vec<String> = e.dg.iter().map(|d| format!("{:.3e}", big(d))).collect();
+            let why = format!("{err} at iteration {} of {total} (beta {beta}, move limit {move_limit}, g {:?}, max |df0| {:.3e}, max |dg| [{}])", it + 1, e.g, big(&e.df0), dg.join(", "));
+            let Some(k) = kept.take() else { return Err(why) };
+            trace.iterations = it + 1;
+            trace.volume = e.vol;
+            trace.stopped = Some(Stop { iteration: it + 1, planned: total, kept: k.iteration, feasible: k.feasible, broke: Some(why) });
+            let density = k.phys.iter().map(|&r| r as f32).collect();
+            return Ok((Layout { grid: g, density, mesh: None, history }, trace));
+        }
         let change = x[..groups].iter().zip(&before).map(|(a, b)| (a - b).abs()).fold(0.0, f64::max);
         trace.change = change;
         if study.tolerance > 0.0 && sharp && it >= 2 && change < study.tolerance && !hard {
