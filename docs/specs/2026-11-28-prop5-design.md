@@ -94,12 +94,15 @@ Each file has one job and is tested on its own.
 
 ### 4.4 `prop/acoustics.rs`
 
-- Tonal noise: Hanson's frequency-domain form of the Ffowcs Williams-Hawkings equation for a
-  rotor in hover (Hanson 1980, Hanson and Parzych 1993), loading (thrust and torque per station)
-  and thickness (section area per station), with non-compact chord and sweep phase terms.
+- Tonal noise: the Ffowcs Williams-Hawkings equation in the time domain, Farassat formulation
+  1A (Farassat 2007, Brentner and Farassat 2003), for a rotor in hover: loading (thrust and
+  torque per station, compact dipole at the quarter chord, swept and raked) and thickness
+  (chordwise panels on the mean surface, non-compact in chord), retarded time solved per source.
   Harmonics m = 1 to 20 of the shaft frequency are summed with each blade's azimuth phase, so
   uneven blade spacing comes out without a special case (equal spacing leaves only multiples of
-  the blade-passing frequency). The compact Gutin result is kept as a check of the loading term.
+  the blade-passing frequency). This replaces Hanson's frequency-domain form (Hanson 1980): same
+  FW-H physics, and it takes uneven spacing, sweep and rake with no special case. The compact
+  Gutin result is kept as a check of the loading term.
 - Broadband: Brooks, Pope and Marcolini (1989), with turbulent boundary layer trailing-edge noise
   (pressure side, suction side, separation), tip vortex formation and trailing-edge bluntness.
   The boundary-layer thickness comes from the polar data (section 4.1), or from the BPM empirical
@@ -176,7 +179,7 @@ README prose is written by hand, the numbers come from `results.json`.
 - BEMT: the 51466 point (section 1). A second published 5-inch point if one can be found, else
   the UIUC propeller database (small props such as APC 5x5, measured CT and CP against J and RPM),
   CT within 10 %, CP within 15 %.
-- Acoustics: Gutin against Hanson on the loading term (should agree for a compact blade), BPM
+- Acoustics: Gutin against the FW-H (formulation 1A) loading term (should agree for a compact blade), BPM
   against the BPM paper's NACA 0012 cases, and the full model against published small-drone rotor
   measurements (for example NASA measurements on small UAS rotors such as the DJI 9450, Zawodny et
   al. 2016) scaled to the case, with the gap stated. There are few published noise spectra for a
