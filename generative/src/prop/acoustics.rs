@@ -107,13 +107,15 @@ pub struct Tone {
 #[derive(Clone, Debug)]
 pub struct ThicknessModel {
     bounds: Vec<f64>,
-    /// Indexed by airfoil index (`PolarSet::names()` order): (file t/c, normalised thickness at
-    /// `bounds`). None for airfoils the rotor does not use.
-    shapes: Vec<Option<(f64, Vec<f64>)>>,
+    /// Every airfoil, in `PolarSet::names()` order: (file t/c, normalised thickness at
+    /// `bounds`). All are loaded so one model serves any rotor built on the same polar set.
+    shapes: Vec<(f64, Vec<f64>)>,
 }
 
 impl ThicknessModel {
-    /// Reads the rotor's root and tip airfoils from `<airfoils>/<name>.dat` (Selig format). The
+    /// Reads every airfoil of the polar set from `<airfoils>/<name>.dat` (Selig format), so the
+    /// model can be reused for any rotor on that polar set; `rotor` is only checked (its airfoil
+    /// indices must be among the names). The
     /// names come from `polars.json` next to the airfoils folder (`<airfoils>/../polars.json`),
     /// in the same order as `PolarSet::names()`. `chord_pts` panels per station (at least 1).
     pub fn new(rotor: &Rotor, airfoils: &Path, chord_pts: usize) -> Result<ThicknessModel, String> {
@@ -135,13 +137,13 @@ impl ThicknessModel {
             return Err("thickness: chord_pts must be at least 1".into());
         }
         let bounds: Vec<f64> = (0..=chord_pts).map(|j| 0.5 * (1.0 - (PI * j as f64 / chord_pts as f64).cos())).collect();
-        let used = [rotor.blade.airfoil_root, rotor.blade.airfoil_tip];
-        let mut shapes = vec![None; used.iter().max().map_or(0, |m| m + 1)];
-        for &k in &used {
-            if shapes[k].is_some() {
-                continue;
+        for k in [rotor.blade.airfoil_root, rotor.blade.airfoil_tip] {
+            if k >= names.len() {
+                return Err(format!("thickness: rotor airfoil index {k} not among the {} names", names.len()));
             }
-            let name = names.get(k).ok_or_else(|| format!("thickness: airfoil index {k} has no name"))?;
+        }
+        let mut shapes = Vec::with_capacity(names.len());
+        for name in names {
             let path = airfoils.join(format!("{name}.dat"));
             let (xs, ts) = thickness_from_dat(&path)?;
             let tmax = ts.iter().cloned().fold(0.0, f64::max);
@@ -149,7 +151,7 @@ impl ThicknessModel {
                 return Err(format!("thickness: {} has no thickness", path.display()));
             }
             let at: Vec<f64> = bounds.iter().map(|&x| interp(&xs, &ts, x) / tmax).collect();
-            shapes[k] = Some((tmax, at));
+            shapes.push((tmax, at));
         }
         Ok(ThicknessModel { bounds, shapes })
     }
@@ -166,12 +168,17 @@ impl ThicknessModel {
 
     /// The file's own t/c for an airfoil index, if loaded.
     pub fn file_tc(&self, airfoil: usize) -> Option<f64> {
-        self.shapes.get(airfoil).and_then(|s| s.as_ref()).map(|s| s.0)
+        self.shapes.get(airfoil).map(|s| s.0)
     }
 
     /// Normalised thickness (max 1) at boundary j for a blend of airfoils a and b.
+    /// Panics (debug and release) when an index is not in the model: a silent zero would drop
+    /// the thickness noise without notice.
     fn shape(&self, a: usize, b: usize, w: f64, j: usize) -> f64 {
-        let at = |k: usize| self.shapes.get(k).and_then(|s| s.as_ref()).map_or(0.0, |s| s.1[j]);
+        let at = |k: usize| match self.shapes.get(k) {
+            Some(s) => s.1[j],
+            None => panic!("ThicknessModel: airfoil index {k} not loaded ({} airfoils); build the model on the same polar set", self.shapes.len()),
+        };
         (1.0 - w) * at(a) + w * at(b)
     }
 }
@@ -603,6 +610,47 @@ mod tests {
         assert!((tc - 0.117).abs() < 0.002, "clark y t/c {tc}");
         assert!(ThicknessModel::new(&rotor, &docs().join("nowhere"), 20).is_err());
         assert!(ThicknessModel::new(&rotor, &docs().join("airfoils"), 0).is_err());
+    }
+
+    #[test]
+    fn thickness_model_reused_across_airfoils() {
+        // Built from a rotor on airfoils (0, 0), evaluated on a rotor on (3, 5): same thickness
+        // noise as a model built from the second rotor.
+        let mut b0 = plain_blade(0.066, 0.008, 0.012, 20.0, 0.1);
+        b0.airfoil_root = 0;
+        b0.airfoil_tip = 0;
+        let mut b35 = b0.clone();
+        b35.airfoil_root = 3;
+        b35.airfoil_tip = 5;
+        let first = Rotor { blade: b0, azimuths: even_azimuths(3) };
+        let second = Rotor { blade: b35, azimuths: even_azimuths(3) };
+        let reused = ThicknessModel::new(&first, &docs().join("airfoils"), 16).unwrap();
+        let direct = ThicknessModel::new(&second, &docs().join("airfoils"), 16).unwrap();
+        let perf = hover_like(&second);
+        let obs = Observer { distance: 1.0, theta: PI / 2.0 };
+        let a = tonal(&second, &perf, &reused, &Air::sea_level(), &obs, 6);
+        let b = tonal(&second, &perf, &direct, &Air::sea_level(), &obs, 6);
+        assert!(a[2].thickness > 30.0);
+        for (x, y) in a.iter().zip(&b) {
+            assert_eq!(x.thickness, y.thickness);
+            assert_eq!(x.spl, y.spl);
+        }
+    }
+
+    #[test]
+    #[should_panic(expected = "not loaded")]
+    fn thickness_model_missing_airfoil_panics() {
+        let tm = ThicknessModel::with_names(
+            &Rotor { blade: plain_blade(0.066, 0.008, 0.012, 20.0, 0.1), azimuths: even_azimuths(3) },
+            &docs().join("airfoils"),
+            &["e387".to_string(), "sd7037".to_string(), "s1223".to_string(), "clarky".to_string()],
+            8,
+        )
+        .unwrap();
+        let mut blade = plain_blade(0.066, 0.008, 0.012, 20.0, 0.1);
+        blade.airfoil_tip = 6;
+        let rotor = Rotor { blade, azimuths: even_azimuths(3) };
+        tonal(&rotor, &hover_like(&rotor), &tm, &Air::sea_level(), &Observer { distance: 1.0, theta: 1.0 }, 3);
     }
 
     #[test]
