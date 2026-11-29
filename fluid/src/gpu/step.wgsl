@@ -119,6 +119,9 @@ fn cvec(q: u32) -> vec3<f32> {
 }
 
 // Population q arriving at a fluid cell next to a face or a solid (`Pass::pull_edge`).
+// `moving` is false for the refinement's moment kernel (`couple.wgsl`), which must not write
+// the per-link loads: it takes plain bounce-back on a link into a body (the refinement keeps
+// bodies clear of the cells it reads).
 fn pull_edge(
     q: u32,
     p: vec3<i32>,
@@ -126,6 +129,7 @@ fn pull_edge(
     cell: u32,
     old: vec4<f32>,
     slot: u32,
+    moving: bool,
     fs: ptr<function, vec3<f32>>,
     ts: ptr<function, vec3<f32>>,
 ) -> f32 {
@@ -213,6 +217,9 @@ fn pull_edge(
     }
     let sk = kind_at(s);
     if sk == BODY {
+        if !moving {
+            return back;
+        }
         return moving_link(q, p, nd, cell, old, back);
     }
     if sk == SOLID {
@@ -464,7 +471,7 @@ fn step(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_index) 
     } else {
         let old = mac[cell];
         for (var q = 0u; q < 19u; q++) {
-            f[q] = pull_edge(q, p, nd, cell, old, slot, &fsum, &tsum);
+            f[q] = pull_edge(q, p, nd, cell, old, slot, true, &fsum, &tsum);
         }
     }
     let pre = f;

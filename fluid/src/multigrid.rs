@@ -77,10 +77,15 @@ pub const MIN_BLOCK: usize = 6;
 /// Bytes per cell of a level: two population buffers (2 x 19 f64), the macroscopic field (4
 /// f64), cell kind, solid flag, the convergence buffer (3 f64) and the ownership flag.
 pub const BYTES_PER_CELL: usize = 2 * Q * 8 + 32 + 1 + 1 + 24 + 1;
+/// Bytes per cell of a level of the GPU hierarchy (`gpu::GpuHierarchy`, feature `gpu`): two
+/// f32 population buffers (2 x 19 x 4), the macroscopic field (4 f32), the cell info word, the
+/// moving-body cell word and the ownership bit (rounded up). Boundary slots (32 bytes each plus
+/// 76 for their wall distances) and the coupling lists come on top.
+pub const GPU_BYTES_PER_CELL: usize = 2 * Q * 4 + 16 + 4 + 4 + 1;
 
 /// Moments carried across levels: density, velocity, strain rate `xx yy zz xy xz yz`, in the
 /// lattice units of the level they were measured on.
-type Mom = [f64; 10];
+pub(crate) type Mom = [f64; 10];
 
 /// A refinement block: cells `lo..hi` (upper bound excluded) of the parent level along each
 /// axis.
@@ -185,7 +190,7 @@ fn bad(code: &'static str, m: impl Into<String>) -> EngineError {
 }
 
 /// Lays out the levels: validates the blocks and computes dims, spacing and interface faces.
-fn build_geometry(
+pub(crate) fn build_geometry(
     base_dims: [usize; 3],
     periodic: [bool; 3],
     frame: Frame,
@@ -287,7 +292,7 @@ fn build_geometry(
     Ok(out)
 }
 
-fn refined_axes(dims: [usize; 3], periodic: [bool; 3]) -> [bool; 3] {
+pub(crate) fn refined_axes(dims: [usize; 3], periodic: [bool; 3]) -> [bool; 3] {
     [
         !(dims[0] == 1 && periodic[0]),
         !(dims[1] == 1 && periodic[1]),
@@ -295,7 +300,7 @@ fn refined_axes(dims: [usize; 3], periodic: [bool; 3]) -> [bool; 3] {
     ]
 }
 
-fn periodic_of(faces: &[Face; 6]) -> [bool; 3] {
+pub(crate) fn periodic_of(faces: &[Face; 6]) -> [bool; 3] {
     [
         faces[0] == Face::Periodic,
         faces[2] == Face::Periodic,
@@ -348,11 +353,11 @@ fn weights_1d(m: i64, delta: f64, n: usize, periodic: bool) -> Vec<(usize, f64)>
     out
 }
 
-fn index(dims: [usize; 3], k: [usize; 3]) -> usize {
+pub(crate) fn index(dims: [usize; 3], k: [usize; 3]) -> usize {
     (k[2] * dims[1] + k[1]) * dims[0] + k[0]
 }
 
-fn coords(dims: [usize; 3], i: usize) -> [usize; 3] {
+pub(crate) fn coords(dims: [usize; 3], i: usize) -> [usize; 3] {
     [
         i % dims[0],
         (i / dims[0]) % dims[1],
@@ -361,29 +366,29 @@ fn coords(dims: [usize; 3], i: usize) -> [usize; 3] {
 }
 
 /// Cells between a parent level and its child block.
-struct Coupling {
+pub(crate) struct Coupling {
     /// Parent cells whose moments the ghost interpolation reads (sorted).
-    stencil: Vec<usize>,
+    pub(crate) stencil: Vec<usize>,
     /// Child ghost cells.
-    ghosts: Vec<usize>,
+    pub(crate) ghosts: Vec<usize>,
     /// Per ghost, the range of its weights in `weights`.
-    starts: Vec<usize>,
+    pub(crate) starts: Vec<usize>,
     /// `(index into stencil, weight)`.
-    weights: Vec<(u32, f64)>,
+    pub(crate) weights: Vec<(u32, f64)>,
     /// Parent cells rebuilt from their children.
-    restrict: Vec<usize>,
+    pub(crate) restrict: Vec<usize>,
     /// Child cells the restriction reads (sorted).
-    children: Vec<usize>,
+    pub(crate) children: Vec<usize>,
     /// Per restricted cell, the range of its weights in `rweights`.
-    rstarts: Vec<usize>,
+    pub(crate) rstarts: Vec<usize>,
     /// `(index into children, weight)`.
-    rweights: Vec<(u32, f64)>,
+    pub(crate) rweights: Vec<(u32, f64)>,
     /// Parent moments at the two time levels of the current parent step.
     prev: Option<Vec<Mom>>,
     next: Vec<Mom>,
 }
 
-fn build_coupling(
+pub(crate) fn build_coupling(
     p: &LevelGeometry,
     c: &LevelGeometry,
     refined: [bool; 3],
@@ -718,6 +723,175 @@ fn restrict(parent: &mut Solver, c: &Coupling, cm: &[Mom]) {
     parent.set_cell_populations(&c.restrict, &vals);
 }
 
+/// Refuses a level that touches a parabolic inlet without spanning it.
+pub(crate) fn check_inlets(cfg: &Config, geos: &[LevelGeometry]) -> Result<(), EngineError> {
+    for (l, g) in geos.iter().enumerate().skip(1) {
+        for fi in 0..6 {
+            if g.interface[fi] {
+                continue;
+            }
+            if let Face::Velocity {
+                profile: crate::solver::Profile::Parabolic,
+                ..
+            } = cfg.faces[fi]
+            {
+                for b in 0..3 {
+                    if b != fi / 2 && (g.interface[2 * b] || g.interface[2 * b + 1]) {
+                        return Err(bad(
+                            "bad_grid",
+                            format!(
+                                "level {l} touches a parabolic inlet: it must span the inlet face"
+                            ),
+                        ));
+                    }
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Level `l`'s set-up from level 0's: `tau` and the body force rescaled, the domain faces it
+/// touches, and a wall on its interface faces (the ghost cells' own update is overwritten every
+/// step; any face will do).
+pub(crate) fn level_config(cfg: &Config, g: &LevelGeometry, l: usize) -> Config {
+    let k = (1u64 << l) as f64;
+    let mut faces = cfg.faces;
+    for fi in 0..6 {
+        if g.interface[fi] {
+            faces[fi] = Face::Wall { velocity: [0.0; 3] };
+        }
+    }
+    Config {
+        dims: g.dims,
+        tau: k * (cfg.tau - 0.5) + 0.5,
+        collision: cfg.collision,
+        smagorinsky: cfg.smagorinsky,
+        body_force: [
+            cfg.body_force[0] / k,
+            cfg.body_force[1] / k,
+            cfg.body_force[2] / k,
+        ],
+        faces,
+    }
+}
+
+/// Cells level `l` reports for: not covered by a finer level, not in its ghost layer or the
+/// overlap.
+pub(crate) fn ownership(geos: &[LevelGeometry], l: usize) -> Vec<bool> {
+    let g = &geos[l];
+    let child = geos.get(l + 1);
+    let mut owned = vec![false; g.cells()];
+    for (i, o) in owned.iter_mut().enumerate() {
+        let k = coords(g.dims, i);
+        let mut own = l == 0 || g.depth(k) >= 2;
+        if own && let Some(c) = child {
+            let b = c.block.expect("block");
+            if (0..3).all(|a| k[a] >= b.lo[a] && k[a] < b.hi[a]) {
+                let mut d = usize::MAX;
+                for a in 0..3 {
+                    if c.interface[2 * a] {
+                        d = d.min(k[a] - b.lo[a]);
+                    }
+                    if c.interface[2 * a + 1] {
+                        d = d.min(b.hi[a] - 1 - k[a]);
+                    }
+                }
+                own = d == 0;
+            }
+        }
+        *o = own;
+    }
+    owned
+}
+
+/// Whether level `l` holds the physical box `env` with [`BODY_MARGIN`] to its interface faces.
+fn fits_in(
+    geos: &[LevelGeometry],
+    refined: [bool; 3],
+    periodic: [bool; 3],
+    l: usize,
+    env: &[[f64; 3]; 2],
+) -> bool {
+    let g = &geos[l];
+    let lo = g.to_lattice(env[0]);
+    let hi = g.to_lattice(env[1]);
+    for a in 0..3 {
+        if !refined[a] {
+            continue;
+        }
+        let n = g.dims[a] as f64;
+        let periodic = periodic[a];
+        if g.interface[2 * a] {
+            if lo[a] < BODY_MARGIN - 0.5 {
+                return false;
+            }
+        } else if !periodic && lo[a] < -0.5 {
+            return false;
+        }
+        if g.interface[2 * a + 1] {
+            if hi[a] > n - 0.5 - BODY_MARGIN {
+                return false;
+            }
+        } else if !periodic && hi[a] > n - 0.5 {
+            return false;
+        }
+    }
+    true
+}
+
+/// Whether `env` comes within [`NEST_MARGIN`] level `l` cells of the level `l + 1` block.
+fn near_child_in(
+    geos: &[LevelGeometry],
+    refined: [bool; 3],
+    l: usize,
+    env: &[[f64; 3]; 2],
+) -> bool {
+    let Some(c) = geos.get(l + 1) else {
+        return false;
+    };
+    let b = c.block.expect("block");
+    let g = &geos[l];
+    let lo = g.to_lattice(env[0]);
+    let hi = g.to_lattice(env[1]);
+    let m = NEST_MARGIN as f64;
+    (0..3).all(|a| {
+        !refined[a] || (hi[a] >= b.lo[a] as f64 - m - 0.5 && lo[a] <= b.hi[a] as f64 + m - 0.5)
+    })
+}
+
+/// [`Hierarchy::place`] on a level layout.
+pub(crate) fn place_in(
+    geos: &[LevelGeometry],
+    refined: [bool; 3],
+    periodic: [bool; 3],
+    env: [[f64; 3]; 2],
+) -> Result<usize, EngineError> {
+    if env.iter().flatten().any(|v| !v.is_finite()) || (0..3).any(|a| env[0][a] > env[1][a]) {
+        return Err(bad("bad_parameter", "bad body envelope"));
+    }
+    if !fits_in(geos, refined, periodic, 0, &env) {
+        return Err(bad("bad_parameter", "the body leaves the domain"));
+    }
+    let mut l = 0;
+    while l + 1 < geos.len() && fits_in(geos, refined, periodic, l + 1, &env) {
+        l += 1;
+    }
+    if near_child_in(geos, refined, l, &env) {
+        return Err(bad(
+            "crosses_interface",
+            format!(
+                "the body (envelope {:?} to {:?}) crosses the interface between levels {l} and {}: enlarge the level {} block or move the body",
+                env[0],
+                env[1],
+                l + 1,
+                l + 1
+            ),
+        ));
+    }
+    Ok(l)
+}
+
 struct Level {
     geo: LevelGeometry,
     solver: Solver,
@@ -767,7 +941,7 @@ pub struct Hierarchy {
 }
 
 /// A physical motion (seconds, frame units, radians per second) seen from a level's lattice.
-fn level_motion(m: &Motion, geo: &LevelGeometry) -> Motion {
+pub(crate) fn level_motion(m: &Motion, geo: &LevelGeometry) -> Motion {
     if matches!(m, Motion::Fixed) {
         return Motion::Fixed;
     }
@@ -879,88 +1053,19 @@ impl Hierarchy {
         let periodic = periodic_of(&cfg.faces);
         let geos = build_geometry(cfg.dims, periodic, frame, blocks)?;
         let refined = refined_axes(cfg.dims, periodic);
-        for (l, g) in geos.iter().enumerate().skip(1) {
-            for fi in 0..6 {
-                if g.interface[fi] {
-                    continue;
-                }
-                if let Face::Velocity {
-                    profile: crate::solver::Profile::Parabolic,
-                    ..
-                } = cfg.faces[fi]
-                {
-                    for b in 0..3 {
-                        if b != fi / 2 && (g.interface[2 * b] || g.interface[2 * b + 1]) {
-                            return Err(bad(
-                                "bad_grid",
-                                format!(
-                                    "level {l} touches a parabolic inlet: it must span the inlet face"
-                                ),
-                            ));
-                        }
-                    }
-                }
-            }
-        }
+        check_inlets(&cfg, &geos)?;
         let mut levels = Vec::with_capacity(geos.len());
         for (l, g) in geos.iter().enumerate() {
-            let k = (1u64 << l) as f64;
-            let mut faces = cfg.faces;
-            for fi in 0..6 {
-                if g.interface[fi] {
-                    // The ghost cells' own update is overwritten every step; any face will do.
-                    faces[fi] = Face::Wall { velocity: [0.0; 3] };
-                }
-            }
-            let lc = Config {
-                dims: g.dims,
-                tau: k * (cfg.tau - 0.5) + 0.5,
-                collision: cfg.collision,
-                smagorinsky: cfg.smagorinsky,
-                body_force: [
-                    cfg.body_force[0] / k,
-                    cfg.body_force[1] / k,
-                    cfg.body_force[2] / k,
-                ],
-                faces,
-            };
-            let solver = Solver::new(lc)?;
+            let solver = Solver::new(level_config(&cfg, g, l))?;
             levels.push(Level {
                 geo: g.clone(),
                 solver,
-                owned: Vec::new(),
+                owned: ownership(&geos, l),
                 shapes: Vec::new(),
                 force: [0.0; 3],
                 torque: [0.0; 3],
                 prev_u: Vec::new(),
             });
-        }
-        // Ownership.
-        for l in 0..levels.len() {
-            let g = &levels[l].geo;
-            let child = geos.get(l + 1);
-            let mut owned = vec![false; g.cells()];
-            for (i, o) in owned.iter_mut().enumerate() {
-                let k = coords(g.dims, i);
-                let mut own = l == 0 || g.depth(k) >= 2;
-                if own && let Some(c) = child {
-                    let b = c.block.expect("block");
-                    if (0..3).all(|a| k[a] >= b.lo[a] && k[a] < b.hi[a]) {
-                        let mut d = usize::MAX;
-                        for a in 0..3 {
-                            if c.interface[2 * a] {
-                                d = d.min(k[a] - b.lo[a]);
-                            }
-                            if c.interface[2 * a + 1] {
-                                d = d.min(b.hi[a] - 1 - k[a]);
-                            }
-                        }
-                        own = d == 0;
-                    }
-                }
-                *o = own;
-            }
-            levels[l].owned = owned;
         }
         let couplings = (0..geos.len() - 1)
             .map(|l| build_coupling(&geos[l], &geos[l + 1], refined, periodic))
@@ -1114,75 +1219,15 @@ impl Hierarchy {
         }
     }
 
-    fn fits(&self, l: usize, env: &[[f64; 3]; 2]) -> bool {
-        let g = &self.levels[l].geo;
-        let lo = g.to_lattice(env[0]);
-        let hi = g.to_lattice(env[1]);
-        for a in 0..3 {
-            if !self.refined[a] {
-                continue;
-            }
-            let n = g.dims[a] as f64;
-            let periodic = self.levels[0].solver.config().faces[2 * a] == Face::Periodic;
-            if g.interface[2 * a] {
-                if lo[a] < BODY_MARGIN - 0.5 {
-                    return false;
-                }
-            } else if !periodic && lo[a] < -0.5 {
-                return false;
-            }
-            if g.interface[2 * a + 1] {
-                if hi[a] > n - 0.5 - BODY_MARGIN {
-                    return false;
-                }
-            } else if !periodic && hi[a] > n - 0.5 {
-                return false;
-            }
-        }
-        true
-    }
-
-    fn near_child(&self, l: usize, env: &[[f64; 3]; 2]) -> bool {
-        let Some(c) = self.levels.get(l + 1) else {
-            return false;
-        };
-        let b = c.geo.block.expect("block");
-        let g = &self.levels[l].geo;
-        let lo = g.to_lattice(env[0]);
-        let hi = g.to_lattice(env[1]);
-        let m = NEST_MARGIN as f64;
-        (0..3).all(|a| {
-            !self.refined[a]
-                || (hi[a] >= b.lo[a] as f64 - m - 0.5 && lo[a] <= b.hi[a] as f64 + m - 0.5)
-        })
+    fn geos(&self) -> Vec<LevelGeometry> {
+        self.levels.iter().map(|l| l.geo.clone()).collect()
     }
 
     /// The finest level whose block holds `env` (physical box) with [`BODY_MARGIN`] to spare;
     /// an error when the box reaches a level interface.
     pub fn place(&self, env: [[f64; 3]; 2]) -> Result<usize, EngineError> {
-        if env.iter().flatten().any(|v| !v.is_finite()) || (0..3).any(|a| env[0][a] > env[1][a]) {
-            return Err(bad("bad_parameter", "bad body envelope"));
-        }
-        if !self.fits(0, &env) {
-            return Err(bad("bad_parameter", "the body leaves the domain"));
-        }
-        let mut l = 0;
-        while l + 1 < self.levels.len() && self.fits(l + 1, &env) {
-            l += 1;
-        }
-        if self.near_child(l, &env) {
-            return Err(bad(
-                "crosses_interface",
-                format!(
-                    "the body (envelope {:?} to {:?}) crosses the interface between levels {l} and {}: enlarge the level {} block or move the body",
-                    env[0],
-                    env[1],
-                    l + 1,
-                    l + 1
-                ),
-            ));
-        }
-        Ok(l)
+        let periodic = periodic_of(&self.levels[0].solver.config().faces);
+        place_in(&self.geos(), self.refined, periodic, env)
     }
 
     /// Adds a static solid shape (frame units; meshes included), on the finest level that holds
@@ -1713,6 +1758,10 @@ impl RefinementPlan {
     /// Memory estimate (bytes).
     pub fn memory_bytes(&self) -> usize {
         self.total_cells() * BYTES_PER_CELL
+    }
+    /// Memory estimate of the GPU hierarchy (bytes, [`GPU_BYTES_PER_CELL`] per cell).
+    pub fn gpu_memory_bytes(&self) -> usize {
+        self.total_cells() * GPU_BYTES_PER_CELL
     }
     /// Level 0 units for a reference velocity at a lattice Mach number (the same lattice
     /// velocity on every level), and the relaxation time of each level for `fluid`.

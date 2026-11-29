@@ -33,11 +33,15 @@
 //!   workgroup) and the partials are added on the host in f64.
 //! - Moving rigid bodies ([`GpuSolver::add_body`], [`GpuSolver::add_mesh_body`]): the CPU's
 //!   method (pose at mid-step, re-voxelization in the swept box, covered cells give their
-//!   momentum, uncovered cells refilled at equilibrium, Bouzidi with the moving-wall term,
-//!   Galilean-invariant and plain exchange loads per body). The host re-voxelizes and uploads
+//!   momentum, uncovered cells refilled as on the CPU (`Refill`), Bouzidi with the moving-wall
+//!   term, Galilean-invariant and plain exchange loads per body). The host re-voxelizes and uploads
 //!   only the changed cell words, the link list and the covered and refilled cells each step;
 //!   the device does the refill, the moving-wall rule and a per-body reduction (`bodies.rs`,
 //!   `bodies.wgsl`). Without a body none of it runs and the step is the static one.
+//!
+//! - Grid refinement ([`GpuHierarchy`], `hierarchy.rs`, `couple.wgsl`, `levels.wgsl`): the CPU
+//!   [`crate::multigrid::Hierarchy`] with one `GpuSolver` per level on a shared device and the
+//!   coupling (moments, ghost layer, restriction band) in kernels that bind two levels' buffers.
 //!
 //! What the CPU solver does not expose (porosity, wall distances, sponge) has to be set on the
 //! GPU solver with the same calls; [`GpuSolver::from_solver`] copies everything readable.
@@ -50,12 +54,16 @@ use rayon::prelude::*;
 use crate::EngineError;
 use crate::lattice::{C, CF, CS2, Q, W};
 use crate::motion::{Body, Motion, RigidState};
-use crate::solver::{BULK, BodyLoad, Collision, Config, EDGE, Face, Profile, SOLID, Solver};
+use crate::solver::{
+    BULK, BodyLoad, Collision, Config, EDGE, Face, Profile, Refill, SOLID, Solver,
+};
 
 mod bodies;
+mod hierarchy;
 
 pub use bodies::MeshBody;
 use bodies::{Grid, MeshVox, Movers, StepData};
+pub use hierarchy::GpuHierarchy;
 
 const STEP_WGSL: &str = include_str!("step.wgsl");
 const REDUCE_WGSL: &str = include_str!("reduce.wgsl");
@@ -425,6 +433,7 @@ impl GpuSolver {
         g.torque_center = cpu.torque_center;
         g.upload_populations(cpu.populations(), Some(cpu.macroscopic()))?;
         g.steps = cpu.steps();
+        g.set_refill(cpu.refill());
         // Bodies at the pose of the CPU's last step, so the owners match its mask.
         for i in 0..cpu.body_count() {
             g.add_body_at(cpu.body(i).clone(), None, cpu.body_state(i))?;
@@ -507,6 +516,17 @@ impl GpuSolver {
         }
         self.cfg.faces[i] = face;
         Ok(())
+    }
+
+    /// Refill scheme for the cells moving bodies uncover, as [`Solver::set_refill`] (default
+    /// [`Refill::NonEquilibrium`]).
+    pub fn set_refill(&mut self, r: Refill) {
+        self.movers.refill = r;
+    }
+
+    /// The refill scheme in use.
+    pub fn refill(&self) -> Refill {
+        self.movers.refill
     }
 
     /// Density sponge in front of pressure outlets, as [`Solver::set_sponge`].

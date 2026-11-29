@@ -6,7 +6,8 @@
 //   the cells whose state changed.
 // - `covered`: momentum (and its moment) of the populations of the cells a body just covered.
 // - `refill`: equilibrium at the body velocity and the neighbours' mean density in the cells a
-//   body just uncovered.
+//   body just uncovered, plus (`Refill::NonEquilibrium`) the non-equilibrium part of the old
+//   fluid cells `j1` and `j2` the host picks along the link nearest the wall normal.
 // - `reduce_bodies`: per-workgroup sums of the per-entry loads (links, covered, refilled), one
 //   set per body; the host adds the partials in f64 in workgroup order.
 //
@@ -43,7 +44,8 @@ struct BodyParams {
 @group(0) @binding(5) var<storage, read_write> mac: array<vec4<f32>>;
 // Covered cells: (cell as bits, r.xyz), r the cell minus the body's reference point.
 @group(0) @binding(6) var<storage, read> cov: array<vec4<f32>>;
-// Refilled cells, three vec4 each: (cell bits, neighbour mask bits, 0, 0), (u_w, 0), (r, 0).
+// Refilled cells, three vec4 each: (cell bits, neighbour mask bits, j1 bits, j2 bits), (u_w, 0),
+// (r, 0); j1 and j2 are `NONE` when there is no non-equilibrium source.
 @group(0) @binding(7) var<storage, read> fill: array<vec4<f32>>;
 @group(0) @binding(8) var<storage, read_write> lout: array<vec4<f32>>;
 // Link records (wall distance bits, body); the y word is the body of every entry.
@@ -100,6 +102,19 @@ fn wrap(v: i32, n: i32) -> i32 {
     return r;
 }
 
+const NONE: u32 = 0xffffffffu;
+
+// Population `q` of cell `j` minus its equilibrium at the cell's stored density and velocity
+// (`Solver::non_equilibrium`); the shift `w_q` cancels.
+fn non_equilibrium(q: u32, j: u32, n: u32) -> f32 {
+    let mj = mac[j];
+    let u = mj.yzw;
+    let c = vec3<f32>(f32(CX[q]), f32(CY[q]), f32(CZ[q]));
+    let cu = dot(c, u);
+    let eq = WQ[q] * (mj.x + (1.0 + mj.x) * (3.0 * cu + 4.5 * cu * cu - 1.5 * dot(u, u)));
+    return pops[q * n + j] - eq;
+}
+
 @compute @workgroup_size(256)
 fn refill(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_index) lid: u32) {
     let i = item(wid, lid);
@@ -137,11 +152,22 @@ fn refill(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_index
     }
     let rho = 1.0 + d;
     let uu = 1.5 * dot(uw, uw);
+    let j1 = bitcast<u32>(a.z);
+    let j2 = bitcast<u32>(a.w);
     var m = vec3<f32>(0.0);
     for (var q = 0u; q < 19u; q++) {
         let c = vec3<f32>(f32(CX[q]), f32(CY[q]), f32(CZ[q]));
         let cu = dot(c, uw);
-        let h = WQ[q] * (d + rho * (3.0 * cu + 4.5 * cu * cu - uu));
+        var h = WQ[q] * (d + rho * (3.0 * cu + 4.5 * cu * cu - uu));
+        if j1 != NONE {
+            // Non-equilibrium part extrapolated along the link nearest the wall normal.
+            let g1 = non_equilibrium(q, j1, n);
+            if j2 != NONE {
+                h += 2.0 * g1 - non_equilibrium(q, j2, n);
+            } else {
+                h += g1;
+            }
+        }
         pops[q * n + cell] = h;
         m += h * c;
     }

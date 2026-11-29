@@ -10,7 +10,8 @@
 //!   distance from the body's ray hit). Only these deltas go to the device: a scatter list of
 //!   changed cell words, the link list, the covered and refilled cells, the body poses.
 //! - Device: the scatter, the covered-cell momentum, the refill (equilibrium at the body velocity
-//!   and the neighbours' density), the step kernel with the moving-wall rule (wall velocity and
+//!   and the neighbours' density, plus the non-equilibrium part of the one or two old fluid cells
+//!   the host picks along the link nearest the wall normal), the step kernel with the moving-wall rule (wall velocity and
 //!   lever arm computed per link from the body's pose), and a per-body reduction of the loads.
 //!
 //! The host never reads populations back during a run, so its work for step `n + 1` overlaps
@@ -24,10 +25,10 @@ use rayon::prelude::*;
 
 use crate::EngineError;
 use crate::geometry::Shape;
-use crate::lattice::{C, CF, Q};
+use crate::lattice::{C, CF, Q, W};
 use crate::mesh::{Mesh, MeshRef, Transform};
 use crate::motion::{Body, Mat3, Motion, RigidState};
-use crate::solver::{BULK, EDGE, SOLID};
+use crate::solver::{BULK, EDGE, Refill, SOLID};
 
 /// Cell kind of a cell covered by a moving body (the step kernel treats it as solid and takes
 /// the moving-wall rule on links into it).
@@ -35,6 +36,8 @@ pub(super) const BODY: u8 = 3;
 
 /// Owner flag marking a body cell of the previous step while the owners are rebuilt.
 const OLD: u16 = 0x8000;
+/// No cell (refill records without a non-equilibrium source).
+const NONE: u32 = u32::MAX;
 
 /// A mesh body for the GPU solver's fast path: the mesh, its placement in its own units, the
 /// motion and the grid map (the conventions of [`Body::on_grid`] and [`Shape::Mesh`]).
@@ -374,6 +377,8 @@ pub(super) struct Movers {
     pub(super) mcell: Vec<u32>,
     /// Cells with a non-zero `mcell`.
     pub(super) moving: Vec<u32>,
+    /// Refill scheme of the uncovered cells (`Solver::set_refill`).
+    pub(super) refill: Refill,
 }
 
 impl Movers {
@@ -513,24 +518,68 @@ impl Movers {
         let mut fresh_ids: Vec<usize> = fresh.iter().map(|e| e.0).collect();
         fresh_ids.sort_unstable();
         let mut fill_body: Vec<u32> = Vec::new();
+        // Old fluid: not solid, not owned, not refilled this step.
+        let old_fluid = |owner: &[u16], j: usize| {
+            !solid[j] && owner[j] == 0 && fresh_ids.binary_search(&j).is_err()
+        };
         for &(i, b, u) in &fresh {
             let p = g.coords(i);
+            let at = |q: usize, k: i64| {
+                let c = C[q];
+                g.wrap([
+                    p[0] + k * c[0] as i64,
+                    p[1] + k * c[1] as i64,
+                    p[2] + k * c[2] as i64,
+                ])
+            };
             let mut mask = 0u32;
-            for (q, c) in C.iter().enumerate().skip(1) {
-                let v = [p[0] + c[0] as i64, p[1] + c[1] as i64, p[2] + c[2] as i64];
-                if let Some(j) = g.wrap(v)
-                    && !solid[j]
-                    && owner[j] == 0
-                    && fresh_ids.binary_search(&j).is_err()
-                {
+            // Discrete wall normal, pointing from the solid to the fluid (`Solver::update_bodies`).
+            let mut nrm = [0.0; 3];
+            for q in 1..Q {
+                let Some(j) = at(q, 1) else {
+                    continue;
+                };
+                if solid[j] || owner[j] != 0 {
+                    for a in 0..3 {
+                        nrm[a] -= W[q] * CF[q][a];
+                    }
+                } else if old_fluid(owner, j) {
                     mask |= 1 << q;
+                }
+            }
+            // Cells the non-equilibrium part is taken from: `j1 = x + c_k` along the old fluid
+            // link closest to the wall normal and, when it was old fluid too, `j2 = x + 2 c_k`;
+            // `NONE` for none.
+            let (mut j1, mut j2) = (NONE, NONE);
+            if self.refill == Refill::NonEquilibrium {
+                let mut best: Option<(f64, usize)> = None;
+                for q in 1..Q {
+                    if (mask >> q) & 1 == 0 {
+                        continue;
+                    }
+                    let len = if q < 7 { 1.0 } else { std::f64::consts::SQRT_2 };
+                    let c = CF[q];
+                    let score = (c[0] * nrm[0] + c[1] * nrm[1] + c[2] * nrm[2]) / len;
+                    if best.is_none_or(|(sc, _)| score > sc) {
+                        best = Some((score, q));
+                    }
+                }
+                if let Some((_, q)) = best {
+                    j1 = at(q, 1).expect("old fluid neighbour") as u32;
+                    if let Some(j) = at(q, 2).filter(|&j| j != i && old_fluid(owner, j)) {
+                        j2 = j as u32;
+                    }
                 }
             }
             let st = states[b];
             let uw = st.velocity_at(f64x(u));
             let r = sub(f64x(u), st.position);
-            data.fill
-                .push([f32::from_bits(i as u32), f32::from_bits(mask), 0.0, 0.0]);
+            data.fill.push([
+                f32::from_bits(i as u32),
+                f32::from_bits(mask),
+                f32::from_bits(j1),
+                f32::from_bits(j2),
+            ]);
             data.fill
                 .push([uw[0] as f32, uw[1] as f32, uw[2] as f32, 0.0]);
             data.fill.push([r[0] as f32, r[1] as f32, r[2] as f32, 0.0]);

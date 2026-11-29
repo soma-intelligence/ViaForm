@@ -1,5 +1,6 @@
 //! GPU backend (feature `gpu`): the CPU validation cases rerun on [`GpuSolver`], and a direct
-//! comparison with the CPU f64 solver on a 3D block with every boundary rule.
+//! comparison with the CPU f64 solver on a 3D block with every boundary rule; grid refinement
+//! ([`GpuHierarchy`]) against the CPU [`Hierarchy`] on the cases of `tests/multigrid.rs`.
 //!
 //! `cargo test --release -p viaform-fluid --features gpu --test gpu -- --nocapture`
 
@@ -8,11 +9,13 @@
 use std::sync::OnceLock;
 
 use viaform_fluid::cases::{GHIA_U, GHIA_V};
-use viaform_fluid::geometry::Shape;
-use viaform_fluid::gpu::{GpuContext, GpuSolver, MeshBody};
+use viaform_fluid::geometry::{Shape, wall_distance};
+use viaform_fluid::gpu::{GpuContext, GpuHierarchy, GpuSolver, MeshBody};
 use viaform_fluid::lattice::CS2;
 use viaform_fluid::mesh::{MeshRef, Transform};
 use viaform_fluid::motion::{Body, Motion};
+use viaform_fluid::multigrid::{Block, Frame, Hierarchy};
+use viaform_fluid::solver::Refill;
 use viaform_fluid::{Collision, Config, Face, Profile, Solver};
 
 fn ctx() -> &'static GpuContext {
@@ -1068,25 +1071,455 @@ fn gpu_spinning_prop5_matches_cpu() {
 
 #[test]
 fn gpu_moving_bodies_hand_over_from_cpu() {
-    // CPU state with moving bodies onto the GPU after 60 steps, then 60 more steps on both.
-    let (cfg, solid, bodies, c) = det_case();
-    let mut cpu = Solver::new(cfg).unwrap();
-    for &(x, y, z) in &solid {
-        cpu.set_solid(x, y, z, true);
+    // CPU state with moving bodies onto the GPU after 60 steps, then 60 more steps on both, with
+    // each refill scheme (`from_solver` takes the CPU's).
+    for refill in [Refill::NonEquilibrium, Refill::Equilibrium] {
+        let (cfg, solid, bodies, c) = det_case();
+        let mut cpu = Solver::new(cfg).unwrap();
+        cpu.set_refill(refill);
+        for &(x, y, z) in &solid {
+            cpu.set_solid(x, y, z, true);
+        }
+        for b in &bodies {
+            cpu.add_body(b.clone()).unwrap();
+        }
+        cpu.torque_center = c;
+        cpu.run(60);
+        let mut g = GpuSolver::from_solver(ctx(), &cpu).unwrap();
+        assert_eq!(g.body_count(), 2);
+        assert_eq!(g.refill(), refill);
+        cpu.run(60);
+        g.run(60);
+        let (du, dr, _) = max_diff(cpu.macroscopic(), &g.macroscopic().unwrap());
+        let f = rel3(cpu.body_load(0).force, g.body_load(0).unwrap().force);
+        println!(
+            "hand-over with moving bodies ({refill:?} refill), 60 + 60 steps: max |du| / umax {du:.3e}, max |drho| {dr:.3e}, body 0 force rel {f:.3e}"
+        );
+        assert!(du < 1e-4 && dr < 1e-5 && f < 1e-3, "{du} {dr} {f}");
     }
-    for b in &bodies {
-        cpu.add_body(b.clone()).unwrap();
+}
+
+// Grid refinement on the GPU: `GpuHierarchy` against the CPU `Hierarchy` on the cases of
+// `tests/multigrid.rs`.
+
+const HWALL: Face = Face::Wall { velocity: [0.0; 3] };
+
+/// Largest deviation of the CPU and GPU macroscopic fields over every level except the ghost
+/// layers: `(max |du|, max |drho|)`.
+fn hier_diff(c: &Hierarchy, g: &GpuHierarchy) -> (f64, f64) {
+    let (mut du, mut dr) = (0.0f64, 0.0f64);
+    for l in 0..c.levels() {
+        let gm = g.macroscopic(l).unwrap();
+        let ghosts = c.ghosts(l);
+        for (i, (a, b)) in c.level(l).macroscopic().iter().zip(&gm).enumerate() {
+            if ghosts.binary_search(&i).is_ok() || c.level(l).is_solid_cell(i) {
+                continue;
+            }
+            dr = dr.max((a[0] - b[0]).abs());
+            for k in 1..4 {
+                du = du.max((a[k] - b[k]).abs());
+            }
+        }
     }
-    cpu.torque_center = c;
-    cpu.run(60);
-    let mut g = GpuSolver::from_solver(ctx(), &cpu).unwrap();
-    assert_eq!(g.body_count(), 2);
-    cpu.run(60);
-    g.run(60);
-    let (du, dr, _) = max_diff(cpu.macroscopic(), &g.macroscopic().unwrap());
-    let f = rel3(cpu.body_load(0).force, g.body_load(0).unwrap().force);
+    (du, dr)
+}
+
+#[test]
+fn gpu_hierarchy_uniform_states_match_cpu() {
+    // tests/multigrid.rs's three-level periodic box, regularized + LES: every owned or overlap
+    // cell keeps the level 0 state, on the GPU as on the CPU.
+    for (name, u0, g) in [
+        ("rest", [0.0; 3], [0.0; 3]),
+        ("uniform flow", [0.05, 0.02, -0.01], [0.0; 3]),
+        (
+            "uniform flow + body force",
+            [0.05, 0.02, -0.01],
+            [2e-6, -1e-6, 0.0],
+        ),
+    ] {
+        let cfg = Config {
+            smagorinsky: Some(0.14),
+            body_force: g,
+            ..Config::periodic([24, 24, 24], 0.52)
+        };
+        let blocks = [Block::new([6; 3], [18; 3]), Block::new([6; 3], [18; 3])];
+        let mut c = Hierarchy::new(cfg.clone(), Frame::LATTICE, &blocks).unwrap();
+        let mut h = GpuHierarchy::new(ctx(), cfg, Frame::LATTICE, &blocks).unwrap();
+        c.init(|_| (1.0, u0));
+        h.init(|_| (1.0, u0));
+        let m0 = h.mass().unwrap();
+        let steps = 40;
+        c.run(steps);
+        h.run(steps).unwrap();
+        let m1 = h.mass().unwrap();
+        // Expected `u0 + (k - 2^-l) g` on level `l`.
+        let (mut dr, mut du) = (0.0f64, 0.0f64);
+        for l in 0..h.levels() {
+            let t = steps as f64 - 0.5f64.powi(l as i32);
+            let ghosts = h.ghosts(l).to_vec();
+            for (i, m) in h.macroscopic(l).unwrap().iter().enumerate() {
+                if ghosts.binary_search(&i).is_ok() {
+                    continue;
+                }
+                dr = dr.max((m[0] - 1.0).abs());
+                for a in 0..3 {
+                    du = du.max((m[1 + a] - (u0[a] + t * g[a])).abs());
+                }
+            }
+        }
+        let (cu, cr) = hier_diff(&c, &h);
+        let (mc, pc) = (c.mass(), c.momentum());
+        let pg = h.momentum().unwrap();
+        println!(
+            "GPU hierarchy, {name}: 3 levels, {} cells, {steps} steps: max |drho| {dr:.2e}, max |du| {du:.2e} from the expected state; \
+             vs CPU max |du| {cu:.2e}, max |drho| {cr:.2e}; mass change {:.2e} relative (CPU mass {mc:.10e}, GPU {m1:.10e}); momentum GPU {pg:?}, CPU {pc:?}",
+            h.total_cells(),
+            (m1 - m0) / m0
+        );
+        assert!(dr < 1e-6 && du < 1e-6, "{name}: {dr} {du}");
+        assert!(cu < 1e-6 && cr < 1e-6, "{name}: vs CPU {cu} {cr}");
+        assert!(((m1 - m0) / m0).abs() < 1e-6, "{name}: mass {m0} -> {m1}");
+        assert!((m1 / mc - 1.0).abs() < 1e-6, "{name}: mass vs CPU");
+    }
+}
+
+/// tests/multigrid.rs's body-force Poiseuille in a periodic channel of height `h` with the
+/// middle half of its length refined, mass correction on; the L2 velocity error over the owned
+/// cells. On the GPU when `gpu`, otherwise on the CPU, converged to `tol`.
+fn hier_poiseuille(h: usize, gpu: bool, tol: f64) -> (f64, u64) {
+    let tau = 0.8;
+    let nu = (tau - 0.5) / 3.0;
+    let hf = h as f64;
+    let umax = 0.01;
+    let g = 8.0 * nu * umax / (hf * hf);
+    let nx = 4 * h;
+    let cfg = Config {
+        dims: [nx, h, 1],
+        tau,
+        collision: Collision::Regularized,
+        smagorinsky: None,
+        body_force: [g, 0.0, 0.0],
+        faces: [
+            Face::Periodic,
+            Face::Periodic,
+            HWALL,
+            HWALL,
+            Face::Periodic,
+            Face::Periodic,
+        ],
+    };
+    let blocks = [Block::new([nx / 4, 0, 0], [3 * nx / 4, h, 1])];
+    let error = |levels: usize,
+                 geo: &dyn Fn(usize) -> viaform_fluid::multigrid::LevelGeometry,
+                 owned: &dyn Fn(usize) -> Vec<bool>,
+                 mac: &dyn Fn(usize) -> Vec<[f64; 4]>| {
+        let (mut e, mut m) = (0.0, 0.0);
+        for l in 0..levels {
+            let gl = geo(l);
+            let vol = gl.dx * gl.dx;
+            let own = owned(l);
+            for (i, v) in mac(l).iter().enumerate() {
+                if !own[i] {
+                    continue;
+                }
+                let k = [i % gl.dims[0], (i / gl.dims[0]) % gl.dims[1], 0];
+                let p = gl.to_physical([k[0] as f64, k[1] as f64, k[2] as f64]);
+                let ua = g / (2.0 * nu) * p[1] * (hf - p[1]);
+                e += vol * (v[1] - ua) * (v[1] - ua);
+                m += vol * ua * ua;
+            }
+        }
+        (e / m).sqrt()
+    };
+    if gpu {
+        let mut s = GpuHierarchy::new(ctx(), cfg, Frame::LATTICE, &blocks).unwrap();
+        s.set_mass_correction(true).unwrap();
+        let (steps, ok) = s.run_to_steady(2_000_000, 200, tol).unwrap();
+        assert!(ok, "GPU Poiseuille h={h} did not converge in {steps}");
+        let e = error(
+            s.levels(),
+            &|l| s.geometry(l).clone(),
+            &|l| s.owned(l).to_vec(),
+            &|l| s.macroscopic(l).unwrap(),
+        );
+        (e, steps)
+    } else {
+        let mut s = Hierarchy::new(cfg, Frame::LATTICE, &blocks).unwrap();
+        s.set_mass_correction(true);
+        let (steps, ok) = s.run_to_steady(2_000_000, 200, tol);
+        assert!(ok, "CPU Poiseuille h={h} did not converge in {steps}");
+        let e = error(
+            s.levels(),
+            &|l| s.geometry(l).clone(),
+            &|l| s.owned(l).to_vec(),
+            &|l| s.level(l).macroscopic().to_vec(),
+        );
+        (e, steps)
+    }
+}
+
+#[test]
+fn gpu_hierarchy_poiseuille_across_interfaces() {
+    let hs = [8usize, 16, 32];
+    let mut gpu = vec![];
+    for &h in &hs {
+        let t = std::time::Instant::now();
+        let (e, steps) = hier_poiseuille(h, true, 1e-7);
+        println!(
+            "GPU hierarchy Poiseuille H = {h}, middle half refined: L2 {e:.4e} ({steps} level 0 steps, {:.1} s)",
+            t.elapsed().as_secs_f64()
+        );
+        gpu.push(e);
+    }
+    let t = std::time::Instant::now();
+    let (cpu8, s8) = hier_poiseuille(8, false, 1e-11);
     println!(
-        "hand-over with moving bodies, 60 + 60 steps: max |du| / umax {du:.3e}, max |drho| {dr:.3e}, body 0 force rel {f:.3e}"
+        "CPU hierarchy Poiseuille H = 8: L2 {cpu8:.4e} ({s8} steps, {:.1} s); GPU vs CPU {:+.3} %",
+        t.elapsed().as_secs_f64(),
+        (gpu[0] / cpu8 - 1.0) * 100.0
     );
-    assert!(du < 1e-4 && dr < 1e-5 && f < 1e-3, "{du} {dr} {f}");
+    let order = |a: f64, b: f64| (a / b).log2();
+    let o = [order(gpu[0], gpu[1]), order(gpu[1], gpu[2])];
+    println!("GPU hierarchy Poiseuille orders: {:.3} {:.3}", o[0], o[1]);
+    assert!(
+        (gpu[0] / cpu8 - 1.0).abs() < 2e-3,
+        "GPU {} CPU {cpu8}",
+        gpu[0]
+    );
+    // The CPU errors (ENGINE.md): 1.79e-3, 4.24e-4, 1.03e-4.
+    for (e, c) in gpu.iter().zip([1.79e-3, 4.24e-4, 1.03e-4]) {
+        assert!((e / c - 1.0).abs() < 0.25, "GPU {e} against CPU {c}");
+    }
+    assert!(o[0] > 1.8 && o[1] > 1.8, "order {o:?}");
+}
+
+/// tests/multigrid.rs's Taylor-Couette case with the inner cylinder on a level 1 block, `steps`
+/// level 0 steps; the axis torque per unit length on the inner cylinder (physical, density 1)
+/// on the CPU and on the GPU, and the analytic value.
+fn hier_couette(uw: f64, steps: u64) -> (f64, f64, f64) {
+    let (r1, r2) = (6.0, 20.0);
+    let n = 46;
+    let c = n as f64 / 2.0;
+    let tau0 = 0.8;
+    let nu = (tau0 - 0.5) / 3.0;
+    let omega = uw / r1;
+    let cfg = Config {
+        collision: Collision::Regularized,
+        ..Config::periodic([n, n, 1], tau0)
+    };
+    let lo = (c - 11.0) as usize;
+    let blocks = [Block::new([lo, lo, 0], [n - lo, n - lo, 1])];
+    let outer = Shape::Cylinder {
+        center: [c, c, 0.0],
+        axis: ZAX,
+        radius: r2,
+        length: None,
+    };
+    let inner = Shape::Cylinder {
+        center: [c, c, 0.0],
+        axis: ZAX,
+        radius: r1,
+        length: None,
+    };
+    let body = || {
+        Body::new(inner.clone(), Motion::rotation([c, c, 0.5], ZAX, omega))
+            .with_bounds([c - r1, c - r1, 0.0], [c + r1, c + r1, 1.0])
+    };
+    let env = [[c - r1, c - r1, 0.0], [c + r1, c + r1, 1.0]];
+    let mut cpu = Hierarchy::new(cfg.clone(), Frame::LATTICE, &blocks).unwrap();
+    let mut gpu = GpuHierarchy::new(ctx(), cfg, Frame::LATTICE, &blocks).unwrap();
+    let geo = cpu.geometry(0).clone();
+    let mut mask = vec![false; n * n];
+    for y in 0..n {
+        for x in 0..n {
+            let p = geo.to_physical([x as f64, y as f64, 0.0]);
+            mask[y * n + x] = (p[0] - c).powi(2) + (p[1] - c).powi(2) > r2 * r2;
+        }
+    }
+    let shapes = std::slice::from_ref(&outer);
+    cpu.level_mut(0).set_solid_mask(&mask).unwrap();
+    cpu.level_mut(0)
+        .set_wall_distance(wall_distance(shapes, geo.dx, geo.origin));
+    gpu.level_mut(0).set_solid_mask(&mask).unwrap();
+    gpu.level_mut(0)
+        .set_wall_distance(wall_distance(shapes, geo.dx, geo.origin));
+    cpu.check_interfaces().unwrap();
+    gpu.check_interfaces().unwrap();
+    let bc = cpu.add_body(body(), Some(env)).unwrap();
+    let bg = gpu.add_body(body(), Some(env)).unwrap();
+    assert_eq!((cpu.body_level(bc), gpu.body_level(bg)), (1, 1));
+    cpu.run(steps);
+    gpu.run(steps).unwrap();
+    let tc = -cpu.body_axis_torque(bc).unwrap();
+    let tg = -gpu.body_axis_torque(bg).unwrap().unwrap();
+    let analytic =
+        4.0 * std::f64::consts::PI * nu * omega * r1 * r1 * r2 * r2 / (r2 * r2 - r1 * r1);
+    (tc, tg, analytic)
+}
+
+#[test]
+fn gpu_hierarchy_rotating_body_in_a_refined_block() {
+    // The CPU test converges in 4000 level 0 steps to 1e-9.
+    let steps = 4000;
+    let t = std::time::Instant::now();
+    let (tc, tg, a) = hier_couette(0.01, steps);
+    println!(
+        "Taylor-Couette, inner cylinder on a level 1 block, {steps} level 0 steps: torque CPU {tc:.6e} ({:+.3} % of analytic), GPU {tg:.6e} ({:+.3} %); GPU vs CPU {:+.2e} ({:.0} s for both)",
+        (tc / a - 1.0) * 100.0,
+        (tg / a - 1.0) * 100.0,
+        tg / tc - 1.0,
+        t.elapsed().as_secs_f64()
+    );
+    assert!((tg / tc - 1.0).abs() < 1e-3, "torque GPU {tg} CPU {tc}");
+}
+
+/// prop5 spinning in a three-level periodic hierarchy (level 0 lattice units): level 0 is
+/// 44 x 44 x 24, level 1 the block [8, 36)^2 x [6, 18), level 2 the block [5, 51)^2 x [6, 18)
+/// of level 1 (92 x 92 x 24 cells of 0.25), the propeller 16 level 0 units (64 level 2 cells)
+/// across in its middle, tip speed 0.04 after a 25-step ramp, regularized + LES.
+struct PropHier {
+    cfg: Config,
+    blocks: [Block; 2],
+    mesh: MeshRef,
+    transform: Transform,
+    motion: Motion,
+    bounds: ([f64; 3], [f64; 3]),
+    envelope: [[f64; 3]; 2],
+}
+
+fn prop_hierarchy() -> PropHier {
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../docs/generative/prop5/prop5.stl"
+    );
+    let mesh = MeshRef::from_path(path).unwrap();
+    let (lo, hi) = mesh.mesh.bbox();
+    let span = (hi[0] - lo[0]).max(hi[1] - lo[1]);
+    let diameter = 16.0;
+    let s = diameter / span;
+    let c = [22.0, 22.0, 12.0];
+    let mid = [0, 1, 2].map(|a| 0.5 * (lo[a] + hi[a]));
+    let transform = Transform {
+        rotation: [1.0, 0.0, 0.0, 0.0],
+        translation: [0, 1, 2].map(|a| c[a] - s * mid[a]),
+        scale: s,
+    };
+    let bounds = mesh.mesh.bbox_transformed(&transform);
+    let r = 0.5 * diameter + 0.3;
+    let envelope = [
+        [c[0] - r, c[1] - r, bounds.0[2] - 0.1],
+        [c[0] + r, c[1] + r, bounds.1[2] + 0.1],
+    ];
+    PropHier {
+        cfg: Config {
+            collision: Collision::Regularized,
+            smagorinsky: Some(0.14),
+            ..Config::periodic([44, 44, 24], 0.51)
+        },
+        blocks: [
+            Block::new([8, 8, 6], [36, 36, 18]),
+            Block::new([5, 5, 6], [51, 51, 18]),
+        ],
+        motion: Motion::Steady {
+            center: c,
+            axis: ZAX,
+            omega: 0.04 / (0.5 * diameter),
+            velocity: [0.0; 3],
+            ramp: 25.0,
+        },
+        mesh,
+        transform,
+        bounds,
+        envelope,
+    }
+}
+
+#[test]
+fn gpu_hierarchy_spinning_prop5_matches_cpu() {
+    let p = prop_hierarchy();
+    let steps = 160u64;
+    let body = || {
+        Body::new(
+            Shape::Mesh {
+                mesh: p.mesh.clone(),
+                transform: p.transform,
+            },
+            p.motion.clone(),
+        )
+        .with_bounds(p.bounds.0, p.bounds.1)
+    };
+    let t = std::time::Instant::now();
+    let mut cpu = Hierarchy::new(p.cfg.clone(), Frame::LATTICE, &p.blocks).unwrap();
+    let b = cpu.add_body(body(), Some(p.envelope)).unwrap();
+    assert_eq!(cpu.body_level(b), 2);
+    let mut lc = Vec::with_capacity(steps as usize);
+    for _ in 0..steps {
+        cpu.step();
+        lc.push(cpu.body_load(0));
+    }
+    let t_cpu = t.elapsed().as_secs_f64();
+    let t = std::time::Instant::now();
+    let mut generic = GpuHierarchy::new(ctx(), p.cfg.clone(), Frame::LATTICE, &p.blocks).unwrap();
+    generic.add_body(body(), Some(p.envelope)).unwrap();
+    let lg = generic.run_with_loads(steps).unwrap();
+    let t_gen = t.elapsed().as_secs_f64();
+    let t = std::time::Instant::now();
+    let mut fast = GpuHierarchy::new(ctx(), p.cfg.clone(), Frame::LATTICE, &p.blocks).unwrap();
+    let bf = fast
+        .add_mesh_body(
+            p.mesh.clone(),
+            p.transform,
+            p.motion.clone(),
+            Some(p.envelope),
+        )
+        .unwrap();
+    assert_eq!(fast.body_level(bf), 2);
+    let lf = fast.run_with_loads(steps).unwrap();
+    let t_fast = t.elapsed().as_secs_f64();
+    let fine = cpu.level(2);
+    let d = fine.dims();
+    let (mut solid, mut mask_gen, mut mask_fast) = (0, 0, 0);
+    for z in 0..d[2] {
+        for y in 0..d[1] {
+            for x in 0..d[0] {
+                let s = fine.is_solid(x, y, z);
+                solid += usize::from(s);
+                mask_gen += usize::from(s != generic.level(2).is_solid(x, y, z));
+                mask_fast += usize::from(s != fast.level(2).is_solid(x, y, z));
+            }
+        }
+    }
+    let (a, n) = (80usize, (steps - 80) as f64);
+    let mean = |v: &dyn Fn(usize) -> f64| (a..steps as usize).map(v).sum::<f64>() / n;
+    let (fz_c, tq_c) = (mean(&|s| lc[s].force[2]), mean(&|s| lc[s].torque[2]));
+    let (fz_g, tq_g) = (mean(&|s| lg[s][0].force[2]), mean(&|s| lg[s][0].torque[2]));
+    let (fz_f, tq_f) = (mean(&|s| lf[s][0].force[2]), mean(&|s| lf[s][0].torque[2]));
+    let rel = |x: f64, y: f64| (x / y - 1.0).abs();
+    let worst = (a..steps as usize)
+        .map(|s| (lg[s][0].force[2] - lc[s].force[2]).abs())
+        .fold(0.0, f64::max)
+        / fz_c.abs();
+    let (du, dr) = hier_diff(&cpu, &generic);
+    println!(
+        "prop5 in a 3-level hierarchy ({} cells, {} cell updates per level 0 step, {solid} solid cells on level 2), {steps} level 0 steps, mean of the last {n}: \
+         thrust (z) CPU {fz_c:.5e}, GPU generic {fz_g:.5e} ({:.2e}), GPU mesh path {fz_f:.5e} ({:.2e}); axis torque CPU {tq_c:.5e}, generic {tq_g:.5e} ({:.2e}), mesh path {tq_f:.5e} ({:.2e}); \
+         worst step thrust deviation (generic) {worst:.2e} of the mean; fields GPU generic vs CPU max |du| {du:.2e}, max |drho| {dr:.2e}; level 2 masks differ in {mask_gen} (generic) and {mask_fast} (mesh path) cells; \
+         wall time CPU {t_cpu:.1} s, GPU generic {t_gen:.1} s, GPU mesh path {t_fast:.1} s",
+        cpu.total_cells(),
+        generic.updates_per_step(),
+        rel(fz_g, fz_c),
+        rel(fz_f, fz_c),
+        rel(tq_g, tq_c),
+        rel(tq_f, tq_c),
+    );
+    assert_eq!(mask_gen, 0, "the generic GPU path voxelizes as the CPU");
+    assert!(mask_fast <= solid / 200, "row voxeliser: {mask_fast}");
+    assert!(
+        rel(fz_g, fz_c) < 1e-3 && rel(tq_g, tq_c) < 1e-3,
+        "generic GPU vs CPU"
+    );
+    assert!(
+        rel(fz_f, fz_c) < 2e-2 && rel(tq_f, tq_c) < 2e-2,
+        "mesh path GPU vs CPU"
+    );
 }

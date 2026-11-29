@@ -11,14 +11,22 @@
 //! 0.6 of the box across, tip speed 0.04, regularized + LES, on the GPU with the body on the mesh
 //! fast path (row voxeliser), on the generic path (winding number per cell) and without the body;
 //! the host update time per step is split into inside tests, link ray hits and the rest.
+//!
+//! `hier=0.5,0.3` (finest cell in mm) runs only the grid refinement bench instead: the prop5
+//! hover plan, a 0.5 m cube of air with prop5 (131.7 mm) in its middle spinning at 10,917 rpm,
+//! five levels from `boxes_around` with 8-cell margins, regularized + Smagorinsky LES, lattice
+//! Mach 0.1 at the tip speed, slip side faces and pressure top and bottom, on
+//! [`GpuHierarchy`]: without the body (device only) and with it on the mesh path. `hsteps=N`
+//! sets the timed level 0 steps (default 3).
 
 use std::time::Instant;
 
 use viaform_fluid::geometry::Shape;
-use viaform_fluid::gpu::{GpuContext, GpuSolver, MeshBody};
+use viaform_fluid::gpu::{GpuContext, GpuHierarchy, GpuSolver, MeshBody};
 use viaform_fluid::mesh::{MeshRef, Transform};
 use viaform_fluid::motion::Motion;
-use viaform_fluid::{Collision, Config, Face, Solver};
+use viaform_fluid::multigrid::{RefinementPlan, boxes_around};
+use viaform_fluid::{Collision, Config, Face, Fluid, Solver};
 
 /// The two cases: a periodic box (bulk cells only) and a sphere in a wind tunnel (LES, slip
 /// sides, inlet, outlet with sponge, interpolated bounce-back).
@@ -174,8 +182,134 @@ fn prop_mlups(
     (r, host, st.links, st.scattered, kb)
 }
 
+fn uptime() -> String {
+    std::process::Command::new("uptime")
+        .output()
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+        .unwrap_or_default()
+}
+
+/// The prop5 hover plan at `finest` (m) on the GPU hierarchy, `body` on the mesh path or none;
+/// prints one table row.
+fn hierarchy_bench(ctx: &GpuContext, finest: f64, body: bool, steps: u64) {
+    let rpm = 10_917.0;
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../docs/generative/prop5/prop5.stl"
+    );
+    let mesh = MeshRef::from_path(path).expect("prop5.stl");
+    let (lo, hi) = mesh.mesh.bbox();
+    // The STL is in millimetres.
+    let s = 1e-3;
+    let c = [0.25; 3];
+    let mid = [0, 1, 2].map(|a| 0.5 * (lo[a] + hi[a]));
+    let transform = Transform {
+        rotation: [1.0, 0.0, 0.0, 0.0],
+        translation: [0, 1, 2].map(|a| c[a] - s * mid[a]),
+        scale: s,
+    };
+    let (blo, bhi) = mesh.mesh.bbox_transformed(&transform);
+    // Disk swept by the blades (2 % over half the longest side of the bounding box).
+    let r = 1.02 * 0.5 * (bhi[0] - blo[0]).max(bhi[1] - blo[1]);
+    let env = [[c[0] - r, c[1] - r, blo[2]], [c[0] + r, c[1] + r, bhi[2]]];
+    // 12 cells per level: the body needs `BODY_MARGIN` (8) cells to the level 4 faces after the
+    // blocks snap to whole parent cells.
+    let boxes = boxes_around(env[0], env[1], finest, 4, 12.0);
+    let plan = RefinementPlan::new([0.5; 3], [0.0; 3], finest, &boxes, [false; 3]).expect("plan");
+    let omega = rpm * 2.0 * std::f64::consts::PI / 60.0;
+    let tip = omega * r;
+    let (u, taus) = plan.units(Fluid::AIR, tip, 0.1).expect("units");
+    let cfg = Config {
+        dims: plan.base_dims,
+        tau: taus[0],
+        collision: Collision::Regularized,
+        smagorinsky: Some(0.14),
+        body_force: [0.0; 3],
+        faces: [
+            Face::Slip,
+            Face::Slip,
+            Face::Slip,
+            Face::Slip,
+            Face::Pressure { density: 1.0 },
+            Face::Pressure { density: 1.0 },
+        ],
+    };
+    let load0 = uptime();
+    let t = Instant::now();
+    let mut h = GpuHierarchy::from_plan(ctx, &plan, cfg, u.dt).expect("hierarchy");
+    if body {
+        let motion = Motion::Steady {
+            center: c,
+            axis: [0.0, 0.0, 1.0],
+            omega,
+            velocity: [0.0; 3],
+            ramp: 0.0,
+        };
+        let b = h
+            .add_mesh_body(mesh, transform, motion, Some(env))
+            .expect("body");
+        assert_eq!(h.body_level(b), 4);
+    }
+    let t_setup = t.elapsed().as_secs_f64();
+    h.run(1).expect("warm-up");
+    h.sync().expect("sync");
+    let fine = h.levels() - 1;
+    let before = h.level(fine).body_stats();
+    let t = Instant::now();
+    h.run(steps).expect("run");
+    h.sync().expect("sync");
+    let wall = t.elapsed().as_secs_f64() / steps as f64;
+    let st = h.level(fine).body_stats();
+    let sub = (st.steps - before.steps).max(1) as f64;
+    let host_ms = (st.host_seconds - before.host_seconds) / sub * 1e3;
+    if body {
+        let l = h.body_load(0).expect("load");
+        assert!(l.force.iter().all(|v| v.is_finite()), "diverged");
+    }
+    let sim_per_wall = u.dt / wall;
+    let ten_revs = 10.0 * 60.0 / rpm;
+    let cells: Vec<usize> = plan.cells();
+    println!(
+        "| {:.2} mm | {} | {} | {:.1} M ({:.2} M updates / step) | {:.2} GB ({:.2} GB estimated) | {:.4} to {:.4} | {:.3e} s | {:.1} | {} | {:.3e} | {:.1} h | {:.1} s | {} / {} |",
+        finest * 1e3,
+        if body { "mesh path" } else { "no body" },
+        cells
+            .iter()
+            .map(|c| format!("{:.2}", *c as f64 / 1e6))
+            .collect::<Vec<_>>()
+            .join(", "),
+        plan.total_cells() as f64 / 1e6,
+        h.updates_per_step() as f64 / 1e6,
+        h.memory_bytes() as f64 / 1e9,
+        plan.gpu_memory_bytes() as f64 / 1e9,
+        taus[0],
+        taus[taus.len() - 1],
+        u.dt,
+        wall * 1e3,
+        if body {
+            format!("{host_ms:.0}")
+        } else {
+            "-".to_string()
+        },
+        sim_per_wall,
+        ten_revs / sim_per_wall / 3600.0,
+        t_setup,
+        load0,
+        uptime()
+    );
+    println!(
+        "    tip {tip:.1} m/s, dx0 {:.2} mm, dt0 {:.3e} s, 10 revolutions = {:.0} level 0 steps, {:.1} MLUPS",
+        plan.dx0 * 1e3,
+        u.dt,
+        ten_revs / u.dt,
+        h.updates_per_step() as f64 / wall / 1e6
+    );
+}
+
 fn main() {
     let mut sizes = vec![128usize, 256];
+    let mut hier: Vec<f64> = Vec::new();
+    let mut hsteps = 3u64;
     let mut cpu = true;
     let mut statics = true;
     let mut prop = true;
@@ -192,6 +326,14 @@ fn main() {
         }
         if let Some(v) = a.strip_prefix("steps=") {
             steps_arg = v.parse().ok();
+            continue;
+        }
+        if let Some(v) = a.strip_prefix("hier=") {
+            hier = v.split(',').filter_map(|x| x.parse().ok()).collect();
+            continue;
+        }
+        if let Some(v) = a.strip_prefix("hsteps=") {
+            hsteps = v.parse().unwrap_or(3);
             continue;
         }
         if a == "cpu=0" {
@@ -212,6 +354,18 @@ fn main() {
     );
     if let Ok(o) = std::process::Command::new("uptime").output() {
         print!("load: {}", String::from_utf8_lossy(&o.stdout));
+    }
+    if !hier.is_empty() {
+        println!(
+            "| Finest | Body | Cells per level (M) | Total | GPU memory | tau | dt0 | ms / level 0 step | host ms / finest substep | simulated s / wall s | 10 revolutions | set-up | uptime before / after |"
+        );
+        println!("|---|---|---|---|---|---|---|---|---|---|---|---|---|");
+        for &mm in &hier {
+            for body in [false, true] {
+                hierarchy_bench(&ctx, mm * 1e-3, body, hsteps);
+            }
+        }
+        return;
     }
     if prop {
         println!(

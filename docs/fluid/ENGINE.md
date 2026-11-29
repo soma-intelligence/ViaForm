@@ -339,11 +339,11 @@ dispatch without index divisions). Memory: 172 bytes per cell plus 32 per bounda
 at 256^3.
 
 Limits: no thermal D3Q7 on the GPU, the CPU solver does not expose its porosity, wall distances
-and sponge (so `from_solver` cannot copy them), and it has no population setter, so the
-hand-over works CPU to GPU only (moving bodies included); GPU to CPU needs a
-`Solver::set_populations` taking what `download_populations` returns, plus a way to give the
-CPU solver body owners (or it re-voxelizes them at its next step, which only changes that
-step's covered and refilled cells). The facade does not use the GPU yet.
+and sponge (so `from_solver` cannot copy them). The hand-over works CPU to GPU only (moving
+bodies included). `Solver::set_populations` now takes what `download_populations` returns, but
+the CPU solver has no setter for its macroscopic field (read by pressure faces, moving walls
+and the refill in the first step) or its step count (body poses, ramps), so a GPU to CPU
+hand-over is not added yet. The facade does not use the GPU yet.
 
 ### Moving bodies on the GPU
 
@@ -362,7 +362,7 @@ Design choice: the host re-voxelizes, the device does everything that touches po
 | Pose at `n + 1/2`, sweep box, inside test of every cell in it through the inverse pose | host, rayon; mesh bodies by `Mesh::voxelize_into` (row voxeliser) on the sweep box, other geometries by `contains` per cell | nothing |
 | New owners, covered and uncovered cells, kinds of the changed cells and their neighbours | host (`bodies.rs`, the CPU's `update_bodies` line by line) | scatter list `(cell, info word, moving slot)` of the cells whose words changed, 16 bytes each |
 | Moving links: every fluid edge cell next to a body cell, wall distance from the body's ray hit (mesh bodies: the same BVH ray hit bounded at `t <= 1`, the same value, which took the link time at 128^3 from 27 to 16 ms wall), sorted by `(cell, q)` | host | per link `(q, body)` 8 bytes, per cell with links `(first link, direction mask)` 8 bytes |
-| Momentum of covered cells, refill of uncovered ones (equilibrium at the body velocity at the cell, `w`-weighted mean density of the neighbours that were fluid; the host sends the neighbour mask) | device, `covered` and `refill` in `bodies.wgsl` | per covered cell 16 bytes, per refilled cell 48 bytes |
+| Momentum of covered cells, refill of uncovered ones (equilibrium at the body velocity at the cell, `w`-weighted mean density of the neighbours that were fluid, plus by default the non-equilibrium part of `j1` and `j2`; the host sends the neighbour mask and the two cells) | device, `covered` and `refill` in `bodies.wgsl` | per covered cell 16 bytes, per refilled cell 48 bytes |
 | Moving-wall Bouzidi on body links, wall velocity `v + omega x r` and lever arm `r` at the wall point computed per link from the body's pose (48 bytes per body), nearest periodic image | device, `moving_link` in `step.wgsl` | nothing |
 | Per-link loads (GI force and torque, plain exchange force and torque), covered and refilled momentum | device, written per entry, reduced per body (256 entries per workgroup) | partials per workgroup and body, summed in f64 on the host in workgroup order |
 
@@ -558,21 +558,18 @@ Galilean-invariant torque, not the refill; the Galilean and momentum tests check
   the reference for anything unsteady: blade-vortex interaction, arms under the rotor,
   forward flight, tonal noise for FW-H.
 
-GPU follow-up (the GPU's `refill` kernel in `gpu/bodies.wgsl` still does
-`Refill::Equilibrium`, so `tests/gpu.rs` compares it with a CPU solver that now defaults to the
-non-equilibrium refill; until the kernel is mirrored, the GPU comparison tests should call
-`cpu.set_refill(Refill::Equilibrium)`). To mirror it: the host (`gpu/bodies.rs`, which already
-replays `update_bodies`) picks, per refilled cell `x`, the link `k` maximising
-`c_k.n / |c_k|` over the old fluid neighbours with `n = -sum_i w_i c_i [x + c_i solid]`
-(solid: static or owned by any body after the new owners; old fluid: not solid, not owned, not
-refilled this step; ties to the lowest `k`), and sends the cells `j1 = x + c_k` and, when it was
-old fluid too, `j2 = x + 2 c_k` (periodic wrap, `j2 != x`), else a marker. The kernel computes,
-from the previous step's buffer and macroscopic field,
-`g_i(y) = f*_i(y) - f_eq,i(rho(y), u(y))` with `u(y)` the stored velocity (half the force
-included), then `f_i(x) = f_eq,i(rho, u_w) + 2 g_i(j1) - g_i(j2)`, or `+ g_i(j1)` without
-`j2`, `rho` the `w`-weighted mean density of the old fluid neighbours as now, and keeps
-`mac(x) = (rho, u_w)`; the refilled momentum `sum_i c_i f_i(x)` and its torque leave the
-exchange load as now. All refills read the previous state only, so their order does not matter.
+On the GPU (mirrored 2026-11-29): the host (`gpu/bodies.rs`, which replays `update_bodies`)
+picks, per refilled cell `x`, the link `k` maximising `c_k.n / |c_k|` over the old fluid
+neighbours with `n = -sum_i w_i c_i [x + c_i solid]` (solid: static or owned by any body after
+the new owners; old fluid: not solid, not owned, not refilled this step; ties to the lowest
+`k`), and sends `j1 = x + c_k` and, when it was old fluid too, `j2 = x + 2 c_k` (periodic wrap,
+`j2 != x`), else a marker, in the two free words of the refill record. The `refill` kernel adds
+`2 g_i(j1) - g_i(j2)`, or `g_i(j1)` without `j2`, with `g_i(y) = f*_i(y) - f_eq,i(rho(y), u(y))`
+from the previous step's buffer and macroscopic field. `GpuSolver::set_refill` selects the
+scheme (default `Refill::NonEquilibrium`) and `from_solver` takes the CPU's. All refills read
+the previous state only, so their order does not matter. GPU against CPU with the default
+scheme: prop5 spinning in a 96 x 96 x 24 box, mean thrust 2.5e-6 and axis torque 1.7e-6
+apart; the moving-body hand-over within 1.5e-6 of `umax` with either scheme.
 
 References for this section:
 
@@ -850,10 +847,9 @@ Apple M5 Max, load average 23 to 107 on 18 cores):
   analytic value.
 - Spinning prop5 in a 3-level hierarchy (44 x 44 x 24 periodic level 0, regularized + LES,
   324,864 cells, 1.01 M cell updates per level 0 step), 160 level 0 steps, means over the last
-  80: thrust within 1.3e-5 and axis torque within 1.5e-6 of the CPU on both the generic and
-  the mesh path, velocity fields within 7e-8, masks equal. This holds when the CPU refills
-  uncovered cells at equilibrium, as the GPU does. The CPU's non-equilibrium refill moves the
-  means by about 3e-3, so the test bound is 1e-2.
+  80, default non-equilibrium refill on both: thrust within 8e-6 and axis torque within
+  1.4e-6 of the CPU on both the generic and the mesh path, velocity fields within 7e-8, masks
+  equal.
 
 Performance, `gpu_bench -- hier=0.5,0.3` (prop5 hover plan: 0.5 m box, slip sides, pressure
 top and bottom, 5 levels from `boxes_around(.., 4, 12.0)` around the swept disk, air, tip speed
@@ -875,9 +871,9 @@ time.
 
 Limits of the GPU hierarchy:
 
-- Uncovered cells are refilled at equilibrium only (the CPU also has a non-equilibrium refill).
 - The host re-voxelization of the moving body bounds the body runs (816 ms per level 0 step
-  against 156 ms without the body at 0.3 mm, on a loaded machine); a GPU voxelizer is the next step for the propeller runs.
+  against 156 ms without the body at 0.3 mm, on a loaded machine); a GPU voxelizer is the next
+  step for the propeller runs.
 - The mass correction syncs once per level 0 step, and its shift is applied in f32.
 - No thermal levels, no hand-over from a CPU hierarchy, one block per level (as on the CPU).
 
