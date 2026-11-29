@@ -679,3 +679,36 @@ fn sphere_drag_mesh_equals_primitive() {
     );
     assert!((cm / cp - 1.0).abs() < 0.01);
 }
+
+#[test]
+fn reload_keeps_the_triangle_order() {
+    // Triangles in a scrambled order with inward normals: loading flips them but keeps their
+    // order, and a JSON or STL round trip gives the same mesh back.
+    let (v, f) = icosphere([0.3, -0.2, 0.1], 1.5, 3);
+    let mut tris: Vec<[u32; 3]> = f.iter().map(|t| [t[0], t[2], t[1]]).collect();
+    let n = tris.len();
+    for i in 0..n {
+        tris.swap(i, (i * 7919 + 13) % n);
+    }
+    let m = Mesh::from_indexed(v.clone(), tris.clone()).unwrap();
+    assert!(m.was_flipped());
+    let expect: Vec<[u32; 3]> = tris.iter().map(|t| [t[0], t[2], t[1]]).collect();
+    assert_eq!(m.triangles(), &expect[..], "load order");
+    let r = MeshRef::new(m.clone());
+    let text = serde_json::to_string(&r).unwrap();
+    let back: MeshRef = serde_json::from_str(&text).unwrap();
+    assert_eq!(back.mesh.vertices(), m.vertices());
+    assert_eq!(back.mesh.triangles(), m.triangles());
+    assert_eq!(serde_json::to_string(&back).unwrap(), text, "JSON reload");
+    // STL: soup order is file order, and a second round trip is the identity.
+    let a = Mesh::from_stl_bytes(&mesh::to_binary_stl(&m)).unwrap();
+    let b = Mesh::from_stl_bytes(&mesh::to_binary_stl(&a)).unwrap();
+    assert_eq!(a.triangles().len(), n);
+    assert_eq!(a.vertices(), b.vertices());
+    assert_eq!(a.triangles(), b.triangles());
+    // Same answers as before the reload.
+    for p in [[0.3, -0.2, 0.1], [1.0, 0.9, 0.0], [2.0, 0.0, 0.0]] {
+        assert_eq!(m.contains(p), back.mesh.contains(p));
+        assert_eq!(m.winding_number(p).to_bits(), back.mesh.winding_number(p).to_bits());
+    }
+}

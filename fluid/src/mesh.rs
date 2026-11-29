@@ -288,8 +288,11 @@ struct Node {
 #[derive(Clone, Debug)]
 pub struct Mesh {
     vertices: Vec<V3>,
-    /// Triangles in BVH leaf order.
+    /// Triangles in load order (after welding, dropping degenerate ones and flipping), so a
+    /// mesh saved and loaded again has the same triangle list.
     triangles: Vec<[u32; 3]>,
+    /// The same triangles in BVH leaf order (node ranges index into this list).
+    leaf: Vec<[u32; 3]>,
     nodes: Vec<Node>,
     min: V3,
     max: V3,
@@ -353,6 +356,7 @@ impl Mesh {
         }
         let mut mesh = Mesh {
             vertices,
+            leaf: tris.clone(),
             triangles: tris,
             nodes: Vec::new(),
             min,
@@ -391,7 +395,9 @@ impl Mesh {
         &self.vertices
     }
 
-    /// Triangles (outward orientation, BVH order).
+    /// Triangles (outward orientation), in the order they were given (STL file order, or the
+    /// order of `from_indexed`) minus the degenerate ones, so loading is order-preserving and a
+    /// reload of a saved mesh gives the same list.
     pub fn triangles(&self) -> &[[u32; 3]] {
         &self.triangles
     }
@@ -422,7 +428,7 @@ impl Mesh {
 
     /// Signed volume (positive once oriented). Equals the enclosed volume of a closed mesh.
     pub fn signed_volume(&self) -> f64 {
-        self.triangles
+        self.leaf
             .iter()
             .map(|t| {
                 let [a, b, c] = t.map(|i| self.vertices[i as usize]);
@@ -433,7 +439,7 @@ impl Mesh {
 
     /// Surface area.
     pub fn area(&self) -> f64 {
-        self.triangles
+        self.leaf
             .iter()
             .map(|t| {
                 let [a, b, c] = t.map(|i| self.vertices[i as usize]);
@@ -468,12 +474,13 @@ impl Mesh {
         r
     }
 
+    /// Triangle `i` of the BVH leaf order.
     fn tri(&self, i: usize) -> [V3; 3] {
-        self.triangles[i].map(|v| self.vertices[v as usize])
+        self.leaf[i].map(|v| self.vertices[v as usize])
     }
 
     fn build_bvh(&mut self) {
-        let n = self.triangles.len();
+        let n = self.leaf.len();
         let cent: Vec<V3> = (0..n)
             .map(|i| {
                 let [a, b, c] = self.tri(i);
@@ -483,7 +490,7 @@ impl Mesh {
         let mut order: Vec<u32> = (0..n as u32).collect();
         let mut nodes = Vec::with_capacity(2 * n / LEAF + 1);
         build(&mut nodes, &mut order, 0, &cent);
-        self.triangles = order.iter().map(|&i| self.triangles[i as usize]).collect();
+        self.leaf = order.iter().map(|&i| self.leaf[i as usize]).collect();
         // Bounds and far-field moments bottom-up (children follow parents, so reverse order).
         for k in (0..nodes.len()).rev() {
             let (start, count) = (nodes[k].start as usize, nodes[k].count as usize);
@@ -548,7 +555,7 @@ impl Mesh {
     /// Generalised winding number at `p` (mesh frame): 1 inside a closed mesh, 0 outside,
     /// fractional near holes. Exact sum below 256 triangles, BVH far-field approximation above.
     pub fn winding_number(&self, p: V3) -> f64 {
-        if self.triangles.len() < EXACT_BELOW {
+        if self.leaf.len() < EXACT_BELOW {
             return self.winding_number_exact(p);
         }
         let mut stack = [0u32; 64];
@@ -580,7 +587,7 @@ impl Mesh {
 
     /// Exact generalised winding number (sum over every triangle).
     pub fn winding_number_exact(&self, p: V3) -> f64 {
-        let s: f64 = (0..self.triangles.len())
+        let s: f64 = (0..self.leaf.len())
             .map(|i| solid_angle(self.tri(i), p))
             .sum();
         s / (4.0 * std::f64::consts::PI)
@@ -694,7 +701,7 @@ impl Mesh {
         let (rj, rk) = (j1 - j0 + 1, k1 - k0 + 1);
         // Bin the triangles by the rows (j, k) their yz bounding box covers (CSR layout).
         let spans: Vec<Option<(usize, usize, usize, usize)>> = self
-            .triangles
+            .leaf
             .par_iter()
             .map(|t| {
                 let [a, b, c] = t.map(|i| world[i as usize]);
@@ -743,7 +750,7 @@ impl Mesh {
                     let r = (k - k0) * rj + (j - j0);
                     hits.clear();
                     for &t in &bins[start[r] as usize..start[r + 1] as usize] {
-                        let tri = self.triangles[t as usize];
+                        let tri = self.leaf[t as usize];
                         if let Some(hit) = row_crossing(tri, &world, y, z) {
                             hits.push(hit);
                         }
@@ -1059,8 +1066,8 @@ fn parse_ascii(b: &[u8]) -> Result<Vec<[V3; 3]>, EngineError> {
 pub fn to_binary_stl(mesh: &Mesh) -> Vec<u8> {
     let mut out = vec![0u8; 80];
     out.extend_from_slice(&(mesh.triangles.len() as u32).to_le_bytes());
-    for i in 0..mesh.triangles.len() {
-        let [a, b, c] = mesh.tri(i);
+    for t in &mesh.triangles {
+        let [a, b, c] = t.map(|v| mesh.vertices[v as usize]);
         let n = cross(sub(b, a), sub(c, a));
         let l = norm(n).max(1e-300);
         for v in [scale(n, 1.0 / l), a, b, c] {
