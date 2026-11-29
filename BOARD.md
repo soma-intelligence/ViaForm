@@ -1,5 +1,5 @@
 # Board
-<!-- board v1 prefix:VF next:51 -->
+<!-- board v1 prefix:VF next:52 -->
 
 ## Roadmap
 
@@ -54,6 +54,7 @@
 - VF-19 P0 Apple Pencil Pro : pincement, rotation, survol
 - VF-50 P2 Stabiliser deux tests de timing de viaform-generative
   Reste : deux tests échouent sous charge dans la suite complète `cargo test --release --workspace`, mais passent seuls (2/2, 0,78 s). Cause probable : charge machine (load ~960), pas le code. Isoler ou rendre les seuils robustes.
+- VF-51 P2 Optimiser la forme et le bruit de l'hélice drone5 avec le solveur fluide
 
 ## Later
 - VF-17 P3 Sélection GPU par rendu des identifiants
