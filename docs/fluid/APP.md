@@ -64,8 +64,16 @@ works with a locked screen, then quits). Screens: `docs/fluid/screens/`.
 
 ## Facade gaps met
 
-- Progress reports carry loads but no field: the slice exists only in the final result, so the
-  3D view shows the slice after the run, not live.
-- No rpm sweep op (worked around in the app, above).
-- Results do not echo the case: a result file opened alone has no geometry to draw unless it is
-  saved with its case (`{"case", "result"}`, as the stored sample is).
+Closed in the engine (docs/fluid/CASE.md); the app can drop its workarounds when it adopts them:
+
+- Live field: `run.live` (the propeller and external aero templates set it, every 2 s) and
+  `poll` with `live_since` return the latest slices and probe values during the run.
+- rpm sweep: `start` / `run` / `estimate` with `sweep {rpm | factors, parallel}`, also on the
+  two cases of `compare`; the result has per-point loads and acoustics and `curves` per case.
+- Results echo `case` and `template`, and inline the meshes loaded from a path (`meshes`).
+- The propeller template has a `mid plane` slice through the rotor axis by default.
+- Acoustic records follow the revolutions; a short one is a `short_acoustic_record` warning in
+  `validate` and `estimate`, never `acoustics_failed`.
+- Loads carry `sem` over blade passages and a passage-mean `filtered` series.
+- `under_resolved` with `data` when the blade at 75 % radius spans under 4 finest cells.
+- Refined cases run on the GPU (`gpu_refined`).

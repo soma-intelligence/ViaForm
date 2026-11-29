@@ -51,6 +51,9 @@ impl LengthUnit {
 pub struct Case {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
+    /// Template the case was built from (`propeller_bench`, ...); informative, results echo it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub template: Option<String>,
     /// Length unit of the case (`"mm"` or `"m"`).
     #[serde(default)]
     pub units: LengthUnit,
@@ -759,6 +762,41 @@ pub struct RunSpec {
     /// Sponge cells in front of outlets and far-field faces (default `min(n / 8, 24)`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sponge_cells: Option<usize>,
+    /// Live field during the run: the latest slices and probe values, read by `poll`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub live: Option<LiveSpec>,
+    /// Low-pass load series in the results: `"passage"` [default] (means per blade passage of
+    /// every rotor, per revolution without `blades`), or `"none"`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub series_filter: Option<SeriesFilter>,
+}
+
+/// Cadence and content of the live field. With neither `every_steps` nor `every_s`, one
+/// snapshot every 2 s of wall time.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LiveSpec {
+    /// A snapshot every this many steps.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub every_steps: Option<u64>,
+    /// A snapshot every this many seconds of wall time.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub every_s: Option<f64>,
+    /// Probe names to include (default every probe).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub probes: Vec<String>,
+    /// Slice quantities (default `["velocity"]`; points and lines keep their own).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quantities: Option<Vec<Quantity>>,
+}
+
+/// Low-pass filter of the load series.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SeriesFilter {
+    #[default]
+    Passage,
+    None,
 }
 
 fn mach_default() -> f64 {
@@ -784,6 +822,8 @@ impl Default for RunSpec {
             max_memory_gb: None,
             inlet_ramp_s: None,
             sponge_cells: None,
+            live: None,
+            series_filter: None,
         }
     }
 }
@@ -799,47 +839,16 @@ impl Case {
         serde_json::to_value(self).unwrap_or(Value::Null)
     }
 
-    /// FNV-1a 64 of the canonical JSON, as 16 hex digits. Inline mesh triangles are put in a
-    /// canonical order first (the mesh index stores them in its own order, which a reload may
-    /// change), so a case and its reloaded copy hash the same.
+    /// FNV-1a 64 of the canonical JSON (`to_json`), as 16 hex digits. Meshes keep their
+    /// triangles in load order, so a case and its reloaded copy serialise and hash the same.
     pub fn hash(&self) -> String {
-        let mut v = self.to_json();
-        canonical_meshes(&mut v);
-        let s = serde_json::to_string(&v).unwrap_or_default();
+        let s = serde_json::to_string(&self.to_json()).unwrap_or_default();
         let mut h: u64 = 0xcbf2_9ce4_8422_2325;
         for b in s.bytes() {
             h ^= b as u64;
             h = h.wrapping_mul(0x0100_0000_01b3);
         }
         format!("{h:016x}")
-    }
-}
-
-/// Rotates every inline triangle to start at its smallest index (keeping its winding) and
-/// sorts the triangle list.
-fn canonical_meshes(v: &mut Value) {
-    match v {
-        Value::Object(o) => {
-            if o.contains_key("vertices")
-                && let Some(Value::Array(tris)) = o.get_mut("triangles")
-            {
-                let mut t: Vec<[u64; 3]> = tris
-                    .iter()
-                    .filter_map(|x| serde_json::from_value::<[u64; 3]>(x.clone()).ok())
-                    .map(|t| {
-                        let k = (0..3).min_by_key(|&i| t[i]).unwrap_or(0);
-                        [t[k], t[(k + 1) % 3], t[(k + 2) % 3]]
-                    })
-                    .collect();
-                t.sort_unstable();
-                *tris = t.into_iter().map(|t| json!(t)).collect();
-            }
-            for x in o.values_mut() {
-                canonical_meshes(x);
-            }
-        }
-        Value::Array(a) => a.iter_mut().for_each(canonical_meshes),
-        _ => {}
     }
 }
 
@@ -854,6 +863,10 @@ pub struct Issue {
     pub message: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub path: Option<String>,
+    /// The numbers behind the message, for the app (`under_resolved` on a blade,
+    /// `short_acoustic_record`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub data: Option<Value>,
 }
 
 impl Issue {
@@ -862,10 +875,15 @@ impl Issue {
             code,
             message: message.into(),
             path: None,
+            data: None,
         }
     }
     fn at(mut self, path: impl Into<String>) -> Issue {
         self.path = Some(path.into());
+        self
+    }
+    fn with(mut self, data: Value) -> Issue {
+        self.data = Some(data);
         self
     }
 }
@@ -953,6 +971,18 @@ struct AcPlan {
     harmonics: usize,
     psycho: bool,
     signals: bool,
+    /// Why no far-field signal can be computed (record too short), found before the run.
+    skip: Option<String>,
+}
+
+/// Live field of a run.
+#[derive(Clone, Debug)]
+struct LivePlan {
+    every_steps: Option<u64>,
+    every_s: Option<f64>,
+    /// Indices into `case.probes`.
+    probes: Vec<usize>,
+    quantities: Vec<Quantity>,
 }
 
 #[derive(Clone, Debug)]
@@ -986,6 +1016,8 @@ struct Plan {
     free_stream: [f64; 3],
     warnings: Vec<Issue>,
     smagorinsky: Option<f64>,
+    live: Option<LivePlan>,
+    series_filter: SeriesFilter,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -994,6 +1026,7 @@ enum BackendChoice {
     Cpu,
     CpuRefined,
     Gpu,
+    GpuRefined,
 }
 
 impl BackendChoice {
@@ -1002,6 +1035,7 @@ impl BackendChoice {
             BackendChoice::Cpu => "cpu",
             BackendChoice::CpuRefined => "cpu_refined",
             BackendChoice::Gpu => "gpu",
+            BackendChoice::GpuRefined => "gpu_refined",
         }
     }
 }
@@ -1282,6 +1316,25 @@ pub const GPU_BYTES_PER_CELL: f64 = 180.0;
 pub const CPU_MLUPS: f64 = 20.0;
 pub const GPU_MLUPS: f64 = 1250.0;
 pub const GPU_MLUPS_MOVING: f64 = 150.0;
+/// The GPU hierarchy (`gpu::GpuHierarchy`, measured on the prop5 hover plans of a898f92):
+/// cell updates without a moving body (the coupling costs about 20 % against one grid), and
+/// the host re-voxelization of a moving body, seconds per cell of the body's level per
+/// substep of that level (191 ms per level 0 step over 16 substeps of 3.15 M cells at 0.5 mm,
+/// 660 ms over 16 of 10.34 M at 0.3 mm).
+pub const GPU_MLUPS_REFINED: f64 = 1200.0;
+pub const GPU_BODY_S_PER_CELL_SUBSTEP: f64 = 3.9e-9;
+/// Bytes per cell of the GPU hierarchy as allocated (populations plus moments, coupling lists
+/// and boundary slots: 1.26 GB for 5.6 M cells, 3.53 GB for 16.5 M).
+pub const GPU_REFINED_BYTES_PER_CELL: f64 = 225.0;
+/// Auto refinement around a rotating body keeps at least this many cells of each level
+/// between the swept disk and the next interface (8 let the prop5 disk cross one).
+pub const MIN_ROTOR_MARGIN_CELLS: f64 = 12.0;
+/// Blade passages an acoustic record should hold (after spin-up) for tones and levels.
+pub const MIN_ACOUSTIC_PASSAGES: f64 = 4.0;
+/// Source samples below which the FW-H gives no signal (stencils and an observer window).
+pub const FWH_MIN_SAMPLES: u64 = 20;
+/// Finest cells a blade section (thickness, chord at 75 % radius) should span.
+pub const MIN_BLADE_CELLS: f64 = 4.0;
 
 fn gpu_built() -> bool {
     cfg!(feature = "gpu")
@@ -1581,8 +1634,11 @@ fn resolve(case: &Case) -> Result<Plan, (Vec<Issue>, Vec<Issue>)> {
         }
         e
     };
+    let rotating = bodies.iter().any(|b| b.omega != 0.0 || matches!(b.motion, Motion::Schedule { .. }));
     let auto_levels = match &case.refinement {
-        Some(RefinementSpec::Auto { levels, margin_cells }) => Some((*levels, *margin_cells)),
+        Some(RefinementSpec::Auto { levels, margin_cells }) => {
+            Some((*levels, if rotating { margin_cells.max(MIN_ROTOR_MARGIN_CELLS) } else { *margin_cells }))
+        }
         _ => None,
     };
     if auto_levels.is_some() && env_all.is_none() {
@@ -1827,7 +1883,8 @@ fn resolve(case: &Case) -> Result<Plan, (Vec<Issue>, Vec<Issue>)> {
     }
 
     // Backend.
-    let gpu_supported = refinement.is_none() && !thermal_on;
+    let gpu_supported = !thermal_on;
+    let on_gpu = if refinement.is_some() { BackendChoice::GpuRefined } else { BackendChoice::Gpu };
     let backend = match case.run.backend {
         BackendSpec::Cpu => {
             if refinement.is_some() { BackendChoice::CpuRefined } else { BackendChoice::Cpu }
@@ -1843,12 +1900,12 @@ fn resolve(case: &Case) -> Result<Plan, (Vec<Issue>, Vec<Issue>)> {
                 if explicit {
                     warns.push(Issue::new(
                         "gpu_unsupported",
-                        "the GPU backend has no grid refinement and no temperature yet: running on the CPU",
+                        "the GPU backend has no temperature yet: running on the CPU",
                     ).at("run.backend"));
                 }
                 if refinement.is_some() { BackendChoice::CpuRefined } else { BackendChoice::Cpu }
             } else {
-                BackendChoice::Gpu
+                on_gpu
             }
         }
     };
@@ -2026,7 +2083,6 @@ fn resolve(case: &Case) -> Result<Plan, (Vec<Issue>, Vec<Issue>)> {
             .enumerate()
             .map(|(i, o)| (o.name.clone().unwrap_or(format!("observer {i}")), o.position.map(|v| v * ls), o.frame))
             .collect();
-        let start = a.start_s.map_or(avg_start, |s| (s / dt).round().max(0.0) as u64).min(steps.saturating_sub(1));
         let rotor = match &a.rotor {
             Some(n) => {
                 let b = bodies.iter().find(|b| &b.name == n);
@@ -2041,6 +2097,24 @@ fn resolve(case: &Case) -> Result<Plan, (Vec<Issue>, Vec<Issue>)> {
             let blades = b.rotor.and_then(|r| r.blades).unwrap_or(1) as f64;
             (b.omega != 0.0).then(|| blades * b.omega.abs() / (2.0 * std::f64::consts::PI))
         });
+        // Record length: by default from the averaging start, pulled earlier (never before the
+        // rotor's spin-up ends) when that leaves fewer than MIN_ACOUSTIC_PASSAGES blade passages.
+        let spin_steps = rotor.map_or(0, |b| match &b.motion {
+            Motion::Steady { ramp, .. } => (ramp / dt).ceil() as u64,
+            _ => 0,
+        });
+        let pass_steps = bpf.map(|f| 1.0 / (f * dt));
+        let start = match a.start_s {
+            Some(s) => (s / dt).round().max(0.0) as u64,
+            None => match pass_steps {
+                Some(ps) => {
+                    let need = (MIN_ACOUSTIC_PASSAGES * ps).ceil() as u64;
+                    if steps.saturating_sub(avg_start) < need { steps.saturating_sub(need).max(spin_steps).min(avg_start) } else { avg_start }
+                }
+                None => avg_start,
+            },
+        }
+        .min(steps.saturating_sub(1));
         let harmonics = a.harmonics.unwrap_or(5).max(1);
         let n_rec = steps.saturating_sub(start).max(1);
         let mut every = a.sample_every.unwrap_or_else(|| n_rec.div_ceil(4096).max(1)).max(1);
@@ -2053,10 +2127,52 @@ fn resolve(case: &Case) -> Result<Plan, (Vec<Issue>, Vec<Issue>)> {
                 warns.push(Issue::new("acoustic_aliasing", format!("sampling every {every} steps is under 4 samples per period of harmonic {harmonics} of the blade-passing frequency")).at("acoustics.sample_every"));
             }
         }
-        if n_rec / every < 64 {
-            warns.push(Issue::new("short_acoustic_record", format!("only {} acoustic samples: lengthen the run or sample more often", n_rec / every)).at("acoustics"));
+        let samples = n_rec / every;
+        let record_s = n_rec as f64 * dt;
+        // Sound crosses the surface in `spread` s; the observer window is the record minus that.
+        let spread = surfaces
+            .iter()
+            .filter_map(|(_, p, _): &(String, Vec<ac::Panel>, Option<usize>)| {
+                let lo = [0, 1, 2].map(|k| p.iter().map(|q| q.centroid[k]).fold(f64::INFINITY, f64::min));
+                let hi = [0, 1, 2].map(|k| p.iter().map(|q| q.centroid[k]).fold(f64::NEG_INFINITY, f64::max));
+                p.first().map(|_| norm([0, 1, 2].map(|k| hi[k] - lo[k])) / fluid.c)
+            })
+            .fold(0.0, f64::max);
+        let rev_of = |s: u64| rotor.map_or(0.0, |b| s as f64 * dt * b.omega.abs() / (2.0 * std::f64::consts::PI));
+        let mut skip = None;
+        if samples < FWH_MIN_SAMPLES || record_s <= spread + 4.0 * every as f64 * dt {
+            let why = format!(
+                "the acoustic record is {} samples over {:.3e} s: the FW-H needs at least {FWH_MIN_SAMPLES} samples and more than the {:.2e} s sound takes to cross the surface",
+                samples, record_s, spread
+            );
+            warns.push(
+                Issue::new("short_acoustic_record", format!("{why}; no far-field signal will be computed (loads and surfaces are kept): lengthen the run"))
+                    .at("acoustics")
+                    .with(json!({"samples": samples, "record_s": record_s, "minimum_samples": FWH_MIN_SAMPLES, "crossing_s": spread, "skipped": true})),
+            );
+            skip = Some(why);
+        } else if let (Some(ps), Some(f)) = (pass_steps, bpf) {
+            let passages = n_rec as f64 / ps;
+            if passages < MIN_ACOUSTIC_PASSAGES {
+                let from = if a.start_s.is_some() { start } else { spin_steps.min(start) };
+                let need_revs = rev_of(from) + MIN_ACOUSTIC_PASSAGES / f * rotor.map_or(0.0, |b| b.omega.abs() / (2.0 * std::f64::consts::PI));
+                warns.push(
+                    Issue::new(
+                        "short_acoustic_record",
+                        format!(
+                            "the acoustic record holds {passages:.1} blade passages (from revolution {:.2} to {:.2}); at least {MIN_ACOUSTIC_PASSAGES} are wanted for the tones and levels: run at least {need_revs:.2} revolutions",
+                            rev_of(start),
+                            rev_of(steps)
+                        ),
+                    )
+                    .at("acoustics")
+                    .with(json!({"passages": passages, "record_s": record_s, "minimum_passages": MIN_ACOUSTIC_PASSAGES, "revolutions_needed": need_revs})),
+                );
+            }
+        } else if samples < 64 {
+            warns.push(Issue::new("short_acoustic_record", format!("only {samples} acoustic samples: lengthen the run or sample more often")).at("acoustics").with(json!({"samples": samples})));
         }
-        AcPlan { surfaces, observers, every, start, bpf, harmonics, psycho: a.psychoacoustics, signals: a.signals }
+        AcPlan { surfaces, observers, every, start, bpf, harmonics, psycho: a.psychoacoustics, signals: a.signals, skip }
     });
 
     // Thermal.
@@ -2066,13 +2182,70 @@ fn resolve(case: &Case) -> Result<Plan, (Vec<Issue>, Vec<Issue>)> {
         if pe > 10.0 {
             warns.push(Issue::new(
                 "thermal_peclet",
-                format!("the cell Peclet number u dx / alpha is {pe:.0} (above 10): the temperature field may oscillate and overshoot; use finer cells or a lower speed"),
+                format!("the cell Peclet number u dx / alpha is {pe:.0} (above 10): temperature fronts stay bounded (no overshoot, the limiter) but are under-resolved, about 2 cells wide; use finer cells or a lower speed for sharper fronts"),
             ).at("thermal"));
         }
     }
     if thermal.is_some() && !bodies.iter().any(|b| b.temperature_c.is_some()) {
         warns.push(Issue::new("thermal_no_source", "thermal is on but no body has a temperature").at("thermal"));
     }
+
+    // Blade resolution: thickness and chord at 75 % radius of every rotating body, from its
+    // geometry, against the finest cell.
+    for (bi, b) in bodies.iter().enumerate() {
+        if b.inside_out || b.omega == 0.0 {
+            continue;
+        }
+        let Some(ax) = b.axis else { continue };
+        let Some(sec) = blade_section(&b.shapes, b.center, ax, finest) else { continue };
+        let (tc, cc) = (sec.thickness / finest, sec.chord / finest);
+        if tc < MIN_BLADE_CELLS || cc < MIN_BLADE_CELLS {
+            let fix_t = sec.thickness / MIN_BLADE_CELLS;
+            let fix_c = sec.chord / MIN_BLADE_CELLS;
+            let unit = if ls == 1.0 { "m" } else { "mm" };
+            let per_d = b.rotor.map(|r| r.diameter);
+            let cpd = |c: f64| per_d.map_or(String::new(), |d| format!(" ({:.0} cells per diameter)", (d / c).ceil()));
+            warns.push(
+                Issue::new(
+                    "under_resolved",
+                    format!(
+                        "{}: at 75 % radius ({:.4} {unit}) the blade is {:.3} {unit} thick ({tc:.1} finest cells) with a {:.3} {unit} chord ({cc:.1} cells); under about {MIN_BLADE_CELLS} cells the blade loads are unreliable: a finest cell of {:.3} {unit}{} resolves the thickness, {:.3} {unit}{} the chord",
+                        b.name, sec.radius, sec.thickness, sec.chord, fix_t, cpd(fix_t), fix_c, cpd(fix_c)
+                    ),
+                )
+                .at(format!("bodies[{bi}]"))
+                .with(json!({
+                    "feature": "blade", "radius": sec.radius, "blades_found": sec.count,
+                    "thickness": sec.thickness, "chord": sec.chord, "thickness_cells": tc, "chord_cells": cc,
+                    "finest_cell": finest, "minimum_cells": MIN_BLADE_CELLS,
+                    "cell_for_thickness": fix_t, "cell_for_chord": fix_c, "suggested_cell": fix_t.min(fix_c),
+                })),
+            );
+        }
+    }
+
+    // Live field.
+    let live = case.run.live.as_ref().map(|l| {
+        if l.every_steps == Some(0) || l.every_s.is_some_and(|s| !(s > 0.0 && s.is_finite())) {
+            errs.push(Issue::new("bad_run", "live cadence must be positive").at("run.live"));
+        }
+        let mut idx = vec![];
+        for n in &l.probes {
+            match case.probes.iter().position(|p| probe_name(p) == n) {
+                Some(i) => idx.push(i),
+                None => errs.push(Issue::new("bad_probe", format!("no probe named {n}")).at("run.live.probes")),
+            }
+        }
+        if l.probes.is_empty() {
+            idx = (0..case.probes.len()).collect();
+        }
+        LivePlan {
+            every_steps: l.every_steps,
+            every_s: if l.every_steps.is_none() && l.every_s.is_none() { Some(2.0) } else { l.every_s },
+            probes: idx,
+            quantities: l.quantities.clone().unwrap_or(vec![Quantity::Velocity]),
+        }
+    });
 
     if !errs.is_empty() {
         return Err((errs, warns));
@@ -2106,7 +2279,168 @@ fn resolve(case: &Case) -> Result<Plan, (Vec<Issue>, Vec<Issue>)> {
         free_stream,
         warnings: warns,
         smagorinsky,
+        live,
+        series_filter: case.run.series_filter.unwrap_or_default(),
     })
+}
+
+fn probe_name(p: &ProbeSpec) -> &str {
+    match p {
+        ProbeSpec::Point { name, .. } | ProbeSpec::Line { name, .. } | ProbeSpec::Plane { name, .. } => name,
+    }
+}
+
+/// Section of a rotor's blades on the cylinder of 75 % of its largest radius.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+pub struct BladeSection {
+    /// Radius of the section (case units).
+    pub radius: f64,
+    /// Thinnest blade: the smaller of its extent across its principal axis and 1.5 times its
+    /// mean thickness (section area over chord), case units.
+    pub thickness: f64,
+    /// Shortest chord (extent along the section's principal axis), case units.
+    pub chord: f64,
+    /// Blades found (connected regions of the section).
+    pub count: usize,
+}
+
+/// Cuts the shapes with the cylinder of radius `0.75 R` about the axis (R the largest radius)
+/// by rays along the axis, unrolls it, and measures each connected region (a blade) by its
+/// principal axes. `None` when nothing is cut.
+pub fn blade_section(shapes: &[Shape], center: [f64; 3], axis: [f64; 3], finest: f64) -> Option<BladeSection> {
+    let a = unit(axis);
+    let r = 0.75 * shapes_radius(shapes, center, a)?;
+    if !(r > 0.0 && r.is_finite()) {
+        return None;
+    }
+    let (lo, hi) = union_bounds(shapes)?;
+    let (mut z0, mut z1) = (f64::INFINITY, f64::NEG_INFINITY);
+    for corner in 0..8 {
+        let p = [0, 1, 2].map(|k| if corner >> k & 1 == 0 { lo[k] } else { hi[k] });
+        let h = dot([0, 1, 2].map(|k| p[k] - center[k]), a);
+        z0 = z0.min(h);
+        z1 = z1.max(h);
+    }
+    let pad = 0.01 * (z1 - z0).max(r) + 1e-9;
+    let (z0, len) = (z0 - pad, z1 - z0 + 2.0 * pad);
+    // Two directions normal to the axis.
+    let t = if a[0].abs() < 0.9 { [1.0, 0.0, 0.0] } else { [0.0, 1.0, 0.0] };
+    let k = dot(t, a);
+    let e1 = unit([0, 1, 2].map(|i| t[i] - k * a[i]));
+    let e2 = [a[1] * e1[2] - a[2] * e1[1], a[2] * e1[0] - a[0] * e1[2], a[0] * e1[1] - a[1] * e1[0]];
+    let n = ((2.0 * std::f64::consts::PI * r / (finest / 8.0)).ceil() as usize).clamp(720, 8192);
+    let ds = 2.0 * std::f64::consts::PI * r / n as f64;
+    let eps = 1e-7 * len;
+    // Per column, the inside intervals along the axis: hits found by rays, classified at the
+    // midpoints between hits (robust to either-side or entry-only hit conventions).
+    let columns: Vec<Vec<(f64, f64)>> = (0..n)
+        .map(|i| {
+            let th = 2.0 * std::f64::consts::PI * (i as f64 + 0.5) / n as f64;
+            let (c, sn) = (th.cos(), th.sin());
+            let p0 = [0, 1, 2].map(|q| center[q] + r * (c * e1[q] + sn * e2[q]) + z0 * a[q]);
+            let at = |t: f64| [0, 1, 2].map(|q| p0[q] + t * a[q]);
+            let mut ts = vec![0.0, len];
+            for sh in shapes {
+                let mut t = 0.0;
+                for _ in 0..64 {
+                    match sh.ray_hit(at(t), a) {
+                        Some(h) if t + h < len => {
+                            t += h;
+                            ts.push(t);
+                            t += eps;
+                        }
+                        _ => break,
+                    }
+                }
+            }
+            ts.sort_by(f64::total_cmp);
+            let mut out: Vec<(f64, f64)> = vec![];
+            for w in ts.windows(2) {
+                if w[1] - w[0] <= eps {
+                    continue;
+                }
+                let m = at(0.5 * (w[0] + w[1]));
+                if shapes.iter().any(|sh| sh.contains(m)) {
+                    match out.last_mut() {
+                        Some(l) if (l.1 - w[0]).abs() <= 2.0 * eps => l.1 = w[1],
+                        _ => out.push((w[0], w[1])),
+                    }
+                }
+            }
+            out
+        })
+        .collect();
+    // Connected runs of non-empty columns, wrapping around.
+    let filled: Vec<bool> = columns.iter().map(|c| !c.is_empty()).collect();
+    if filled.iter().all(|f| !*f) {
+        return None;
+    }
+    if filled.iter().all(|f| *f) {
+        // A ring (a shroud or a disc) cut all round: no blade to measure.
+        return None;
+    }
+    let first_empty = filled.iter().position(|f| !*f).unwrap_or(0);
+    let mut regions: Vec<Vec<usize>> = vec![];
+    let mut cur: Vec<usize> = vec![];
+    for j in 1..=n {
+        let i = (first_empty + j) % n;
+        if filled[i] {
+            cur.push(i);
+        } else if !cur.is_empty() {
+            regions.push(std::mem::take(&mut cur));
+        }
+    }
+    if !cur.is_empty() {
+        regions.push(cur);
+    }
+    let (mut thick, mut chord) = (f64::INFINITY, f64::INFINITY);
+    let mut count = 0;
+    for reg in &regions {
+        // Unrolled coordinates: s along the circumference (continuous over the run), z along
+        // the axis. Moments of the column segments.
+        let (mut area, mut ms, mut mz) = (0.0, 0.0, 0.0);
+        let segs: Vec<(f64, f64, f64)> = reg
+            .iter()
+            .enumerate()
+            .flat_map(|(j, &i)| columns[i].iter().map(move |&(za, zb)| (j as f64 * ds, za, zb)))
+            .collect();
+        for &(s0, za, zb) in &segs {
+            let w = ds * (zb - za);
+            area += w;
+            ms += w * s0;
+            mz += w * 0.5 * (za + zb);
+        }
+        if area <= 0.0 {
+            continue;
+        }
+        let (cs, cz) = (ms / area, mz / area);
+        let (mut sss, mut szz, mut ssz) = (0.0, 0.0, 0.0);
+        for &(s0, za, zb) in &segs {
+            let w = ds * (zb - za);
+            let (ds0, dz) = (s0 - cs, 0.5 * (za + zb) - cz);
+            sss += w * (ds0 * ds0 + ds * ds / 12.0);
+            szz += w * (dz * dz + (zb - za) * (zb - za) / 12.0);
+            ssz += w * ds0 * dz;
+        }
+        let ang = 0.5 * (2.0 * ssz).atan2(sss - szz);
+        let (u, v) = ([ang.cos(), ang.sin()], [-ang.sin(), ang.cos()]);
+        let (mut u0, mut u1, mut v0, mut v1) = (f64::INFINITY, f64::NEG_INFINITY, f64::INFINITY, f64::NEG_INFINITY);
+        for &(s0, za, zb) in &segs {
+            for (sx, zx) in [(s0 - 0.5 * ds, za), (s0 + 0.5 * ds, za), (s0 - 0.5 * ds, zb), (s0 + 0.5 * ds, zb)] {
+                let (pu, pv) = (sx * u[0] + zx * u[1], sx * v[0] + zx * v[1]);
+                u0 = u0.min(pu);
+                u1 = u1.max(pu);
+                v0 = v0.min(pv);
+                v1 = v1.max(pv);
+            }
+        }
+        let c = u1 - u0;
+        let t = (v1 - v0).min(1.5 * area / c.max(1e-300));
+        chord = chord.min(c);
+        thick = thick.min(t);
+        count += 1;
+    }
+    (count > 0).then_some(BladeSection { radius: r, thickness: thick, chord, count })
 }
 
 impl Plan {
@@ -2176,10 +2510,28 @@ pub struct Estimate {
 pub fn estimate(case: &Case, mlups: Option<(f64, f64)>) -> Result<Estimate, EngineError> {
     let p = resolve(case).map_err(|(e, _)| first_error(e))?;
     let moving = p.bodies.iter().any(|b| !b.static_solid);
-    let (cpu, gpu) = mlups.unwrap_or((CPU_MLUPS, if moving { GPU_MLUPS_MOVING } else { GPU_MLUPS }));
+    let refined = p.refinement.is_some();
+    let (cpu, gpu) = mlups.unwrap_or((
+        CPU_MLUPS,
+        match (refined, moving) {
+            (true, _) => GPU_MLUPS_REFINED,
+            (false, true) => GPU_MLUPS_MOVING,
+            (false, false) => GPU_MLUPS,
+        },
+    ));
     let updates = p.updates();
     let cells: usize = p.level_cells.iter().sum();
-    let gpu_ok = p.refinement.is_none() && p.thermal.is_none();
+    let gpu_ok = p.thermal.is_none();
+    // The GPU hierarchy re-voxelizes a moving body on the host at every substep of its level
+    // (the finest): measured per cell of that level.
+    let levels = p.level_cells.len();
+    let body_s = if refined && moving && mlups.is_none() {
+        let finest = *p.level_cells.last().unwrap_or(&0) as f64;
+        finest * (1u64 << (levels - 1)) as f64 * GPU_BODY_S_PER_CELL_SUBSTEP * p.steps as f64
+    } else {
+        0.0
+    };
+    let gpu_bytes = if refined { GPU_REFINED_BYTES_PER_CELL } else { GPU_BYTES_PER_CELL };
     Ok(Estimate {
         cells,
         cells_per_level: p.level_cells.clone(),
@@ -2190,9 +2542,9 @@ pub fn estimate(case: &Case, mlups: Option<(f64, f64)>) -> Result<Estimate, Engi
         duration_s: p.steps as f64 * p.units.dt,
         updates,
         memory_cpu_gb: cells as f64 * CPU_BYTES_PER_CELL / 1e9,
-        memory_gpu_gb: cells as f64 * GPU_BYTES_PER_CELL / 1e9,
+        memory_gpu_gb: cells as f64 * gpu_bytes / 1e9,
         wall_cpu_s: updates / (cpu * 1e6),
-        wall_gpu_s: gpu_ok.then(|| updates / (gpu * 1e6)),
+        wall_gpu_s: gpu_ok.then(|| updates / (gpu * 1e6) + body_s),
         mlups_cpu: cpu,
         mlups_gpu: gpu,
         backend: p.backend.name(),
@@ -2855,14 +3207,135 @@ impl Backend for Gpu {
     }
 }
 
+/// The GPU hierarchy (`gpu::GpuHierarchy`): one `GpuSolver` per level. Fields are read
+/// back per level on `refresh`; `sample` takes the nearest owned cell of the finest level
+/// holding the point (the CPU hierarchy interpolates).
+#[cfg(feature = "gpu")]
+struct GpuRefined {
+    hi: crate::gpu::GpuHierarchy,
+    nbodies: usize,
+    mac: Vec<Vec<[f64; 4]>>,
+    dims0: [usize; 3],
+}
+
+#[cfg(feature = "gpu")]
+impl GpuRefined {
+    fn new(plan: &Plan) -> Result<GpuRefined, EngineError> {
+        let rp = plan.refinement.as_ref().ok_or_else(|| EngineError::new("bad_refinement", "no refinement plan"))?;
+        let ctx = crate::gpu::GpuContext::new()?;
+        let mut hi = crate::gpu::GpuHierarchy::from_plan(&ctx, rp, plan.cfg.clone(), plan.units.dt)?;
+        hi.set_sponge(plan.sponge, 0.1);
+        let u0 = plan.case.domain.initial_velocity.map(|v| plan.units.velocity_to_lattice(v));
+        hi.init(|_| (1.0, u0));
+        if let Some(b) = plan.bodies.iter().find(|b| b.static_solid && b.loads) {
+            hi.set_torque_center(b.center);
+        }
+        for b in plan.bodies.iter().filter(|b| b.static_solid) {
+            for s in &b.shapes {
+                hi.add_solid(s.clone(), bounds_of(s).map(|(a, c)| [a, c]), true)?;
+            }
+        }
+        let mut nbodies = 0;
+        for b in plan.bodies.iter().filter(|b| !b.static_solid) {
+            match b.shapes.as_slice() {
+                [Shape::Mesh { mesh, transform }] => {
+                    hi.add_mesh_body(mesh.clone(), *transform, run_motion(b), b.envelope)?;
+                }
+                _ => {
+                    let mut body = Body::shapes(b.shapes.clone(), run_motion(b));
+                    if let Some((lo, h)) = b.bounds {
+                        body = body.with_bounds(lo, h);
+                    }
+                    hi.add_body(body, b.envelope)?;
+                }
+            }
+            nbodies += 1;
+        }
+        Ok(GpuRefined { hi, nbodies, mac: vec![], dims0: plan.cfg.dims })
+    }
+}
+
+#[cfg(feature = "gpu")]
+impl Backend for GpuRefined {
+    fn advance(&mut self, n: u64, inlet: &mut dyn FnMut(u64) -> Vec<(usize, Face)>) -> Result<Vec<StepLoads>, EngineError> {
+        let mut out = Vec::with_capacity(n as usize);
+        let mut left = n;
+        while left > 0 {
+            let set = inlet(self.hi.steps());
+            let k = if set.is_empty() { left } else { 1 };
+            for (i, f) in set {
+                for l in 0..self.hi.levels() {
+                    if !self.hi.geometry(l).interface[i] {
+                        self.hi.level_mut(l).set_face(i, f)?;
+                    }
+                }
+            }
+            let loads = self.hi.run_with_loads(k)?;
+            let (sf, st) = (self.hi.force()?, self.hi.torque()?);
+            for mut b in loads {
+                b.truncate(self.nbodies);
+                out.push(StepLoads { bodies: b, static_force: sf, static_torque: st });
+            }
+            left -= k;
+        }
+        Ok(out)
+    }
+    fn steps(&self) -> u64 {
+        self.hi.steps()
+    }
+    fn refresh(&mut self) -> Result<(), EngineError> {
+        self.mac = (0..self.hi.levels()).map(|l| self.hi.macroscopic(l)).collect::<Result<_, _>>()?;
+        Ok(())
+    }
+    fn sample(&self, p: [f64; 3]) -> [f64; 4] {
+        match self.hi.locate(p) {
+            Some((l, i)) if l < self.mac.len() => self.mac[l][i],
+            _ => [1.0, 0.0, 0.0, 0.0],
+        }
+    }
+    fn solid_at(&self, p: [f64; 3]) -> bool {
+        self.hi.locate(p).is_some_and(|(l, i)| {
+            let c = self.hi.cell_coords(l, i);
+            self.hi.level(l).is_solid(c[0], c[1], c[2])
+        })
+    }
+    fn relative_change(&mut self) -> Result<f64, EngineError> {
+        self.hi.relative_change()
+    }
+    fn max_velocity(&self) -> f64 {
+        self.mac.iter().flatten().map(|m| (m[1] * m[1] + m[2] * m[2] + m[3] * m[3]).sqrt()).fold(0.0, f64::max)
+    }
+    fn face_density(&self, face: usize) -> f64 {
+        let Some(mac) = self.mac.first() else { return 1.0 };
+        let d = self.dims0;
+        let a = face / 2;
+        let idx = if face.is_multiple_of(2) { 0 } else { d[a] - 1 };
+        let s0 = self.hi.level(0);
+        let (mut s, mut n) = (0.0, 0usize);
+        for z in 0..d[2] {
+            for y in 0..d[1] {
+                for x in 0..d[0] {
+                    if [x, y, z][a] == idx && !s0.is_solid(x, y, z) {
+                        s += mac[(z * d[1] + y) * d[0] + x][0];
+                        n += 1;
+                    }
+                }
+            }
+        }
+        if n == 0 { 1.0 } else { s / n as f64 }
+    }
+}
+
 fn make_backend(plan: &Plan) -> Result<Box<dyn Backend>, EngineError> {
     match plan.backend {
         BackendChoice::Cpu => Ok(Box::new(CpuUniform::new(plan)?)),
         BackendChoice::CpuRefined => Ok(Box::new(CpuRefined::new(plan)?)),
         #[cfg(feature = "gpu")]
         BackendChoice::Gpu => Ok(Box::new(Gpu::new(plan)?)),
+        #[cfg(feature = "gpu")]
+        BackendChoice::GpuRefined => Ok(Box::new(GpuRefined::new(plan)?)),
         #[cfg(not(feature = "gpu"))]
-        BackendChoice::Gpu => Err(EngineError::new("gpu_unavailable", "no GPU backend in this build")),
+        BackendChoice::Gpu | BackendChoice::GpuRefined => Err(EngineError::new("gpu_unavailable", "no GPU backend in this build")),
     }
 }
 
@@ -2899,13 +3372,20 @@ pub struct Progress {
     /// Current loads per reported body.
     pub loads: Vec<(String, LoadSample)>,
     pub phase: &'static str,
+    /// Live field snapshot taken with this report (`run.live`); not kept in the history,
+    /// `poll` returns the latest one.
+    #[serde(skip)]
+    pub live: Option<Arc<Value>>,
 }
 
-/// Mean and standard deviation over the averaging window.
+/// Mean and standard deviation over the averaging window, and the standard error of the
+/// mean over its blocks (blade passages for a rotor) when there are at least two.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize)]
 pub struct Stat {
     pub mean: f64,
     pub std: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sem: Option<f64>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -2932,7 +3412,49 @@ impl Acc {
             return Stat::default();
         }
         let m = self.sum[i] / self.n;
-        Stat { mean: m, std: (self.sq[i] / self.n - m * m).max(0.0).sqrt() }
+        Stat { mean: m, std: (self.sq[i] / self.n - m * m).max(0.0).sqrt(), sem: None }
+    }
+}
+
+/// Block means of a load vector: blocks of `len` steps counted from step `origin`.
+#[derive(Clone, Debug, Default)]
+struct Blocks {
+    len: u64,
+    origin: u64,
+    cur: Acc,
+    means: Vec<Vec<f64>>,
+    /// Block centre times, s.
+    t: Vec<f64>,
+}
+
+impl Blocks {
+    fn new(len: u64, origin: u64) -> Blocks {
+        Blocks { len: len.max(1), origin, ..Default::default() }
+    }
+    fn add(&mut self, step: u64, v: &[f64], dt: f64) {
+        if step <= self.origin {
+            return;
+        }
+        self.cur.add(v);
+        if (step - self.origin).is_multiple_of(self.len) {
+            let n = self.cur.n.max(1.0);
+            self.means.push(self.cur.sum.iter().map(|x| x / n).collect());
+            self.t.push((step as f64 - 0.5 * self.len as f64) * dt);
+            self.cur = Acc::default();
+        }
+    }
+    /// Standard error of the mean of component `i` over the complete blocks.
+    fn sem(&self, i: usize) -> Option<f64> {
+        let nb = self.means.len();
+        if nb < 2 {
+            return None;
+        }
+        let m = self.means.iter().map(|b| b[i]).sum::<f64>() / nb as f64;
+        let var = self.means.iter().map(|b| (b[i] - m).powi(2)).sum::<f64>() / (nb - 1) as f64;
+        Some((var / nb as f64).sqrt())
+    }
+    fn column(&self, i: usize) -> Vec<f64> {
+        self.means.iter().map(|b| b[i]).collect()
     }
 }
 
@@ -2940,6 +3462,15 @@ impl Acc {
 #[derive(Clone, Debug, Serialize)]
 pub struct CaseResult {
     pub name: Option<String>,
+    /// Template the case came from (`case.template`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub template: Option<String>,
+    /// The case as run (`Case::to_json`), so a stored result can be drawn alone.
+    pub case: Value,
+    /// Meshes the case loads from a file, inline (vertices f32 and triangles u32,
+    /// little-endian base64, mesh frame, case units): a result opened where the file is not.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub meshes: Vec<Value>,
     pub summary: Value,
     pub steps: u64,
     pub time_s: f64,
@@ -3009,6 +3540,15 @@ pub fn f32_base64(v: impl IntoIterator<Item = f64>) -> String {
     let mut b = vec![];
     for x in v {
         b.extend_from_slice(&(x as f32).to_le_bytes());
+    }
+    base64(&b)
+}
+
+/// u32 little-endian base64 of an array.
+pub fn u32_base64(v: impl IntoIterator<Item = u32>) -> String {
+    let mut b = vec![];
+    for x in v {
+        b.extend_from_slice(&x.to_le_bytes());
     }
     base64(&b)
 }
@@ -3114,8 +3654,9 @@ fn plane_grid(plan: &Plan, axis: Axis, at: f64, min: Option<[f64; 2]>, max: Opti
     (pts, [nu, nv], [u, v], origin, sp)
 }
 
-fn take_slice(b: &dyn Backend, plan: &Plan, ps: &ProbeState, t: f64) -> Value {
-    let ProbeSpec::Plane { axis, at, min, max, spacing, quantities, .. } = &ps.spec else { return Value::Null };
+fn take_slice(b: &dyn Backend, plan: &Plan, spec: &ProbeSpec, t: f64, only: Option<&[Quantity]>) -> Value {
+    let ProbeSpec::Plane { axis, at, min, max, spacing, quantities, .. } = spec else { return Value::Null };
+    let quantities = only.unwrap_or(quantities);
     let (pts, n, axes, origin, sp) = plane_grid(plan, *axis, *at, *min, *max, *spacing);
     let mut out = json!({
         "t_s": t, "axis": axis, "at": at, "origin": origin, "spacing": sp, "dims": n,
@@ -3144,6 +3685,32 @@ fn take_slice(b: &dyn Backend, plan: &Plan, ps: &ProbeState, t: f64) -> Value {
         }
     }
     out
+}
+
+/// The live field: slices of the plane probes (live quantities) and the current values of
+/// the point and line probes.
+fn live_snapshot(b: &dyn Backend, plan: &Plan, l: &LivePlan, probes: &[ProbeState], seq: u64, step: u64, t: f64) -> Value {
+    let (mut slices, mut points) = (vec![], vec![]);
+    for &i in &l.probes {
+        let Some(ps) = probes.get(i) else { continue };
+        match &ps.spec {
+            ProbeSpec::Plane { name, .. } => {
+                let mut s = take_slice(b, plan, &ps.spec, t, Some(&l.quantities));
+                s["probe"] = json!(name);
+                slices.push(s);
+            }
+            ProbeSpec::Point { name, quantities, .. } | ProbeSpec::Line { name, quantities, .. } => {
+                let mut row = vec![];
+                for pt in &ps.points {
+                    probe_values(b, plan, *pt, quantities, &mut row);
+                }
+                let width: usize = quantities.iter().map(|q| if *q == Quantity::Velocity { 3 } else { 1 }).sum();
+                points.push(json!({"probe": name, "type": if matches!(ps.spec, ProbeSpec::Point { .. }) { "point" } else { "line" },
+                    "points": ps.points, "quantities": quantities, "values_per_point": width, "data": f32_base64(row)}));
+            }
+        }
+    }
+    json!({"seq": seq, "step": step, "t_s": t, "slices": slices, "points": points})
 }
 
 struct AcRec {
@@ -3181,6 +3748,10 @@ fn run_plan(plan: &Plan, mut ctl: RunControl<'_>) -> Result<CaseResult, EngineEr
         Err(e) if plan.backend == BackendChoice::Gpu && matches!(e.code, "no_gpu" | "gpu_failed" | "gpu_unavailable") => {
             warnings.push(Issue::new("gpu_unavailable", format!("{}: running on the CPU", e.message)).at("run.backend"));
             (Box::new(CpuUniform::new(plan)?) as Box<dyn Backend>, BackendChoice::Cpu)
+        }
+        Err(e) if plan.backend == BackendChoice::GpuRefined && matches!(e.code, "no_gpu" | "gpu_failed" | "gpu_unavailable") => {
+            warnings.push(Issue::new("gpu_unavailable", format!("{}: running on the CPU", e.message)).at("run.backend"));
+            (Box::new(CpuRefined::new(plan)?) as Box<dyn Backend>, BackendChoice::CpuRefined)
         }
         Err(e) => return Err(e),
     };
@@ -3268,6 +3839,24 @@ fn run_plan(plan: &Plan, mut ctl: RunControl<'_>) -> Result<CaseResult, EngineEr
     let mut recent: Vec<Acc> = vec![Acc::default(); nrep];
     let mut heat = Acc::default();
     let mut last: Vec<LoadSample> = vec![LoadSample::default(); nrep];
+    // Blocks for the standard error of the means (blade passages of a rotor, else 16 batches
+    // of the window) and for the low-pass series (blade passages from the start).
+    let block_kind = |bi: usize| -> Option<(u64, &'static str)> {
+        let b = &plan.bodies[bi];
+        (b.omega != 0.0).then(|| {
+            let blades = b.rotor.and_then(|r| r.blades);
+            let period = 2.0 * std::f64::consts::PI / (b.omega.abs() * blades.unwrap_or(1) as f64);
+            (((period / dt).round() as u64).max(1), if blades.is_some() { "blade_passage" } else { "revolution" })
+        })
+    };
+    let batch = (total.saturating_sub(plan.avg_start) / 16).max(1);
+    let mut wblk: Vec<Blocks> = reported.iter().map(|&bi| Blocks::new(block_kind(bi).map_or(batch, |k| k.0), plan.avg_start)).collect();
+    let mut sblk: Vec<Option<Blocks>> = reported
+        .iter()
+        .map(|&bi| block_kind(bi).filter(|_| plan.series_filter == SeriesFilter::Passage).map(|k| Blocks::new(k.0, 0)))
+        .collect();
+    let mut live_seq = 0u64;
+    let mut live_last = Instant::now();
     let mut residual = f64::NAN;
     let mut converged: Option<bool> = plan.convergence.map(|_| false);
     let mut cancelled = false;
@@ -3298,7 +3887,7 @@ fn run_plan(plan: &Plan, mut ctl: RunControl<'_>) -> Result<CaseResult, EngineEr
                 next = next.min(up(p.every));
             }
         }
-        if let Some(a) = &plan.acoustics {
+        if let Some(a) = plan.acoustics.as_ref().filter(|a| a.skip.is_none()) {
             if now < a.start {
                 next = next.min(a.start);
             } else {
@@ -3307,6 +3896,9 @@ fn run_plan(plan: &Plan, mut ctl: RunControl<'_>) -> Result<CaseResult, EngineEr
         }
         if now < plan.avg_start {
             next = next.min(plan.avg_start);
+        }
+        if let Some(e) = plan.live.as_ref().and_then(|l| l.every_steps) {
+            next = next.min(up(e));
         }
         let n = next.saturating_sub(now).max(1);
         let loads = backend.advance(n, &mut inlet)?;
@@ -3319,6 +3911,10 @@ fn run_plan(plan: &Plan, mut ctl: RunControl<'_>) -> Result<CaseResult, EngineEr
                 let v = flat(&l);
                 if step > plan.avg_start {
                     win[r].add(&v);
+                }
+                wblk[r].add(step, &v, dt);
+                if let Some(b) = sblk[r].as_mut() {
+                    b.add(step, &v, dt);
                 }
                 recent[r].add(&v);
                 last[r] = l;
@@ -3333,7 +3929,7 @@ fn run_plan(plan: &Plan, mut ctl: RunControl<'_>) -> Result<CaseResult, EngineEr
         }
         let needs_field = step.is_multiple_of(plan.record_every)
             || probes.iter().any(|p| p.every > 0 && step.is_multiple_of(p.every))
-            || plan.acoustics.as_ref().is_some_and(|a| step >= a.start && step.is_multiple_of(a.every));
+            || plan.acoustics.as_ref().is_some_and(|a| a.skip.is_none() && step >= a.start && step.is_multiple_of(a.every));
         if needs_field {
             backend.refresh()?;
         }
@@ -3349,7 +3945,7 @@ fn run_plan(plan: &Plan, mut ctl: RunControl<'_>) -> Result<CaseResult, EngineEr
             }
             match &p.spec {
                 ProbeSpec::Plane { .. } => {
-                    let s = take_slice(backend.as_ref(), plan, p, time);
+                    let s = take_slice(backend.as_ref(), plan, &p.spec, time, None);
                     p.slices.push(s);
                 }
                 ProbeSpec::Point { quantities, .. } | ProbeSpec::Line { quantities, .. } => {
@@ -3363,6 +3959,7 @@ fn run_plan(plan: &Plan, mut ctl: RunControl<'_>) -> Result<CaseResult, EngineEr
             }
         }
         if let (Some(a), Some(rec)) = (&plan.acoustics, ac_rec.as_mut())
+            && a.skip.is_none()
             && step >= a.start
             && step.is_multiple_of(a.every)
         {
@@ -3438,6 +4035,21 @@ fn run_plan(plan: &Plan, mut ctl: RunControl<'_>) -> Result<CaseResult, EngineEr
             cancelled = true;
             report = true;
         }
+        let mut live = None;
+        if let Some(l) = &plan.live
+            && ctl.progress.is_some()
+            && (l.every_steps.is_some_and(|e| step.is_multiple_of(e))
+                || l.every_s.is_some_and(|s| live_last.elapsed().as_secs_f64() >= s)
+                || step == total
+                || cancelled
+                || converged == Some(true))
+        {
+            backend.refresh()?;
+            live_seq += 1;
+            live_last = Instant::now();
+            live = Some(Arc::new(live_snapshot(backend.as_ref(), plan, l, &probes, live_seq, step, time)));
+            report = true;
+        }
         if report && let Some(cb) = ctl.progress.as_mut() {
             let wall = start.elapsed().as_secs_f64();
             let frac = step as f64 / total as f64;
@@ -3451,6 +4063,7 @@ fn run_plan(plan: &Plan, mut ctl: RunControl<'_>) -> Result<CaseResult, EngineEr
                 eta_s: if frac > 0.0 { wall * (1.0 - frac) / frac } else { 0.0 },
                 loads: reported.iter().zip(&last).map(|(&bi, l)| (plan.bodies[bi].name.clone(), l.clone())).collect(),
                 phase: if step <= plan.avg_start { "developing" } else { "averaging" },
+                live,
             });
         }
         if cancelled || converged == Some(true) {
@@ -3468,7 +4081,7 @@ fn run_plan(plan: &Plan, mut ctl: RunControl<'_>) -> Result<CaseResult, EngineEr
     // Final slices for planes without `every`.
     for p in probes.iter_mut() {
         if matches!(p.spec, ProbeSpec::Plane { .. }) && p.every == 0 {
-            let s = take_slice(backend.as_ref(), plan, p, end_step as f64 * dt);
+            let s = take_slice(backend.as_ref(), plan, &p.spec, end_step as f64 * dt, None);
             p.slices.push(s);
         }
     }
@@ -3480,15 +4093,21 @@ fn run_plan(plan: &Plan, mut ctl: RunControl<'_>) -> Result<CaseResult, EngineEr
     for (r, &bi) in reported.iter().enumerate() {
         let b = &plan.bodies[bi];
         let a = use_win(r);
-        let st: Vec<Stat> = (0..9).map(|i| a.stat(i)).collect();
+        let in_window = win[r].n > 0.0;
+        let sem = |i: usize| if in_window { wblk[r].sem(i) } else { None };
+        let st: Vec<Stat> = (0..9).map(|i| Stat { sem: sem(i), ..a.stat(i) }).collect();
         let mut o = json!({
             "name": b.name,
             "samples": a.n,
             "force_n": [st[0].mean, st[1].mean, st[2].mean],
             "force_std_n": [st[0].std, st[1].std, st[2].std],
+            "force_sem_n": [st[0].sem, st[1].sem, st[2].sem],
             "torque_nm": [st[3].mean, st[4].mean, st[5].mean],
             "torque_std_nm": [st[3].std, st[4].std, st[5].std],
+            "torque_sem_nm": [st[3].sem, st[4].sem, st[5].sem],
             "torque_about": b.center,
+            "blocks": {"kind": block_kind(bi).map_or("batch", |k| k.1), "steps": wblk[r].len, "period_s": wblk[r].len as f64 * dt,
+                       "count": if in_window { wblk[r].means.len() } else { 0 }},
         });
         if b.axis.is_some() {
             o["axis"] = json!(b.axis);
@@ -3549,6 +4168,22 @@ fn run_plan(plan: &Plan, mut ctl: RunControl<'_>) -> Result<CaseResult, EngineEr
             if plan.bodies[bi].omega != 0.0 {
                 o["power_w"] = json!(s.iter().map(|l| l.power_w).collect::<Vec<_>>());
             }
+            if let Some(bk) = &sblk[r] {
+                let b = &plan.bodies[bi];
+                let mut f = json!({
+                    "kind": block_kind(bi).map_or("batch", |k| k.1), "period_s": bk.len as f64 * dt, "t_s": bk.t,
+                    "force_n": bk.means.iter().map(|m| [m[0], m[1], m[2]]).collect::<Vec<_>>(),
+                    "torque_nm": bk.means.iter().map(|m| [m[3], m[4], m[5]]).collect::<Vec<_>>(),
+                    "power_w": bk.column(8),
+                });
+                if b.axis.is_some() {
+                    f["axis_torque_nm"] = json!(bk.column(6));
+                }
+                if b.thrust_dir.is_some() {
+                    f["thrust_n"] = json!(bk.column(7));
+                }
+                o["filtered"] = f;
+            }
             o
         }).collect::<Vec<_>>(),
     });
@@ -3607,8 +4242,28 @@ fn run_plan(plan: &Plan, mut ctl: RunControl<'_>) -> Result<CaseResult, EngineEr
     });
 
     let wall = start.elapsed().as_secs_f64();
+    let mut meshes = vec![];
+    for b in &plan.case.bodies {
+        for (si, sh) in b.geometry.shapes().iter().enumerate() {
+            if let Shape::Mesh { mesh, .. } = sh
+                && let Some(path) = &mesh.path
+            {
+                let m = &mesh.mesh;
+                meshes.push(json!({
+                    "body": b.name, "shape": si, "path": path,
+                    "vertex_count": m.vertices().len(), "triangle_count": m.triangles().len(),
+                    "vertices": f32_base64(m.vertices().iter().flatten().copied()),
+                    "triangles": u32_base64(m.triangles().iter().flatten().copied()),
+                    "layout": "vertices x y z f32, triangles 3 u32 each, little-endian base64, mesh frame before the shape's transform",
+                }));
+            }
+        }
+    }
     Ok(CaseResult {
         name: plan.case.name.clone(),
+        template: plan.case.template.clone(),
+        case: plan.case.to_json(),
+        meshes,
         summary: plan.summary(),
         steps: end_step,
         time_s: end_step as f64 * dt,
@@ -3653,8 +4308,27 @@ fn acoustics_results(plan: &Plan, a: &AcPlan, rec: AcRec, warnings: &mut Vec<Iss
         .collect();
     let mut per_obs: Vec<Option<ac::Signal>> = vec![None; observers.len()];
     let mut surfaces_out = vec![];
+    let medium_json = json!({"rho0": medium.rho0, "c0": medium.c0, "flight_ms": medium.flight});
+    let note = "density on permeable surfaces is rho0 + p'/c0^2 (the lattice's own sound speed differs from the fluid's)";
+    if let Some(why) = &a.skip {
+        // Found before the run (warning `short_acoustic_record`): the surfaces, no signal.
+        for (si, s) in rec.surfaces.iter().enumerate() {
+            surfaces_out.push(json!({"name": a.surfaces[si].0, "panels": s.panels.len(), "samples": 0, "kind": if a.surfaces[si].2.is_some() { "solid" } else { "permeable" }}));
+        }
+        let obs: Vec<Value> = a.observers.iter().map(|(name, pos, frame)| json!({"name": name, "position": pos.map(|v| v / plan.ls), "frame": frame, "error": "record too short"})).collect();
+        return json!({"surfaces": surfaces_out, "observers": obs, "sample_every": a.every, "start_s": Value::Null, "medium": medium_json, "skipped": why, "note": note});
+    }
     for (si, s) in rec.surfaces.iter().enumerate() {
         surfaces_out.push(json!({"name": a.surfaces[si].0, "panels": s.panels.len(), "samples": s.steps(), "kind": if a.surfaces[si].2.is_some() { "solid" } else { "permeable" }}));
+        if (s.steps() as u64) < FWH_MIN_SAMPLES {
+            // The run stopped early (cancelled or converged).
+            warnings.push(
+                Issue::new("short_acoustic_record", format!("{}: the run stopped with {} acoustic samples (at least {FWH_MIN_SAMPLES} give a far-field signal)", a.surfaces[si].0, s.steps()))
+                    .at("acoustics")
+                    .with(json!({"samples": s.steps(), "minimum_samples": FWH_MIN_SAMPLES, "skipped": true})),
+            );
+            continue;
+        }
         match ac::fwh(s, &medium, &observers, None) {
             Ok(sig) => {
                 for (o, g) in sig.into_iter().enumerate() {
@@ -3675,24 +4349,30 @@ fn acoustics_results(plan: &Plan, a: &AcPlan, rec: AcRec, warnings: &mut Vec<Iss
             let Some(sig) = sig else { return json!({"name": name, "error": "no signal"}) };
             let p = sig.total();
             let fs = sig.fs();
-            let nseg = p.len().clamp(16, 1 << 12);
-            let psd = ac::welch(&p, fs, nseg, 0.5);
-            let bands = ac::third_octaves(&psd, -20, 13, ac::BandFilter::Ideal);
-            let mut nb = psd.narrowband();
-            if nb.len() > 1024 {
-                let k = nb.len().div_ceil(1024);
-                nb = nb.into_iter().step_by(k).collect();
-            }
             let mut o = json!({
                 "name": name, "position": pos.map(|v| v / plan.ls), "frame": frame,
                 "oaspl_db": ac::oaspl(&p),
-                "dba": ac::overall_dba(&bands),
                 "thickness_oaspl_db": ac::oaspl(&sig.thickness),
                 "loading_oaspl_db": ac::oaspl(&sig.loading),
                 "samples": p.len(), "fs_hz": fs, "t0_s": sig.t0,
-                "spectrum": {"f_hz": nb.iter().map(|x| x.0).collect::<Vec<_>>(), "level_db": nb.iter().map(|x| x.1).collect::<Vec<_>>(), "df_hz": psd.df},
-                "third_octaves": {"centre_hz": bands.iter().map(|b| b.nominal).collect::<Vec<_>>(), "level_db": bands.iter().map(|b| b.level).collect::<Vec<_>>()},
             });
+            // Spectra need a few segments' worth of samples; a short signal keeps the levels.
+            if p.len() >= 32 {
+                let nseg = p.len().clamp(16, 1 << 12);
+                let psd = ac::welch(&p, fs, nseg, 0.5);
+                let bands = ac::third_octaves(&psd, -20, 13, ac::BandFilter::Ideal);
+                let mut nb = psd.narrowband();
+                if nb.len() > 1024 {
+                    let k = nb.len().div_ceil(1024);
+                    nb = nb.into_iter().step_by(k).collect();
+                }
+                o["dba"] = json!(ac::overall_dba(&bands));
+                o["spectrum"] = json!({"f_hz": nb.iter().map(|x| x.0).collect::<Vec<_>>(), "level_db": nb.iter().map(|x| x.1).collect::<Vec<_>>(), "df_hz": psd.df});
+                o["third_octaves"] = json!({"centre_hz": bands.iter().map(|b| b.nominal).collect::<Vec<_>>(), "level_db": bands.iter().map(|b| b.level).collect::<Vec<_>>()});
+            } else {
+                o["dba"] = Value::Null;
+                o["short"] = json!("signal too short for spectra and dB(A)");
+            }
             if let Some(bpf) = a.bpf {
                 let freqs: Vec<f64> = (1..=a.harmonics).map(|m| m as f64 * bpf).collect();
                 let t = ac::tones(&p, sig.t0, sig.dt, &freqs);
@@ -3712,8 +4392,7 @@ fn acoustics_results(plan: &Plan, a: &AcPlan, rec: AcRec, warnings: &mut Vec<Iss
             o
         })
         .collect();
-    json!({"surfaces": surfaces_out, "observers": obs_out, "sample_every": a.every, "start_s": rec.t0, "medium": {"rho0": medium.rho0, "c0": medium.c0, "flight_ms": medium.flight},
-        "note": "density on permeable surfaces is rho0 + p'/c0^2 (the lattice's own sound speed differs from the fluid's)"})
+    json!({"surfaces": surfaces_out, "observers": obs_out, "sample_every": a.every, "start_s": rec.t0, "medium": medium_json, "note": note})
 }
 
 /// Sum of two observer signals on their common time window (nearest sample alignment).
@@ -3745,6 +4424,9 @@ fn add_signals(a: ac::Signal, b: ac::Signal) -> ac::Signal {
 struct JobState {
     history: Vec<Progress>,
     result: Option<Result<CaseResult, EngineError>>,
+    /// Latest live field snapshot.
+    live: Option<Arc<Value>>,
+    live_seq: u64,
 }
 
 /// A case running on its own thread: poll its progress, cancel it, take its result.
@@ -3768,7 +4450,12 @@ impl Job {
                 let s3 = s2.clone();
                 let mut cb = move |p: &Progress| {
                     if let Ok(mut g) = s3.lock() {
-                        g.history.push(p.clone());
+                        let mut q = p.clone();
+                        if let Some(l) = q.live.take() {
+                            g.live_seq = l["seq"].as_u64().unwrap_or(g.live_seq + 1);
+                            g.live = Some(l);
+                        }
+                        g.history.push(q);
                     }
                 };
                 let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -3795,6 +4482,12 @@ impl Job {
 
     /// `{state, progress, history}` with the reports from index `since` on.
     pub fn poll(&self, since: usize) -> Value {
+        self.poll_live(since, None)
+    }
+
+    /// [`Job::poll`] plus `live_seq` (the number of the latest live snapshot, 0 for none) and,
+    /// when `live_since` is given and older, `live`: the latest snapshot itself.
+    pub fn poll_live(&self, since: usize, live_since: Option<u64>) -> Value {
         let g = match self.state.lock() {
             Ok(g) => g,
             Err(_) => return json!({"state": "failed"}),
@@ -3815,6 +4508,12 @@ impl Job {
         });
         if let Some(Err(e)) = &g.result {
             v["error"] = json!(e);
+        }
+        v["live_seq"] = json!(g.live_seq);
+        if let (Some(ls), Some(l)) = (live_since, &g.live)
+            && g.live_seq > ls
+        {
+            v["live"] = (**l).clone();
         }
         v
     }
@@ -3839,6 +4538,449 @@ impl Drop for Job {
     fn drop(&mut self) {
         self.cancel();
     }
+}
+
+// ------------------------------------------------------------------------------------------
+// Sweeps.
+
+/// An rpm sweep of one body: every case runs once per point.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SweepSpec {
+    /// Absolute speeds, rpm (every case's body runs at each).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub rpm: Vec<f64>,
+    /// Factors on each case's own rpm (two propellers compared at their own speeds).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub factors: Vec<f64>,
+    /// The swept body (default the first rotating body of each case).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub body: Option<String>,
+    /// `"auto"` [default], `"sequential"`, `"parallel"`, or how many runs at once.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parallel: Option<SweepParallel>,
+    /// Also return every point's full result (default false: loads and acoustic levels).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub full: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum SweepParallel {
+    Mode(SweepMode),
+    Slots(usize),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SweepMode {
+    Auto,
+    Sequential,
+    Parallel,
+}
+
+/// At most this many points in one sweep.
+pub const SWEEP_MAX_POINTS: usize = 64;
+/// Under this many cells a case does not keep every core busy, so `auto` runs several at once.
+pub const SWEEP_SMALL_CELLS: usize = 300_000;
+
+/// One point of a sweep: the case with the body at `rpm`.
+#[derive(Clone, Debug)]
+pub struct SweepPoint {
+    pub index: usize,
+    pub case_index: usize,
+    pub body: String,
+    pub rpm: f64,
+    pub factor: Option<f64>,
+    pub case: Case,
+}
+
+impl SweepPoint {
+    fn info(&self) -> Value {
+        json!({"index": self.index, "case_index": self.case_index, "body": self.body, "rpm": self.rpm, "factor": self.factor,
+               "name": self.case.name, "case_hash": self.case.hash()})
+    }
+}
+
+/// The case with body `body` (default the first rotating one) at `rpm`; times tied to the
+/// rotation (spin-up in seconds, acoustic start, averaging start in seconds) scale with the
+/// revolution time so they keep their place in revolutions.
+fn at_rpm(case: &Case, body: Option<&str>, rpm: Option<f64>, factor: Option<f64>) -> Result<(Case, String, f64), EngineError> {
+    let bi = match body {
+        Some(n) => case.bodies.iter().position(|b| b.name == n).ok_or_else(|| EngineError::new("unknown_body", format!("sweep: no body named {n}")))?,
+        None => case
+            .bodies
+            .iter()
+            .position(|b| matches!(b.motion, MotionSpec::Rotation { .. }))
+            .ok_or_else(|| EngineError::new("bad_sweep", "sweep: the case has no rotating body"))?,
+    };
+    let MotionSpec::Rotation { rpm: base, .. } = case.bodies[bi].motion else {
+        return Err(EngineError::new("bad_sweep", format!("sweep: {} does not turn at a steady rpm", case.bodies[bi].name)));
+    };
+    let new = match (rpm, factor) {
+        (Some(r), _) => r,
+        (None, Some(f)) => base * f,
+        _ => base,
+    };
+    if !(new.is_finite() && new != 0.0) || (factor.is_some() && base == 0.0) {
+        return Err(EngineError::new("bad_sweep", "sweep: every point needs a non-zero rpm"));
+    }
+    let k = if base != 0.0 { (base / new).abs() } else { 1.0 };
+    let mut c = case.clone();
+    if let MotionSpec::Rotation { rpm, spin_up_s, .. } = &mut c.bodies[bi].motion {
+        *rpm = new;
+        if let Some(s) = spin_up_s.as_mut() {
+            *s *= k;
+        }
+    }
+    if let Some(a) = c.acoustics.as_mut()
+        && let Some(s) = a.start_s.as_mut()
+    {
+        *s *= k;
+    }
+    if let Some(a) = c.run.averaging.as_mut()
+        && let Some(s) = a.from_s.as_mut()
+    {
+        *s *= k;
+    }
+    c.name = Some(format!("{} at {:.0} rpm", case.name.clone().unwrap_or_else(|| case.bodies[bi].name.clone()), new));
+    Ok((c, case.bodies[bi].name.clone(), new))
+}
+
+/// The points of a sweep over `cases` (one or two, a comparison), in order: per case, per value.
+pub fn sweep_points(cases: &[Case], spec: &SweepSpec) -> Result<Vec<SweepPoint>, EngineError> {
+    let (abs, fac) = (!spec.rpm.is_empty(), !spec.factors.is_empty());
+    if abs == fac {
+        return Err(EngineError::new("bad_sweep", "sweep: give rpm or factors (one list, not both)"));
+    }
+    if spec.factors.iter().any(|f| !(f.is_finite() && *f > 0.0)) {
+        return Err(EngineError::new("bad_sweep", "sweep: factors must be positive"));
+    }
+    if cases.is_empty() {
+        return Err(EngineError::new("bad_params", "sweep: no case"));
+    }
+    let n = cases.len() * spec.rpm.len().max(spec.factors.len());
+    if n > SWEEP_MAX_POINTS {
+        return Err(EngineError::new("bad_sweep", format!("sweep: {n} points, at most {SWEEP_MAX_POINTS}")));
+    }
+    let mut out = vec![];
+    for (ci, c) in cases.iter().enumerate() {
+        let vals: Vec<(Option<f64>, Option<f64>)> = if abs { spec.rpm.iter().map(|r| (Some(*r), None)).collect() } else { spec.factors.iter().map(|f| (None, Some(*f))).collect() };
+        for (r, f) in vals {
+            let (case, body, rpm) = at_rpm(c, spec.body.as_deref(), r, f)?;
+            out.push(SweepPoint { index: out.len(), case_index: ci, body, rpm, factor: f, case });
+        }
+    }
+    Ok(out)
+}
+
+/// How many points run at once. `auto`: one at a time on the GPU (one device) and for large
+/// CPU cases (each already uses every core); for small CPU cases (under [`SWEEP_SMALL_CELLS`])
+/// a quarter of the cores' worth of runs share the thread pool. Never more than the memory
+/// budget of the largest point allows.
+fn sweep_slots(plans: &[Plan], spec: &SweepSpec) -> usize {
+    let n = plans.len().max(1);
+    let threads = rayon::current_num_threads().max(1);
+    let cells = plans.iter().map(|p| p.level_cells.iter().sum::<usize>()).max().unwrap_or(0);
+    let mem = plans.iter().map(|p| p.level_cells.iter().sum::<usize>() as f64 * CPU_BYTES_PER_CELL).fold(1.0, f64::max);
+    let budget = plans.iter().map(|p| p.case.run.max_memory_gb.unwrap_or(24.0) * 1e9).fold(f64::INFINITY, f64::min);
+    let gpu = plans.iter().any(|p| matches!(p.backend, BackendChoice::Gpu | BackendChoice::GpuRefined));
+    let want = match spec.parallel.unwrap_or(SweepParallel::Mode(SweepMode::Auto)) {
+        SweepParallel::Slots(k) => k,
+        SweepParallel::Mode(SweepMode::Sequential) => 1,
+        SweepParallel::Mode(SweepMode::Parallel) => (threads / 2).max(2),
+        SweepParallel::Mode(SweepMode::Auto) => {
+            if gpu || cells > SWEEP_SMALL_CELLS { 1 } else { (threads / 4).max(1) }
+        }
+    };
+    want.min(n).min(((budget / mem).floor() as usize).max(1)).max(1)
+}
+
+#[derive(Clone, Default)]
+struct PointRun {
+    state: &'static str,
+    progress: Option<Progress>,
+    result: Option<Result<CaseResult, EngineError>>,
+}
+
+struct SweepState {
+    runs: Vec<PointRun>,
+    finished: bool,
+}
+
+/// An rpm sweep running on its own threads: poll it, cancel it, take its result.
+pub struct SweepJob {
+    cancel: Arc<AtomicBool>,
+    state: Arc<Mutex<SweepState>>,
+    handle: Mutex<Option<std::thread::JoinHandle<()>>>,
+    points: Vec<Value>,
+    pub slots: usize,
+    full: bool,
+    started: Instant,
+}
+
+impl SweepJob {
+    /// Builds and validates every point (the first bad one comes back at once), then starts.
+    pub fn start(cases: Vec<Case>, spec: SweepSpec) -> Result<SweepJob, EngineError> {
+        let points = sweep_points(&cases, &spec)?;
+        let mut plans = Vec::with_capacity(points.len());
+        for p in &points {
+            let plan = resolve(&p.case).map_err(|(e, _)| {
+                let mut e = first_error(e);
+                e.message = format!("sweep point {} ({:.0} rpm): {}", p.index, p.rpm, e.message);
+                e
+            })?;
+            plans.push(plan);
+        }
+        let slots = sweep_slots(&plans, &spec);
+        let n = plans.len();
+        let cancel = Arc::new(AtomicBool::new(false));
+        let state = Arc::new(Mutex::new(SweepState { runs: vec![PointRun { state: "queued", ..Default::default() }; n], finished: false }));
+        let (c2, s2) = (cancel.clone(), state.clone());
+        let handle = std::thread::Builder::new()
+            .name("viaform-fluid-sweep".into())
+            .spawn(move || {
+                let next = std::sync::atomic::AtomicUsize::new(0);
+                std::thread::scope(|sc| {
+                    for _ in 0..slots {
+                        sc.spawn(|| {
+                            loop {
+                                let i = next.fetch_add(1, Ordering::Relaxed);
+                                if i >= n {
+                                    break;
+                                }
+                                if c2.load(Ordering::Relaxed) {
+                                    if let Ok(mut g) = s2.lock() {
+                                        g.runs[i].state = "cancelled";
+                                    }
+                                    continue;
+                                }
+                                if let Ok(mut g) = s2.lock() {
+                                    g.runs[i].state = "running";
+                                }
+                                let s3 = s2.clone();
+                                let mut cb = move |p: &Progress| {
+                                    if let Ok(mut g) = s3.lock() {
+                                        let mut q = p.clone();
+                                        q.live = None;
+                                        g.runs[i].progress = Some(q);
+                                    }
+                                };
+                                let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                                    run_plan(&plans[i], RunControl { cancel: Some(&c2), progress: Some(&mut cb) })
+                                }))
+                                .unwrap_or_else(|_| Err(EngineError::new("panic", "the fluid engine stopped on this case")));
+                                if let Ok(mut g) = s2.lock() {
+                                    g.runs[i].state = match &r {
+                                        Ok(x) if x.cancelled => "cancelled",
+                                        Ok(_) => "done",
+                                        Err(_) => "failed",
+                                    };
+                                    g.runs[i].result = Some(r);
+                                }
+                            }
+                        });
+                    }
+                });
+                if let Ok(mut g) = s2.lock() {
+                    g.finished = true;
+                }
+            })
+            .map_err(|e| EngineError::new("thread", e.to_string()))?;
+        Ok(SweepJob {
+            cancel,
+            state,
+            handle: Mutex::new(Some(handle)),
+            points: points.iter().map(SweepPoint::info).collect(),
+            slots,
+            full: spec.full,
+            started: Instant::now(),
+        })
+    }
+
+    /// The points (index, case index, body, rpm, factor, name, case hash).
+    pub fn points(&self) -> &[Value] {
+        &self.points
+    }
+
+    /// Stops the running points at their next report and skips the queued ones.
+    pub fn cancel(&self) {
+        self.cancel.store(true, Ordering::Relaxed);
+    }
+
+    pub fn done(&self) -> bool {
+        self.state.lock().map(|g| g.finished).unwrap_or(true)
+    }
+
+    fn overall(&self, g: &SweepState) -> &'static str {
+        if !g.finished {
+            return if self.cancel.load(Ordering::Relaxed) { "cancelling" } else { "running" };
+        }
+        if self.cancel.load(Ordering::Relaxed) {
+            "cancelled"
+        } else if g.runs.iter().all(|r| r.state == "failed") {
+            "failed"
+        } else {
+            "done"
+        }
+    }
+
+    /// `{state, kind: "sweep", fraction, slots, points: [{.., state, progress}], progress}`.
+    pub fn poll(&self) -> Value {
+        let g = match self.state.lock() {
+            Ok(g) => g,
+            Err(_) => return json!({"state": "failed", "kind": "sweep"}),
+        };
+        let frac: f64 = g
+            .runs
+            .iter()
+            .map(|r| match r.state {
+                "done" | "failed" | "cancelled" => 1.0,
+                _ => r.progress.as_ref().map_or(0.0, |p| p.fraction),
+            })
+            .sum::<f64>()
+            / g.runs.len().max(1) as f64;
+        let wall = self.started.elapsed().as_secs_f64();
+        let pts: Vec<Value> = self
+            .points
+            .iter()
+            .zip(&g.runs)
+            .map(|(info, r)| {
+                let mut o = info.clone();
+                o["state"] = json!(r.state);
+                o["progress"] = json!(r.progress);
+                if let Some(Err(e)) = &r.result {
+                    o["error"] = json!(e);
+                }
+                o
+            })
+            .collect();
+        json!({
+            "state": self.overall(&g), "kind": "sweep", "slots": self.slots,
+            "total": g.runs.len(), "finished": g.runs.iter().filter(|r| r.result.is_some()).count(),
+            "fraction": frac,
+            "progress": {"fraction": frac, "wall_s": wall, "eta_s": if frac > 0.0 { wall * (1.0 - frac) / frac } else { 0.0 }},
+            "points": pts, "history": [], "next": 0, "live_seq": 0,
+        })
+    }
+
+    /// The sweep result once every point has ended (`None` while running).
+    pub fn result(&self) -> Option<Value> {
+        let g = self.state.lock().ok()?;
+        if !g.finished {
+            return None;
+        }
+        Some(sweep_result(&self.points, &g.runs, self.slots, self.full, self.overall(&g)))
+    }
+
+    /// Waits for the end and returns the result.
+    pub fn wait(&self) -> Value {
+        if let Ok(mut h) = self.handle.lock()
+            && let Some(h) = h.take()
+        {
+            let _ = h.join();
+        }
+        self.result().unwrap_or(json!({"state": "failed", "kind": "sweep"}))
+    }
+}
+
+impl Drop for SweepJob {
+    fn drop(&mut self) {
+        self.cancel();
+    }
+}
+
+/// Per point: loads (the full `bodies` block) and per observer the levels and tones; per case:
+/// curves of the swept body's loads and levels against rpm, sorted by rpm.
+fn sweep_result(points: &[Value], runs: &[PointRun], slots: usize, full: bool, state: &str) -> Value {
+    let mut out = vec![];
+    for (info, r) in points.iter().zip(runs) {
+        let mut o = info.clone();
+        o["state"] = json!(r.state);
+        match &r.result {
+            Some(Ok(res)) => {
+                o["steps"] = json!(res.steps);
+                o["cancelled"] = json!(res.cancelled);
+                o["bodies"] = json!(res.bodies);
+                o["warnings"] = json!(res.warnings);
+                o["acoustics"] = json!(res.acoustics.as_ref().map(|a| {
+                    a["observers"]
+                        .as_array()
+                        .map(|obs| {
+                            obs.iter()
+                                .map(|x| {
+                                    json!({"name": x["name"], "oaspl_db": x["oaspl_db"], "dba": x["dba"],
+                                           "loudness_sone": x["psychoacoustics"]["loudness_sone"], "sharpness_acum": x["psychoacoustics"]["sharpness_acum"],
+                                           "tones": x["tones"].as_array().map(|t| t.iter().map(|t| json!({"harmonic": t["harmonic"], "f_hz": t["f_hz"], "spl_db": t["spl_db"]})).collect::<Vec<_>>()),
+                                           "error": x.get("error")})
+                                })
+                                .collect::<Vec<_>>()
+                        })
+                        .unwrap_or_default()
+                }));
+                if full {
+                    o["result"] = json!(res);
+                }
+            }
+            Some(Err(e)) => o["error"] = json!(e),
+            None => {}
+        }
+        out.push(o);
+    }
+    // Curves per case.
+    let ncases = points.iter().filter_map(|p| p["case_index"].as_u64()).max().map_or(0, |m| m as usize + 1);
+    let mut curves = vec![];
+    for ci in 0..ncases {
+        let mut pts: Vec<&Value> = out.iter().filter(|p| p["case_index"].as_u64() == Some(ci as u64) && p["bodies"].is_array()).collect();
+        pts.sort_by(|a, b| a["rpm"].as_f64().unwrap_or(0.0).total_cmp(&b["rpm"].as_f64().unwrap_or(0.0)));
+        let body = points.iter().find(|p| p["case_index"].as_u64() == Some(ci as u64)).map(|p| p["body"].clone()).unwrap_or(Value::Null);
+        let of = |p: &Value| p["bodies"].as_array().and_then(|bs| bs.iter().find(|b| b["name"] == body).cloned()).unwrap_or(Value::Null);
+        let col = |f: &dyn Fn(&Value) -> Value| pts.iter().map(|p| f(&of(p))).collect::<Vec<_>>();
+        let mut obs: Vec<Value> = vec![];
+        if let Some(first) = pts.first()
+            && let Some(list) = first["acoustics"].as_array()
+        {
+            for (k, x) in list.iter().enumerate() {
+                obs.push(json!({
+                    "name": x["name"],
+                    "dba": pts.iter().map(|p| p["acoustics"][k]["dba"].clone()).collect::<Vec<_>>(),
+                    "oaspl_db": pts.iter().map(|p| p["acoustics"][k]["oaspl_db"].clone()).collect::<Vec<_>>(),
+                    "loudness_sone": pts.iter().map(|p| p["acoustics"][k]["loudness_sone"].clone()).collect::<Vec<_>>(),
+                }));
+            }
+        }
+        curves.push(json!({
+            "case_index": ci, "body": body,
+            "rpm": pts.iter().map(|p| p["rpm"].clone()).collect::<Vec<_>>(),
+            "points": pts.iter().map(|p| p["index"].clone()).collect::<Vec<_>>(),
+            "thrust_n": col(&|b| b["thrust_n"]["mean"].clone()),
+            "thrust_sem_n": col(&|b| b["thrust_n"]["sem"].clone()),
+            "power_w": col(&|b| b["power_w"]["mean"].clone()),
+            "power_sem_w": col(&|b| b["power_w"]["sem"].clone()),
+            "axis_torque_nm": col(&|b| b["axis_torque_nm"]["mean"].clone()),
+            "ct": col(&|b| b["rotor"]["ct"].clone()),
+            "cp": col(&|b| b["rotor"]["cp"].clone()),
+            "fm": col(&|b| b["rotor"]["fm"].clone()),
+            "observers": obs,
+        }));
+    }
+    json!({"kind": "sweep", "state": state, "slots": slots, "points": out, "curves": curves})
+}
+
+/// Estimate of a sweep: per point, and the total wall time run one after the other (an upper
+/// bound when several small points share the cores).
+pub fn estimate_sweep(cases: &[Case], spec: &SweepSpec, mlups: Option<(f64, f64)>) -> Result<Value, EngineError> {
+    let points = sweep_points(cases, spec)?;
+    let mut plans = vec![];
+    let mut per = vec![];
+    for p in &points {
+        let e = estimate(&p.case, mlups)?;
+        plans.push(resolve(&p.case).map_err(|(e, _)| first_error(e))?);
+        per.push(json!({"index": p.index, "case_index": p.case_index, "rpm": p.rpm, "factor": p.factor, "estimate": e}));
+    }
+    let cpu: f64 = per.iter().filter_map(|x| x["estimate"]["wall_cpu_s"].as_f64()).sum();
+    let gpu: Option<f64> = per.iter().map(|x| x["estimate"]["wall_gpu_s"].as_f64()).sum();
+    Ok(json!({"points": per, "count": points.len(), "slots": sweep_slots(&plans, spec), "wall_cpu_s": cpu, "wall_gpu_s": gpu}))
 }
 
 /// Mesh references a case holds (for the app to show what it loaded).

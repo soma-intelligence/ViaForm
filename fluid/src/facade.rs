@@ -3,7 +3,8 @@
 //! Ops: `version`, `presets`, `units`, `run` (the legacy wind tunnel, documented in
 //! `docs/fluid/ENGINE.md`), and the general case API documented in `docs/fluid/CASE.md`:
 //! `validate`, `estimate`, `run` with a `case`, `start`, `poll`, `cancel`, `result`, `drop`,
-//! `jobs`, `templates`, `template`.
+//! `jobs`, `templates`, `template`; `run`, `start` and `estimate` take a `sweep` (rpm sweep of
+//! one case or of the two cases of a comparison, `cases`).
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
@@ -43,6 +44,10 @@ pub fn call(op: &str, params: &Value) -> Result<Value, EngineError> {
                 json!({"dx_m": un.dx, "dt_s": un.dt, "u_lattice": un.velocity_to_lattice(u), "tau": un.tau(fluid.0.viscosity), "nu_lattice": un.viscosity_to_lattice(fluid.0.viscosity)}),
             )
         }
+        "run" if params.get("sweep").is_some() => {
+            let (cs, sp) = sweep_args(params)?;
+            Ok(case::SweepJob::start(cs, sp)?.wait())
+        }
         "run" if params.get("case").is_some() => {
             let c = case_arg(params)?;
             let r = case::run_case(&c, case::RunControl::none())?;
@@ -54,48 +59,73 @@ pub fn call(op: &str, params: &Value) -> Result<Value, EngineError> {
             Ok(serde_json::to_value(case::validate(&c)).unwrap_or(Value::Null))
         }
         "estimate" => {
-            let c = case_arg(params)?;
             let cpu = arg::<Option<f64>>(params, "mlups_cpu")?;
             let gpu = arg::<Option<f64>>(params, "mlups_gpu")?;
             let mlups = match (cpu, gpu) {
                 (None, None) => None,
                 (a, b) => Some((a.unwrap_or(case::CPU_MLUPS), b.unwrap_or(case::GPU_MLUPS))),
             };
+            if params.get("sweep").is_some() {
+                let (cs, sp) = sweep_args(params)?;
+                let first = case::estimate(&cs[0], mlups)?;
+                let mut v = serde_json::to_value(first).unwrap_or(Value::Null);
+                v["sweep"] = case::estimate_sweep(&cs, &sp, mlups)?;
+                return Ok(v);
+            }
+            let c = case_arg(params)?;
             Ok(serde_json::to_value(case::estimate(&c, mlups)?).unwrap_or(Value::Null))
+        }
+        "start" if params.get("sweep").is_some() => {
+            let (cs, sp) = sweep_args(params)?;
+            let summary = case::validate(&cs[0]).summary;
+            let job = case::SweepJob::start(cs, sp)?;
+            let (points, slots) = (job.points().to_vec(), job.slots);
+            let id = register(Entry::Sweep(Arc::new(job)))?;
+            Ok(json!({"job": id, "kind": "sweep", "points": points, "slots": slots, "summary": summary}))
         }
         "start" => {
             let c = case_arg(params)?;
             let summary = case::validate(&c).summary;
             let job = case::Job::start(c)?;
             let hash = job.case_hash.clone();
-            let mut reg = jobs().lock().map_err(|_| EngineError::new("jobs", "job registry poisoned"))?;
-            reg.1 += 1;
-            let id = reg.1;
-            reg.0.insert(id, std::sync::Arc::new(job));
+            let id = register(Entry::Case(Arc::new(job)))?;
             Ok(json!({"job": id, "case_hash": hash, "summary": summary}))
         }
-        "poll" => {
-            let job = job_arg(params)?;
-            let since = arg::<Option<usize>>(params, "since")?.unwrap_or(0);
-            Ok(job.poll(since))
-        }
+        "poll" => match job_arg(params)? {
+            Entry::Case(job) => {
+                let since = arg::<Option<usize>>(params, "since")?.unwrap_or(0);
+                let live_since = arg::<Option<u64>>(params, "live_since")?;
+                Ok(job.poll_live(since, live_since))
+            }
+            Entry::Sweep(job) => Ok(job.poll()),
+        },
         "cancel" => {
-            job_arg(params)?.cancel();
+            match job_arg(params)? {
+                Entry::Case(j) => j.cancel(),
+                Entry::Sweep(j) => j.cancel(),
+            }
             Ok(json!({"cancelling": true}))
         }
-        "result" => {
-            let job = job_arg(params)?;
-            match job.result() {
+        "result" => match job_arg(params)? {
+            Entry::Case(job) => match job.result() {
                 None => Ok(json!({"state": "running"})),
                 Some(Ok(r)) => Ok(json!({"state": if r.cancelled { "cancelled" } else { "done" }, "result": r})),
                 Some(Err(e)) => Err(e),
-            }
-        }
+            },
+            Entry::Sweep(job) => match job.result() {
+                None => Ok(json!({"state": "running", "kind": "sweep"})),
+                Some(r) => Ok(json!({"state": r["state"], "kind": "sweep", "result": r})),
+            },
+        },
         "drop" => {
             let id = arg::<u64>(params, "job")?;
             let job = jobs().lock().map_err(|_| EngineError::new("jobs", "job registry poisoned"))?.0.remove(&id);
             match job {
-                Some(j) => {
+                Some(Entry::Case(j)) => {
+                    j.cancel();
+                    Ok(json!({"dropped": id}))
+                }
+                Some(Entry::Sweep(j)) => {
                     j.cancel();
                     Ok(json!({"dropped": id}))
                 }
@@ -106,7 +136,13 @@ pub fn call(op: &str, params: &Value) -> Result<Value, EngineError> {
             let reg = jobs().lock().map_err(|_| EngineError::new("jobs", "job registry poisoned"))?;
             let mut ids: Vec<u64> = reg.0.keys().copied().collect();
             ids.sort();
-            Ok(json!(ids.iter().map(|i| json!({"job": i, "done": reg.0[i].done(), "case_hash": reg.0[i].case_hash})).collect::<Vec<_>>()))
+            Ok(json!(ids
+                .iter()
+                .map(|i| match &reg.0[i] {
+                    Entry::Case(j) => json!({"job": i, "kind": "case", "done": j.done(), "case_hash": j.case_hash}),
+                    Entry::Sweep(j) => json!({"job": i, "kind": "sweep", "done": j.done(), "points": j.points().len()}),
+                })
+                .collect::<Vec<_>>()))
         }
         "templates" => Ok(crate::cases::templates()),
         "template" => {
@@ -128,14 +164,42 @@ fn case_arg(p: &Value) -> Result<case::Case, EngineError> {
     }
 }
 
-type Registry = (HashMap<u64, Arc<case::Job>>, u64);
+/// `{case, sweep}` or `{cases: [a, b], sweep}` (a comparison from the propeller template).
+fn sweep_args(p: &Value) -> Result<(Vec<case::Case>, case::SweepSpec), EngineError> {
+    let spec: case::SweepSpec = arg(p, "sweep")?;
+    let cases = match (p.get("cases"), p.get("case")) {
+        (Some(Value::Array(list)), None) => list.iter().map(case::Case::from_json).collect::<Result<Vec<_>, _>>()?,
+        (None, Some(_)) => vec![case_arg(p)?],
+        _ => return Err(EngineError::new("bad_params", "sweep: give case or cases (a list), not both")),
+    };
+    if cases.is_empty() {
+        return Err(EngineError::new("bad_params", "sweep: cases is empty"));
+    }
+    Ok((cases, spec))
+}
+
+#[derive(Clone)]
+enum Entry {
+    Case(Arc<case::Job>),
+    Sweep(Arc<case::SweepJob>),
+}
+
+type Registry = (HashMap<u64, Entry>, u64);
 
 fn jobs() -> &'static Mutex<Registry> {
     static JOBS: OnceLock<Mutex<Registry>> = OnceLock::new();
     JOBS.get_or_init(|| Mutex::new((HashMap::new(), 0)))
 }
 
-fn job_arg(p: &Value) -> Result<Arc<case::Job>, EngineError> {
+fn register(e: Entry) -> Result<u64, EngineError> {
+    let mut reg = jobs().lock().map_err(|_| EngineError::new("jobs", "job registry poisoned"))?;
+    reg.1 += 1;
+    let id = reg.1;
+    reg.0.insert(id, e);
+    Ok(id)
+}
+
+fn job_arg(p: &Value) -> Result<Entry, EngineError> {
     let id = arg::<u64>(p, "job")?;
     jobs()
         .lock()

@@ -57,10 +57,9 @@ fn schema_round_trip() {
         let back = c.to_json();
         let c2 = parse(&back);
         assert_eq!(c.hash(), c2.hash(), "{name}");
-        // The mesh index may reorder triangles on reload; the hash puts them in canonical order.
-        if name != "propeller_bench" {
-            assert_eq!(back, c2.to_json(), "{name}");
-        }
+        // Meshes keep their triangles in load order: a reloaded case serialises the same.
+        assert_eq!(back, c2.to_json(), "{name}");
+        assert_eq!(back["template"], name, "templates name themselves");
         let val = case::validate(&c);
         assert!(val.ok, "{name}: {:?}", val.errors);
     }
@@ -171,8 +170,14 @@ fn estimate_numbers() {
     assert_eq!(e.cells_per_level.len(), 3);
     let per: f64 = e.cells_per_level.iter().enumerate().map(|(l, c)| *c as f64 * (1u64 << l) as f64).sum();
     assert!((e.updates - per * e.steps as f64).abs() < 1.0);
-    assert!(e.wall_gpu_s.is_none(), "no refinement on the GPU yet");
-    assert_eq!(e.backend, "cpu_refined");
+    // The GPU hierarchy: measured update rate plus the host re-voxelization of the rotor on the
+    // finest level (one substep per finest step).
+    let e2 = case::estimate(&parse(&v), None).unwrap();
+    let finest = *e2.cells_per_level.last().unwrap() as f64;
+    let body = finest * 4.0 * case::GPU_BODY_S_PER_CELL_SUBSTEP * e2.steps as f64;
+    assert!((e2.wall_gpu_s.unwrap() - (e2.updates / (case::GPU_MLUPS_REFINED * 1e6) + body)).abs() < 1e-6 * e2.wall_gpu_s.unwrap());
+    assert!((e2.memory_gpu_gb - e2.cells as f64 * case::GPU_REFINED_BYTES_PER_CELL / 1e9).abs() < 1e-12);
+    assert_eq!(e.backend, if cfg!(feature = "gpu") { "gpu_refined" } else { "cpu_refined" });
     assert!(e.memory_cpu_gb > 0.0 && e.memory_cpu_gb < 1.0, "{}", e.memory_cpu_gb);
     println!("propeller estimate: {}", serde_json::to_string(&e).unwrap());
 }
@@ -464,4 +469,352 @@ fn gpu_backend_matches_cpu() {
     );
     println!("GPU torque {a:.4e}, CPU {b:.4e}, ratio {:.4}, GPU wall {:.2} s", a / b, gpu.provenance["wall_s"].as_f64().unwrap());
     assert!((a / b - 1.0).abs() < 0.03, "{a} vs {b}");
+}
+
+
+/// Small two-blade test rotor of diameter `d` mm on 1 mm cells in a cube of `box_mm`, tip at
+/// 10 m/s in a fluid whose sound speed is 40 m/s (tip Mach 0.25), FW-H permeable cylinder and
+/// one observer in the rotor plane.
+fn tiny_rotor(d: f64, box_mm: f64, revolutions: f64) -> Value {
+    let omega = 10.0 / (0.5 * d * 1e-3);
+    let rpm = omega * 60.0 / (2.0 * std::f64::consts::PI);
+    json!({
+        "name": "tiny rotor",
+        "fluid": {"rho": 1.2, "nu": 1e-3, "c": 40.0},
+        "domain": {"size": [box_mm, box_mm, box_mm], "cell": 1, "faces": {"default": "far_field"}},
+        "bodies": [{"name": "rotor", "geometry": {"type": "mesh", "mesh": cases::test_rotor(d, 2, 20.0)},
+                    "motion": {"type": "rotation", "rpm": rpm, "axis": [0, 0, 1], "spin_up_revolutions": 0.5},
+                    "outputs": {"rotor": {"diameter": d, "blades": 2}}}],
+        "acoustics": {"surfaces": [{"type": "permeable_cylinder", "radius": 0.6 * d + 2.0, "length": 0.6 * d + 4.0}],
+                      "observers": [{"name": "in plane", "position": [1000, 0, 0]}], "harmonics": 2, "psychoacoustics": false},
+        "run": {"duration": {"revolutions": revolutions}, "mach": 0.1, "backend": "cpu", "averaging": {"last_fraction": 0.5}}
+    })
+}
+
+fn issue<'a>(v: &'a case::Validation, code: &str) -> Option<&'a case::Issue> {
+    v.warnings.iter().find(|w| w.code == code)
+}
+
+#[test]
+fn hash_without_canonical_meshes() {
+    // A mesh given inward (flipped at load) and a mesh loaded from a file: reloading the
+    // serialised case gives the same JSON and the same hash; a reordered mesh is another case.
+    let mut v = tiny_rotor(12.0, 24.0, 1.0);
+    let mesh = cases::test_rotor(12.0, 2, 20.0);
+    let mut inward = mesh.clone();
+    for t in inward["triangles"].as_array_mut().unwrap() {
+        let a = t.as_array_mut().unwrap();
+        a.swap(1, 2);
+    }
+    v["bodies"][0]["geometry"]["mesh"] = inward;
+    let c = parse(&v);
+    let c2 = parse(&c.to_json());
+    assert_eq!(c.to_json(), c2.to_json());
+    assert_eq!(c.hash(), c2.hash());
+    let mut shuffled = mesh.clone();
+    shuffled["triangles"].as_array_mut().unwrap().reverse();
+    v["bodies"][0]["geometry"]["mesh"] = shuffled;
+    let c3 = parse(&v);
+    assert_eq!(c3.hash(), parse(&c3.to_json()).hash());
+    // From a file.
+    let m = viaform_fluid::mesh::Mesh::from_indexed(
+        serde_json::from_value(mesh["vertices"].clone()).unwrap(),
+        serde_json::from_value(mesh["triangles"].clone()).unwrap(),
+    )
+    .unwrap();
+    let path = std::env::temp_dir().join(format!("vf49-case-rotor-{}.stl", std::process::id()));
+    std::fs::write(&path, viaform_fluid::mesh::to_binary_stl(&m)).unwrap();
+    v["bodies"][0]["geometry"]["mesh"] = json!({"path": path.to_str().unwrap()});
+    let a = parse(&v);
+    let b = parse(&a.to_json());
+    assert_eq!(a.hash(), b.hash());
+    assert_eq!(a.to_json()["bodies"][0]["geometry"]["mesh"]["path"], path.to_str().unwrap());
+    // The result carries the case, the template and the file mesh inline.
+    v["run"]["duration"] = json!({"steps": 40});
+    v.as_object_mut().unwrap().remove("acoustics");
+    v["template"] = json!("propeller_bench");
+    let r = case::run_case(&parse(&v), RunControl::none()).unwrap();
+    let back = parse(&r.case);
+    assert_eq!(back.hash(), r.provenance["case_hash"].as_str().unwrap());
+    assert_eq!(r.template.as_deref(), Some("propeller_bench"));
+    let rm = &r.meshes[0];
+    assert_eq!(rm["body"], "rotor");
+    let verts = case::f32_from_base64(rm["vertices"].as_str().unwrap()).unwrap();
+    assert_eq!(verts.len(), 3 * rm["vertex_count"].as_u64().unwrap() as usize);
+    let tris = case::base64_decode(rm["triangles"].as_str().unwrap()).unwrap();
+    assert_eq!(tris.len(), 12 * rm["triangle_count"].as_u64().unwrap() as usize);
+    let _ = std::fs::remove_file(&path);
+}
+
+#[test]
+fn thermal_peclet_text() {
+    let v = cases::template("cooling", &json!({"velocity": 2.0})).unwrap();
+    let w = case::validate(&parse(&v));
+    let i = issue(&w, "thermal_peclet").expect("thermal_peclet");
+    assert!(i.message.contains("under-resolved") && i.message.contains("2 cells") && !i.message.contains("oscillate"), "{}", i.message);
+}
+
+#[test]
+fn propeller_template_slice_and_live() {
+    for (axis, normal) in [([0, 0, 1], "y"), ([1, 0, 0], "z"), ([0, 1, 0], "x")] {
+        let v = cases::template("propeller_bench", &json!({"axis": axis})).unwrap();
+        let p = &v["probes"][0];
+        assert_eq!(p["type"], "plane");
+        assert_eq!(p["axis"], normal, "the plane holds the axis {axis:?}");
+        assert_eq!(p["at"], 0.0);
+        assert!(v["run"]["live"]["every_s"].as_f64().unwrap() > 0.0);
+        assert!(v["acoustics"].get("start_s").is_none(), "the engine places the record");
+    }
+    let v = cases::template("propeller_bench", &json!({"slice": false})).unwrap();
+    assert!(v.get("probes").is_none());
+}
+
+#[test]
+fn blade_resolution_guard() {
+    // Test rotor: chord 0.3 r, thickness 0.1 r. D 127 mm: 19.05 mm chord, 6.35 mm thick.
+    let v = cases::template("propeller_bench", &json!({"cells_per_diameter": 32, "acoustics": false})).unwrap();
+    let w = case::validate(&parse(&v));
+    let u = issue(&w, "under_resolved").expect("under_resolved on a 1.6 cell thick blade");
+    let d = u.data.as_ref().unwrap();
+    let (t, c) = (d["thickness"].as_f64().unwrap(), d["chord"].as_f64().unwrap());
+    println!("blade: {} | {d}", u.message);
+    assert!((t / 6.35 - 1.0).abs() < 0.1, "thickness {t}");
+    assert!((c / 19.05 - 1.0).abs() < 0.1, "chord {c}");
+    assert_eq!(d["blades_found"], 2);
+    assert!((d["cell_for_thickness"].as_f64().unwrap() - t / 4.0).abs() < 1e-12);
+    assert_eq!(u.path.as_deref(), Some("bodies[0]"));
+    assert!(u.message.contains("cells per diameter"), "{}", u.message);
+    // The estimate carries it before the run too.
+    assert!(case::estimate(&parse(&v), None).unwrap().warnings.iter().any(|w| w.code == "under_resolved"));
+    // At 96 cells per diameter the blade spans 4.8 cells: no warning.
+    let v = cases::template("propeller_bench", &json!({"cells_per_diameter": 96, "acoustics": false, "levels": 1})).unwrap();
+    let w = case::validate(&parse(&v));
+    assert!(issue(&w, "under_resolved").is_none(), "{:?}", w.warnings);
+    // The section itself.
+    let c = parse(&tiny_rotor(40.0, 60.0, 1.0));
+    let s = case::blade_section(&c.bodies[0].geometry.shapes(), [0.0; 3], [0.0, 0.0, 1.0], 1.0).unwrap();
+    assert_eq!(s.count, 2);
+    assert!((s.radius - 15.0).abs() < 0.2, "{s:?}");
+    assert!((s.thickness / 2.0 - 1.0).abs() < 0.1 && (s.chord / 6.0 - 1.0).abs() < 0.1, "{s:?}");
+}
+
+#[test]
+fn acoustic_record_planned_up_front() {
+    // 1.5 revolutions of a two-blade rotor with spin-up over 0.5: averaging from 0.75 rev gives
+    // 1.5 passages; the record is pulled back to the end of the spin-up (2 passages), still
+    // under the minimum: a warning before the run with the revolutions needed.
+    let v = tiny_rotor(12.0, 24.0, 1.5);
+    let w = case::validate(&parse(&v));
+    assert!(w.ok, "{:?}", w.errors);
+    let s = issue(&w, "short_acoustic_record").expect("short_acoustic_record");
+    let d = s.data.as_ref().unwrap();
+    println!("{} | {d}", s.message);
+    assert!((d["passages"].as_f64().unwrap() - 2.0).abs() < 0.05, "{d}");
+    assert!((d["revolutions_needed"].as_f64().unwrap() - 2.5).abs() < 0.05, "{d}");
+    assert!(case::estimate(&parse(&v), None).unwrap().warnings.iter().any(|w| w.code == "short_acoustic_record"));
+    // Long enough: no warning, and the record starts at the averaging window.
+    let w = case::validate(&parse(&tiny_rotor(12.0, 24.0, 6.0)));
+    assert!(issue(&w, "short_acoustic_record").is_none(), "{:?}", w.warnings);
+    // Far too short for any signal: said before the run; the run keeps the loads, no failure.
+    let mut v = tiny_rotor(12.0, 24.0, 1.0);
+    v["run"]["duration"] = json!({"steps": 30});
+    let w = case::validate(&parse(&v));
+    let s = issue(&w, "short_acoustic_record").expect("short");
+    assert_eq!(s.data.as_ref().unwrap()["skipped"], true);
+    let r = case::run_case(&parse(&v), RunControl::none()).unwrap();
+    assert!(!r.warnings.iter().any(|w| w.code == "acoustics_failed"), "{:?}", r.warnings);
+    let a = r.acoustics.as_ref().unwrap();
+    assert!(a["skipped"].is_string());
+    assert_eq!(a["observers"][0]["error"], "record too short");
+    assert!(r.bodies[0]["power_w"]["mean"].as_f64().is_some());
+    // The short but computable run gives levels and tones without a failure.
+    let r = case::run_case(&parse(&tiny_rotor(12.0, 24.0, 1.5)), RunControl::none()).unwrap();
+    assert!(!r.warnings.iter().any(|w| w.code == "acoustics_failed"), "{:?}", r.warnings);
+    let o = &r.acoustics.as_ref().unwrap()["observers"][0];
+    println!("short record: {} samples, OASPL {}, tones {}", o["samples"], o["oaspl_db"], o["tones"]);
+    assert!(o["oaspl_db"].as_f64().unwrap().is_finite());
+    assert!(o["tones"][0]["spl_db"].as_f64().is_some());
+}
+
+#[test]
+fn loads_standard_error_over_passages() {
+    let v = tiny_rotor(12.0, 24.0, 4.0);
+    let r = case::run_case(&parse(&v), RunControl::none()).unwrap();
+    let b = &r.bodies[0];
+    let th = &b["thrust_n"];
+    let (mean, std, sem) = (th["mean"].as_f64().unwrap(), th["std"].as_f64().unwrap(), th["sem"].as_f64().unwrap());
+    let blocks = &b["blocks"];
+    println!("thrust {mean:.4e} N, std {std:.3e}, sem {sem:.3e} over {} blade passages; power {}", blocks["count"], b["power_w"]);
+    assert_eq!(blocks["kind"], "blade_passage");
+    // 4 revolutions, last half averaged: 2 revolutions, 4 passages (complete ones only, the
+    // window and the passage length are whole steps).
+    let count = blocks["count"].as_u64().unwrap();
+    assert!((3..=4).contains(&count), "{count}");
+    assert!(sem.is_finite() && sem >= 0.0 && sem <= std, "{sem} {std}");
+    assert!(b["power_w"]["sem"].as_f64().unwrap() >= 0.0);
+    assert_eq!(b["force_sem_n"].as_array().unwrap().len(), 3);
+    // The low-pass series: one point per blade passage over the whole run (8), much quieter
+    // than the per-step series.
+    let f = &r.series["bodies"][0]["filtered"];
+    assert_eq!(f["kind"], "blade_passage");
+    let nf = f["t_s"].as_array().unwrap().len();
+    assert!((7..=8).contains(&nf), "{nf}");
+    let thr: Vec<f64> = f["thrust_n"].as_array().unwrap().iter().map(|x| x.as_f64().unwrap()).collect();
+    assert_eq!(thr.len(), nf);
+    let tail = &thr[nf - count as usize..];
+    let m = tail.iter().sum::<f64>() / tail.len() as f64;
+    let sd = (tail.iter().map(|x| (x - m).powi(2)).sum::<f64>() / tail.len() as f64).sqrt();
+    assert!(sd < 0.5 * std, "passage means spread {sd} vs per-step {std}");
+    let mut v = v;
+    v["run"]["series_filter"] = json!("none");
+    v["run"]["duration"] = json!({"revolutions": 1.0});
+    v.as_object_mut().unwrap().remove("acoustics");
+    let r = case::run_case(&parse(&v), RunControl::none()).unwrap();
+    assert!(r.series["bodies"][0].get("filtered").is_none());
+    // A fixed body: batches of the window.
+    let r = case::run_case(&parse(&taylor_couette(10.0, 0.4)), RunControl::none()).unwrap();
+    assert_eq!(r.bodies[0]["blocks"]["kind"], "revolution");
+}
+
+#[test]
+fn live_field_while_running() {
+    let mut v = taylor_couette(10.0, 1000.0);
+    v["probes"] = json!([{"type": "plane", "name": "slice", "axis": "z", "at": 0.0}, {"type": "point", "name": "gap", "position": [12, 0, 0]}]);
+    v["run"]["live"] = json!({"every_steps": 100});
+    let start = call("start", &json!({"case": v})).unwrap();
+    let job = start["job"].as_u64().unwrap();
+    let t0 = Instant::now();
+    let p = loop {
+        let p = call("poll", &json!({"job": job, "live_since": 0})).unwrap();
+        if p["live_seq"].as_u64().unwrap() > 0 {
+            break p;
+        }
+        assert!(t0.elapsed() < Duration::from_secs(120), "no live field");
+        std::thread::sleep(Duration::from_millis(20));
+    };
+    let live = &p["live"];
+    let seq = live["seq"].as_u64().unwrap();
+    assert!(live["step"].as_u64().unwrap() % 100 == 0);
+    let s = &live["slices"][0];
+    assert_eq!(s["probe"], "slice");
+    let n = s["dims"][0].as_u64().unwrap() * s["dims"][1].as_u64().unwrap();
+    assert_eq!(case::f32_from_base64(s["velocity"].as_str().unwrap()).unwrap().len() as u64, 3 * n);
+    assert!(s.get("vorticity").is_none(), "live slices carry velocity by default");
+    let pt = &live["points"][0];
+    assert_eq!(pt["probe"], "gap");
+    assert_eq!(case::f32_from_base64(pt["data"].as_str().unwrap()).unwrap().len(), 5);
+    // Without live_since, or when already seen, no payload; the history stays light.
+    let q = call("poll", &json!({"job": job})).unwrap();
+    assert!(q.get("live").is_none() && q["live_seq"].as_u64().unwrap() >= seq);
+    assert!(q["history"].as_array().unwrap().iter().all(|h| h.get("live").is_none()));
+    let q = call("poll", &json!({"job": job, "live_since": u64::MAX})).unwrap();
+    assert!(q.get("live").is_none());
+    call("drop", &json!({"job": job})).unwrap();
+    // Bad live settings.
+    let mut v = taylor_couette(10.0, 1.0);
+    v["run"]["live"] = json!({"probes": ["nope"]});
+    assert!(codes(&v).0.contains(&"bad_probe".into()));
+}
+
+#[test]
+fn rpm_sweep() {
+    // Points: factors on each case's own rpm, times tied to the rotation scaled.
+    let mut base = tiny_rotor(12.0, 24.0, 1.5);
+    base.as_object_mut().unwrap().remove("acoustics");
+    base["bodies"][0]["motion"]["spin_up_s"] = json!(0.002);
+    base["bodies"][0]["motion"].as_object_mut().unwrap().remove("spin_up_revolutions");
+    let a = parse(&base);
+    let mut other = base.clone();
+    other["bodies"][0]["motion"]["rpm"] = json!(10000.0);
+    let b = parse(&other);
+    let spec: case::SweepSpec = serde_json::from_value(json!({"factors": [0.8, 1.0, 1.2]})).unwrap();
+    let pts = case::sweep_points(&[a.clone(), b], &spec).unwrap();
+    assert_eq!(pts.len(), 6);
+    assert_eq!(pts[3].case_index, 1);
+    assert!((pts[5].rpm - 12000.0).abs() < 1e-9);
+    let rpm0 = base["bodies"][0]["motion"]["rpm"].as_f64().unwrap();
+    if let case::MotionSpec::Rotation { spin_up_s, .. } = &pts[0].case.bodies[0].motion {
+        assert!((spin_up_s.unwrap() - 0.002 / 0.8).abs() < 1e-12);
+    }
+    assert!((pts[2].rpm - 1.2 * rpm0).abs() < 1e-9);
+    for bad in [json!({}), json!({"rpm": [1000], "factors": [1]}), json!({"factors": [-1]}), json!({"rpm": [0]})] {
+        let s: case::SweepSpec = serde_json::from_value(bad.clone()).unwrap();
+        assert_eq!(case::sweep_points(std::slice::from_ref(&a), &s).unwrap_err().code, "bad_sweep", "{bad}");
+    }
+    // A run: three speeds of one rotor, two at once; power grows with rpm.
+    let t0 = Instant::now();
+    let r = call("run", &json!({"case": base, "sweep": {"rpm": [1.2 * rpm0, 0.8 * rpm0, rpm0], "parallel": 2}})).unwrap();
+    assert_eq!(r["kind"], "sweep");
+    assert_eq!(r["slots"], 2);
+    let c = &r["curves"][0];
+    let rpm: Vec<f64> = c["rpm"].as_array().unwrap().iter().map(|x| x.as_f64().unwrap()).collect();
+    let power: Vec<f64> = c["power_w"].as_array().unwrap().iter().map(|x| x.as_f64().unwrap()).collect();
+    println!("sweep: rpm {rpm:?}, power {power:?}, thrust {}, {:.1} s", c["thrust_n"], t0.elapsed().as_secs_f64());
+    assert!(rpm.windows(2).all(|w| w[0] < w[1]), "sorted");
+    assert!(power.windows(2).all(|w| w[0] < w[1]), "{power:?}");
+    assert_eq!(r["points"].as_array().unwrap().len(), 3);
+    assert!(r["points"][0]["bodies"][0]["thrust_n"]["mean"].is_number());
+    assert!(r["points"][0].get("result").is_none());
+    // As a job, with the estimate first; cancelling stops it.
+    let e = call("estimate", &json!({"case": base, "sweep": {"factors": [1.0, 1.1]}})).unwrap();
+    assert_eq!(e["sweep"]["count"], 2);
+    assert!(e["sweep"]["wall_cpu_s"].as_f64().unwrap() > e["wall_cpu_s"].as_f64().unwrap());
+    let mut long = base.clone();
+    long["run"]["duration"] = json!({"revolutions": 1000});
+    let s = call("start", &json!({"cases": [long.clone(), long], "sweep": {"factors": [1.0, 1.1], "parallel": "sequential"}})).unwrap();
+    assert_eq!(s["kind"], "sweep");
+    assert_eq!(s["points"].as_array().unwrap().len(), 4);
+    let job = s["job"].as_u64().unwrap();
+    let t0 = Instant::now();
+    loop {
+        let p = call("poll", &json!({"job": job})).unwrap();
+        assert_eq!(p["kind"], "sweep");
+        if p["points"][0]["progress"].is_object() {
+            assert_eq!(p["points"][0]["state"], "running");
+            assert_eq!(p["points"][1]["state"], "queued");
+            break;
+        }
+        assert!(t0.elapsed() < Duration::from_secs(120));
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    call("cancel", &json!({"job": job})).unwrap();
+    let r = loop {
+        let r = call("result", &json!({"job": job})).unwrap();
+        if r["state"] != "running" {
+            break r;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    };
+    assert_eq!(r["state"], "cancelled");
+    assert_eq!(r["result"]["points"][3]["state"], "cancelled");
+    assert!(call("jobs", &json!({})).unwrap().as_array().unwrap().iter().any(|j| j["kind"] == "sweep"));
+    call("drop", &json!({"job": job})).unwrap();
+    // A bad point fails the start at once.
+    assert_eq!(call("start", &json!({"case": base, "sweep": {"rpm": [1e7]}})).unwrap_err().code, "supersonic");
+}
+
+/// The refined propeller bench on the GPU hierarchy against the CPU hierarchy (built with
+/// `--features gpu`); skipped when no adapter is found.
+#[cfg(feature = "gpu")]
+#[test]
+fn gpu_refined_matches_cpu_refined() {
+    let mut v = cases::template(
+        "propeller_bench",
+        &json!({"cells_per_diameter": 12, "diameter_mm": 120, "rpm": 3000, "revolutions": 1.5, "acoustics": false, "backend": "gpu"}),
+    )
+    .unwrap();
+    v["bodies"][0]["motion"]["spin_up_revolutions"] = json!(0.5);
+    v["run"]["averaging"] = json!({"last_revolutions": 0.5});
+    let gpu = case::run_case(&parse(&v), RunControl::none()).unwrap();
+    if gpu.provenance["backend"] != "gpu_refined" {
+        assert!(gpu.warnings.iter().any(|w| w.code == "gpu_unavailable"));
+        println!("no GPU, CPU fallback");
+        return;
+    }
+    v["run"]["backend"] = json!("cpu");
+    let cpu = case::run_case(&parse(&v), RunControl::none()).unwrap();
+    let p = |r: &case::CaseResult| r.bodies[0]["power_w"]["mean"].as_f64().unwrap();
+    println!("GPU refined power {:.4e} W, CPU {:.4e} W, GPU wall {:.1} s", p(&gpu), p(&cpu), gpu.provenance["wall_s"].as_f64().unwrap());
+    assert!((p(&gpu) / p(&cpu) - 1.0).abs() < 0.03, "{} vs {}", p(&gpu), p(&cpu));
+    assert!(gpu.probes[0]["slices"][0]["velocity"].is_string());
 }

@@ -129,3 +129,32 @@ fn case_ops() {
     assert_eq!(call("poll", &json!({"job": 999_999})).unwrap_err().code, "unknown_job");
     assert!(call("jobs", &json!({})).unwrap().is_array());
 }
+
+#[test]
+fn sweep_and_live_params() {
+    let c = call("template", &json!({"name": "propeller_bench", "params": {"cells_per_diameter": 8, "levels": 1, "acoustics": false}})).unwrap();
+    assert_eq!(c["template"], "propeller_bench");
+    // Sweep arguments.
+    assert_eq!(call("estimate", &json!({"case": c, "cases": [c], "sweep": {"rpm": [1000]}})).unwrap_err().code, "bad_params");
+    assert_eq!(call("estimate", &json!({"case": c, "sweep": {"rpmm": [1000]}})).unwrap_err().code, "bad_params");
+    assert_eq!(call("estimate", &json!({"case": c, "sweep": {"factors": []}})).unwrap_err().code, "bad_sweep");
+    let e = call("estimate", &json!({"case": c, "sweep": {"factors": [0.9, 1.0, 1.1], "parallel": "sequential"}})).unwrap();
+    assert_eq!(e["sweep"]["count"], 3);
+    assert_eq!(e["sweep"]["slots"], 1);
+    let rpm: Vec<f64> = e["sweep"]["points"].as_array().unwrap().iter().map(|p| p["rpm"].as_f64().unwrap()).collect();
+    assert!((rpm[0] - 5400.0).abs() < 1e-9 && (rpm[2] - 6600.0).abs() < 1e-9, "{rpm:?}");
+    // A comparison swept at each prop's own speed.
+    let two = call("template", &json!({"name": "propeller_bench", "params": {"cells_per_diameter": 8, "levels": 1, "acoustics": false,
+        "compare": [{"rpm": 5000}, {"rpm": 8000}]}})).unwrap();
+    let e = call("estimate", &json!({"cases": two["cases"], "sweep": {"factors": [0.8, 1.2]}})).unwrap();
+    let pts = e["sweep"]["points"].as_array().unwrap();
+    assert_eq!(pts.len(), 4);
+    assert_eq!(pts[3]["case_index"], 1);
+    assert!((pts[3]["rpm"].as_f64().unwrap() - 9600.0).abs() < 1e-9);
+    // Poll answers live_seq on every case job.
+    let s = call("start", &json!({"case": c})).unwrap();
+    let j = s["job"].as_u64().unwrap();
+    let p = call("poll", &json!({"job": j, "live_since": 0})).unwrap();
+    assert!(p["live_seq"].is_u64());
+    call("drop", &json!({"job": j})).unwrap();
+}

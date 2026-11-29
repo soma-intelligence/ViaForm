@@ -18,19 +18,51 @@ Code: `fluid/src/case.rs` (schema, validation, estimate, run, jobs), `fluid/src/
 | --- | --- | --- |
 | `validate` | `{case}` | `{ok, errors[], warnings[], summary}`; never fails on a bad case (errors are data) |
 | `estimate` | `{case, mlups_cpu?, mlups_gpu?}` | cells per level, memory, steps, wall time on CPU and GPU |
+| `estimate` | `{case \| cases, sweep}` | the first point's estimate plus `sweep {points [{index, case_index, rpm, factor, estimate}], count, slots, wall_cpu_s, wall_gpu_s}` (sums over the points) |
 | `run` | `{case}` | the full result, synchronously (blocks the caller) |
+| `run` | `{case \| cases, sweep}` | the sweep result (below), synchronously |
 | `start` | `{case}` | `{job, case_hash, summary}`; the case runs on its own thread |
-| `poll` | `{job, since?}` | `{state, progress, history[since..], next}`; state `running`, `cancelling`, `done`, `cancelled`, `failed` (with `error`) |
+| `start` | `{case \| cases, sweep}` | `{job, kind: "sweep", points, slots, summary}`; every point is validated first |
+| `poll` | `{job, since?, live_since?}` | `{state, progress, history[since..], next, live_seq}`, plus `live` (the latest live field) when `live_since` is given and older than `live_seq`; state `running`, `cancelling`, `done`, `cancelled`, `failed` (with `error`). A sweep answers `{state, kind: "sweep", fraction, progress, slots, total, finished, points [{index, case_index, rpm, state, progress, error?}]}` |
 | `cancel` | `{job}` | asks the run to stop at its next report; the result keeps what was computed |
 | `result` | `{job}` | `{state: "running"}`, or `{state, result}`, or the run's error |
 | `drop` | `{job}` | cancels and forgets the job |
-| `jobs` | `{}` | `[{job, done, case_hash}]` |
+| `jobs` | `{}` | `[{job, kind ("case" or "sweep"), done, case_hash or points}]` |
 | `templates` | `{}` | the templates and their parameters |
 | `template` | `{name, params}` | a full case (or `{cases: [a, b]}` for a propeller comparison) |
 
 `run` without a `case` key is the legacy wind tunnel of `docs/fluid/ENGINE.md` (JSON facade),
 unchanged. `start`, `poll` and `cancel` are the bridge's job pattern: the app polls about four
-times a second with `since` set to the last `next` and gets only the new reports.
+times a second with `since` set to the last `next` and gets only the new reports, and with
+`live_since` set to the last `live_seq` it gets each new live snapshot once (see `run.live`).
+`cancel`, `result` and `drop` take sweep jobs too.
+
+### Sweeps
+
+`sweep {rpm: [..] | factors: [..], body?, parallel?, full?}` runs a body's rotation speed over a
+list: `rpm` absolute, `factors` on each case's own rpm (for the two cases of a propeller
+comparison, `{cases: [a, b], sweep}`, each prop swept about its own speed). `body` defaults to
+the first rotating body. Times tied to the rotation keep their place in revolutions: the
+spin-up in seconds, `acoustics.start_s` and `run.averaging.from_s` scale with the revolution
+time; a duration in revolutions stays in revolutions. Each point is named `"<name> at <rpm>
+rpm"`. At most 64 points; codes `bad_sweep`, `unknown_body`, and any point's own validation code
+(the message names the point).
+
+`parallel`: `"auto"` [default], `"sequential"`, `"parallel"` (half the cores' worth of runs, at
+least 2) or a number of runs at once. `auto` runs one point at a time on the GPU (one device:
+concurrent runs would only queue on it) and for CPU cases above 300,000 cells (each run already
+keeps every core busy); smaller CPU cases run a quarter of the cores' worth at once on the
+shared thread pool, which they do not fill alone. The slots never exceed what the largest
+point's memory allows under `run.max_memory_gb`. `estimate` gives the sum of the points' wall
+times, an upper bound when small points share the cores.
+
+Result: `{kind: "sweep", state, slots, points: [{index, case_index, body, rpm, factor, name,
+case_hash, state, steps, cancelled, bodies (the full bodies block), acoustics: [{name, oaspl_db,
+dba, loudness_sone, sharpness_acum, tones [{harmonic, f_hz, spl_db}]}], warnings, error?,
+result? (with full: true)}], curves: [{case_index, body, rpm, points, thrust_n, thrust_sem_n,
+power_w, power_sem_w, axis_torque_nm, ct, cp, fm, observers: [{name, dba, oaspl_db,
+loudness_sone}]}]}`. Curves are sorted by rpm, one per case, for interpolating a thrust slider
+between real points.
 
 From Rust, `case::run_case(&case, RunControl { cancel, progress })` runs with a callback per
 report and an `AtomicBool` cancel flag; `case::Job::start(case)` wraps it on a thread.
@@ -45,10 +77,12 @@ with positions back in case units.
 ## Schema
 
 Unknown fields are refused (`bad_case`, the message names the field). Defaults are in brackets.
+`template` names the template a case came from (informative; results echo it).
 
 ```json
 {
   "name": "bench A",
+  "template": "propeller_bench",
   "units": "mm",
   "fluid": "air",
   "domain": {...},
@@ -90,10 +124,12 @@ The resolved values are in `summary.fluid`.
 ### refinement
 
 Static nested boxes with a ratio of 2 per level (`viaform_fluid::multigrid`); `domain.cell` is
-the finest cell, level 0 has `cell * 2^levels`. Runs on the CPU only.
+the finest cell, level 0 has `cell * 2^levels`. Runs on the CPU hierarchy (`cpu_refined`) or the
+GPU hierarchy (`gpu_refined`, `gpu::GpuHierarchy`, built with `--features gpu`).
 
 - `{"type": "auto", "levels": 2, "margin_cells": 12}`: boxes around the swept envelope of every
-  bounded body, each `margin_cells` cells of its own level larger than the next finer one.
+  bounded body, each `margin_cells` cells of its own level larger than the next finer one. With
+  a rotating body the margin is at least 12 (8 let the prop5 disk cross an interface).
 - `{"type": "boxes", "boxes": [[min, max], ...]}`: given boxes, coarsest first, nested.
 
 Not yet: thermal on a refined grid, inside-out bodies on a refined grid (`not_available`).
@@ -160,8 +196,21 @@ Ffowcs Williams and Hawkings, Farassat 1A (`viaform_fluid::acoustics`).
   a bench or tunnel microphone) or `"medium"` (fixed in the still air the domain's free stream
   moves through: a ground microphone under a flying vehicle, Doppler shifted).
 - `sample_every` steps [as often as needed for 4 samples per period of the highest harmonic,
-  at most 4096 samples]; `start_s` [the start of the averaging window]; `rotor`: the body whose
-  blade harmonics are fitted [the first with `outputs.rotor.blades`].
+  at most 4096 samples]; `start_s` [the start of the averaging window, pulled earlier (never
+  before the rotor's spin-up ends) when that leaves fewer than 4 blade passages]; `rotor`: the
+  body whose blade harmonics are fitted [the first with `outputs.rotor.blades`].
+
+Record length, checked before the run by `validate`, `estimate` and `start`: the record should
+hold at least 4 blade passages (`MIN_ACOUSTIC_PASSAGES`) after the spin-up. Under that, the
+warning `short_acoustic_record` gives the passages held and the revolutions to run (`data
+{passages, record_s, minimum_passages, revolutions_needed}`); levels and tones are still
+computed. When the record cannot give any far-field signal (under 20 source samples, or not
+longer than the time sound takes to cross the surface), the same code says so with `data
+{skipped: true, ..}`, nothing is recorded, and the result's `acoustics` keeps the surfaces with
+`skipped` (the reason) and each observer `error: "record too short"`, without
+`acoustics_failed`. A run stopped early (cancelled, converged) with too few samples gets the
+same warning after the run. A signal under 32 samples keeps its OASPL and tones, with `dba`
+null and no spectrum.
 
 Sampling: permeable panels take density `rho0 + p' / c0^2`, velocity and gauge pressure from
 the flow at their centroids; solid panels take the pressure one cell out along the normal and
@@ -177,13 +226,16 @@ lattice runs a slower sound speed, set by the lattice Mach number).
   at most 512 points a side]. One slice at the end, or one every `every` steps.
 - `quantities` [all]: `velocity` (3 values, m/s), `pressure` (gauge Pa), `vorticity`
   (magnitude, 1/s, central differences one finest cell apart).
+- On `gpu_refined` a probe reads the nearest owned cell of the finest level holding it (the
+  CPU backends interpolate).
 
 ### thermal
 
 `{"inlet_c"?}`: forced convection with the D3Q7 passive temperature solver; bodies with
 `temperature_c` are held there, other solids are adiabatic. CPU, uniform grid, fixed bodies.
-The solver wants a cell Peclet number `u dx / alpha` under about 10 (warning
-`thermal_peclet`).
+Above a cell Peclet number `u dx / alpha` of about 10 (warning `thermal_peclet`) fronts stay
+bounded (the limiter of f5353c3: no overshoot or undershoot) but are under-resolved, about 2
+cells wide.
 
 ### run
 
@@ -195,12 +247,24 @@ The solver wants a cell Peclet number `u dx / alpha` under about 10 (warning
 - `les`: `"auto"` [Smagorinsky 0.14 when the relaxation time is under 0.55], `"on"`, `"off"`
   or a constant.
 - `collision`: `"regularized"` [default] or `"bgk"`.
-- `backend`: `"auto"` [the GPU when built in, found, and the case has no refinement and no
-  thermal; else the CPU], `"cpu"`, `"gpu"` (falls back to the CPU with the warning
-  `gpu_unavailable` or `gpu_unsupported`).
+- `backend`: `"auto"` [the GPU when built in, found, and the case has no thermal (a refined
+  case runs on the GPU hierarchy); else the CPU], `"cpu"`, `"gpu"` (falls back to the CPU with
+  the warning `gpu_unavailable` or `gpu_unsupported`).
 - `convergence {tolerance, check_every [100]}`: stop when the relative velocity change between
   two checks falls under `tolerance`.
 - `averaging`: one of `last_fraction` [0.5], `from_s`, `last_revolutions`.
+- `live {every_steps?, every_s?, probes?, quantities?}`: a live field during the run, a
+  snapshot every `every_steps` steps or `every_s` seconds of wall time [2 s when neither], and
+  at the end. A snapshot is `{seq, step, t_s, slices: [{probe, ..slice}], points: [{probe,
+  type, points, quantities, values_per_point, data}]}`, slices and point values f32 base64 as in
+  the results; `probes` [all] by name (`bad_probe` for an unknown one), `quantities` of the
+  slices [`["velocity"]`, cheap; points keep their own]. Snapshots come with a progress report
+  (not kept in the history); `poll` with `live_since` returns the latest. The propeller and
+  external aero templates set `{"every_s": 2}`.
+- `series_filter`: `"passage"` [default] adds to each rotating body's series a low-pass
+  `filtered {kind, period_s, t_s, force_n, torque_nm, axis_torque_nm, thrust_n, power_w}`, the
+  means per blade passage (per revolution without `blades`) from the start; `"none"` leaves it
+  out.
 - `record_every` (load series) [about 2000 points], `progress_every` [about 200 reports, at
   most 500 steps apart], `max_cells` [50e6], `max_memory_gb` [24], `inlet_ramp_s` [the smaller
   of one flow-through and a quarter of the run], `sponge_cells` [`min(n / 8, 24)`].
@@ -231,9 +295,16 @@ Run-time errors: `diverged` (non-finite field or lattice speed above 0.5; the me
 finer cells, a lower `run.mach` or LES), `gpu_unavailable` (no GPU at run time), `unknown_job`,
 `panic`.
 
-Warnings: `compressibility` (the fastest physical speed, a blade tip or an inlet, above Mach
+Warnings carry `code`, `message`, `path` and, for some, `data` (the numbers behind the
+message). `compressibility` (the fastest physical speed, a blade tip or an inlet, above Mach
 0.3), `under_resolved` (relaxation time near 1/2 without LES, or so close that the results rest
-on the LES model), `thin_axis` (under 3 cells on a non-periodic axis), `inlet_outflow`,
+on the LES model; or a rotating body's blade thinner or shorter than 4 finest cells at 75 %
+radius, measured from its geometry: the section of the cylinder at 0.75 of the largest radius,
+cut by rays along the axis, each blade measured along its principal axes, thickness the
+smaller of its cross extent and 1.5 times area over chord; `data {feature: "blade", radius,
+blades_found, thickness, chord, thickness_cells, chord_cells, finest_cell, minimum_cells,
+cell_for_thickness, cell_for_chord, suggested_cell}`, and the message gives the finest cell
+and cells per diameter that fix each), `thin_axis` (under 3 cells on a non-periodic axis), `inlet_outflow`,
 `gpu_unavailable`, `gpu_unsupported`, `acoustic_aliasing`, `short_acoustic_record`,
 `thermal_peclet`, `thermal_no_source`, `combined_static_loads`, `acoustics_failed`.
 
@@ -252,16 +323,22 @@ axes, static bodies, acoustic sampling, blade-passing frequency.
 ```
 
 `updates` counts level `l` cells `2^l` times per level 0 step (finer levels take smaller
-steps). Memory: 336 bytes per cell on the CPU, 180 on the GPU. Throughput: 20 MLUPS on the CPU
-(18 threads on the loaded machine of 2026-11-29), 1250 MLUPS on the GPU without moving bodies
-and 150 with moving mesh bodies (host re-voxelization bounds it; `docs/fluid/ENGINE.md`,
-Performance); pass `mlups_cpu`, `mlups_gpu` to use your own. `wall_gpu_s` is null when the case
-cannot run on the GPU.
+steps). Memory: 336 bytes per cell on the CPU, 180 on the GPU, 225 on the GPU hierarchy (as allocated
+on the prop5 plans: `RefinementPlan::gpu_memory_bytes` counts 177 and misses the moments,
+coupling lists and boundary slots, about 20 %). Throughput: 20 MLUPS on the CPU (18 threads on
+the loaded machine of 2026-11-29), 1250 MLUPS on the GPU without moving bodies and 150 with
+moving mesh bodies (host re-voxelization bounds it; `docs/fluid/ENGINE.md`, Performance). The
+GPU hierarchy: 1200 MLUPS of cell updates, plus 3.9 ns per cell of the finest level per finest
+substep for the host re-voxelization of a moving body (measured, a898f92: the prop5 hover plan
+at 0.5 mm, 5.6 M cells, gives 250 ms per level 0 step against 244 measured, 0.6 h for 10
+revolutions; at 0.3 mm, 16.5 M cells, 801 ms against 816, 3.5 h). Pass `mlups_cpu`,
+`mlups_gpu` to use your own (then the body term is left out). `wall_gpu_s` is null when the
+case cannot run on the GPU (thermal).
 
 ## Results
 
 ```json
-{"name", "summary", "steps", "time_s", "converged", "cancelled", "residual",
+{"name", "template", "case", "meshes", "summary", "steps", "time_s", "converged", "cancelled", "residual",
  "series": {"t_s": [...], "bodies": [{"name", "force_n": [[x, y, z], ...], "torque_nm", "axis_torque_nm", "thrust_n", "power_w"}]},
  "bodies": [{"name", "samples", "force_n", "force_std_n", "torque_nm", "torque_std_nm", "torque_about",
              "axis", "axis_torque_nm": {"mean", "std"}, "thrust_n": {...}, "power_w": {...}, "rpm",
@@ -271,6 +348,20 @@ cannot run on the GPU.
  "faces": {"faces": [{"face", "type", "mean_pressure_pa"}], "pressure_drop_pa"},
  "probes": [...], "acoustics": {...}, "thermal": {...}, "warnings": [...], "provenance": {...}}
 ```
+
+`case` is the case as run (`Case::to_json`, its hash is `provenance.case_hash`) and `template`
+its template name, so a stored result can be drawn alone. Meshes loaded from a file appear in
+the case by path, and in `meshes: [{body, shape, path, vertex_count, triangle_count, vertices,
+triangles}]` inline (vertices f32 x y z, triangles u32, little-endian base64, in the mesh frame
+before the shape's transform).
+
+Load noise: every body has `force_sem_n`, `torque_sem_nm` and `sem` in `axis_torque_nm`,
+`thrust_n` and `power_w`: the standard error of the mean over the blocks of the averaging
+window, `blocks {kind, steps, period_s, count}`, blade passages for a rotor with `blades`
+(`blade_passage`), revolutions for one without (`revolution`), 16 batches of the window for a
+fixed body (`batch`). Complete blocks only; null under 2. The per-step `std` stays the spread of
+the raw loads (a moving staircase wall makes it large: thrust 0.0026 N with a std of 0.042 on
+the sample rotor); `sem` is the uncertainty of the mean to show as the ± .
 
 Load conventions: force and torque are those of the fluid on the body (torque about the motion
 centre, or `torque_about`). `axis_torque_nm` is the torque about the body's own axis, negative
@@ -295,8 +386,10 @@ base64); plus the surfaces (panels, samples) and the medium.
 Thermal: `heat_w {mean, std}` from the heated bodies to the fluid, `max_fluid_c`,
 `min_fluid_c`, `outlet_mean_c`, `inlet_c`, `bodies_c`.
 
-Provenance: engine, version, `case_hash` (FNV-1a 64 of the canonical case JSON, inline mesh
-triangles put in canonical order), backend (`cpu`, `cpu_refined`, `gpu`), `gpu_built`, `wall_s`,
+Provenance: engine, version, `case_hash` (FNV-1a 64 of the canonical case JSON; meshes keep
+their triangles in load order since 278a6e8, so a reloaded case hashes the same, and a mesh
+with its triangles in another order is another case), backend (`cpu`, `cpu_refined`, `gpu`,
+`gpu_refined`), `gpu_built`, `wall_s`,
 threads, measured MLUPS.
 
 ## Templates
@@ -307,9 +400,12 @@ threads, measured MLUPS.
   origin (default a built-in test rotor of pitched plates), `rpm` [6000], `diameter_mm` [127],
   `blades` [2], `axis` and `thrust_direction` (along x, y or z) [+z]. The box is 4 D across and
   6 D along the axis, with 4 D of wake opposite the thrust and 2 D ahead, far-field faces, auto
-  refinement (`levels` [2], finest cell `D / cells_per_diameter` [32]), 4 revolutions averaged
-  over the last 2.5. FW-H on a permeable cylinder of radius 0.6 D and length 0.6 D, observers at
-  `observer_distance_m` [1] and `observer_angles_deg` [135, 90] from the thrust direction.
+  refinement (`levels` [2], margin 12, finest cell `D / cells_per_diameter` [32]), 4 revolutions
+  averaged over the last 2.5. FW-H on a permeable cylinder of radius 0.6 D and length 0.6 D
+  (record placed by the engine), observers at `observer_distance_m` [1] and
+  `observer_angles_deg` [135, 90] from the thrust direction. `slice` [true]: a `mid plane`
+  probe through the hub holding the rotor axis and the observers' radial direction (normal y
+  for a z axis, z for x, x for y; velocity, pressure, vorticity) and `run.live` every 2 s.
   `compare: [{overrides A}, {overrides B}]` gives `{cases: [a, b]}`: two props side by side are
   two separate runs on identical boxes, so neither disturbs the other's inflow or masks its
   noise, and each gets the finest grid around itself; compare the two results' `bodies` and
@@ -341,16 +437,14 @@ threads, measured MLUPS.
 
 ## Limits and next steps
 
-- The GPU backend has no refinement and no temperature yet; such cases run on the CPU.
-- Thermal: CPU, uniform grid, fixed bodies; the D3Q7 solver oscillates at high cell Peclet
-  numbers (forced air convection on millimetre cells is 50 to 200) and undershoots near hot
-  corners. A limiter or a TRT scheme in `thermal.rs` would fix both.
+- The GPU backends have no temperature yet; such cases run on the CPU.
+- Thermal: CPU, uniform grid, fixed bodies; above a cell Peclet number of about 10 (forced air
+  convection on millimetre cells is 50 to 200) fronts are bounded by the limiter but about 2
+  cells wide.
 - A moving body on a thin periodic axis: the solver sweeps a window that starts below the
   domain in wrapped coordinates, so the case API sweeps the whole grid for such bodies
   (`lattice_body`). Correct, slower on large grids.
 - FW-H on permeable surfaces sees the broadband pressure noise of moving staircase walls; the
   steady loading tone of a low tip Mach rotor (0.03 in the test) is far below it (Bessel
   factor `J_B(B M)`). Interpolated moving walls would lower that floor.
-- Inline meshes come back from `to_json` with the mesh index's triangle order (the hash is
-  order independent).
 - The GPU backend steps one at a time during the inlet ramp (the face is set every step).

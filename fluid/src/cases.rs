@@ -293,6 +293,7 @@ pub fn templates() -> Value {
                     "transform": "mesh transform (default none)", "rpm": 6000, "diameter_mm": 127, "blades": 2, "axis": [0, 0, 1],
                     "thrust_direction": "default `axis`", "cells_per_diameter": 32, "levels": 2, "revolutions": 4, "backend": "auto",
                     "observer_distance_m": 1.0, "observer_angles_deg": [135, 90], "acoustics": true, "fluid": "air",
+                    "slice": "true: a mid-plane slice through the rotor axis (velocity, pressure, vorticity), live during the run",
                     "compare": "[{overrides for prop A}, {overrides for prop B}] returns {\"cases\": [a, b]}"}},
         {"name": "external_aero", "description": "Body in a wind or water tunnel: drag, lift, cD, cL, wake slice.",
          "params": {"geometry": "shape or list of shapes (mm); default a 50 mm sphere", "velocity": 10.0, "direction": [1, 0, 0],
@@ -420,10 +421,11 @@ fn propeller_one(p: &Value) -> Result<Value, EngineError> {
     let name = p_str(p, "name", "propeller")?;
     let mut case = json!({
         "name": name,
+        "template": "propeller_bench",
         "units": "mm",
         "fluid": p.get("fluid").cloned().unwrap_or(json!("air")),
         "domain": {"size": size, "origin": origin, "cell": finest, "faces": {"default": "far_field"}},
-        "refinement": {"type": "auto", "levels": levels, "margin_cells": 10},
+        "refinement": {"type": "auto", "levels": levels, "margin_cells": 12},
         "bodies": [{
             "name": name,
             "geometry": geometry,
@@ -433,6 +435,12 @@ fn propeller_one(p: &Value) -> Result<Value, EngineError> {
         "run": {"duration": {"revolutions": revs}, "mach": 0.1, "les": "auto", "backend": p_str(p, "backend", "auto")?,
                 "averaging": {"last_revolutions": (revs - 1.5).max(0.5).min(revs)}}
     });
+    if p.get("slice").and_then(Value::as_bool).unwrap_or(true) {
+        // The plane holding the rotor axis and the observers' radial direction, through the hub.
+        let normal = ["x", "y", "z"][(ai + 2) % 3];
+        case["probes"] = json!([{"type": "plane", "name": "mid plane", "axis": normal, "at": 0.0, "quantities": ["velocity", "pressure", "vorticity"]}]);
+        case["run"]["live"] = json!({"every_s": 2.0});
+    }
     if levels == 0 {
         case.as_object_mut().map(|o| o.remove("refinement"));
     }
@@ -440,8 +448,7 @@ fn propeller_one(p: &Value) -> Result<Value, EngineError> {
         case["acoustics"] = json!({
             "surfaces": [{"type": "permeable_cylinder", "name": "FW-H cylinder", "center": [0, 0, 0], "axis": thrust, "radius": 0.6 * d, "length": 0.6 * d}],
             "observers": observers,
-            "harmonics": 5,
-            "start_s": 60.0 / rpm.abs().max(1e-9) * 1.5
+            "harmonics": 5
         });
     }
     Ok(case)
@@ -515,12 +522,14 @@ fn external_aero(p: &Value) -> Result<Value, EngineError> {
     }
     let mut case = json!({
         "name": p_str(p, "name", "external aero")?,
+        "template": "external_aero",
         "units": "mm",
         "fluid": p.get("fluid").cloned().unwrap_or(json!("air")),
         "domain": {"size": size, "origin": origin, "cell": cell, "faces": faces},
         "bodies": [{"name": "body", "geometry": geometry, "outputs": {"reference": {"area": area, "length": l}}}],
         "probes": [{"type": "plane", "name": "mid plane", "axis": wake_axis, "at": c[["x", "y", "z"].iter().position(|x| *x == wake_axis).unwrap_or(1)]}],
-        "run": {"duration": {"flow_throughs": p_f64(p, "flow_throughs", 2.0)?}, "mach": 0.1, "les": "auto", "backend": p_str(p, "backend", "auto")?}
+        "run": {"duration": {"flow_throughs": p_f64(p, "flow_throughs", 2.0)?}, "mach": 0.1, "les": "auto", "backend": p_str(p, "backend", "auto")?,
+                "live": {"every_s": 2.0}}
     });
     if p.get("refine").and_then(Value::as_bool).unwrap_or(false) {
         case["refinement"] = json!({"type": "auto", "levels": 2, "margin_cells": 12});
@@ -539,6 +548,7 @@ fn channel(p: &Value) -> Result<Value, EngineError> {
     let ft = p_f64(p, "flow_throughs", 3.0)?;
     let mut case = json!({
         "name": p_str(p, "name", "channel")?,
+        "template": "channel",
         "units": "mm",
         "fluid": p.get("fluid").cloned().unwrap_or(json!("water")),
         "run": {"duration": {"flow_throughs": ft}, "mach": 0.05, "les": "off", "backend": p_str(p, "backend", "auto")?,
@@ -590,6 +600,7 @@ fn cooling(p: &Value) -> Result<Value, EngineError> {
     let origin = [-2.0 * l - 0.5 * b[0], -0.5 * size[1], -0.5 * size[2]];
     Ok(json!({
         "name": p_str(p, "name", "cooling")?,
+        "template": "cooling",
         "units": "mm",
         "fluid": p.get("fluid").cloned().unwrap_or(json!({"preset": "air", "temperature_c": tin})),
         "domain": {"size": size, "origin": origin, "cell": cell,
