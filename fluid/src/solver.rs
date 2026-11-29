@@ -130,6 +130,8 @@ pub struct Solver {
     kind: Vec<u8>,
     solid: Vec<bool>,
     porosity: Option<Vec<f64>>,
+    /// Per-cell Guo force density (lattice units); replaces `body_force` on every cell when set.
+    force_field: Option<Vec<[f64; 3]>>,
     dirty: bool,
     stats: Vec<PlaneStat>,
     prev_u: Vec<[f64; 3]>,
@@ -149,6 +151,7 @@ struct Pass<'a> {
     src: &'a [f64],
     kind: &'a [u8],
     porosity: Option<&'a [f64]>,
+    force_field: Option<&'a [[f64; 3]]>,
     faces: &'a [Face; 6],
     periodic: [bool; 3],
     parabolic: [[bool; 3]; 6],
@@ -418,7 +421,18 @@ impl<'a> Pass<'a> {
                     }
                 }
                 let pre = f;
-                let (rho, u) = collide(&mut f, &self.col);
+                let (rho, u) = match self.force_field {
+                    Some(ff) => {
+                        let g = ff[cell];
+                        let col = Col {
+                            force: g,
+                            has_force: g != [0.0; 3],
+                            ..self.col
+                        };
+                        collide(&mut f, &col)
+                    }
+                    None => collide(&mut f, &self.col),
+                };
                 if let Some((cells, strength)) = self.sponge {
                     // Density sponge in front of pressure outlets: relaxes rho toward 1 at
                     // fixed velocity, which absorbs the acoustic waves an outlet reflects.
@@ -640,6 +654,7 @@ impl Solver {
             kind: vec![BULK; n],
             solid: vec![false; n],
             porosity: None,
+            force_field: None,
             dirty: true,
             stats: vec![PlaneStat::default(); nz],
             prev_u: Vec::new(),
@@ -676,9 +691,38 @@ impl Solver {
         (z * self.ny + y) * self.nx + x
     }
 
-    /// Changes the uniform body force (lattice units).
+    /// Changes the uniform body force (lattice units). Ignored while a force field is set.
     pub fn set_body_force(&mut self, g: [f64; 3]) {
         self.cfg.body_force = g;
+    }
+
+    /// Per-cell body force density, lattice units, cell index order (length `nx * ny * nz`).
+    /// Each cell gets Guo forcing (Guo, Zheng and Shi 2002) with its own `F`, exactly as the
+    /// uniform [`Config::body_force`] does for every cell, so a field of identical values gives
+    /// the same flow. The field replaces the uniform body force on every cell while it is set
+    /// (add the uniform part into the field to keep both); an empty vector removes it. Used for
+    /// actuator disks: a rotor's thrust and torque spread as forces on a disk of voxels.
+    ///
+    /// # Panics
+    /// When a non-empty field does not have one value per cell.
+    pub fn set_force_field(&mut self, f: Vec<[f64; 3]>) {
+        if f.is_empty() {
+            self.force_field = None;
+            return;
+        }
+        assert_eq!(
+            f.len(),
+            self.solid.len(),
+            "force field has {} cells, grid has {}",
+            f.len(),
+            self.solid.len()
+        );
+        self.force_field = Some(f);
+    }
+
+    /// The per-cell force field, if set.
+    pub fn force_field(&self) -> Option<&[[f64; 3]]> {
+        self.force_field.as_deref()
     }
 
     /// Changes a face condition (the periodic pairing must stay as built).
@@ -913,6 +957,7 @@ impl Solver {
             src: &self.f,
             kind: &self.kind,
             porosity: self.porosity.as_deref(),
+            force_field: self.force_field.as_deref(),
             faces: &faces,
             periodic,
             parabolic,

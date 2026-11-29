@@ -39,6 +39,15 @@ fn ops_and_errors() {
         .code,
         "bad_mask"
     );
+    assert_eq!(
+        call(
+            "run",
+            &json!({"domain_mm": [10, 10, 10], "voxel_mm": 1, "inlet_velocity": 1, "force_field": [[0, 0, 1]]})
+        )
+        .unwrap_err()
+        .code,
+        "bad_mask"
+    );
 }
 
 #[test]

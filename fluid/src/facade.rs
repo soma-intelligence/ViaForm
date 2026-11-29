@@ -216,6 +216,24 @@ fn run(p: &Value) -> Result<Value, EngineError> {
         }
     }
     s.set_solid_mask(&solid)?;
+    // Optional per-voxel body force density in N/m^3 (an actuator disk, a fan, a buoyancy
+    // field), Guo forcing per cell; it replaces the uniform body force.
+    if let Some(ff) = arg::<Option<Vec<[f64; 3]>>>(p, "force_field")? {
+        if ff.len() != n {
+            return Err(EngineError::new(
+                "bad_mask",
+                format!("force_field has {} values, grid has {n}", ff.len()),
+            ));
+        }
+        if ff.iter().flatten().any(|v| !v.is_finite()) {
+            return Err(EngineError::new("bad_params", "force_field values must be finite"));
+        }
+        s.set_force_field(
+            ff.iter()
+                .map(|g| g.map(|v| units.body_force_to_lattice(v)))
+                .collect(),
+        );
+    }
     // Shapes have exact surfaces: interpolated bounce-back on their links (masks and densities
     // stay halfway). A link into a mask voxel no shape covers finds no hit and stays halfway.
     if arg::<Option<bool>>(p, "interpolated_walls")?.unwrap_or(true) && !shapes.is_empty() {

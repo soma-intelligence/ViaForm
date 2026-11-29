@@ -17,7 +17,7 @@ shader later. The solver runs in lattice units; `units.rs` converts to SI at the
 | BGK | Single relaxation time, `nu = (tau - 1/2) / 3` (Bhatnagar, Gross and Krook 1954; Qian et al. 1992). | `collide` |
 | Regularized (default) | The non-equilibrium part is replaced by its projection on the second-order Hermite polynomial before relaxing, `f_i = f_eq_i + (1 - 1/tau) (w_i / (2 cs^4)) Q_i : Pi_neq` (Latt and Chopard 2006). Filters the ghost modes that make BGK blow up near `tau = 1/2`; same viscosity as BGK. With Guo forcing the first-order non-equilibrium moment `j - rho u = -F/2` is kept and relaxed as well, otherwise the projection loses `(1 - 1/(2 tau)) F / 2` of the force (found by the Poiseuille test: 12.5 % low before the fix). | `collide` |
 | LES | Smagorinsky, `nu_t = (Cs dx)^2 |S|`, with `|S|` from the local non-equilibrium stress, which gives `tau = (tau0 + sqrt(tau0^2 + 18 sqrt(2) Cs^2 |Pi_neq| / rho)) / 2` per cell, no finite differences (Hou, Sterling, Chen and Doolen 1996). Off by default; the facade turns it on (Cs 0.14) when `tau < 0.55`. | `collide` |
-| Body force | Guo, Zheng and Shi (2002): `u = (j + F/2) / rho`, source `(1 - 1/(2 tau)) w_i [3 (c_i - u) + 9 (c_i.u) c_i] . F`. Uniform force density (`Config.body_force`). | `collide` |
+| Body force | Guo, Zheng and Shi (2002): `u = (j + F/2) / rho`, source `(1 - 1/(2 tau)) w_i [3 (c_i - u) + 9 (c_i.u) c_i] . F`. Uniform force density (`Config.body_force`), or one force per cell (`Solver::set_force_field`, same forcing with each cell's own `F`; it replaces the uniform force while set). A uniform field gives the same flow as `body_force` to 1e-12 (test `uniform_force_field_equals_body_force`, measured 0), and a local field puts exactly its momentum into a periodic box (test `local_force_field_momentum_balance`). | `collide`, `Solver::set_force_field` |
 | Solid voxels | Halfway bounce-back on every link into a solid voxel (wall half a cell from the fluid cell centre), `f_i(x) = f*_opp(x)`. Second order for walls aligned with the grid, staircase for curved ones. | `Pass::pull_edge` |
 | Curved walls | Linear interpolated bounce-back (Bouzidi, Firdaouss and Lallemand 2001) on links whose wall distance is known: `q < 1/2`: `f_i = 2q f*_opp(x) + (1 - 2q) f*_opp(x + c_i)`; `q >= 1/2`: `f_i = f*_opp(x) / (2q) + (2q - 1) / (2q) f*_i(x)`. The distances come from exact ray hits on the shape primitives (box, cylinder, sphere); voxel masks and densities stay halfway. Links stored sorted by `(cell, q)`, looked up only on edge cells. | `Solver::set_wall_distance`, `geometry::wall_distance` |
 | Moving wall | Bounce-back with Ladd's (1994) momentum term `+ 6 w_i rho c_i . u_w`. | `Face::Wall` |
@@ -33,7 +33,7 @@ shader later. The solver runs in lattice units; `units.rs` converts to SI at the
 
 ## Validation
 
-Tests: `cargo test --release -p viaform-fluid` (14 tests; 2 min 11 s on the loaded machine below, the cavity and cylinder tests take most of it). Table:
+Tests: `cargo test --release -p viaform-fluid` (16 tests; 2 min 11 s on the loaded machine below, the cavity and cylinder tests take most of it). Table:
 `cargo run --release -p viaform-fluid --example validate` (`quick` for a short run; `only=poiseuille,taylor,cavity,cylinder,sphere,determinism,perf`
 selects sections, `cyl=20:0.05:i` and `sph=12:20` override the cylinder and sphere lists). The
 full list takes hours on a loaded machine, so the numbers below come from section runs of that
@@ -148,6 +148,7 @@ other faces `sides`.
 | `steps`, `tolerance`, `check_every` | Step cap; stop when the relative velocity change over `check_every` steps is under `tolerance` | 20000, 1e-4, 100 |
 | `ramp_steps` | Inlet ramp from rest (sin^2); an impulsive start sends pressure waves the inlet and outlet reflect for tens of thousands of steps | one flow-through |
 | `sponge_cells` | Outlet density sponge length (strength 0.1) | `min(nx / 8, 24)` |
+| `force_field` | Body force density per voxel, `[fx, fy, fz]` in N/m^3, cell index order (a fan or an actuator disk); Guo forcing per cell | none |
 | `average_steps` | Forces averaged over this many final steps | `check_every` |
 | `interpolated_walls` | Interpolated bounce-back on the shapes' exact surfaces | true |
 | `torque_about_mm` | Torque reference point | solid centroid |
@@ -182,8 +183,15 @@ correlation gives about 0.09 W).
 - High Reynolds numbers: the regularized operator with Smagorinsky runs down to `tau - 1/2` of
   1e-3 to 1e-2; propeller tips at full speed need more (cumulant or recursive regularized
   collision, wall models) and far finer voxels than a CPU affords.
-- Rotors: no rotating geometry yet. Next: actuator disk and actuator line models (thrust and
-  torque as body forces on a disk of voxels), then sliding or immersed-boundary rotors.
+- Rotors: no rotating geometry yet. Actuator disk done (2026-11-28): a rotor's radial thrust
+  and torque per unit span (from BEMT) are spread with a 1.5-cell Gaussian as a per-cell force
+  field (`Solver::set_force_field`) on a disk one cell thick, and the slipstream is compared with
+  momentum theory (far-wake velocity, contraction, disk inflow, momentum balance):
+  `cargo run --release -p viaform-fluid --example actuator_disk [results.json]`, results for
+  the prop5 design in `docs/generative/prop5/cfd.json` and `cfd.md`. It checks the induced flow,
+  not blade aerodynamics, tip vortices or noise, and runs at a lattice Reynolds number of a few
+  hundred. Next: actuator lines (per-blade forces rotating with the rotor), then sliding or
+  immersed-boundary rotors.
 - Topology optimisation: the porosity field is ready; the adjoint LBM (Pingen et al. 2007,
   Krause et al. 2013) and the coupling to the generative engine's optimiser are not written.
 - GPU: the pass is local and branch-light; port to a wgpu compute shader in f32 (spec E-4, E-11).
