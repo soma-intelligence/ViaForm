@@ -91,6 +91,12 @@ pub struct Anchor {
     /// The cord wraps a drum here: the load is its arc of contact, not a patch at `point`.
     #[serde(default)]
     pub wrap: Option<Wrap>,
+    /// Unit directions of the cord's segments leaving the site (toward the previous and next
+    /// sites). Two: the cord bends over the part there and loads its arc of contact on the
+    /// surface (rule 3); one: the cord ends there and its knot bears on the face; none: a
+    /// 1.5 mm patch at `point`.
+    #[serde(default)]
+    pub legs: Vec<[f64; 3]>,
 }
 
 /// A cord wrapped on a cylinder, mesh frame mm.
@@ -583,7 +589,7 @@ pub fn infer(mesh: &Mesh, vox: &Voxels, bores: &[Bore], input: &AutoInput) -> Re
             note(&case, "skipped", format!("{name}: {f:.0} N takes no load here: the part does not ring the bought pin (it passes by the part)"), "rule 3 (a pin held by another part)");
             continue;
         }
-        let (load, what) = anchor_load(a, f, d, &name, bores, p, h);
+        let (load, what) = anchor_load(a, f, d, &name, bores, p, vox);
         match groups.iter_mut().find(|g| g.0 == case) {
             Some(g) => {
                 g.1.push(load);
@@ -686,9 +692,13 @@ pub fn infer(mesh: &Mesh, vox: &Voxels, bores: &[Bore], input: &AutoInput) -> Re
 
 /// The load of one anchor: a patch at its point, the arc of contact of a cord on a drum, or a
 /// pin bearing on the part's bores.
-fn anchor_load(a: &Anchor, f: f64, d: [f64; 3], name: &str, bores: &[Bore], p: &AutoParams, h: f64) -> (Load, String) {
+fn anchor_load(a: &Anchor, f: f64, d: [f64; 3], name: &str, bores: &[Bore], p: &AutoParams, vox: &Voxels) -> (Load, String) {
+    let h = vox.grid.h;
     let force = scale(d, f);
     let Some(w) = &a.wrap else {
+        if let Some(l) = site_contact(vox, a.point, &a.legs, force, p.cord_width) {
+            return (l.0, format!("{name}: {f:.0} N toward {} {}", fmt3(d), l.1));
+        }
         return (Load::Force { target: Target::Patch { center: a.point, radius: 1.5 }, force }, format!("{name}: {f:.0} N at {} toward {}", fmt3(a.point), fmt3(d)));
     };
     let ax = unit(w.axis);
@@ -721,6 +731,72 @@ fn anchor_load(a: &Anchor, f: f64, d: [f64; 3], name: &str, bores: &[Bore], p: &
     let width = p.cord_width.max(h);
     let what = format!("{name}: {f:.0} N toward {} as a pressure over the arc of contact on the drum (axis {} through {}, radius {:.2} mm, {:.0} deg of wrap, {width:.1} mm wide)", fmt3(d), fmt3(ax), fmt3(w.center), w.radius, 2.0 * half);
     (Load::Wrap { target: Target::Arc { center: w.center, axis: ax, radius: w.radius, width, toward, half_angle: half }, force }, what)
+}
+
+/// The contact of a cord at a plain site (no drum or pin in the assembly), on the part's real
+/// surface, for the resultant `force` on the part and a cord `width` wide.
+///
+/// Two legs `u1`, `u2` (the cord bends over the part there): the bend is a virtual drum, the
+/// circle tangent to both legs that touches the surface. Its centre lies on the legs' bisector
+/// at R / sin(a / 2) from the corner where the legs meet (a the angle between the legs) and
+/// its rim at R (1 / sin(a / 2) - 1) from it; that gap is measured by marching from the corner
+/// along the resultant to the first solid voxel (within 10 mm; past that the arc finds no
+/// surface and the case fails), so a rounded lip gives its own radius and a sharp edge
+/// the smallest one (the cord's own radius, half its width, at least a voxel; at most 10 mm).
+/// The load is a [`Load::Wrap`] pressure over that arc of contact, the cord turning through
+/// 180 deg - a. One leg (the cord ends there): its knot bears on the face, a patch of radius
+/// `width` (a knot or crimp twice the cord across). The returned text says what was placed.
+/// None without legs, or for two legs that do not bend (no resultant across them).
+pub fn site_contact(vox: &Voxels, point: [f64; 3], legs: &[[f64; 3]], force: [f64; 3], width: f64) -> Option<(Load, String)> {
+    let h = vox.grid.h;
+    let d = unit(force);
+    match legs {
+        [u] => {
+            let r = width.max(h);
+            if dot(unit(*u), d) < 0.5 {
+                return None;
+            }
+            Some((Load::Force { target: Target::Patch { center: point, radius: r }, force }, format!("at {}: the cord ends there, its knot bears on a {r:.1} mm patch of the face", fmt3(point))))
+        }
+        [u1, u2] => {
+            let (u1, u2) = (unit(*u1), unit(*u2));
+            let alpha = dot(u1, u2).clamp(-1.0, 1.0).acos();
+            let axis = cross(u1, u2);
+            if dot(axis, axis) < 1e-8 || alpha < 1e-3 {
+                return None;
+            }
+            let axis = unit(axis);
+            // The gap from the corner to the surface along the bisector (0 when the corner is
+            // in the material: the site sits on an edge).
+            let step = 0.25 * h;
+            let reach = 10.0;
+            let mut gap = None;
+            let mut t = 0.0;
+            while t <= reach {
+                if solid_at(vox, std::array::from_fn(|k| point[k] + d[k] * t)) {
+                    gap = Some(t);
+                    break;
+                }
+                t += step;
+            }
+            // No material within reach: the arc is placed at the corner and finds no surface,
+            // so the case fails as ill posed (it is not moved onto a node).
+            let gap = gap.unwrap_or(0.0);
+            let sh = (0.5 * alpha).sin();
+            let r_min = (0.5 * width).max(h);
+            let r = if sh > 1.0 - 1e-6 { 10.0 } else { (gap / (1.0 / sh - 1.0)).clamp(r_min, 10.0) };
+            let center: [f64; 3] = std::array::from_fn(|k| point[k] + d[k] * (gap + r));
+            let turn = std::f64::consts::PI - alpha;
+            let min_half = (1.0f64.max(h) / r).to_degrees();
+            let half = (0.5 * turn.to_degrees()).clamp(min_half, 90.0);
+            let w = width.max(h);
+            Some((
+                Load::Wrap { target: Target::Arc { center, axis, radius: r, width: w, toward: scale(d, -1.0), half_angle: half }, force },
+                format!("at {} as a pressure over the arc of contact on the surface (the cord turns {:.0} deg, radius {r:.2} mm from the surface, {w:.1} mm wide)", fmt3(point), turn.to_degrees()),
+            ))
+        }
+        _ => None,
+    }
 }
 
 /// Whether the voxel holding `p` is solid.
@@ -910,7 +986,7 @@ mod tests {
         // The pins sit in solid (a hole printed solid and drilled): seated. A third pin 12 mm
         // beside the bar only passes by and takes nothing.
         let pin = |name: &str, x: f64, role: &str| Pin { name: name.into(), center: [x, 4.0, 2.0], axis: [0.0, 0.0, 1.0], radius: Some(1.0), length: Some(4.0), role: role.into(), force: Some(50.0) };
-        let anchor = Anchor { name: "site".into(), point: [20.0, 8.0, 2.0], direction: [0.0, -1.0, 0.0], force: Some(60.0), group: Some("tendon t 60 N".into()), wrap: None };
+        let anchor = Anchor { name: "site".into(), point: [20.0, 8.0, 2.0], direction: [0.0, -1.0, 0.0], force: Some(60.0), group: Some("tendon t 60 N".into()), wrap: None, legs: Vec::new() };
         // A cord over a bought pin the bar does not ring: noted, not loaded on the bar.
         let idler = Anchor {
             name: "idler".into(),
@@ -919,6 +995,7 @@ mod tests {
             force: Some(80.0),
             group: Some("tendon u 80 N".into()),
             wrap: Some(Wrap { center: [20.0, -1.5, 2.0], axis: [0.0, 0.0, 1.0], radius: 1.5, angle_deg: 90.0, pin: Some(WrapPin { center: [20.0, -1.5, 2.0], length: 4.0, radius: Some(1.5), passes_by: true }) }),
+            legs: Vec::new(),
         };
         let hit = Hit { name: "ball".into(), mass_kg: 0.05, speed: Some(5.0), height_m: None, contact_ms: 6.0, restitution: 0.3, contact_radius: 2.0, point: Some([30.0, 8.0, 2.0]), direction: Some([0.0, -1.0, 0.0]) };
         let input = |secondary: bool| AutoInput {

@@ -725,6 +725,7 @@ pub fn jobs(assembly: &Path, params: &AssemblyParams) -> Result<Vec<PartJob>, St
                                     direction: rotate(&ph2b, f),
                                     force: Some(mag),
                                     group: Some(format!("tendon {tname} {:.0} N ({pose})", tension / div)),
+                                    legs: if wrap.is_none() { legs.iter().map(|u| rotate(&ph2b, *u)).collect() } else { Vec::new() },
                                     wrap,
                                 });
                             }

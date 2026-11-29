@@ -1,5 +1,6 @@
 //! How the stress test applies loads that stand for parts it does not model: a cord wrapped on
-//! a drum (a pressure over the arc of contact), a pin in a bore (a cosine bearing pressure), a
+//! a drum (a pressure over the arc of contact), a cord bent over a plain site (the same arc,
+//! its radius read from the real surface), a pin in a bore (a cosine bearing pressure), a
 //! screw's preload (reacted on the clamped face, not by the part's pins), and a load that finds
 //! no surface (the case fails as ill posed instead of loading one node).
 
@@ -71,6 +72,55 @@ fn a_cord_wrapped_on_a_drum_bends_the_beam_as_beam_theory_says() {
     let ratio = sum / n as f64;
     println!("wrap: FE over beam theory {ratio:.3} on {n} top-face vertices");
     assert!((ratio - 1.0).abs() < 0.10, "FE over beam theory {ratio}");
+}
+
+/// A cord bent 90 deg over a plain site (no drum in the assembly): along the top face, then
+/// down past the beam's rounded end (radius 5 about y at x = 50). The site is where the two
+/// straight legs meet, the corner (55, 0, 5) off the surface. The contact read from the real
+/// surface is the drum's own arc: radius 5 within 10 %, centred on the drum axis, and it
+/// loads the part as the explicit arc of contact does (peak within 15 %), well under the peak
+/// of the old 1.5 mm patch.
+#[test]
+fn a_cord_bent_over_a_plain_site_loads_its_arc_of_contact_on_the_surface() {
+    let mesh = shape([0.0, -3.0, -5.0], [55.0, 3.0, 5.0], 0.25, |p| {
+        (p[1].abs() <= 3.0) && ((p[0] >= 0.0 && p[0] <= 50.0 && p[2].abs() <= 4.0) || ((p[0] - 50.0).powi(2) + p[2] * p[2] <= 25.0))
+    });
+    let h = 0.4;
+    let vox = voxelize::voxelize(&mesh, h).unwrap();
+    let corner = [55.0, 0.0, 5.0];
+    let force = [-10.0, 0.0, -10.0];
+    let (site, what) = stress_auto::site_contact(&vox, corner, &[[-1.0, 0.0, 0.0], [0.0, 0.0, -1.0]], force, 6.0).expect("a bend gives a contact");
+    println!("site: {what}");
+    let Load::Wrap { target: Target::Arc { center, radius, half_angle, .. }, force: f } = &site else { panic!("not an arc: {site:?}") };
+    assert!((radius - 5.0).abs() < 0.5, "radius {radius}");
+    assert!(((center[0] - 50.0).powi(2) + center[2].powi(2)).sqrt() < 0.6, "centre {center:?}");
+    assert!((half_angle - 45.0).abs() < 1e-6 && *f == force, "{half_angle} {f:?}");
+    let explicit = Load::Wrap { target: Target::Arc { center: [50.0, 0.0, 0.0], axis: [0.0, 1.0, 0.0], radius: 5.0, width: 6.0, toward: [0.7071, 0.0, 0.7071], half_angle: 45.0 }, force };
+    let patch = Load::Force { target: Target::Patch { center: corner, radius: 1.5 }, force };
+    let root = Fixture { name: "root".into(), target: Target::Region { region: Region::Box { min: [-1.0, -4.0, -6.0], max: [0.2, 4.0, 6.0] } }, fix: [true; 3], optional: false };
+    let setup = Setup::Cases {
+        fixtures: vec![root],
+        cases: vec![
+            Case { name: "site".into(), loads: vec![site.clone()], ..Default::default() },
+            Case { name: "explicit".into(), loads: vec![explicit], ..Default::default() },
+            Case { name: "patch".into(), loads: vec![patch], ..Default::default() },
+        ],
+    };
+    let r = stress::stress_test(&mesh, &iso_material(), &setup, &Options { voxel: Some(h), ..Options::default() }).unwrap();
+    let by = |n: &str| r.report.cases.iter().find(|c| c.name == n).unwrap();
+    for n in ["site", "explicit", "patch"] {
+        let c = by(n);
+        assert!(c.ill_posed.is_none(), "{n}: {:?}", c.ill_posed);
+        assert!((c.applied[0] - force[0]).abs() < 1e-6 && (c.applied[2] - force[2]).abs() < 1e-6, "{n}: {:?}", c.applied);
+    }
+    // The contact peak: von Mises at the surface vertices within 3 mm of the arc's middle.
+    let mid = [50.0 + 5.0 * 0.7071, 0.0, 5.0 * 0.7071];
+    let ix = |n: &str| r.report.cases.iter().position(|c| c.name == n).unwrap();
+    let peak = |n: &str| vertices(&mesh).filter(|(_, q)| (0..3).map(|a| (q[a] - mid[a]).powi(2)).sum::<f64>() < 9.0).map(|(i, _)| r.von_mises[ix(n)][i] as f64).fold(0.0, f64::max);
+    let (s, e, p) = (peak("site"), peak("explicit"), peak("patch"));
+    println!("contact peak: site {s:.2} MPa, explicit arc {e:.2}, 1.5 mm patch {p:.2}");
+    assert!((s / e - 1.0).abs() < 0.15, "site {s} explicit {e}");
+    assert!(s < 0.7 * p, "site {s} patch {p}");
 }
 
 /// A pin pushing 300 N on the lower half of a 6 mm bore through a 2 mm plate held at its far

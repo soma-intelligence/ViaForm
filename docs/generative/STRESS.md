@@ -159,8 +159,14 @@ secondary pin or screw hole that misses the voxels) holds nothing instead of fai
    guess.
 2. Every other pin (nearest `max_pins`) takes a bearing load of its force (else
    `actuator_force`) along the part and across it. 2b: `torques` on named pins.
-3. Anchors take their force along their direction on a 1.5 mm patch; anchors sharing a `group`
-   load the part together in one case (one tendon's sites on the part). An anchor with a
+3. Anchors take their force along their direction; anchors sharing a `group` load the part
+   together in one case (one tendon's sites on the part). A plain site (no `wrap`) with two
+   `legs` (the cord's segments leaving it) is a bend: a `wrap` load over the arc of contact of
+   a virtual drum, the circle tangent to both legs that touches the real surface (its rim
+   found by marching from the legs' corner along the resultant to the first solid voxel, so a
+   rounded lip gives its own radius; at least half the cord width, at most 10 mm; the cord
+   turns 180 deg minus the angle between the legs). With one leg (the cord ends there) the
+   knot bears on a patch of radius `cord_width`; without legs, a 1.5 mm patch. An anchor with a
    `wrap` (`center`, `axis`, `radius`, `angle_deg`, optional `pin`) is a cord on a cylinder:
    on a drum of the part it is a `wrap` load over its arc of contact (half angle half the wrap
    angle, at least 1 mm of arc, at most 90 deg; `cord_width`, default 2 mm, along the axis);
@@ -207,7 +213,8 @@ bearing riding it, the resultant bears on the part's bores along the pin, and on
 whose surface rings that pin (within 1 mm of its radius, on at least four of eight 45 degree
 sectors): a pin that only passes by a part loads the part that holds it, and the part it
 passes is noted `skipped` (rule 3). Otherwise it is a
-pressure over its arc of contact on the drum (wrap angle from the two segments).
+pressure over its arc of contact on the drum (wrap angle from the two segments). Any other
+site passes its two segments' directions as `legs` (one at the tendon's end), loaded by rule 3.
 Fasteners (`fasteners[]`, kind screw or insert) in the part take their preload (rule 6, hole
 radius from the spec: M3 1.6 mm; kind insert marks the part as holding the thread). A part with look Pad or Skin, or a Shell on a link with a
 Mech part, rests on its link's stiffer parts (Mech over Shell over Pad and Skin): their surface
