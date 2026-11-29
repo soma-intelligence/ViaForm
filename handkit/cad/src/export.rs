@@ -460,7 +460,11 @@ pub fn all(h: &Hand, meshes: &BTreeMap<String, TriMesh>, bought: &[(Bought, TriM
     swap_dir(&plates_dir, &final_plates);
     eprintln!("  export: {} plates {:.1}s", plate_rows.len(), t.elapsed().as_secs_f64());
     // 3. Light GLB at home and at the power grasp (printed + bought + tendons).
-    let light_parts: BTreeMap<String, TriMesh> = meshes.par_iter().map(|(n, mm)| (n.clone(), light(mm, 0.10, 4_000, 40_000))).collect();
+    // The forearm skins (sleeve halves, elbow cap, wrist skin) are large thin shells with the
+    // Voronoi panel and the split lap: at the 40k budget the quadric collapse tore their edges
+    // in the photos (VF-4 review), so they keep up to 400k triangles each.
+    let skin_part = |n: &str| matches!(n, "forearm_sleeve" | "forearm_sleeve_elbow" | "elbow_cap" | "wrist_skin");
+    let light_parts: BTreeMap<String, TriMesh> = meshes.par_iter().map(|(n, mm)| (n.clone(), if skin_part(n) { light(mm, 0.5, 4_000, 400_000) } else { light(mm, 0.10, 4_000, 40_000) })).collect();
     let light_bought: Vec<(Bought, TriMesh)> = bought.par_iter().map(|(b, mm)| (b.clone(), light(mm, 0.3, 200, 4_000))).collect();
     let mut glb_rows = Vec::new();
     for (name, a) in [("home", zero()), ("power_grasp", power_grasp())] {

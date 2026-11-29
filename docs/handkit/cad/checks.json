@@ -595,7 +595,7 @@
       },
       {
         "fits_256_bed": true,
-        "overhang_over_45deg_mm2": 6177.77,
+        "overhang_over_45deg_mm2": 6282.1,
         "part": "forearm_frame",
         "print_note": "standing, wrist end up, split face (spigot) down on the bed; unit windows open to the sides; drill the fork pin holes 2.9",
         "print_size_mm": [
@@ -606,35 +606,35 @@
       },
       {
         "fits_256_bed": true,
-        "overhang_over_45deg_mm2": 1541.81,
+        "overhang_over_45deg_mm2": 1702.87,
         "part": "forearm_sleeve_elbow",
-        "print_note": "standing, elbow end down; the lap (inner half wall, 6 mm) up",
+        "print_note": "standing, elbow end down; the lap (inner 0.8 mm of the wall, 6 mm) up",
         "print_size_mm": [
-          95.95,
-          91.72,
+          99.86,
+          91.99,
           65.51
         ]
       },
       {
         "fits_256_bed": true,
-        "overhang_over_45deg_mm2": 1922.25,
+        "overhang_over_45deg_mm2": 1495.94,
         "part": "forearm_sleeve",
         "print_note": "standing, split end down (the widest section); a thin tapered tube, no support; Voronoi only on the dorsal bank; slides over the elbow piece's lap",
         "print_size_mm": [
-          96.2,
-          77.44,
-          201.04
+          100.01,
+          80.56,
+          201.03
         ]
       },
       {
         "fits_256_bed": true,
-        "overhang_over_45deg_mm2": 34.14,
+        "overhang_over_45deg_mm2": 33.7,
         "part": "wrist_skin",
         "print_note": "standing, 2 walls, no infill: a soft sleeve with three creases; bends with the wrist",
         "print_size_mm": [
-          70.02,
-          45.51,
-          38.01
+          70.31,
+          45.52,
+          38.0
         ]
       },
       {
@@ -699,21 +699,21 @@
     "pass": true,
     "rows": [
       {
-        "depth_mm": 77.0,
+        "depth_mm": 80.38,
         "pass": true,
         "station_from_wrist_mm": 211.0,
         "target_depth_mm": 75.0,
         "target_width_mm": 95.0,
-        "width_mm": 96.0,
+        "width_mm": 100.0,
         "z_hand_mm": -211.0
       },
       {
-        "depth_mm": 74.36,
+        "depth_mm": 74.83,
         "pass": true,
         "station_from_wrist_mm": 130.0,
         "target_depth_mm": 70.0,
         "target_width_mm": 90.0,
-        "width_mm": 93.59,
+        "width_mm": 94.14,
         "z_hand_mm": -130.0
       },
       {
@@ -722,7 +722,7 @@
         "station_from_wrist_mm": 0.0,
         "target_depth_mm": 40.0,
         "target_width_mm": 60.0,
-        "width_mm": 60.33,
+        "width_mm": 60.62,
         "z_hand_mm": -1.0
       }
     ],
@@ -1018,7 +1018,7 @@
         "bodies": 1,
         "manifold": true,
         "part": "forearm_frame",
-        "triangles": 567220
+        "triangles": 574618
       },
       {
         "bad_edges": 0,
@@ -1026,7 +1026,7 @@
         "bodies": 1,
         "manifold": true,
         "part": "forearm_sleeve_elbow",
-        "triangles": 154954
+        "triangles": 269860
       },
       {
         "bad_edges": 0,
@@ -1034,7 +1034,7 @@
         "bodies": 1,
         "manifold": true,
         "part": "forearm_sleeve",
-        "triangles": 309282
+        "triangles": 437256
       },
       {
         "bad_edges": 0,
@@ -1042,7 +1042,7 @@
         "bodies": 1,
         "manifold": true,
         "part": "wrist_skin",
-        "triangles": 23684
+        "triangles": 24040
       },
       {
         "bad_edges": 0,
@@ -2324,8 +2324,8 @@
             "moment_arm_mm": 14.61
           }
         ],
-        "path_inside_parts_mm": 0.95,
-        "path_inside_where": "forearm_sleeve at home [18.6, -23.54, -62.98]",
+        "path_inside_parts_mm": 0.88,
+        "path_inside_where": "forearm_sleeve at home [18.6, -23.54, -60.99]",
         "peak_pull_n": 128.83,
         "pull_ok": true,
         "spool_ok": true,
@@ -2364,8 +2364,8 @@
             "moment_arm_mm": 24.0
           }
         ],
-        "path_inside_parts_mm": 0.78,
-        "path_inside_where": "forearm_frame at home [24.54, 19.6, -72.93]",
+        "path_inside_parts_mm": 0.6,
+        "path_inside_where": "forearm_frame at home [24.54, 19.6, -68.95]",
         "peak_pull_n": 128.83,
         "pull_ok": true,
         "spool_ok": true,

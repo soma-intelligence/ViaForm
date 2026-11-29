@@ -1097,6 +1097,17 @@ pub fn forearm_outer(z0: f64, z1: f64) -> Shape {
     })
 }
 
+/// The frame liner's outer surface field (model::liner_section), as forearm_outer.
+pub fn liner_outer(z0: f64, z1: f64) -> Shape {
+    let b = Aabb::new([-50.0, -48.0, z0 - 1.0], [50.0, 56.0, z1 + 1.0]);
+    Shape::new(b, move |p| {
+        let s = liner_section(p[2]);
+        let d = superellipse(p[0] - s.x0, p[1] - s.y0, s.a, s.b, s.n);
+        let dz = (z0 - p[2]).max(p[2] - z1);
+        d.max(dz)
+    })
+}
+
 pub const SEAM_Z: f64 = -274.0;
 /// Frame and sleeve split plane (hand z), between row D (TAB, top at -219) and row A (base -211).
 pub const FRAME_SPLIT_Z: f64 = -215.0;
@@ -1189,8 +1200,11 @@ pub fn wrist_skin_outer_hand() -> Shape {
         let s = section(p[2].min(-1.0));
         // Grows into the palm base past z 0.
         let g = smoothstep(0.0, 18.0, p[2]);
-        let a = s.a + 1.0 + 4.0 * g;
-        let b = s.b + 0.6 + 2.0 * g;
+        // Proximal edge feathered over the sleeve end (VF-4: no step ring): the skin stands
+        // 1.0 / 0.6 mm proud past z -15 and 0.4 / 0.25 at its edge (z -22), see the shell below.
+        let e = 0.4 + 0.6 * smoothstep(-22.0, -15.0, p[2]);
+        let a = s.a + e + 4.0 * g;
+        let b = s.b + 0.6 * e + 2.0 * g;
         let d = superellipse(p[0] - s.x0 + 2.0 * g, p[1] - s.y0, a, b, 2.4);
         // Creases: three shallow grooves.
         let crease = [-6.0, 1.0, 8.0].iter().map(|z0| 0.5 * (-((p[2] - z0) / 0.9).powi(2)).exp()).sum::<f64>();
@@ -1233,7 +1247,7 @@ fn wrist_and_forearm(m: &Model, homes: &BTreeMap<String, Pose>, tendons: &[Tendo
 
     // ---- frame (the muscle bank), radius link
     let us = units(a);
-    let outer = forearm_outer(SEAM_Z - 4.0, 0.0);
+    let outer = liner_outer(SEAM_Z - 4.0, 0.0);
     // The sleeve's inside, 0.4 clear; round (inside the neck) up to the shoulder.
     // Over the sleeve shoulder (pro frame, square to the pronation axis) the oval; under it
     // the round neck.
@@ -1560,7 +1574,9 @@ fn wrist_and_forearm(m: &Model, homes: &BTreeMap<String, Pose>, tendons: &[Tendo
     let pfn = pro_frame();
     let neck_tube = tube([0.0, 0.0, SLEEVE_Z[0] - SEAM_Z], [0.0, 0.0, lip_l + 1.6], NECK_R - SKIN_T, NECK_R).at(pfn);
     let shoulder = sleeve_outer.and(&bx([-60.0, -60.0, lip_l + 0.6], [60.0, 60.0, lip_l + 2.6]).at(pfn)).minus(&cylinder([0.0, 0.0, -20.0], [0.0, 0.0, 40.0], NECK_R - SKIN_T).at(pfn));
-    sleeve = sleeve.and(&half_space(add(PRO_A, scale(pax, lip_l + 0.6)), scale(pax, -1.0))).union(&shoulder).union(&neck_tube);
+    // Rounded (k 1.0) where the oval skin stops on the shoulder: a sharp edge here meshed as
+    // a torn, spiky rim in the photos (VF-4 review).
+    sleeve = sleeve.smooth_and(&half_space(add(PRO_A, scale(pax, lip_l + 0.6)), scale(pax, -1.0)), 1.0).smooth_union(&shoulder, 0.8).union(&neck_tube);
     // Wrist lip (hooks the frame's distal flange) is the end ring; Voronoi cooling over the
     // dorsal muscle bank.
     let region = {
@@ -1574,13 +1590,17 @@ fn wrist_and_forearm(m: &Model, homes: &BTreeMap<String, Pose>, tendons: &[Tendo
     };
     let size = |p: V3| 7.0 + 3.0 * smoothstep(-210.0, -112.0, p[2]);
     let mut lat = crate::voronoi::Lattice::new(&sleeve_outer, &region, &size, 23);
+    // A ring of closed cells about one cell wide inside the region: every open cell is then
+    // bounded by struts, never clipped by the region mask (clipped cells left slivers and a
+    // torn band above the split, VF-4 review).
     lat.close_where(&|s: V3| {
         let sc = section(s[2]);
-        s[1] < sc.y0 + 0.34 * sc.b || s[2] < -205.0 || s[2] > -117.0
+        s[1] < sc.y0 + 0.42 * sc.b || s[2] < -200.0 || s[2] > -121.0
     });
     let lat = Arc::new(lat);
     let holes = lat.holes(1.8, region.offset(-0.5));
-    sleeve = sleeve.minus(&holes);
+    // Hole edges rounded (k 0.6) so the panel meets the skin without a raw cut.
+    sleeve = sleeve.smooth_minus(&holes, 0.6);
     // Two M3 screw holes in the rim (hidden under the cap lip) into frame bosses.
     // The carpus swings into the sleeve's wrist end at full flexion: cut its sweep.
     sleeve = sleeve.minus(&sweep(m, &to_link(homes, "carpus", &carpus_h), "radius", "carpus", &gf, GAP).at(homes["radius"]));
@@ -1588,14 +1608,16 @@ fn wrist_and_forearm(m: &Model, homes: &BTreeMap<String, Pose>, tendons: &[Tendo
     // the elbow piece keeps the inner half of the wall 6 mm past the split as a lap, the
     // distal piece the outer half, so the seam is a 0.1 mm line on the skin.
     let zs = FRAME_SPLIT_Z;
-    let half_in = sleeve_outer.offset(-0.5 * SKIN_T);
+    // VF-4 review: the outer lip (distal piece) is 1.1 mm and the lap 0.8 mm (was 0.9 / 1.0:
+    // the 0.9 mm outer skin meshed as a dented, torn band), and both seam edges are rounded.
+    let half_in = sleeve_outer.offset(-(SKIN_T - 0.8));
     let lap = sleeve.and(&half_in.offset(0.0)).and(&bx([-60.0, -60.0, zs - 1.0], [60.0, 60.0, zs + 6.0]));
-    let sleeve_elbow = sleeve.and(&half_space([0.0, 0.0, zs], [0.0, 0.0, 1.0])).union(&lap);
-    let sleeve = sleeve.and(&half_space([0.0, 0.0, zs], [0.0, 0.0, -1.0])).minus(&lap.offset(0.1));
+    let sleeve_elbow = sleeve.smooth_and(&half_space([0.0, 0.0, zs], [0.0, 0.0, 1.0]), 0.8).union(&lap);
+    let sleeve = sleeve.smooth_and(&half_space([0.0, 0.0, zs], [0.0, 0.0, -1.0]), 0.8).minus(&lap.offset(0.1));
     {
-        let mut se = PartDef::new("forearm_sleeve_elbow", "radius", "PETG", Look::Shell, to_link(homes, "radius", &sleeve_elbow), 0.4);
+        let mut se = PartDef::new("forearm_sleeve_elbow", "radius", "PETG", Look::Shell, to_link(homes, "radius", &sleeve_elbow), 0.3);
         se.print = homes["radius"];
-        se.print_note = "standing, elbow end down; the lap (inner half wall, 6 mm) up".into();
+        se.print_note = "standing, elbow end down; the lap (inner 0.8 mm of the wall, 6 mm) up".into();
         se.order = 69;
         se.group = "forearm";
         for s in [1.0, -1.0] {
@@ -1605,7 +1627,7 @@ fn wrist_and_forearm(m: &Model, homes: &BTreeMap<String, Pose>, tendons: &[Tendo
         }
         out.push(se);
     }
-    let mut sv = PartDef::new("forearm_sleeve", "radius", "PETG", Look::Shell, to_link(homes, "radius", &sleeve), 0.4);
+    let mut sv = PartDef::new("forearm_sleeve", "radius", "PETG", Look::Shell, to_link(homes, "radius", &sleeve), 0.3);
     sv.print = homes["radius"];
     sv.print_note = "standing, split end down (the widest section); a thin tapered tube, no support; Voronoi only on the dorsal bank; slides over the elbow piece's lap".into();
     sv.order = 70;
@@ -1617,7 +1639,9 @@ fn wrist_and_forearm(m: &Model, homes: &BTreeMap<String, Pose>, tendons: &[Tendo
     let wo = ws_outer.clone();
     let skin = Shape::new(wo.b, move |p| {
         let d = wo.d(p);
-        d.max(-1.6 - d)
+        // 1.6 mm wall, 1.0 at the feathered proximal edge (the inner face stays put).
+        let t = 1.0 + 0.6 * smoothstep(-22.0, -15.0, p[2]);
+        d.max(-t - d)
     });
     let mut wsk = PartDef::new("wrist_skin", "radius", "TPU 95A", Look::Skin, to_link(homes, "radius", &skin), 0.35);
     wsk.flexible = true;

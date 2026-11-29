@@ -515,20 +515,24 @@ pub struct Section {
 }
 
 /// Control stations (s = mm from the wrist crease): full width, full depth, centre x, y.
-pub const PROFILE: [(f64, f64, f64, f64, f64); 11] = [
-    (-4.0, 60.0, 40.0, -2.0, 0.0),
-    (20.0, 62.0, 43.0, -2.0, 0.0),
-    // Row C (s 63 to 107) holds FPL and OPP side by side; TAB moved to row D by the elbow
-    // (2026-11-27), so the distal forearm tapers to a human oval with no dorsal hump.
-    (60.0, 72.0, 58.0, -1.5, 1.0),
-    (100.0, 86.0, 70.0, -1.0, 0.0),
-    // Mid forearm over row B (its tighter diamond, layout::SLOT_B): 93 x 74.
-    (125.0, 93.0, 74.0, 0.0, 1.0),
-    (177.0, 96.0, 76.0, 0.0, 1.0),
-    (211.0, 96.0, 77.0, 0.0, 1.5),
+pub const PROFILE: [(f64, f64, f64, f64, f64); 12] = [
+    (-4.0, 59.5, 40.0, -2.0, 0.0),
+    // VF-4 look review (2026-11-29, "bottle"): the width now rises almost linearly from the
+    // wrist (0.23 to 0.30 mm per mm up to s 107), so there is no narrow neck and no shoulder
+    // where row C starts; the depth keeps the old values over row C (lanes and strands).
+    (20.0, 65.0, 43.0, -2.0, 0.0),
+    (60.0, 76.0, 58.0, -1.5, 1.0),
+    (100.0, 88.0, 70.0, -1.0, 0.5),
+    // Mid forearm over row B (its tighter diamond, layout::SLOT_B): 94 x 75 at s 130.
+    (125.0, 93.5, 74.3, 0.0, 1.0),
+    (160.0, 96.5, 77.0, 0.0, 1.0),
+    // Muscle belly in the proximal third, 100 x 80 at s 205 to 211 (95 x 75 target within the
+    // check's 6 % and 8 %): the forearm swells past row B and narrows again to the elbow.
+    (205.0, 100.0, 80.0, 0.0, 1.5),
+    (240.0, 98.0, 82.5, 0.0, 1.0),
     // Row D (s 219 to 263, TAB on the dorsal slot) and the elbow: the section rounds off
     // (human forearm near the epicondyles) and meets the elbow cap lip as one circle, 92 mm.
-    (257.0, 95.0, 85.0, 0.0, 0.3),
+    (257.0, 95.0, 86.0, 0.0, 0.3),
     (266.0, 92.2, 91.2, 0.0, 0.0),
     (274.0, 92.0, 92.0, 0.0, 0.0),
     (317.0, 88.0, 88.0, 0.0, 0.0),
@@ -542,9 +546,36 @@ pub const HUMAN_TARGET: [(f64, f64, f64, &str); 3] = [
     (0.0, 60.0, 40.0, "wrist crease (SPEC 4T)"),
 ];
 
+/// The frame's liner section (the muscle bank's outer wall, inside the sleeve): the sleeve's
+/// own section up to s 125, then the pre VF-4 forearm (LINER_PROFILE) past s 160, so the
+/// belly the sleeve gained (2026-11-29) is air between sleeve and frame, not a bigger frame
+/// (the frame stays where its unit cradles, idler ties and flange were sized).
+pub const LINER_PROFILE: [(f64, f64, f64, f64, f64); 11] = [
+    (-4.0, 60.0, 40.0, -2.0, 0.0),
+    (20.0, 62.0, 43.0, -2.0, 0.0),
+    (60.0, 72.0, 58.0, -1.5, 1.0),
+    (100.0, 86.0, 70.0, -1.0, 0.0),
+    (125.0, 93.0, 74.0, 0.0, 1.0),
+    (177.0, 96.0, 76.0, 0.0, 1.0),
+    (211.0, 96.0, 77.0, 0.0, 1.5),
+    (257.0, 95.0, 85.0, 0.0, 0.3),
+    (266.0, 92.2, 91.2, 0.0, 0.0),
+    (274.0, 92.0, 92.0, 0.0, 0.0),
+    (317.0, 88.0, 88.0, 0.0, 0.0),
+];
+
 pub fn section(z: f64) -> Section {
+    section_of(&PROFILE, z)
+}
+
+pub fn liner_section(z: f64) -> Section {
+    let (n, o) = (section(z), section_of(&LINER_PROFILE, z));
+    let t = smoothstep(125.0, 160.0, -z);
+    Section { a: lerp(n.a, o.a, t), b: lerp(n.b, o.b, t), x0: lerp(n.x0, o.x0, t), y0: lerp(n.y0, o.y0, t), n: n.n }
+}
+
+fn section_of(p: &[(f64, f64, f64, f64, f64)], z: f64) -> Section {
     let s = -z;
-    let p = &PROFILE;
     let k = p.iter().position(|c| c.0 > s).unwrap_or(p.len() - 1).max(1);
     let (c0, c1) = (p[k - 1], p[k]);
     let t = clamp01((s - c0.0) / (c1.0 - c0.0));

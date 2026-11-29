@@ -20,9 +20,9 @@ Recomputed from the layout rules on every run (rows A and B: four units in a dia
 
 | unit length mm | row bases z | bank end z | row C top: section width / needed mm | springs end to tunnel eyelets mm | PRO base over the bay spider mm | 11 units fit |
 |---|---|---|---|---|---|---|
-| 44.0 (actuator.json) | -211, -159, -107 | -59.0 | 72.9 / 75.6 | 4.0 | 0.8 | no |
-| 48.0 | -211, -155, -99 | -47.0 | 69.4 / 75.6 | -8.0 | -3.2 | no |
-| 53.0 | -211, -150, -89 | -32.0 | 65.4 / 75.6 | -23.0 | -8.2 | no |
+| 44.0 (actuator.json) | -211, -159, -107 | -59.0 | 76.9 / 75.6 | 4.0 | 0.8 | no |
+| 48.0 | -211, -155, -99 | -47.0 | 73.4 / 75.6 | -8.0 | -3.2 | no |
+| 53.0 | -211, -150, -89 | -32.0 | 69.3 / 75.6 | -23.0 | -8.2 | no |
 
 With the 31 x 44 mm units of actuator.json (drivers in the elbow cap) all 12 units fit the 317 mm forearm and the 95 x 75 belly, OPP and TAB included, none in the thenar. Since 2026-11-27 the forearm is 52 mm longer and has a fourth station, row D, by the elbow: TAB left the dorsal centre of row C (where it raised the distal dorsal skin to y 52 over s 60 to 107, a hump a human forearm does not have) for the dorsal slot of row D, so the distal forearm tapers to a human oval. The electronics packer (greedy, 4 mm between all units) found 10; this layout keeps the diamond neighbours 3.0 mm apart in row A and 2.5 mm in row B (packed tighter so the forearm tapers to the 90 x 70 mid-forearm section over it) and runs every tendon in a lane between the units and the skin instead, with at least 1.5 mm between each 3.2 mm PTFE guide tube and the nearest unit body it passes. A 31 x 44 mm unit in the thenar would make the palm about 45 mm thick, which is not a human hand. At 53 mm (drivers on the units, the earlier review) 11 units would not fit: three rows cost 3 mm of forearm per mm of unit, the springs reach the tunnel eyelets, row C sits where the forearm is too narrow for two units and PRO would push the spider and the bay 9 mm further toward the end (table).
 
@@ -38,8 +38,8 @@ Cooling (estimate, not measured): the two 25 x 25 x 7 mm fans in the PRO chamber
 
 - `parts/<name>.stl|3mf`: every printed part on the bed in its print pose (stable names, see `assembly.json` parts).
 - `plates/plate_petg_NN.3mf`, `plates/plate_tpu_NN.3mf`: 256 x 256 plates, the fit coupon on PETG plate 1 (7 plates).
-- `assembly_home.glb`, `assembly_power_grasp.glb`: light assemblies with bought parts and tendons (assembly_home.glb 22.6 MB 1091252 tris, assembly_power_grasp.glb 22.6 MB 1088550 tris).
-- `handkit_assembly.step`: planar B-rep (AP214), printed and bought parts at home (130.6 MB).
+- `assembly_home.glb`, `assembly_power_grasp.glb`: light assemblies with bought parts and tendons (assembly_home.glb 36.7 MB 1677196 tris, assembly_power_grasp.glb 36.6 MB 1674494 tris).
+- `handkit_assembly.step`: planar B-rep (AP214), printed and bought parts at home (131.3 MB).
 - `assembly.json`: the contract (schema below). `tendons.json`: the tendon routes alone. `checks.json`: every check.
 - `handkit/spec.json`: the numbers other workstreams read.
 - `../assembly/steps.json`: assembly order hints only.
@@ -48,7 +48,7 @@ Cooling (estimate, not measured): the two 25 x 25 x 7 mm fans in the PRO chamber
 
 - Printed parts: **51** (43 designs, fit coupon extra), limit 40.
 - Screws: **35**, limit 40. Steel pins and rods: 54. Glue: none (tendon ends wrap a drum then loop over a steel pin).
-- Printed mass 811 g, bought 1200 g, total **2011 g**.
+- Printed mass 823 g, bought 1200 g, total **2023 g**.
 
 ## Checks (checks.json)
 
@@ -71,9 +71,9 @@ Forearm sections (outer skin vs human target):
 
 | from wrist mm | width | depth | target |
 |---|---|---|---|
-| 211.0 | 96.0 | 77.0 | 95.0 x 75.0 |
-| 130.0 | 93.6 | 74.4 | 90.0 x 70.0 |
-| 0.0 | 60.3 | 40.5 | 60.0 x 40.0 |
+| 211.0 | 100.0 | 80.4 | 95.0 x 75.0 |
+| 130.0 | 94.1 | 74.8 | 90.0 x 70.0 |
+| 0.0 | 60.6 | 40.5 | 60.0 x 40.0 |
 
 Thumb opposition (pad centre distance, pads facing):
 
@@ -97,9 +97,9 @@ Tendons (excursion over 88 poses, spool radius 8.5 mm):
 | opp_reposition | OPP | 37.2 | 0.70 | 91 | 12 | 1.82 |
 | tab_abductor | TAB | 26.1 | 0.49 | 91 | 8 | 1.40 |
 | tab_adductor | TAB | 31.7 | 0.59 | 91 | 10 | 2.10 |
-| wfx_flexor | WFX | 24.7 | 0.65 | 129 | 11 | 0.95 |
+| wfx_flexor | WFX | 24.7 | 0.65 | 129 | 11 | 0.88 |
 | wfx_extensor | WFX | 28.9 | 0.77 | 129 | 13 | 1.88 |
-| wdv_radial | WDV | 20.7 | 0.55 | 129 | 9 | 0.78 |
+| wdv_radial | WDV | 20.7 | 0.55 | 129 | 9 | 0.60 |
 | wdv_ulnar | WDV | 21.4 | 0.57 | 129 | 10 | 1.09 |
 | orl_index | passive | 4.9 | 0.09 | 0 | 0 | 1.36 |
 | orl_middle | passive | 4.7 | 0.09 | 0 | 0 | 1.19 |
