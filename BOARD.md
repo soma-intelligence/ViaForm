@@ -63,7 +63,7 @@
 - VF-46 P2 Hélice 5 pouces générative silencieuse (prop5) `since:2026-11-28` `done:2026-11-29`
 - VF-42 P0 Gestionnaire de fichiers et graphe de compatibilité `since:2026-11-27` `done:2026-11-28` `ba5bd4b`
   Réponse : Décide toi-même : prends l'option la plus prudente et réversible, explique ton choix dans le commit.
-  Reste : voir la mise en page Mac dans une vraie fenetre, push ou PR sur ton oui.
+  Reste : voir la mise en page Mac et les deux dialogues Save As (garder ou remplacer l'historique) dans une vraie fenêtre, push ou PR sur ton oui. Mineurs round 4 committés (91ccdb9, 4a4ff60) : Save As demande, comptes Accept dans compat.items, cache des mesures CAD par révision, scripts/check-ffi-libs.sh. M9 (réécrire l'historique) laissé de côté.
 - VF-43 P2 Retirer Electron et PCBCraft `since:2026-11-27` `done:2026-11-28` `d2ea05a`
   Electron retiré en 212038d (app et addon N-API). PCBCraft retiré en d2ea05a (submodule, migration à sens unique, bandeau Swift). `cargo test --release --workspace` : 1488 passent, 0 échec.
 - VF-15 P3 Icône d'application Mac, iPad et Electron `done:2026-11-27`
