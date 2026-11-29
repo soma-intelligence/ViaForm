@@ -159,7 +159,7 @@ fn fw_evidence_tests_only_the_imported_firmware_copy() {
     let krate = tmp.0.join("fw-crate");
     std::fs::create_dir_all(krate.join("src")).unwrap();
     std::fs::create_dir_all(krate.join("target/debug")).unwrap();
-    std::fs::write(krate.join("Cargo.toml"), "[package]\nname = \"fw\"\n").unwrap();
+    std::fs::write(krate.join("Cargo.toml"), "[package]\nname = \"fw\"\n\n[lib]\npath = \"src/lib.rs\"\n").unwrap();
     std::fs::write(krate.join("src/lib.rs"), "pub const VERSION: u8 = 5;\n").unwrap();
     std::fs::write(krate.join("target/debug/built.rs"), "// build output, not imported\n").unwrap();
     let fw = json!({"id": "fw", "kind": "firmware", "name": "fw", "sources": [], "uses": []});
@@ -194,4 +194,26 @@ fn fw_evidence_tests_only_the_imported_firmware_copy() {
     std::fs::write(krate.join("src/lib.rs"), "pub const VERSION: u8 = 5;\n").unwrap();
     std::fs::write(krate.join("src/extra.rs"), "\n").unwrap();
     assert_eq!(run().status.code(), Some(2));
+
+    // A path dependency outside the crate folder is not in the imported copy: refused. One
+    // inside it (`[lib] path` above, a vendored folder) is fine.
+    std::fs::remove_file(krate.join("src/extra.rs")).unwrap();
+    std::fs::create_dir_all(tmp.0.join("shared")).unwrap();
+    let mut reimport = |toml: &str| {
+        std::fs::write(krate.join("Cargo.toml"), toml).unwrap();
+        c.call("compat.firmware.import", &json!({"item": "fw", "folder": krate}), None).unwrap();
+        c.call("compat.stage", &json!({"staging": project, "history": history}), None).unwrap();
+    };
+    reimport("[package]\nname = \"fw\"\n\n[dependencies]\nshared = { path = \"../shared\" }\n");
+    let out = run();
+    assert_eq!(out.status.code(), Some(2));
+    let err = String::from_utf8_lossy(&out.stderr).to_string();
+    assert!(err.contains("outside the crate") && err.contains("../shared"), "{err}");
+    reimport("[package]\nname = \"fw\"\n\n[dependencies]\nserde.workspace = true\n");
+    let out = run();
+    assert_eq!(out.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("workspace"), "{}", String::from_utf8_lossy(&out.stderr));
+    reimport("[package]\nname = \"fw\"\n\n[dependencies]\nlocal = { path = \"vendor/local\" }\n");
+    let out = run();
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
 }

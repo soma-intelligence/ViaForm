@@ -23,7 +23,7 @@ use serde_json::{json, Value};
 use solidcraft_engine::Session;
 use viaform_compat::edges::View;
 use viaform_compat::entries::{CABLES, FIRMWARE, ITEMS, OWNED};
-use viaform_compat::graph::{load_entries, tag_version, timeline, Timeline};
+use viaform_compat::graph::{load_entries, load_view_entries, tag_version, timeline, Timeline};
 use viaform_compat::manual::{CableDoc, CableEnd};
 use viaform_compat::model::{check_item_id, Evidence, Item, ItemKind, ItemState, Origin, Outcome, Role};
 use viaform_compat::query::{self, Break};
@@ -508,10 +508,19 @@ impl Compat {
                 let uses: Vec<viaform_compat::model::Use> = serde_json::from_value(p.get("uses").cloned().unwrap_or(Value::Null)).map_err(|e| format!("uses: {e}"))?;
                 let cur = self.current.as_ref();
                 let mut item = self.pending_items.get(id).cloned().flatten().or_else(|| cur.and_then(|c| c.items.get(id).cloned())).ok_or_else(|| format!("item {id:?} is not known"))?;
+                if item.kind != ItemKind::Firmware {
+                    return Err(format!("item {id:?} is not a firmware item, so it uses no board"));
+                }
                 for u in &uses {
-                    let known = self.pending_items.get(&u.item).map(Option::is_some).unwrap_or_else(|| cur.is_some_and(|c| c.items.contains_key(&u.item)));
-                    if !known {
-                        return Err(format!("item {:?} is not known", u.item));
+                    let board = self.pending_items.get(&u.item).cloned().unwrap_or_else(|| cur.and_then(|c| c.items.get(&u.item).cloned()));
+                    let Some(board) = board else { return Err(format!("item {:?} is not known", u.item)) };
+                    if board.kind != ItemKind::Board {
+                        return Err(format!("item {:?} is not a board: firmware uses a board pinout", u.item));
+                    }
+                    // The board must offer the interface the firmware would require of it.
+                    let provides = cur.and_then(|c| c.states.get(&u.item)).is_some_and(|s| s.interfaces.iter().any(|i| i.role == Role::Provides && i.name == u.interface));
+                    if !provides {
+                        return Err(format!("board {:?} offers no {:?}: pick one of its pinouts", u.item, u.interface));
                     }
                 }
                 item.uses = uses;
@@ -535,7 +544,7 @@ impl Compat {
                 let history = path(p, "history")?;
                 let (store, tl) = self.timeline(&history)?;
                 let all = self.all_evidence(head_entries(&history)?.as_ref());
-                let views = commit_views(store, all);
+                let views = commit_views(store, all, &history);
                 Ok(query::where_used(&tl, &views, text(p, "item")?, text(p, "vref")?))
             }
             "compat.config" => {
@@ -546,7 +555,7 @@ impl Compat {
                 let history = path(p, "history")?;
                 let (store, tl) = self.timeline(&history)?;
                 let all = self.all_evidence(head_entries(&history)?.as_ref());
-                let views = commit_views(store, all);
+                let views = commit_views(store, all, &history);
                 Ok(query::latest_good(&tl, &views, text(p, "root")?).unwrap_or(Value::Null))
             }
             "compat.graph" => {
@@ -635,10 +644,12 @@ impl Compat {
 }
 
 /// Builds the view of a commit from its id, with every evidence record known project wide.
-fn commit_views(store: Option<Store>, all: Vec<Evidence>) -> impl Fn(&str) -> View {
+/// Each commit's entries come from `<history parent>/compat-cache/views` when present.
+fn commit_views(store: Option<Store>, all: Vec<Evidence>, history: &Path) -> impl Fn(&str) -> View {
+    let cache = history.parent().map(|d| d.join("compat-cache"));
     move |id: &str| {
         let Some(store) = &store else { return View::default() };
-        match id.parse::<ObjectId>().ok().and_then(|oid| load_entries(store, &oid).ok()) {
+        match id.parse::<ObjectId>().ok().and_then(|oid| load_view_entries(store, &oid, cache.as_deref()).ok()) {
             Some(e) => View::from_entries(&e, &all),
             None => View::default(),
         }

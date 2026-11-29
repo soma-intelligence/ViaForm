@@ -91,8 +91,9 @@ match` and a broken cable link says `Edit the cable to match`.
 
 Accept is not offered either when accepting would not fix the link. A link broken by a check
 that failed says `Fix it and run the check again`, one whose provider is gone says `Nothing
-provides this any more`, and a part to part joint (measured on both parts) says `Change the part
-to match`. A save that is cancelled at the impact sheet, or that fails, keeps what you accepted,
+provides this any more`, and a part to part joint says `Change the part to match`. Both sides of a
+joint come from the same measure of the joint, so within one version of the design a part to part
+joint cannot break by itself: only a failed check (Verify) breaks it. A save that is cancelled at the impact sheet, or that fails, keeps what you accepted,
 imported and checked: the next save writes it.
 
 ### Verify
@@ -145,6 +146,11 @@ copy: when a file differs from the import (before or after the run), the script 
 "firmware changed since import: re-import first". It prints the id of the history commit that
 holds the evidence and exits with the test run's status. A failing run is recorded too, and turns the link Broken until a passing run on those
 same versions. Save the project first so both items have a version.
+
+The import holds only the crate folder. A crate that reaches outside it (a `path` dependency to
+another folder, or `workspace = true`) is refused with "firmware reaches outside its crate
+folder": a change out there would alter what was tested without showing in the imported copy.
+Vendor that code inside the crate folder and import again.
 
 For any other check, `viaform-compat evidence` records it by hand:
 

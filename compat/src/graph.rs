@@ -5,7 +5,7 @@
 //! `<item-id>/<label>`; a version without a tag shows `V<number>`.
 
 use crate::entries::{Entries, CONTRACTS, EVIDENCE, FIRMWARE, CABLES, INTERFACES, ITEMS};
-use crate::model::{version_ref, Item, ItemKind, ItemState};
+use crate::model::{version_ref, Contract, Evidence, Item, ItemKind, ItemState};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -105,7 +105,35 @@ fn cached(store: &Store, id: &ObjectId, cache: Option<&Path>) -> Result<CachedCo
     Ok(c)
 }
 
-fn write_cache(file: &Path, c: &CachedCommit) -> Result<(), String> {
+/// What the view cache keeps per commit: every entry a view reads, without the raw
+/// firmware and cable files.
+#[derive(Default, Serialize, Deserialize)]
+struct CachedViewEntries {
+    items: BTreeMap<String, Item>,
+    states: BTreeMap<String, ItemState>,
+    contracts: BTreeMap<String, Contract>,
+    evidence: BTreeMap<String, Evidence>,
+}
+
+/// The entries of a commit for a view (items, states, contracts, evidence), kept in
+/// `<cache>/views/<commit>.json`. A commit never changes, so the file is never stale; an
+/// unreadable file falls back to the store. The result equals `load_entries` without `files`.
+pub fn load_view_entries(store: &Store, commit: &ObjectId, cache: Option<&Path>) -> Result<Entries, String> {
+    let file = cache.map(|dir| dir.join("views").join(format!("{}.json", commit.to_hex())));
+    if let Some(f) = &file {
+        if let Some(c) = std::fs::read(f).ok().and_then(|b| serde_json::from_slice::<CachedViewEntries>(&b).ok()) {
+            return Ok(Entries { items: c.items, states: c.states, contracts: c.contracts, evidence: c.evidence, files: Snapshot::new() });
+        }
+    }
+    let e = load_entries(store, commit)?;
+    if let Some(f) = &file {
+        let c = CachedViewEntries { items: e.items.clone(), states: e.states.clone(), contracts: e.contracts.clone(), evidence: e.evidence.clone() };
+        let _ = write_cache(f, &c);
+    }
+    Ok(Entries { files: Snapshot::new(), ..e })
+}
+
+fn write_cache<T: Serialize>(file: &Path, c: &T) -> Result<(), String> {
     let dir = file.parent().ok_or_else(|| "cache path has no folder".to_string())?;
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     let bytes = serde_json::to_vec(c).map_err(|e| e.to_string())?;

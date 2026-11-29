@@ -7,7 +7,10 @@
 # The evidence names the firmware version imported in the project, so the crate tested must be
 # that copy: the crate folder the item was imported from (its `origin`) is compared with the
 # project's `firmware/<item>/` files before and after the run, and any difference refuses with
-# "firmware changed since import: re-import first".
+# "firmware changed since import: re-import first". The import holds only the crate folder, so a
+# crate that reaches outside it (a `path` dependency to another folder, or a manifest that
+# inherits from a workspace, `workspace = true`) is refused too: a change out there would alter
+# what was tested without showing in the imported copy. Vendor it in the crate folder.
 #
 # Prints the id of the history commit that holds the evidence. Exits with the test run's status
 # (the evidence is recorded either way: a failing run is evidence too), or 2 when the evidence
@@ -59,6 +62,33 @@ same_as_import() {
 
 if ! same_as_import; then
   echo "firmware changed since import: re-import first ($crate)" >&2
+  exit 2
+fi
+
+# Manifests of the crate (the files the import holds) that reach outside the crate folder.
+crate_real=$(cd "$crate" && pwd -P)
+outside_reach() {
+  local manifest dir spec target base
+  while IFS= read -r manifest; do
+    dir=$(dirname "$manifest")
+    if grep -Eq '(^|[[:space:],{.])workspace[[:space:]]*=[[:space:]]*true' "$manifest"; then
+      echo "$manifest inherits from a workspace"
+      return 0
+    fi
+    while IFS= read -r spec; do
+      [ -n "$spec" ] || continue
+      base=$(basename "$spec")
+      target=$(cd "$dir" 2>/dev/null && cd "$(dirname "$spec")" 2>/dev/null && pwd -P) || continue
+      case "$target/$base" in
+        "$crate_real"/*) ;;
+        *) echo "$manifest has a path dependency outside the crate ($spec)"; return 0 ;;
+      esac
+    done < <(sed -n 's/.*[^a-z_]path[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p; s/^path[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' "$manifest")
+  done < <(cd "$crate" && find . \( -name target -o -name '.*' ! -name . \) -prune -o -type f -name '*.toml' -print | sed "s|^\./|$crate_real/|")
+  return 1
+}
+if reach=$(outside_reach); then
+  echo "firmware reaches outside its crate folder: $reach. The imported copy cannot include it: vendor it in the crate folder and re-import" >&2
   exit 2
 fi
 

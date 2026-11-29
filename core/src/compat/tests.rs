@@ -717,6 +717,15 @@ fn a_firmware_item_uses_a_board_pinout_set_from_the_app() {
     c.call("compat.uses.set", &json!({"item": "fw", "uses": [choice.clone()]}), None).unwrap();
     let err = c.call("compat.uses.set", &json!({"item": "fw", "uses": [{"item": "nope", "interface": "pinout.U1"}]}), None).unwrap_err();
     assert!(err.contains("nope"), "{err}");
+    // The board must provide the named interface, and only a board can be used.
+    let err = c.call("compat.uses.set", &json!({"item": "fw", "uses": [{"item": "brd", "interface": "pinout.NOPE"}]}), None).unwrap_err();
+    assert!(err.contains("offers no") && err.contains("pinout.NOPE"), "{err}");
+    let err = c.call("compat.uses.set", &json!({"item": "fw", "uses": [{"item": "fw", "interface": "pinout.U1"}]}), None).unwrap_err();
+    assert!(err.contains("not a board"), "{err}");
+    let err = c.call("compat.uses.set", &json!({"item": "brd", "uses": [choice.clone()]}), None).unwrap_err();
+    assert!(err.contains("not a firmware"), "{err}");
+    // A refused set changes nothing.
+    assert_eq!(c.call("compat.uses", &json!({"item": "fw"}), None).unwrap()["uses"], json!([choice.clone()]));
     stage(&mut c, &project, &history);
     let e = read_entries_of(&project);
     let pinout = choice["interface"].as_str().unwrap();
@@ -835,4 +844,43 @@ fn evidence_added_while_the_save_asks_survives_the_save() {
     c.call("compat.saved", &json!({"project": staging, "staged": true}), None).unwrap();
     let left: Vec<&str> = c.pending_evidence.iter().map(|e| e.check.as_str()).collect();
     assert_eq!(left, ["during"], "only what the stage wrote goes");
+}
+
+#[test]
+fn where_used_and_latest_good_are_the_same_with_and_without_the_view_cache() {
+    let t = Tmp::new();
+    let (staging, history, mut c) = rig_with_part(&t);
+    // A second commit: the part grows, the assembly accepts it.
+    grow_c1(&staging);
+    c.call("compat.impact", &json!({"project": staging, "history": history}), None).unwrap();
+    c.call("compat.accept", &json!({"item": "rig", "use": "envelope.c1"}), None).unwrap();
+    stage(&mut c, &staging, &history);
+    c.call("compat.saved", &json!({"project": staging, "staged": true}), None).unwrap();
+    record::record(&staging, &history, "second", "").unwrap();
+
+    let cache = history.parent().unwrap().join("compat-cache");
+    let timeline = c.call("compat.timeline", &json!({"history": history, "item": "c1"}), None).unwrap();
+    let vrefs: Vec<String> = timeline["versions"].as_array().unwrap().iter().map(|v| v["vref"].as_str().unwrap().to_string()).collect();
+    assert_eq!(vrefs.len(), 2, "{timeline}");
+    let ask = |c: &mut Compat| -> Vec<Value> {
+        let mut out: Vec<Value> = vrefs.iter().map(|v| c.call("compat.where_used", &json!({"history": history, "item": "c1", "vref": v}), None).unwrap()).collect();
+        out.push(c.call("compat.latest_good", &json!({"history": history, "root": "rig"}), None).unwrap());
+        out
+    };
+    let _ = std::fs::remove_dir_all(&cache);
+    let cold = ask(&mut c);
+    let views = cache.join("views");
+    let written = std::fs::read_dir(&views).map(|d| d.count()).unwrap_or(0);
+    assert_eq!(written, 2, "one view file per commit is written");
+    let warm = ask(&mut c);
+    assert_eq!(cold, warm);
+    // A cache that cannot be read falls back to the history: same answers.
+    for f in std::fs::read_dir(&views).unwrap() {
+        std::fs::write(f.unwrap().path(), b"not json").unwrap();
+    }
+    assert_eq!(cold, ask(&mut c));
+    let _ = std::fs::remove_dir_all(&cache);
+    assert_eq!(cold, ask(&mut c));
+    // The answers say something: the first part version is used by the rig.
+    assert!(!cold[0]["used_by"].as_array().unwrap().is_empty(), "{}", cold[0]);
 }

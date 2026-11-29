@@ -54,7 +54,7 @@ cables/<item-id>.json             a cable's ends (item, connector, pin to net)
 them in full, so a save passes them to `finish_save` in `drop` only when the stage ran. A save
 that did not run the stage (older ViaForm, a failed stage, a plain design) carries them through
 untouched. Contracts and evidence are never dropped. The graph itself is derived, never stored;
-`Timeline` caches the per-commit reading in `<Name>.viaform-data/compat-cache/<commit>.json`
+`Timeline` caches the per-commit reading in `<Name>.viaform-data/compat-cache/<commit>.json`; `where_used` and `latest_good` read each commit's entries through `compat-cache/views/<commit>.json` (`load_view_entries`, same answers without it)
 (a cache that cannot be written only costs time).
 
 `Entries` (`entries.rs`) is the typed view of these paths: `from_files`, `write_files`,
@@ -184,7 +184,7 @@ Every op takes JSON and answers JSON; paths are absolute.
 | `compat.cable.from_connector` | `id`, `name`, `board`, `connector`, `project` | a cable item with one end on the board's connector and one end open |
 | `compat.accept` | `item`, `use` | accepts what a requirement points at now; refuses an edge broken by a failed check, a missing provider or a requirement measured on the item itself, with what to do instead |
 | `compat.uses` | `item` | `{uses, choices}`: the board pinouts the item uses, and every board pinout it could use |
-| `compat.uses.set` | `item`, `uses` | queues the item with `uses` (`[{item, interface}]`) replaced |
+| `compat.uses.set` | `item`, `uses` | queues the item with `uses` (`[{item, interface}]`) replaced; refuses an item that is not firmware, a used item that is not a board, and an interface the board does not provide |
 | `compat.impact` | `project`, `history` | `{breaks}`: edges broken in the working copy that were not broken at HEAD, with reasons |
 | `compat.stage` | `staging`, `history`, `source?` | extracts from the staging zip's compat entries, else `source`'s (the project the save came from), then the pending edits; writes the owned entries and the contracts they reference into the staging zip, answers `{breaks, states}`; refuses when an item of the source would be lost. The state binds to `source`; with no `source`, a state bound to another project starts from nothing. The pending items keep what the stage accepted, with its contracts, so a cancelled save loses no accept |
 | `compat.saved` | `project`, `staged` | the save reached `project`: with `staged`, the pending edits are in it and go (evidence added after the stage waits for the next save); without, they wait for the next save |
@@ -220,7 +220,8 @@ prints the commit id (`unchanged` when nothing changed). A problem prints the re
 and exits 2. `scripts/fw-evidence.sh <project.viaform> <firmware item> <board item>` runs the
 tests of the crate the firmware item was imported from and records the outcome as the check
 `fw.test` with `tests=<count>`. It refuses with "firmware changed since import: re-import first"
-when the crate differs from the project's imported copy, before or after the run. A failing run
+when the crate differs from the project's imported copy, before or after the run, and when the
+crate reaches outside its folder (a `path` dependency elsewhere, `workspace = true`). A failing run
 is recorded too, and the script exits with the test run's status.
 
 ## Tests
