@@ -1,7 +1,9 @@
-//! Obstacles as primitive shapes, voxelised by cell centre (a voxel is solid when its centre is
-//! inside a shape), the same rule as the generative engine's keep-in regions.
+//! Obstacles as primitive shapes or triangle meshes, voxelised by cell centre (a voxel is solid
+//! when its centre is inside a shape), the same rule as the generative engine's keep-in regions.
 
 use serde::{Deserialize, Serialize};
+
+use crate::mesh::{MeshRef, Transform};
 
 /// A solid primitive in the domain's frame (any length unit, the same as the grid's).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -19,6 +21,14 @@ pub enum Shape {
     },
     /// Sphere.
     Sphere { center: [f64; 3], radius: f64 },
+    /// Triangle mesh (STL file, inline STL text or vertices and triangles, see
+    /// [`MeshRef`]) placed by a rigid transform: `world = R (scale * mesh) + translation`. Inside
+    /// by generalised winding number, wall distance by ray and triangle hits.
+    Mesh {
+        mesh: MeshRef,
+        #[serde(default)]
+        transform: Transform,
+    },
 }
 
 impl Shape {
@@ -51,6 +61,7 @@ impl Shape {
                 let r2 = d[0] * d[0] + d[1] * d[1] + d[2] * d[2] - along * along;
                 r2 <= radius * radius
             }
+            Shape::Mesh { mesh, transform } => mesh.mesh.contains_transformed(transform, p),
         }
     }
 }
@@ -137,6 +148,7 @@ impl Shape {
                 }
                 best
             }
+            Shape::Mesh { mesh, transform } => mesh.mesh.ray_hit_transformed(transform, p, d),
         }
     }
 }
@@ -164,10 +176,24 @@ pub fn wall_distance(
 }
 
 /// Solid mask of `dims` cells of edge `h` whose corner sits at `origin`: cell `(i, j, k)` has
-/// its centre at `origin + (i + 1/2, j + 1/2, k + 1/2) h`.
+/// its centre at `origin + (i + 1/2, j + 1/2, k + 1/2) h`. Meshes go through the row
+/// voxeliser of [`crate::mesh::Mesh::voxelize_into`]; primitives keep the per-cell test.
 pub fn voxelize(shapes: &[Shape], dims: [usize; 3], h: f64, origin: [f64; 3]) -> Vec<bool> {
     let [nx, ny, nz] = dims;
     let mut out = vec![false; nx * ny * nz];
+    for s in shapes {
+        if let Shape::Mesh { mesh, transform } = s {
+            mesh.mesh
+                .voxelize_into(transform, dims, h, origin, &mut out);
+        }
+    }
+    let shapes: Vec<&Shape> = shapes
+        .iter()
+        .filter(|s| !matches!(s, Shape::Mesh { .. }))
+        .collect();
+    if shapes.is_empty() {
+        return out;
+    }
     for k in 0..nz {
         for j in 0..ny {
             for i in 0..nx {
