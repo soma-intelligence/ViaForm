@@ -216,3 +216,44 @@ correlation gives about 0.09 W).
 - M. Schafer, S. Turek, Benchmark computations of laminar flow around a cylinder, in Flow Simulation with High-Performance Computers II, Notes Numer. Fluid Mech. 52 (1996) 547-566.
 - L. Schiller, A. Naumann, Uber die grundlegenden Berechnungen bei der Schwerkraftaufbereitung, Z. Ver. Dtsch. Ing. 77 (1933) 318-320.
 - M. Bouzidi, M. Firdaouss, P. Lallemand, Momentum transfer of a Boltzmann-lattice fluid with boundaries, Phys. Fluids 13 (2001) 3452-3459.
+
+## Mesh geometry (VF-49)
+
+Code: `fluid/src/mesh.rs`, `Shape::Mesh` in `fluid/src/geometry.rs`, tests in
+`fluid/tests/mesh.rs` (`cargo test --release -p viaform-fluid --test mesh`; the sphere drag
+comparison is `-- --ignored`).
+
+| Piece | What it does |
+|---|---|
+| Input | Binary and ASCII STL (`Mesh::from_stl_bytes`, `Mesh::from_stl_path`; a binary file is recognised by its exact size even when its header starts with `solid`), or vertices and triangles (`Mesh::from_indexed`). Vertices closer than 1e-9 of the bounding box diagonal are welded (hash grid), degenerate triangles dropped, and the whole mesh flipped when its signed volume is negative. `Mesh::edge_report` counts boundary and non-manifold edges (`watertight()`). |
+| BVH | Median split on the widest centroid axis, 4 triangles per leaf, triangles stored in leaf order. Each node also keeps its vector area, area-weighted centroid and radius for the far-field winding number. |
+| Ray hit | Closest hit through the BVH, Moller-Trumbore on both sides, barycentric bounds widened by 1e-12 so a ray through a shared edge cannot slip between the two triangles. `geometry::wall_distance` and `mesh::wall_distance` give the Bouzidi `q` exactly as for the primitives. |
+| Inside test | Generalised winding number (Jacobson et al. 2013), solid when at least 1/2: the exact sum of triangle solid angles (Van Oosterom and Strackee 1983) below 256 triangles, above that the first-order dipole of each BVH cluster farther than 3 radii (Barill et al. 2018) and exact sums nearer. About 1 % off deep inside a sphere, exact near the surface, which is all the 1/2 threshold needs. Used by `Shape::contains` and `Mesh::contains`. |
+| Transform | `world = R (scale * local) + translation`, `R` a unit quaternion. JSON `{"rotation": [w, x, y, z]}` or `{"axis": [..], "angle_deg": ..}`, plus `translation`, `scale`, all optional. `apply`, `inverse_apply`, `inverse`, `then_after` (composition). |
+| Voxelisation | `Mesh::voxelize_transformed(&tf, dims, h, origin) -> Vec<bool>` and `Mesh::voxelize_into` (ORs into an existing mask), same cell-centre rule and index order as `geometry::voxelize`. Choice: signed ray crossings along x rows rather than a winding number per cell, because a row costs one sort of a few crossings while the per-cell winding number costs a tree walk per cell. Vertices are transformed once, triangles binned by the rows their yz box covers (CSR), each row tests its triangles with exact canonical edge functions and a symbolic perturbation of the line for ties (a line through a shared edge or vertex counts exactly once), sorts the crossings and sweeps the cells (solid when the running count is at least 1, so overlapping shells union). A row whose count does not return to zero went through a gap; only that row falls back to the winding number per cell. Rayon over z planes; cells outside the transformed bounding box are never touched. |
+| Shape | `Shape::Mesh { mesh: MeshRef, transform }`. `MeshRef` holds an `Arc<Mesh>`; JSON `"mesh": {"path": "file.stl"}` (relative to the process working directory), `{"stl_ascii": "..."}` or `{"vertices": [...], "triangles": [...]}`. A mesh from a file serialises back as its path. Primitive shapes keep their per-cell code path (bit-identical masks and distances). |
+
+Validation (2026-11-29, loaded machine):
+
+| Check | Result |
+|---|---|
+| Icosphere, 20,480 triangles, r = 11.3 cells, against `Shape::Sphere` | masks identical (6,038 solid cells, 0 differ; allowed band: the 0.0032-cell sagitta); per-cell winding test equals the row voxeliser on every cell; 9,200 links, every mesh `q` between the sphere's and the sphere shrunk by the sagitta along the same ray, mean abs difference 3.1e-3, none missed |
+| Cylinder, 192 segments, axis (0.3, -0.5, 0.8) through a transform, against `Shape::Cylinder` | masks identical (3,314 cells); 7,046 links, every hit on the cap or within the sagitta (0.001 cell) of the side |
+| Winding number, 5,120-triangle sphere | exact sum within 1e-9 of 1 and 0, BVH approximation within 0.9 %; with 10 triangles removed (boundary edges) points inside stay inside and the voxelised mask equals the closed sphere's (0 of 19,400 cells differ) |
+| Transform | apply then inverse to 1e-12; a transformed mesh voxelises like the mesh built from transformed vertices; JSON axis-angle round trip |
+| prop5.stl (46,584 triangles, 23,292 vertices, watertight, bbox +-65.87 x +-65.85 x +-3.0 mm, signed volume 3,502.8 mm^3) | 200^3 cells over the bbox (h 0.685 mm): 3,442.7 mm^3 (-1.72 %, blades under 3 mm thick), rotated 0.37 rad -2.34 %; at h 0.2 mm (663 x 663 x 34): 3,501.9 mm^3 (-0.03 %); spot check of 8,025 cells against the winding number, 0 differ |
+| Speed | prop5 on 200^3 in 2 to 44 ms; an 81,920-triangle sphere filling 200^3 (every row crosses it) in 28 ms, volume within 0.006 % |
+| Sphere drag, D = 10 cells, Re 20, u 0.05, 12D x 8D x 8D slip box, 6,200 steps (`--ignored`) | icosphere (20,480 triangles) cD 2.8719 against primitive cD 2.8725: -0.023 %, identical masks (709 s for both runs on the loaded machine) |
+
+Limits: orientation is fixed globally (by the sign of the total volume), not per shell, so a
+file mixing inward and outward shells needs repair first; the far-field winding number is first
+order; the row voxeliser assumes the leak rows are few (a mesh full of holes falls back to the
+per-cell winding number everywhere, still correct but slower); the uniform scale only (no
+shear or per-axis scale).
+
+References: A. Jacobson, L. Kavan, O. Sorkine-Hornung, Robust inside-outside segmentation using
+generalized winding numbers, ACM Trans. Graph. 32 (2013) 33. G. Barill, N. Dickson, R. Schmidt,
+D. I. W. Levin, A. Jacobson, Fast winding numbers for soups and clouds, ACM Trans. Graph. 37
+(2018) 43. T. Moller, B. Trumbore, Fast, minimum storage ray-triangle intersection, J. Graph.
+Tools 2 (1997) 21-28. A. Van Oosterom, J. Strackee, The solid angle of a plane triangle, IEEE
+Trans. Biomed. Eng. 30 (1983) 125-126.
