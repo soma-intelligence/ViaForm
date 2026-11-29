@@ -38,8 +38,8 @@ Cooling (estimate, not measured): the two 25 x 25 x 7 mm fans in the PRO chamber
 
 - `parts/<name>.stl|3mf`: every printed part on the bed in its print pose (stable names, see `assembly.json` parts).
 - `plates/plate_petg_NN.3mf`, `plates/plate_tpu_NN.3mf`: 256 x 256 plates, the fit coupon on PETG plate 1 (7 plates).
-- `assembly_home.glb`, `assembly_power_grasp.glb`: light assemblies with bought parts and tendons (assembly_home.glb 37.6 MB 1715458 tris, assembly_power_grasp.glb 37.5 MB 1712756 tris).
-- `handkit_assembly.step`: planar B-rep (AP214), printed and bought parts at home (130.8 MB).
+- `assembly_home.glb`, `assembly_power_grasp.glb`: light assemblies with bought parts and tendons (assembly_home.glb 37.7 MB 1717212 tris, assembly_power_grasp.glb 37.6 MB 1714510 tris).
+- `handkit_assembly.step`: planar B-rep (AP214), printed and bought parts at home (131.2 MB).
 - `assembly.json`: the contract (schema below). `tendons.json`: the tendon routes alone. `checks.json`: every check.
 - `handkit/spec.json`: the numbers other workstreams read.
 - `../assembly/steps.json`: assembly order hints only.
@@ -48,7 +48,7 @@ Cooling (estimate, not measured): the two 25 x 25 x 7 mm fans in the PRO chamber
 
 - Printed parts: **51** (43 designs, fit coupon extra), limit 40.
 - Screws: **35**, limit 40. Steel pins and rods: 54. Glue: none (tendon ends wrap a drum then loop over a steel pin).
-- Printed mass 765 g, bought 1191 g, total **1955 g**.
+- Printed mass 763 g, bought 1191 g, total **1953 g**.
 
 ## Checks (checks.json)
 

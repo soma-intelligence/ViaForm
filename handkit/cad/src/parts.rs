@@ -432,18 +432,15 @@ pub fn build() -> Hand {
         prox = prox.minus(&ppad.offset(0.15));
         mid = mid.minus(&mpad.offset(0.15));
         // Cord edges (FEA VF-4, dc53ed5a): the pulley entries and exits (A2, A4) read the cord's
-        // own 1 mm, the FDP ran in an open groove with nothing palmar of it. Each bend gets a
-        // seat of R CORD_EDGE_R (a pulley roof at most 1.8 mm proud, inside the joint sweeps),
-        // the sharp corner cut back to it; the proximal pad clears its seats.
-        // No seat round the PIP head on either side: the other phalanx turns there (ROM
-        // pip_max met the seats at 0.5 mm).
+        // own 1 mm, the FDP ran in an open groove with nothing palmar of it. Each proximal bend
+        // gets a seat of R CORD_EDGE_R (a pulley roof at most 1.8 mm proud, inside the joint
+        // sweeps), the sharp corner cut back to it; the proximal pad clears its seats. None round
+        // the PIP head (ROM pip_max met them at 0.5 mm). The middle phalanges keep their edges:
+        // on c5098ade their A4 seats took ring_middle from SF 0.40 to 0.07 and little_middle
+        // from 0.46 to 0.24 (the next contact sharper), and the seat alone did not help.
         let clip_p = p_env.offset(1.8).minus(&sw_palm).minus(&sw_mc).minus(&sphere([0.0, 0.0, d.pp], 14.0));
-        // The middle pad stays whole (a seat through it split or emptied it): no seat in it.
-        let clip_m = m_raw.offset(1.8).minus(&sw_pip).minus(&sw_dm).minus(&mpad.offset(0.15)).minus(&sphere([0.0; 3], 14.0));
         let (p2, seat_p, _) = round_cord_edges(&prox, &bends(&m, &tendons, &lp, Pose::ID), Some(&clip_p), 1.0);
-        let (m3, _, _) = round_cord_edges(&mid, &bends(&m, &tendons, &lm, Pose::ID), Some(&clip_m), 1.0);
         prox = p2.minus(&channels(&tendons, &lp, PTFE_R));
-        mid = m3.minus(&channels(&tendons, &lm, PTFE_R)).minus(&bx([-0.9, -4.9, -2.0], [0.9, 4.9, d.mp + 2.0]));
         let ppad = ppad.minus(&seat_p.offset(0.15));
         let _ = (jm, dm);
         let mut pp = PartDef::new(&format!("{n}_proximal"), &lp, "PETG", Look::Shell, prox, 0.22);
@@ -930,14 +927,8 @@ fn palm_parts(m: &Model, homes: &BTreeMap<String, Pose>, tendons: &[Tendon], pro
             core = core.minus(&union(inlet));
         }
     }
-    // Cord edges (FEA VF-4): A1 mouths, the palm and dorsal channels, the hood and tunnel
-    // turns get seats of R CORD_EDGE_R inside the palm (0.8 mm proud at most, clear of every
-    // sweep; the pad clears the core). The pin pockets keep their steel pins.
-    {
-        let pb: Vec<(String, String, Bend)> = bends(m, tendons, "palm", Pose::ID).into_iter().filter(|(_, n, _)| !matches!(n.as_str(), "redirect_pin" | "palm_anchor" | "tab_redirect")).collect();
-        let (c2, _, _) = round_cord_edges(&core, &pb, Some(&outer.offset(0.8).minus(&cut_all)), 1.0);
-        core = c2.minus(&channels(tendons, "palm", PTFE_R));
-    }
+    // Cord edges: no seats in the palm (FEA VF-4 on c5098ade: the A1 mouth seats took
+    // fdp_index from SF 0.54 to 0.43, 0.46 without the corner cut).
     // Redirect pins for the OPP loop and WDV anchors (3 mm steel pins across their pockets).
     for t in tendons.iter().filter(|t| t.name.starts_with("opp") || t.name.starts_with("wdv")) {
         for b in &t.branches {
@@ -1479,7 +1470,10 @@ fn wrist_and_forearm(m: &Model, homes: &BTreeMap<String, Pose>, tendons: &[Tendo
     // carpus sweep below, with the O-ring groove (an annulus round a 1.72 mm post whose top is
     // the boss face: lug, rim and post make the hard stop at 30 % squeeze).
     let (sf, st) = ext_stop_seat(m);
-    frame = frame.union(&cylinder(sub(sf, scale(st, 2.5)), add(sf, scale(st, 7.0)), 0.5 * STOP_ORING.0 + STOP_ORING.1 + 1.3));
+    // The boss stays 0.4 mm inside the sleeve skin (it met the sleeve at 0.3 mm, at the
+    // static check's tolerance).
+    let skin_band = forearm_outer(SEAM_Z - 4.0, 0.0).minus(&forearm_outer(SEAM_Z - 4.0, 0.0).offset(-(SKIN_T + 0.4)));
+    frame = frame.union(&cylinder(sub(sf, scale(st, 2.5)), add(sf, scale(st, 7.0)), 0.5 * STOP_ORING.0 + STOP_ORING.1 + 1.3).minus(&skin_band));
     frame = frame.minus(&union(clear));
     // Clear the units, the windows, the carpus sweep and the tendons.
     let body_clear = union(bodies);
@@ -1573,11 +1567,13 @@ fn wrist_and_forearm(m: &Model, homes: &BTreeMap<String, Pose>, tendons: &[Tendo
     }).collect();
     let e3 = env_in.clone();
     let ring = Shape::new(e3.b, move |p| { let d = e3.d(p); d.max(-7.0 - d) }).and(&bx([-60.0, -60.0, zs - 3.5], [60.0, 60.0, zs + 3.0]));
-    // FEA VF-4: the flange screws read SF under 2 on a 3.6 mm boss. The boss is now OD 12.7
-    // (2.5 mm wall round the 7.7 mm counterbore head) and only the unit bodies and the leads
-    // trim it; toward the shell the 7 mm ring already closes it.
+    // FEA VF-4: the flange screws read SF under 2 on a 3.6 mm boss. The tapped (distal) boss
+    // is now OD 12.7, trimmed only by the unit bodies and the leads; the elbow boss stays 7.2
+    // (on c5098ade it was OD 12.7 too, and the spigot's notch round it, which the FEA reads as
+    // the counterbore, grew to 13.3 mm and took the screws from SF 0.21 to 0.07).
     const BOSS_R: f64 = 6.35;
-    let bosses = union(boss_pts.iter().map(|c| cylinder([c[0], c[1], zs - 7.0], [c[0], c[1], zs + 4.0], BOSS_R)).collect()).and(&env_in);
+    let bosses_lo = union(boss_pts.iter().map(|c| cylinder([c[0], c[1], zs - 7.0], [c[0], c[1], zs], 3.6)).collect()).and(&env_in);
+    let bosses = bosses_lo.union(&union(boss_pts.iter().map(|c| cylinder([c[0], c[1], zs - 0.01], [c[0], c[1], zs + 4.0], BOSS_R)).collect()).and(&env_in));
     let flange = ring.union(&bosses).minus(&body_clear).minus(&lead_clear);
     let tap = union(boss_pts.iter().map(|c| cylinder([c[0], c[1], zs - 8.0], [c[0], c[1], zs + 4.5], 1.25)).collect());
     let through = union(boss_pts.iter().map(|c| cylinder([c[0], c[1], zs - 8.0], [c[0], c[1], zs + 0.1], 1.7)).collect());
@@ -1585,7 +1581,7 @@ fn wrist_and_forearm(m: &Model, homes: &BTreeMap<String, Pose>, tendons: &[Tendo
     let e2 = env_in.clone();
     let spigot = Shape::new(e2.b, move |p| { let d = e2.d(p) + 1.6; d.max(-1.6 - d) })
         .and(&bx([-60.0, -60.0, zs - 8.0], [60.0, 60.0, zs + 0.5]))
-        .minus(&bosses.offset(0.3))
+        .minus(&bosses_lo.offset(0.3))
         .minus(&body_clear)
         // Row D's idler mounts (TAB, idler centres near hand z -219) stay whole on the elbow piece.
         .minus(&union(idlers(a).iter().filter(|i| i.centre[2] < zs).map(|i| sphere(i.centre, 8.0)).collect()))

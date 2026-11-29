@@ -221,11 +221,11 @@
       },
       {
         "fits_256_bed": true,
-        "overhang_over_45deg_mm2": 834.2,
+        "overhang_over_45deg_mm2": 806.12,
         "part": "index_middle",
         "print_note": "on its side: PIP and DIP pin axes vertical",
         "print_size_mm": [
-          17.47,
+          15.81,
           41.8,
           22.2
         ]
@@ -287,12 +287,12 @@
       },
       {
         "fits_256_bed": true,
-        "overhang_over_45deg_mm2": 880.72,
+        "overhang_over_45deg_mm2": 850.93,
         "part": "middle_middle",
         "print_note": "on its side: PIP and DIP pin axes vertical",
         "print_size_mm": [
-          17.47,
-          46.9,
+          15.79,
+          46.92,
           22.2
         ]
       },
@@ -353,11 +353,11 @@
       },
       {
         "fits_256_bed": true,
-        "overhang_over_45deg_mm2": 832.18,
+        "overhang_over_45deg_mm2": 811.11,
         "part": "ring_middle",
         "print_note": "on its side: PIP and DIP pin axes vertical",
         "print_size_mm": [
-          15.4,
+          15.41,
           46.0,
           21.2
         ]
@@ -419,11 +419,11 @@
       },
       {
         "fits_256_bed": true,
-        "overhang_over_45deg_mm2": 681.14,
+        "overhang_over_45deg_mm2": 672.75,
         "part": "little_middle",
         "print_note": "on its side: PIP and DIP pin axes vertical",
         "print_size_mm": [
-          14.73,
+          14.77,
           36.74,
           19.2
         ]
@@ -551,7 +551,7 @@
       },
       {
         "fits_256_bed": true,
-        "overhang_over_45deg_mm2": 2689.14,
+        "overhang_over_45deg_mm2": 2647.57,
         "part": "palm",
         "print_note": "palmar face down (hidden under the pad): the dorsal face prints without support; MCP rocking bores and the CMC bore drilled 3.1 at the waist",
         "print_size_mm": [
@@ -584,7 +584,7 @@
       },
       {
         "fits_256_bed": true,
-        "overhang_over_45deg_mm2": 9680.7,
+        "overhang_over_45deg_mm2": 9519.4,
         "part": "forearm_frame_elbow",
         "print_note": "standing, elbow end (race ring) down; row D cradle (TAB) open to the side; the spigot socket prints as a straight wall",
         "print_size_mm": [
@@ -595,12 +595,12 @@
       },
       {
         "fits_256_bed": true,
-        "overhang_over_45deg_mm2": 5689.9,
+        "overhang_over_45deg_mm2": 5610.22,
         "part": "forearm_frame",
         "print_note": "standing, wrist end up, split face (spigot) down on the bed; unit windows open to the sides; drill the fork pin holes 2.9",
         "print_size_mm": [
           88.36,
-          71.41,
+          71.42,
           220.12
         ]
       },
@@ -746,7 +746,7 @@
         "bodies": 1,
         "manifold": true,
         "part": "index_middle",
-        "triangles": 140630
+        "triangles": 156724
       },
       {
         "bad_edges": 0,
@@ -794,7 +794,7 @@
         "bodies": 1,
         "manifold": true,
         "part": "middle_middle",
-        "triangles": 149904
+        "triangles": 165014
       },
       {
         "bad_edges": 0,
@@ -842,7 +842,7 @@
         "bodies": 1,
         "manifold": true,
         "part": "ring_middle",
-        "triangles": 64148
+        "triangles": 67828
       },
       {
         "bad_edges": 0,
@@ -890,7 +890,7 @@
         "bodies": 1,
         "manifold": true,
         "part": "little_middle",
-        "triangles": 85098
+        "triangles": 84574
       },
       {
         "bad_edges": 0,
@@ -986,7 +986,7 @@
         "bodies": 1,
         "manifold": true,
         "part": "palm",
-        "triangles": 123132
+        "triangles": 115936
       },
       {
         "bad_edges": 0,
@@ -1010,7 +1010,7 @@
         "bodies": 1,
         "manifold": true,
         "part": "forearm_frame_elbow",
-        "triangles": 263640
+        "triangles": 259792
       },
       {
         "bad_edges": 0,
@@ -1018,7 +1018,7 @@
         "bodies": 1,
         "manifold": true,
         "part": "forearm_frame",
-        "triangles": 511926
+        "triangles": 511686
       },
       {
         "bad_edges": 0,
@@ -1518,7 +1518,7 @@
       },
       {
         "at_pose": "index_mcp_max",
-        "max_depth_mm": 3.43,
+        "max_depth_mm": 3.28,
         "pair": "index_middle / thumb_proximal"
       },
       {
@@ -1571,13 +1571,13 @@
         "pair": "index_middle / thenar_pad"
       },
       {
-        "at_pose": "random_31",
-        "max_depth_mm": 3.03,
+        "at_pose": "random_35",
+        "max_depth_mm": 3.02,
         "pair": "index_middle / thumb_distal"
       },
       {
         "at_pose": "random_22",
-        "max_depth_mm": 2.59,
+        "max_depth_mm": 2.73,
         "pair": "index_middle / thumb_metacarpal"
       },
       {
@@ -1702,22 +1702,22 @@
       },
       {
         "at_pose": "random_46",
-        "max_depth_mm": 2.95,
+        "max_depth_mm": 2.98,
         "pair": "middle_middle / thumb_distal"
       },
       {
         "at_pose": "random_14",
-        "max_depth_mm": 1.82,
+        "max_depth_mm": 1.89,
         "pair": "middle_middle / thumb_metacarpal"
       },
       {
-        "at_pose": "random_06",
-        "max_depth_mm": 3.43,
+        "at_pose": "random_41",
+        "max_depth_mm": 3.37,
         "pair": "middle_middle / thumb_proximal"
       },
       {
         "at_pose": "random_25",
-        "max_depth_mm": 2.3,
+        "max_depth_mm": 2.44,
         "pair": "middle_middle / thumb_proximal_pad"
       },
       {
@@ -1812,22 +1812,22 @@
       },
       {
         "at_pose": "random_08",
-        "max_depth_mm": 3.06,
+        "max_depth_mm": 2.95,
         "pair": "ring_middle / thumb_distal"
       },
       {
         "at_pose": "random_29",
-        "max_depth_mm": 2.35,
+        "max_depth_mm": 2.36,
         "pair": "ring_middle / thumb_proximal"
       },
       {
         "at_pose": "random_29",
-        "max_depth_mm": 2.08,
+        "max_depth_mm": 2.07,
         "pair": "ring_middle / thumb_proximal_pad"
       },
       {
         "at_pose": "random_08",
-        "max_depth_mm": 2.33,
+        "max_depth_mm": 2.49,
         "pair": "ring_middle / thumb_tip_pad"
       },
       {
@@ -1896,8 +1896,8 @@
         "pair": "thenar_pad / palm"
       },
       {
-        "at_pose": "random_37",
-        "max_depth_mm": 4.75,
+        "at_pose": "random_30",
+        "max_depth_mm": 4.84,
         "pair": "thumb_metacarpal / palm"
       },
       {
