@@ -205,7 +205,8 @@ meets the part, not at its `sidesite_link_mm` (off the surface): when a bought p
 within 0.6 mm of the pin's, from a "D x L" spec, or 2 mm and under without one) or a bought
 bearing riding it, the resultant bears on the part's bores along the pin, and only on a part
 whose surface rings that pin (within 1 mm of its radius, on at least four of eight 45 degree
-sectors): a pin that only passes by a part loads the part that holds it. Otherwise it is a
+sectors): a pin that only passes by a part loads the part that holds it, and the part it
+passes is noted `skipped` (rule 3). Otherwise it is a
 pressure over its arc of contact on the drum (wrap angle from the two segments).
 Fasteners (`fasteners[]`, kind screw or insert) in the part take their preload (rule 6, hole
 radius from the spec: M3 1.6 mm; kind insert marks the part as holding the thread). A part with look Pad or Skin, or a Shell on a link with a

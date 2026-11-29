@@ -702,12 +702,11 @@ pub fn jobs(assembly: &Path, params: &AssemblyParams) -> Result<Vec<PartJob>, St
                                                 // The pin loads this part only when the part
                                                 // holds it: its surface rings the pin (a bore or
                                                 // a fork) on at least half the turn. A pin that
-                                                // only passes by the part belongs to another.
-                                                if !rings_pin(&skin_pts, pcb, rotate(&l2b, pa), plen, rr + 1.0) {
-                                                    continue;
-                                                }
+                                                // only passes by the part belongs to another, and
+                                                // the site is noted as skipped here.
+                                                let passes_by = !rings_pin(&skin_pts, pcb, rotate(&l2b, pa), plen, rr + 1.0);
                                                 point = std::array::from_fn(|k| cb[k] + across[k] * rr);
-                                                wrap = Some(Wrap { center: cb, axis: rotate(&l2b, pa), radius: r, angle_deg: angle, pin: Some(WrapPin { center: pcb, length: plen, radius: pr }) });
+                                                wrap = Some(Wrap { center: cb, axis: rotate(&l2b, pa), radius: r, angle_deg: angle, pin: Some(WrapPin { center: pcb, length: plen, radius: pr, passes_by }) });
                                             }
                                             None => {
                                                 point = std::array::from_fn(|k| cb[k] - across[k] * r);

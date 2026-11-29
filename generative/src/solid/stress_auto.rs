@@ -118,6 +118,10 @@ pub struct WrapPin {
     /// Pin radius, mm; none: the bore found on that axis, else the cord's radius.
     #[serde(default)]
     pub radius: Option<f64>,
+    /// The part does not ring the pin (it passes by the part): the cord loads the part that
+    /// holds the pin, not this one, and the site is noted as skipped.
+    #[serde(default)]
+    pub passes_by: bool,
 }
 
 /// A screw through the part.
@@ -575,6 +579,10 @@ pub fn infer(mesh: &Mesh, vox: &Voxels, bores: &[Bore], input: &AutoInput) -> Re
         let name = if a.name.is_empty() { format!("anchor {}", i + 1) } else { a.name.clone() };
         let d = unit(a.direction);
         let case = a.group.clone().unwrap_or_else(|| name.clone());
+        if a.wrap.as_ref().and_then(|w| w.pin.as_ref()).is_some_and(|q| q.passes_by) {
+            note(&case, "skipped", format!("{name}: {f:.0} N takes no load here: the part does not ring the bought pin (it passes by the part)"), "rule 3 (a pin held by another part)");
+            continue;
+        }
         let (load, what) = anchor_load(a, f, d, &name, bores, p, h);
         match groups.iter_mut().find(|g| g.0 == case) {
             Some(g) => {
@@ -903,10 +911,19 @@ mod tests {
         // beside the bar only passes by and takes nothing.
         let pin = |name: &str, x: f64, role: &str| Pin { name: name.into(), center: [x, 4.0, 2.0], axis: [0.0, 0.0, 1.0], radius: Some(1.0), length: Some(4.0), role: role.into(), force: Some(50.0) };
         let anchor = Anchor { name: "site".into(), point: [20.0, 8.0, 2.0], direction: [0.0, -1.0, 0.0], force: Some(60.0), group: Some("tendon t 60 N".into()), wrap: None };
+        // A cord over a bought pin the bar does not ring: noted, not loaded on the bar.
+        let idler = Anchor {
+            name: "idler".into(),
+            point: [20.0, 0.0, 2.0],
+            direction: [0.0, 1.0, 0.0],
+            force: Some(80.0),
+            group: Some("tendon u 80 N".into()),
+            wrap: Some(Wrap { center: [20.0, -1.5, 2.0], axis: [0.0, 0.0, 1.0], radius: 1.5, angle_deg: 90.0, pin: Some(WrapPin { center: [20.0, -1.5, 2.0], length: 4.0, radius: Some(1.5), passes_by: true }) }),
+        };
         let hit = Hit { name: "ball".into(), mass_kg: 0.05, speed: Some(5.0), height_m: None, contact_ms: 6.0, restitution: 0.3, contact_radius: 2.0, point: Some([30.0, 8.0, 2.0]), direction: Some([0.0, -1.0, 0.0]) };
         let input = |secondary: bool| AutoInput {
             pins: vec![pin("root", 4.0, "support"), pin("tip", 36.0, "load"), Pin { name: "passer".into(), center: [20.0, 20.0, 2.0], axis: [1.0, 0.0, 0.0], radius: Some(1.0), length: Some(40.0), role: "load".into(), force: Some(50.0) }],
-            anchors: vec![anchor.clone()],
+            anchors: vec![anchor.clone(), idler.clone()],
             tendon_ends: vec![TendonEnd { name: "t".into(), point: [38.0, 8.0, 2.0] }],
             params: AutoParams { press_force: 0.0, hits: vec![hit.clone()], secondary_holds: secondary, ..AutoParams::default() },
             ..AutoInput::default()
@@ -920,6 +937,8 @@ mod tests {
         assert!(with.report.inferred.iter().any(|i| i.rule.starts_with("rule 1d") && i.what.starts_with("t end held")));
         assert!(with.report.inferred.iter().any(|i| i.kind == "skipped" && i.case == "passer"));
         assert!(!with.report.cases.iter().any(|c| c.name.starts_with("passer")));
+        assert!(with.report.inferred.iter().any(|i| i.kind == "skipped" && i.case == "tendon u 80 N"), "{:?}", with.report.inferred);
+        assert!(!with.report.cases.iter().any(|c| c.name == "tendon u 80 N"));
         let ball = with.report.cases.iter().find(|c| c.name == "ball").unwrap();
         assert!(ball.ill_posed.is_none(), "{:?}", ball.ill_posed);
         let without = stress_test(&bar, &petg, &Setup::Auto(input(false)), &opts).unwrap();
