@@ -1,8 +1,8 @@
 //! Loft of a rotor into a printable, watertight triangle mesh, in millimetres.
 //!
 //! Model, in plain terms:
-//! - Sections: at each radius the root and tip airfoils (Selig `.dat`, sampled on a cosine x/c
-//!   grid) are blended with the station weight w, the heights are scaled so the thickness is the
+//! - Sections: at each radius the two airfoils `Station::airfoil` names (Selig `.dat`, sampled
+//!   on a cosine x/c grid) are blended with the station weight w, the heights are scaled so the thickness is the
 //!   station t/c (`Station::tc`, which carries the hub thickening and the root chord floor of
 //!   ruling R12), the polygon is scaled by the chord and placed in the rotor frame with
 //!   `blade::section_point`, the convention the structure check uses: t along the direction of
@@ -12,7 +12,12 @@
 //!   centres and held past the ends.
 //! - Trailing edge: the gap between the upper and lower trailing edge points is opened to
 //!   `TE_MM` (0.3 mm, absolute) by adding a smoothstep ramp over the aft 40 % of the chord, half
-//!   to each surface, so the edge prints and no two section vertices coincide.
+//!   to each surface, so the edge prints and no two section vertices coincide. This holds on
+//!   every true section; it is not enforced on the derived rings: the fillet rings blend the
+//!   root loop (its 1.2x growth and hub fit change its gap) toward the true section, so their
+//!   gap is whatever the blend gives (at least 0.300 mm on the test rotors, not guaranteed), and
+//!   the tip cap rings shrink the last section, so their gap falls to cos(67.5 deg) of it
+//!   (0.115 mm) just before the apex.
 //! - Hub: a revolved profile, outer radius 6.5 mm, 6 mm thick (z from -3 to +3 mm), bore 5.0 mm
 //!   (M5) through. The outer cylinder is cut into one sector per blade, the sector boundaries
 //!   halfway between neighbouring blades; each sector carries an opening exactly matching the
@@ -31,6 +36,11 @@
 //! - Tip: the last true section, at R minus `TIP_CAP_CHORDS` tip chords, is closed by
 //!   `TIP_RINGS - 1` rings shrinking about its centroid on a quarter ellipse (scale cos theta,
 //!   radius out by L sin theta) and an apex at R: rounded, no flat face.
+//! - Guards: before any triangle, every ring (root loop, fillet, blade, tip) must be a simple
+//!   polygon, and at every ring radius the blade's angular extent must leave at least
+//!   `BLADE_CLEARANCE_MM` of arc across the narrowest inter-blade gap; otherwise Err.
+//! - Frame fit (ruling R15): `frame_fit` on a mesh, or `frame_fit_rotor` from the rings alone,
+//!   checks -3 <= z <= 3.8 mm (6.8 mm band over the bell top, the hub base) and radius <= 65.9 mm.
 //! - Blades sit at `Rotor::azimuths`: a rotor frame point (r, t, z) of the blade at azimuth psi is
 //!   (r cos psi - t sin psi, r sin psi + t cos psi, z). The rotor turns counter-clockwise seen
 //!   from +z and thrusts toward +z.
@@ -42,6 +52,7 @@ use std::path::Path;
 
 use super::blade::{section_point, Rotor, Station};
 use super::structure::{airfoil_names, read_shape_on, AirfoilShape};
+use super::{FRAME_BAND_M, FRAME_MAX_DIAMETER_M};
 use crate::solid::Mesh;
 
 /// Hub outer radius, mm (13 mm across).
@@ -82,9 +93,10 @@ fn smoothstep(s: f64) -> f64 {
     s * s * (3.0 - 2.0 * s)
 }
 
-/// Section values at one radius, SI as in `Station` (except airfoil indices and weight).
+/// Section values at one radius, SI as in `Station`; `af` and `w` are `Station::airfoil`.
 #[derive(Clone, Copy, Debug)]
 struct Params {
+    af: (usize, usize),
     chord: f64,
     twist: f64,
     tc: f64,
@@ -95,7 +107,7 @@ struct Params {
 
 impl Params {
     fn of(s: &Station) -> Params {
-        Params { chord: s.chord, twist: s.twist, tc: s.tc, w: s.airfoil.2, x_qc: s.x_qc, z: s.z }
+        Params { af: (s.airfoil.0, s.airfoil.1), chord: s.chord, twist: s.twist, tc: s.tc, w: s.airfoil.2, x_qc: s.x_qc, z: s.z }
     }
 }
 
@@ -112,18 +124,19 @@ fn params_at(st: &[Station], r: f64) -> Params {
     let (a, b) = (Params::of(&st[k - 1]), Params::of(&st[k]));
     let u = (r - st[k - 1].r) / (st[k].r - st[k - 1].r);
     let l = |x: f64, y: f64| x + u * (y - x);
-    Params { chord: l(a.chord, b.chord), twist: l(a.twist, b.twist), tc: l(a.tc, b.tc), w: l(a.w, b.w), x_qc: l(a.x_qc, b.x_qc), z: l(a.z, b.z) }
+    // Airfoil indices are those of the inboard station (a blade keeps one pair along the span).
+    Params { af: a.af, chord: l(a.chord, b.chord), twist: l(a.twist, b.twist), tc: l(a.tc, b.tc), w: l(a.w, b.w), x_qc: l(a.x_qc, b.x_qc), z: l(a.z, b.z) }
 }
 
-/// The root and tip airfoils of a rotor on a cosine x/c grid.
+/// The airfoils the stations name (`Station::airfoil`), on a cosine x/c grid, by index in
+/// `PolarSet::names()` order.
 struct Sections {
     g: Vec<f64>,
-    root: AirfoilShape,
-    tip: AirfoilShape,
+    shapes: Vec<Option<AirfoilShape>>,
 }
 
 impl Sections {
-    fn load(rotor: &Rotor, airfoils: &Path, chordwise: usize) -> Result<Sections, String> {
+    fn load(st: &[Station], airfoils: &Path, chordwise: usize) -> Result<Sections, String> {
         if chordwise < 5 {
             return Err(format!("loft: chordwise must be at least 5, got {chordwise}"));
         }
@@ -135,9 +148,16 @@ impl Sections {
                 .ok_or_else(|| format!("loft: airfoil index {k} not among the {} names", names.len()))
         };
         let g: Vec<f64> = (0..chordwise).map(|i| 0.5 * (1.0 - (PI * i as f64 / (chordwise - 1) as f64).cos())).collect();
-        let root = read_shape_on(&file(rotor.blade.airfoil_root)?, &g)?;
-        let tip = read_shape_on(&file(rotor.blade.airfoil_tip)?, &g)?;
-        Ok(Sections { g, root, tip })
+        let mut shapes: Vec<Option<AirfoilShape>> = vec![None; names.len()];
+        for s in st {
+            for k in [s.airfoil.0, s.airfoil.1] {
+                let path = file(k)?;
+                if shapes[k].is_none() {
+                    shapes[k] = Some(read_shape_on(&path, &g)?);
+                }
+            }
+        }
+        Ok(Sections { g, shapes })
     }
 
     /// Section polygon in the rotor frame (t, z), mm, counter-clockwise: the lower surface from
@@ -146,8 +166,10 @@ impl Sections {
     fn polygon(&self, p: &Params) -> Result<Vec<(f64, f64)>, String> {
         let n = self.g.len();
         let w = p.w.clamp(0.0, 1.0);
-        let mut yu: Vec<f64> = (0..n).map(|i| (1.0 - w) * self.root.yu[i] + w * self.tip.yu[i]).collect();
-        let mut yl: Vec<f64> = (0..n).map(|i| (1.0 - w) * self.root.yl[i] + w * self.tip.yl[i]).collect();
+        let shape = |k: usize| self.shapes.get(k).and_then(|s| s.as_ref()).ok_or_else(|| format!("loft: airfoil index {k} not loaded"));
+        let (ra, rb) = (shape(p.af.0)?, shape(p.af.1)?);
+        let mut yu: Vec<f64> = (0..n).map(|i| (1.0 - w) * ra.yu[i] + w * rb.yu[i]).collect();
+        let mut yl: Vec<f64> = (0..n).map(|i| (1.0 - w) * ra.yl[i] + w * rb.yl[i]).collect();
         let tmax = (0..n).map(|i| yu[i] - yl[i]).fold(0.0, f64::max);
         if !(tmax > 0.0 && p.tc > 0.0 && p.chord > 0.0) {
             return Err("loft: section has no thickness or chord".into());
@@ -307,7 +329,13 @@ fn ray_to_box(c: (f64, f64), p: (f64, f64), u: (f64, f64), z: (f64, f64)) -> (f6
     (c.0 + k * d.0, c.1 + k * d.1)
 }
 
-/// Stations for interpolation and the radii of the loft, checked.
+/// Fewest stations the loft interpolates its sections from. The rings of `mesh` sit at their own
+/// radii (fillet rings, `spanwise` sine spaced rings, tip cap), so the station table only has
+/// to be dense enough for linear interpolation; a small `spanwise` still interpolates from at
+/// least this many stations.
+const INTERP_STATIONS_MIN: usize = 40;
+
+/// Stations for interpolation (at least `INTERP_STATIONS_MIN`), inputs checked.
 fn stations_for(rotor: &Rotor, spanwise: usize) -> Result<Vec<Station>, String> {
     if spanwise < 2 {
         return Err(format!("loft: spanwise must be at least 2, got {spanwise}"));
@@ -319,7 +347,7 @@ fn stations_for(rotor: &Rotor, spanwise: usize) -> Result<Vec<Station>, String> 
     if !(b.radius > b.hub_radius && b.hub_radius >= 0.0) {
         return Err("loft: blade radius must exceed the hub radius".into());
     }
-    Ok(rotor.stations(spanwise.max(40)))
+    Ok(rotor.stations(spanwise.max(INTERP_STATIONS_MIN)))
 }
 
 /// Section polygons (t, z) in mm at the station radii (mm) of `rotor.stations(spanwise)`, with
@@ -327,8 +355,9 @@ fn stations_for(rotor: &Rotor, spanwise: usize) -> Result<Vec<Station>, String> 
 #[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn station_sections(rotor: &Rotor, airfoils: &Path, spanwise: usize, chordwise: usize) -> Result<Vec<(f64, Vec<(f64, f64)>)>, String> {
     stations_for(rotor, spanwise)?;
-    let secs = Sections::load(rotor, airfoils, chordwise)?;
-    rotor.stations(spanwise).iter().map(|s| Ok((s.r * 1e3, secs.polygon(&Params::of(s))?))).collect()
+    let st = rotor.stations(spanwise);
+    let secs = Sections::load(&st, airfoils, chordwise)?;
+    st.iter().map(|s| Ok((s.r * 1e3, secs.polygon(&Params::of(s))?))).collect()
 }
 
 /// One blade alone at azimuth 0, lofted through the station sections and closed by flat root
@@ -378,11 +407,79 @@ pub fn volume_mm3(mesh: &Mesh) -> f64 {
         / 6.0
 }
 
-/// The printable rotor: hub with M5 bore and every blade fused to it, mm, closed and outward.
-/// `spanwise` rings between the fillet and the tip cap, `chordwise` points per airfoil side.
-pub fn mesh(rotor: &Rotor, airfoils: &Path, spanwise: usize, chordwise: usize) -> Result<Mesh, String> {
+/// The rings of one blade, shared by every blade, before any triangle exists.
+struct Plan {
+    /// Blade azimuths, increasing, in [0, 2 pi).
+    az: Vec<f64>,
+    /// Gap from blade k to the next, rad.
+    gaps: Vec<f64>,
+    /// Root loop (t, z), mm, wrapped on the hub cylinder, and its centroid.
+    root: Vec<(f64, f64)>,
+    rc: (f64, f64),
+    /// Plane rings (radius mm, polygon (t, z) mm) from the fillet start out to the last tip ring.
+    rings: Vec<(f64, Vec<(f64, f64)>)>,
+    /// Centroid of the last true section (the apex sits on it, at distance R from the axis).
+    lc: (f64, f64),
+    r_tip: f64,
+}
+
+impl Plan {
+    /// Apex in the blade frame (radial, t, z), mm.
+    fn apex(&self) -> (f64, f64, f64) {
+        ((self.r_tip * self.r_tip - self.lc.0 * self.lc.0).max(0.0).sqrt(), self.lc.0, self.lc.1)
+    }
+}
+
+/// True when the closed polygon has no two non-adjacent edges that touch or cross and no two
+/// equal vertices (O(n^2) segment tests).
+fn simple_polygon(p: &[(f64, f64)]) -> bool {
+    let n = p.len();
+    let orient = |a: (f64, f64), b: (f64, f64), c: (f64, f64)| (b.0 - a.0) * (c.1 - a.1) - (b.1 - a.1) * (c.0 - a.0);
+    let on_seg = |a: (f64, f64), b: (f64, f64), c: (f64, f64)| {
+        c.0 >= a.0.min(b.0) && c.0 <= a.0.max(b.0) && c.1 >= a.1.min(b.1) && c.1 <= a.1.max(b.1)
+    };
+    let meet = |a: (f64, f64), b: (f64, f64), c: (f64, f64), d: (f64, f64)| {
+        let (o1, o2, o3, o4) = (orient(a, b, c), orient(a, b, d), orient(c, d, a), orient(c, d, b));
+        if o1 * o2 < 0.0 && o3 * o4 < 0.0 {
+            return true;
+        }
+        (o1 == 0.0 && on_seg(a, b, c)) || (o2 == 0.0 && on_seg(a, b, d)) || (o3 == 0.0 && on_seg(c, d, a)) || (o4 == 0.0 && on_seg(c, d, b))
+    };
+    for i in 0..n {
+        for j in i + 1..n {
+            if p[i] == p[j] {
+                return false;
+            }
+            if j == i + 1 || (i == 0 && j == n - 1) {
+                continue;
+            }
+            if meet(p[i], p[(i + 1) % n], p[j], p[(j + 1) % n]) {
+                return false;
+            }
+        }
+    }
+    true
+}
+
+/// Angle spanned by a ring of points (t, z) at radius r seen from the axis, rad: a plane ring
+/// (`wrapped` false) at angle atan2(t, r), a ring on the hub cylinder at t / r.
+fn angular_extent(p: &[(f64, f64)], r: f64, wrapped: bool) -> f64 {
+    let a = |t: f64| if wrapped { t / r } else { t.atan2(r) };
+    let lo = p.iter().map(|q| a(q.0)).fold(f64::MAX, f64::min);
+    let hi = p.iter().map(|q| a(q.0)).fold(f64::MIN, f64::max);
+    hi - lo
+}
+
+/// Smallest free arc between neighbouring blades at any ring, mm, that `plan` accepts.
+pub const BLADE_CLEARANCE_MM: f64 = 0.2;
+
+/// Builds the rings and checks them: every ring a simple polygon, and at every ring radius the
+/// blade's angular extent leaves at least `BLADE_CLEARANCE_MM` of arc to the next blade across
+/// the narrowest gap (identical blades, so this is the whole blade to blade check at that
+/// radius; between rings the loft is linear). Err names the first failing ring.
+fn plan(rotor: &Rotor, airfoils: &Path, spanwise: usize, chordwise: usize) -> Result<Plan, String> {
     let st = stations_for(rotor, spanwise)?;
-    let secs = Sections::load(rotor, airfoils, chordwise)?;
+    let secs = Sections::load(&st, airfoils, chordwise)?;
     let r_tip = rotor.blade.radius * 1e3;
     let r_o = HUB_RADIUS_MM;
     let r_a = (FILLET_START * r_tip).max(r_o + 0.5);
@@ -427,15 +524,18 @@ pub fn mesh(rotor: &Rotor, airfoils: &Path, spanwise: usize, chordwise: usize) -
 
     // Ring radii and polygons, shared by every blade.
     let mut plan: Vec<(f64, Vec<(f64, f64)>)> = vec![(r_a, root.clone())];
+    let mut kinds: Vec<&'static str> = vec!["fillet"];
     for j in 1..=FILLET_RINGS {
         let r = r_a + (r_b - r_a) * j as f64 / FILLET_RINGS as f64;
         let s = smoothstep((r - r_a) / (r_b - r_a));
         let tp = true_at(r)?;
         plan.push((r, root.iter().zip(&tp).map(|(a, b)| (a.0 + s * (b.0 - a.0), a.1 + s * (b.1 - a.1))).collect()));
+        kinds.push("fillet");
     }
     for j in 1..=spanwise {
         let r = r_b + (r_e - r_b) * (0.5 * PI * j as f64 / spanwise as f64).sin();
         plan.push((r, true_at(r)?));
+        kinds.push("blade");
     }
     let last = plan[plan.len() - 1].1.clone();
     let lc = centroid(&last);
@@ -443,7 +543,99 @@ pub fn mesh(rotor: &Rotor, airfoils: &Path, spanwise: usize, chordwise: usize) -
         let th = 0.5 * PI * k as f64 / TIP_RINGS as f64;
         let s = th.cos();
         plan.push((r_e + cap_len * th.sin(), last.iter().map(|p| (lc.0 + s * (p.0 - lc.0), lc.1 + s * (p.1 - lc.1))).collect()));
+        kinds.push("tip");
     }
+
+    // Guards: simple rings, and room between neighbouring blades at every ring radius.
+    let gap_min = (0..nb).map(gap).fold(f64::MAX, f64::min);
+    let check = |what: &str, poly: &[(f64, f64)], r: f64, wrapped: bool| -> Result<(), String> {
+        if !simple_polygon(poly) {
+            return Err(format!("loft: {what} ring at r {r:.2} mm intersects itself"));
+        }
+        let free = (gap_min - angular_extent(poly, r, wrapped)) * r;
+        if nb > 1 && free < BLADE_CLEARANCE_MM {
+            return Err(format!(
+                "loft: blades overlap or touch at the {what} ring at r {r:.2} mm ({free:.2} mm free arc, {BLADE_CLEARANCE_MM} mm needed)"
+            ));
+        }
+        Ok(())
+    };
+    check("hub root loop", &root, r_o, true)?;
+    for ((r, poly), kind) in plan.iter().zip(&kinds) {
+        check(kind, poly, *r, false)?;
+    }
+    Ok(Plan { gaps: (0..nb).map(gap).collect(), az, root, rc, rings: plan, lc, r_tip })
+}
+
+/// Fit of a rotor in the frame (ruling R15, spec 4.7 "a 6.8 mm height band over the bell"),
+/// mm. The band starts at the hub base (the bell top, z = -3 mm) and is `FRAME_BAND_M` high, so
+/// every point needs -3 <= z <= -3 + 6.8 = 3.8 mm, and every point stays within
+/// `FRAME_MAX_DIAMETER_M` / 2 of the axis.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FrameFit {
+    pub z_min: f64,
+    pub z_max: f64,
+    /// Largest distance from the rotor axis, mm.
+    pub r_max: f64,
+    pub ok: bool,
+}
+
+/// Rounding allowed on the limits, mm (mesh positions are f32).
+const FIT_TOL_MM: f64 = 1e-4;
+
+impl FrameFit {
+    fn judge(z_min: f64, z_max: f64, r_max: f64) -> FrameFit {
+        let base = -HUB_HALF_HEIGHT_MM;
+        let top = base + FRAME_BAND_M * 1e3;
+        let r_lim = 0.5 * FRAME_MAX_DIAMETER_M * 1e3;
+        let ok = z_min >= base - FIT_TOL_MM && z_max <= top + FIT_TOL_MM && r_max <= r_lim + FIT_TOL_MM;
+        FrameFit { z_min, z_max, r_max, ok }
+    }
+}
+
+/// `FrameFit` of a mesh from `mesh` (every vertex).
+pub fn frame_fit(mesh: &Mesh) -> FrameFit {
+    let (mut z_min, mut z_max, mut r_max) = (f64::MAX, f64::MIN, 0.0f64);
+    for p in mesh.positions.chunks_exact(3) {
+        let (x, y, z) = (p[0] as f64, p[1] as f64, p[2] as f64);
+        z_min = z_min.min(z);
+        z_max = z_max.max(z);
+        r_max = r_max.max(x.hypot(y));
+    }
+    FrameFit::judge(z_min, z_max, r_max)
+}
+
+/// `FrameFit` of the rotor `mesh` would build, from its rings alone (no triangles, no export):
+/// the hub, every blade ring and the apex. Distance from the axis does not depend on the blade
+/// azimuth, so one blade is enough. Same Err as `mesh` for a rotor that cannot be lofted.
+pub fn frame_fit_rotor(rotor: &Rotor, airfoils: &Path, spanwise: usize, chordwise: usize) -> Result<FrameFit, String> {
+    let pl = plan(rotor, airfoils, spanwise, chordwise)?;
+    let h = HUB_HALF_HEIGHT_MM;
+    let (mut z_min, mut z_max, mut r_max) = (-h, h, HUB_RADIUS_MM);
+    for p in &pl.root {
+        z_min = z_min.min(p.1);
+        z_max = z_max.max(p.1);
+    }
+    for (r, poly) in &pl.rings {
+        for p in poly {
+            z_min = z_min.min(p.1);
+            z_max = z_max.max(p.1);
+            r_max = r_max.max(r.hypot(p.0));
+        }
+    }
+    let (ra, ta, za) = pl.apex();
+    Ok(FrameFit::judge(z_min.min(za), z_max.max(za), r_max.max(ra.hypot(ta))))
+}
+
+/// The printable rotor: hub with M5 bore and every blade fused to it, mm, closed and outward.
+/// `spanwise` rings between the fillet and the tip cap, `chordwise` points per airfoil side.
+/// Err when a ring intersects itself or neighbouring blades overlap (see `plan`).
+pub fn mesh(rotor: &Rotor, airfoils: &Path, spanwise: usize, chordwise: usize) -> Result<Mesh, String> {
+    let pl = plan(rotor, airfoils, spanwise, chordwise)?;
+    let (az, root, rc) = (&pl.az, &pl.root, pl.rc);
+    let nb = az.len();
+    let gap = |k: usize| pl.gaps[k];
+    let r_o = HUB_RADIUS_MM;
 
     let mut bld = Builder::default();
     // Hub circles: per sector k, from its left boundary (between k - 1 and k) toward its right.
@@ -525,15 +717,15 @@ pub fn mesh(rotor: &Rotor, airfoils: &Path, spanwise: usize, chordwise: usize) -
         bld.t.extend(hub_tris);
         // Blade: wrapped loop, then the plan rings, then the apex.
         let mut prev_ring: Vec<u32> = loop_ids.iter().map(|p| p.0).collect();
-        for (r, poly) in &plan {
+        for (r, poly) in &pl.rings {
             let ring = bld.ring(poly, *r, psi);
             bld.strip(&prev_ring, &ring);
             prev_ring = ring;
         }
         let (s, c) = psi.sin_cos();
         // Apex on the tip circle: its distance from the axis is exactly R.
-        let r_apex = (r_tip * r_tip - lc.0 * lc.0).max(0.0).sqrt();
-        let apex = bld.add([r_apex * c - lc.0 * s, r_apex * s + lc.0 * c, lc.1]);
+        let (r_apex, t_apex, z_apex) = pl.apex();
+        let apex = bld.add([r_apex * c - t_apex * s, r_apex * s + t_apex * c, z_apex]);
         bld.fan(&prev_ring, apex);
     }
 
@@ -661,19 +853,13 @@ mod tests {
             .collect()
     }
 
-    fn z_span_and_radius(m: &Mesh) -> (f64, f64) {
-        let v = verts(m);
-        let zmin = v.iter().map(|p| p[2]).fold(f64::MAX, f64::min);
-        let zmax = v.iter().map(|p| p[2]).fold(f64::MIN, f64::max);
-        let rmax = v.iter().map(|p| p[0].hypot(p[1])).fold(0.0, f64::max);
-        (zmax - zmin, rmax)
-    }
-
     fn rotors() -> Vec<(&'static str, Rotor)> {
         vec![
             ("51466 identified", identified().clone()),
             ("low pitch 3 blades", low_pitch(even_azimuths(3))),
             ("low pitch 5 blades uneven", low_pitch(modulated_azimuths(5, 0.15))),
+            ("low pitch 6 blades", low_pitch(even_azimuths(6))),
+            ("low pitch 6 blades uneven", low_pitch(modulated_azimuths(6, 0.15))),
         ]
     }
 
@@ -736,20 +922,98 @@ mod tests {
 
     #[test]
     fn fits_frame_band() {
-        let r_lim = FRAME_MAX_DIAMETER_M / 2.0 * 1e3;
-        let z_lim = FRAME_BAND_M * 1e3;
-        let m = mesh(identified(), &airfoils(), SPAN, CHORD).unwrap();
-        let (dz, rmax) = z_span_and_radius(&m);
-        println!("51466 identified: z span {dz:.3} mm (limit {z_lim}), radius {rmax:.3} mm (limit {r_lim})");
-        assert!(dz <= z_lim, "51466 z span {dz} mm over {z_lim}");
-        assert!(rmax <= r_lim + 1e-3, "51466 radius {rmax}");
-        for az in [even_azimuths(3), modulated_azimuths(5, 0.15)] {
-            let m = mesh(&low_pitch(az), &airfoils(), SPAN, CHORD).unwrap();
-            let (dz, rmax) = z_span_and_radius(&m);
-            println!("low pitch: z span {dz:.3} mm, radius {rmax:.3} mm");
-            assert!(dz <= z_lim, "z span {dz} mm over {z_lim}");
-            assert!(rmax <= r_lim + 1e-3, "radius {rmax} mm over {r_lim}");
+        // Ruling R15: z from the hub base -3 mm to -3 + 6.8 = 3.8 mm, radius <= 65.9 mm.
+        assert_eq!((FRAME_BAND_M, FRAME_MAX_DIAMETER_M), (0.0068, 0.1318));
+        for (name, r) in rotors().into_iter().skip(1) {
+            let m = mesh(&r, &airfoils(), SPAN, CHORD).unwrap();
+            let f = frame_fit(&m);
+            println!("{name}: {f:?}");
+            assert!(f.ok, "{name}: {f:?}");
+            assert!(f.z_min >= -3.0 - 1e-4 && f.z_max <= 3.8 + 1e-4 && f.r_max <= 65.9 + 1e-4, "{name}: {f:?}");
+            let g = frame_fit_rotor(&r, &airfoils(), SPAN, CHORD).unwrap();
+            assert!(g.ok, "{name}: ring fit {g:?}");
+            for (a, b) in [(f.z_min, g.z_min), (f.z_max, g.z_max), (f.r_max, g.r_max)] {
+                assert!((a - b).abs() < 1e-3, "{name}: mesh {f:?} vs rings {g:?}");
+            }
         }
+        // The identified 51466 (aero-equivalent geometry, ruling R14) dips below the bell top.
+        let m = mesh(identified(), &airfoils(), SPAN, CHORD).unwrap();
+        let f = frame_fit(&m);
+        println!("51466 identified: {f:?}");
+        assert!(!f.ok, "51466 identified must not fit: {f:?}");
+        assert!(f.z_min > -3.85 && f.z_min < -3.70, "51466 z_min {}", f.z_min);
+        assert!(f.z_max <= 3.8 && f.r_max <= 65.9 + 1e-4, "51466 only fails at the bottom: {f:?}");
+        let g = frame_fit_rotor(identified(), &airfoils(), SPAN, CHORD).unwrap();
+        assert!(!g.ok && (g.z_min - f.z_min).abs() < 1e-3, "rings {g:?} vs mesh {f:?}");
+    }
+
+    #[test]
+    fn sections_anchor_to_station() {
+        // Each station polygon (mm): LE to TE (mid trailing edge) along the chord line is the
+        // station chord in mm, and the largest upper-minus-lower distance normal to the chord is
+        // t/c times that chord. Would fail with t/c applied twice or the chord left in metres.
+        for (name, r) in rotors() {
+            let st = r.stations(SPAN);
+            let secs = station_sections(&r, &airfoils(), SPAN, CHORD).unwrap();
+            assert_eq!(st.len(), secs.len());
+            for (s, (rr, p)) in st.iter().zip(&secs) {
+                assert!((rr - s.r * 1e3).abs() < 1e-9);
+                let c_mm = s.chord * 1e3;
+                let (sb, cb) = s.twist.sin_cos();
+                let (dir, nrm) = ((-cb, -sb), (-sb, cb));
+                let n = CHORD;
+                let le = p[n - 1];
+                let te = (0.5 * (p[0].0 + p[2 * n - 2].0), 0.5 * (p[0].1 + p[2 * n - 2].1));
+                let chord = (te.0 - le.0) * dir.0 + (te.1 - le.1) * dir.1;
+                assert!((chord - c_mm).abs() / c_mm < 0.01, "{name} r {rr:.2}: chord {chord} vs {c_mm} mm");
+                let thick = (1..n)
+                    .map(|i| {
+                        let (u, l) = (p[n - 1 + i], p[n - 1 - i]);
+                        (u.0 - l.0) * nrm.0 + (u.1 - l.1) * nrm.1
+                    })
+                    .fold(0.0, f64::max);
+                let want = s.tc * c_mm;
+                assert!((thick - want).abs() / want < 0.01, "{name} r {rr:.2}: thickness {thick} vs t/c c {want} mm");
+            }
+        }
+    }
+
+    /// A wide, flat root: 6 blades cannot share the hub without touching.
+    fn wide_root(azimuths: Vec<f64>) -> Rotor {
+        let mut r = low_pitch(azimuths);
+        r.blade.chord = Bezier4([0.36, 0.36, 0.16, 0.08]);
+        r.blade.twist = Bezier4([12.0, 12.0, 12.0, 10.0]);
+        r
+    }
+
+    #[test]
+    fn overlapping_blades_error() {
+        let e = match mesh(&wide_root(even_azimuths(6)), &airfoils(), SPAN, CHORD) {
+            Ok(_) => panic!("six wide roots must not mesh"),
+            Err(e) => e,
+        };
+        println!("wide root, 6 blades: {e}");
+        assert!(e.contains("overlap"), "{e}");
+        assert!(frame_fit_rotor(&wide_root(even_azimuths(6)), &airfoils(), SPAN, CHORD).is_err());
+        // The same blade three times has room.
+        mesh(&wide_root(even_azimuths(3)), &airfoils(), SPAN, CHORD).unwrap();
+        // A 51466-like root at 6 blades: report whichever answer the guard gives, it must not panic.
+        let mut six = identified().clone();
+        six.azimuths = even_azimuths(6);
+        match mesh(&six, &airfoils(), SPAN, CHORD) {
+            Ok(m) => {
+                println!("51466 identified, 6 blades: meshes, {:?}", frame_fit(&m));
+                assert_eq!(bad_edges(&m), 0);
+            }
+            Err(e) => println!("51466 identified, 6 blades: {e}"),
+        }
+    }
+
+    #[test]
+    fn self_intersecting_ring_is_caught() {
+        assert!(simple_polygon(&[(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)]));
+        assert!(!simple_polygon(&[(0.0, 0.0), (1.0, 1.0), (1.0, 0.0), (0.0, 1.0)]), "bow tie");
+        assert!(!simple_polygon(&[(0.0, 0.0), (1.0, 0.0), (0.0, 0.0), (0.0, 1.0)]), "repeated vertex");
     }
 
     #[test]
@@ -801,8 +1065,13 @@ mod tests {
         for fmt in ["stl", "3mf"] {
             let path = dir.join(format!("viaform-prop5-loft-test-{}.{fmt}", std::process::id()));
             let n = crate::solid::export::write(&m, fmt, "prop5", &path).unwrap();
-            let len = std::fs::metadata(&path).unwrap().len();
-            assert!(n > 0 && len as usize == n, "{fmt}: wrote {n}, file {len}");
+            let bytes = std::fs::read(&path).unwrap();
+            assert!(n > 0 && bytes.len() == n, "{fmt}: wrote {n}, file {}", bytes.len());
+            if fmt == "stl" {
+                let count = u32::from_le_bytes(bytes[80..84].try_into().unwrap()) as usize;
+                assert_eq!(count, m.indices.len() / 3, "STL header triangle count");
+                assert_eq!(bytes.len(), 84 + 50 * count);
+            }
             let _ = std::fs::remove_file(&path);
         }
     }
