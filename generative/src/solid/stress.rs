@@ -338,6 +338,12 @@ pub enum Target {
         #[serde(default = "near_reach")]
         reach: f64,
     },
+    /// The arc of contact of a cord wrapped on a drum: the outermost surface under the circle
+    /// of `radius` about the axis through `center`, `width` wide along the axis, within
+    /// `half_angle` degrees of `toward` (the side the cord lies on). When no surface lies within
+    /// a voxel and a half of the circle the search widens to 3 mm inside it and 3 mm outside;
+    /// past that the arc selects nothing (the load fails, it is not moved onto one node).
+    Arc { center: [f64; 3], axis: [f64; 3], radius: f64, width: f64, toward: [f64; 3], half_angle: f64 },
 }
 
 fn face_angle() -> f64 {
@@ -370,8 +376,26 @@ impl Target {
                 let n = points.len().max(1) as f64;
                 std::array::from_fn(|i| points.iter().map(|s| s[i]).sum::<f64>() / n)
             }
+            Target::Arc { center, axis, radius, toward, .. } => {
+                let t = arc_frame(*axis, *toward).1;
+                std::array::from_fn(|i| center[i] + radius * t[i])
+            }
         }
     }
+}
+
+/// The true surface area a voxel surface node stands for, relative, on a face of unit normal
+/// `n`: a face across the grid is a staircase whose node count per mm2 of true face grows as
+/// |nx| + |ny| + |nz|, so a pressure spread node by node is weighted by its inverse.
+fn stair_area(n: [f64; 3]) -> f64 {
+    1.0 / (n[0].abs() + n[1].abs() + n[2].abs()).max(1.0)
+}
+
+/// The axis and the unit direction across it toward `toward`, for an arc target.
+fn arc_frame(axis: [f64; 3], toward: [f64; 3]) -> ([f64; 3], [f64; 3]) {
+    let a = unit(axis);
+    let s = toward[0] * a[0] + toward[1] * a[1] + toward[2] * a[2];
+    (a, unit([toward[0] - s * a[0], toward[1] - s * a[1], toward[2] - s * a[2]]))
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -403,6 +427,10 @@ pub enum Load {
     Bearing { target: Target, force: [f64; 3] },
     /// A pressure on picked faces, along each triangle's inward normal, MPa.
     Pressure { target: Target, pressure: f64 },
+    /// A cord wrapped on a drum (an [`Target::Arc`]): the resultant `force` spread as a uniform
+    /// pressure over the arc of contact, each node pushed toward the axis, N. The forces meet
+    /// on the axis, so the resultant acts through the drum's centre as the cord's does.
+    Wrap { target: Target, force: [f64; 3] },
     /// A moment about `axis` through `center` as tangential nodal forces on the target, N mm.
     Torque { target: Target, center: [f64; 3], axis: [f64; 3], moment: f64 },
 }
@@ -410,7 +438,7 @@ pub enum Load {
 impl Load {
     pub fn target(&self) -> &Target {
         match self {
-            Load::Force { target, .. } | Load::Bearing { target, .. } | Load::Pressure { target, .. } | Load::Torque { target, .. } => target,
+            Load::Force { target, .. } | Load::Bearing { target, .. } | Load::Pressure { target, .. } | Load::Torque { target, .. } | Load::Wrap { target, .. } => target,
         }
     }
 }
@@ -741,8 +769,20 @@ pub fn stress_test_with(mesh: &Mesh, material: &PrintMaterial, setup: &Setup, op
             return Err(format!("case \"{}\" has no fixture: nothing holds the part", case.name));
         }
         if cache.as_ref().is_none_or(|(f, _)| *f != fx) {
-            let p = ctx.prepare(&fx, &labels, npieces)?;
-            cache = Some((fx.clone(), p));
+            match ctx.prepare(&fx, &labels, npieces) {
+                Ok(p) => cache = Some((fx.clone(), p)),
+                Err(why) => {
+                    // A hold that lands nowhere: the case is not solved and fails as ill posed
+                    // (it is not held on the nearest node instead).
+                    cache = None;
+                    let nv = mesh.positions.len() / 3;
+                    let msg = format!("not solved: {why}");
+                    results.push(CaseResult { name: case.name.clone(), note: case.note.clone(), safety_factor: SF_CAP, warnings: vec![format!("ill posed: {msg}")], ill_posed: Some(msg), ..Default::default() });
+                    vm_fields.push(vec![0.0; nv]);
+                    ut_fields.push(vec![0.0; nv]);
+                    continue;
+                }
+            }
         }
         let prep = &cache.as_ref().ok_or("no fixtures")?.1;
         floating_mm3 = floating_mm3.max(prep.floating_mm3);
@@ -891,19 +931,28 @@ impl<'a> Context<'a> {
         let g = &self.grid;
         let h = g.h;
         let near_surface = |keep: &(dyn Fn([f64; 3]) -> bool + Sync)| -> Vec<usize> { (0..g.nodes()).into_par_iter().filter(|&v| self.surface[v] && keep(g.node_position(v))).collect() };
-        let nearest = |c: [f64; 3]| -> Vec<usize> {
-            (0..g.nodes()).filter(|&v| self.surface[v]).min_by(|&a, &b| d2(g.node_position(a), c).total_cmp(&d2(g.node_position(b), c))).into_iter().collect()
-        };
+        // No target falls back to the one surface node nearest it: a force or a hold on one
+        // voxel node is a point, whose stress grows without bound as the voxels shrink. A
+        // target that finds no surface selects nothing, and the case says so.
         match t {
             Target::Region { region } => {
                 let r = *region;
-                let n = near_surface(&|p| r.contains(p));
-                if n.is_empty() { nearest(r.center()) } else { n }
+                near_surface(&|p| r.contains(p))
             }
             Target::Patch { center, radius } => {
                 let (c, r) = (*center, radius.max(0.5 * h));
                 let n = near_surface(&|p| d2(p, c) <= r * r);
-                if n.is_empty() { nearest(c) } else { n }
+                if !n.is_empty() {
+                    return n;
+                }
+                // The patch slides onto the surface within 1.5 mm of its centre, keeping its
+                // size (a point placed just off the part).
+                let reach = r + 1.5;
+                let q = near_surface(&|p| d2(p, c) <= reach * reach).into_iter().map(|v| g.node_position(v)).min_by(|a, b| d2(*a, c).total_cmp(&d2(*b, c)));
+                match q {
+                    Some(q) => near_surface(&|p| d2(p, q) <= r * r),
+                    None => Vec::new(),
+                }
             }
             Target::Slab { point, normal, depth } => {
                 let (c, n, dp) = (*point, unit(*normal), depth.max(0.5 * h));
@@ -911,7 +960,7 @@ impl<'a> Context<'a> {
                     let x = (p[0] - c[0]) * n[0] + (p[1] - c[1]) * n[1] + (p[2] - c[2]) * n[2];
                     x <= 0.0 && x >= -dp
                 });
-                if s.is_empty() { nearest(c) } else { s }
+                s
             }
             Target::Bore { base, axis, radius, length } => {
                 let a = unit(*axis);
@@ -942,14 +991,63 @@ impl<'a> Context<'a> {
                     let s = dv[0] * a[0] + dv[1] * a[1] + dv[2] * a[2];
                     s >= -0.5 * h && s <= l + 0.5 * h && (dv[0] * dv[0] + dv[1] * dv[1] + dv[2] * dv[2] - s * s) <= (r + 4.0).powi(2)
                 });
-                if clamp.is_empty() { nearest(t.center()) } else { clamp }
+                clamp
             }
             Target::Faces { seeds, angle } => {
                 let pts = face_samples(self.mesh, seeds, *angle, 0.5 * h);
                 self.near_points(&pts, 0.9 * h)
             }
             Target::Near { points, reach } => self.near_points(points, reach.max(0.9 * h)),
+            Target::Arc { center, axis, radius, width, toward, half_angle } => self.arc_nodes(*center, *axis, *radius, *width, *toward, *half_angle),
         }
+    }
+
+    /// The surface nodes of an arc of contact (see [`Target::Arc`]): within the axial band and
+    /// the angle, near the circle, and per angle and axial step only the outermost layer (the
+    /// face the cord rests on, not a bore wall further in).
+    fn arc_nodes(&self, center: [f64; 3], axis: [f64; 3], radius: f64, width: f64, toward: [f64; 3], half_angle: f64) -> Vec<usize> {
+        let g = &self.grid;
+        let h = g.h;
+        let (a, t) = arc_frame(axis, toward);
+        let b = [a[1] * t[2] - a[2] * t[1], a[2] * t[0] - a[0] * t[2], a[0] * t[1] - a[1] * t[0]];
+        let r = radius.max(h);
+        let half = half_angle.to_radians().clamp(0.0, std::f64::consts::PI) + 0.5 * h / r;
+        let hw = 0.5 * width.max(h) + 0.5 * h;
+        let near = 1.5 * h;
+        for (inside, outside) in [(near, near), (near.max(3.0), near), (near.max(3.0), near.max(3.0))] {
+            let found: Vec<(usize, f64, f64, f64)> = (0..g.nodes())
+                .into_par_iter()
+                .filter_map(|v| {
+                    if !self.surface[v] {
+                        return None;
+                    }
+                    let p = g.node_position(v);
+                    let d = [p[0] - center[0], p[1] - center[1], p[2] - center[2]];
+                    let s = d[0] * a[0] + d[1] * a[1] + d[2] * a[2];
+                    if s.abs() > hw {
+                        return None;
+                    }
+                    let q = [d[0] - s * a[0], d[1] - s * a[1], d[2] - s * a[2]];
+                    let rho = (q[0] * q[0] + q[1] * q[1] + q[2] * q[2]).sqrt();
+                    if rho < r - inside || rho > r + outside {
+                        return None;
+                    }
+                    let th = (q[0] * b[0] + q[1] * b[1] + q[2] * b[2]).atan2(q[0] * t[0] + q[1] * t[1] + q[2] * t[2]);
+                    (th.abs() <= half).then_some((v, rho, th, s))
+                })
+                .collect();
+            if found.is_empty() {
+                continue;
+            }
+            let key = |th: f64, s: f64| ((th * r / h).floor() as i64, (s / h).floor() as i64);
+            let mut top: std::collections::HashMap<(i64, i64), f64> = std::collections::HashMap::new();
+            for &(_, rho, th, s) in &found {
+                let e = top.entry(key(th, s)).or_insert(rho);
+                *e = e.max(rho);
+            }
+            return found.into_iter().filter(|&(_, rho, th, s)| rho >= top[&key(th, s)] - 1.25 * h).map(|x| x.0).collect();
+        }
+        Vec::new()
     }
 
     /// Surface nodes within `reach` of any of `pts` (points hashed by cells of `reach`).
@@ -1037,12 +1135,15 @@ impl<'a> Context<'a> {
         Ok(Prepared { fixed, young, hier, held_nodes, floating_mm3: floating, pivot })
     }
 
-    fn forces(&self, case: &Case, prep: &Prepared) -> (Vec<f64>, Vec<usize>, [f64; 3], Vec<String>) {
+    /// Nodal forces of a case, the loaded nodes, the force asked for, warnings, and the loads
+    /// that found no place on the part (each one makes the case ill posed).
+    fn forces(&self, case: &Case, prep: &Prepared) -> (Vec<f64>, Vec<usize>, [f64; 3], Vec<String>, Vec<String>) {
         let g = &self.grid;
         let mut f = vec![0.0; g.dofs()];
         let mut loaded = Vec::new();
         let mut requested = [0.0; 3];
         let mut warnings = Vec::new();
+        let mut unplaced = Vec::new();
         let live = |v: usize| -> bool {
             // A node some carrying element touches.
             let [i, j, k] = g.node_ijk(v);
@@ -1058,7 +1159,13 @@ impl<'a> Context<'a> {
             false
         };
         for (li, load) in case.loads.iter().enumerate() {
-            let mut nodes: Vec<usize> = self.nodes(load.target()).into_iter().filter(|&v| live(v)).collect();
+            let found = self.nodes(load.target());
+            if found.is_empty() {
+                let c = load.target().center();
+                unplaced.push(format!("load {} finds no surface of the part within reach of ({:.1}, {:.1}, {:.1}) mm", li + 1, c[0], c[1], c[2]));
+                continue;
+            }
+            let mut nodes: Vec<usize> = found.into_iter().filter(|&v| live(v)).collect();
             if let Load::Force { target, .. } = load {
                 let want = (self.options.min_contact_mm2 / (g.h * g.h)).ceil() as usize;
                 if !matches!(target, Target::Bore { .. }) && !nodes.is_empty() && nodes.len() < want {
@@ -1076,7 +1183,7 @@ impl<'a> Context<'a> {
                 }
             }
             if nodes.is_empty() {
-                warnings.push(format!("load {} lands on no material that a fixture holds; it is dropped", li + 1));
+                unplaced.push(format!("load {} lands on no material that a fixture holds", li + 1));
                 continue;
             }
             match load {
@@ -1095,6 +1202,32 @@ impl<'a> Context<'a> {
                         Target::Bore { base, axis, .. } => (*base, unit(*axis)),
                         t => (t.center(), [0.0; 3]),
                     };
+                    if matches!(target, Target::Bore { .. }) {
+                        // A pin bears on the bore's wall, not on the rim of the faces it crosses:
+                        // keep the nodes with material a voxel either way along the axis.
+                        let material_at = |p: [f64; 3]| -> bool {
+                            let mut ijk = [0usize; 3];
+                            for k in 0..3 {
+                                let x = ((p[k] - g.origin[k]) / g.h).round();
+                                if x < 0.0 || x > g.n[k] as f64 {
+                                    return false;
+                                }
+                                ijk[k] = x as usize;
+                            }
+                            self.material_nodes[g.node(ijk[0], ijk[1], ijk[2])]
+                        };
+                        let wall: Vec<usize> = nodes
+                            .iter()
+                            .copied()
+                            .filter(|&v| {
+                                let p = g.node_position(v);
+                                [1.0, -1.0].iter().all(|sg| material_at(std::array::from_fn(|k| p[k] + sg * g.h * axis[k])))
+                            })
+                            .collect();
+                        if !wall.is_empty() {
+                            nodes = wall;
+                        }
+                    }
                     let w: Vec<f64> = nodes
                         .iter()
                         .map(|&v| {
@@ -1105,17 +1238,57 @@ impl<'a> Context<'a> {
                                 r[a] -= s * axis[a];
                             }
                             let r = unit(r);
-                            (r[0] * fd[0] + r[1] * fd[1] + r[2] * fd[2]).max(0.0)
+                            (r[0] * fd[0] + r[1] * fd[1] + r[2] * fd[2]).max(0.0) * stair_area(r)
                         })
                         .collect();
                     let sum: f64 = w.iter().sum();
                     if sum <= 0.0 {
-                        warnings.push(format!("bearing load {} found no wall facing it", li + 1));
+                        unplaced.push(format!("bearing load {} finds no wall facing it", li + 1));
                         continue;
                     }
                     for (&v, &wv) in nodes.iter().zip(&w) {
                         for a in 0..3 {
                             f[3 * v + a] += force[a] * wv / sum;
+                        }
+                    }
+                    add(&mut requested, *force);
+                }
+                Load::Wrap { target, force } => {
+                    // A uniform pressure over the arc: every node the same push toward the axis,
+                    // scaled so the resultant along the force is the force; what is left across
+                    // it (an arc cut unevenly by the voxels) is spread evenly.
+                    let (c, a) = match target {
+                        Target::Arc { center, axis, .. } => (*center, unit(*axis)),
+                        t => (t.center(), [0.0; 3]),
+                    };
+                    let fd = unit(*force);
+                    let inward: Vec<[f64; 3]> = nodes
+                        .iter()
+                        .map(|&v| {
+                            let p = g.node_position(v);
+                            let mut r = [c[0] - p[0], c[1] - p[1], c[2] - p[2]];
+                            let s = r[0] * a[0] + r[1] * a[1] + r[2] * a[2];
+                            for k in 0..3 {
+                                r[k] -= s * a[k];
+                            }
+                            if r[0] * r[0] + r[1] * r[1] + r[2] * r[2] > 1e-18 { unit(r) } else { fd }
+                        })
+                        .collect();
+                    // Each node's share of the true surface (a curved face in voxels has more
+                    // nodes per mm2 where it runs across the grid).
+                    let share: Vec<f64> = inward.iter().map(|d| stair_area(*d)).collect();
+                    let sum: [f64; 3] = std::array::from_fn(|k| inward.iter().zip(&share).map(|(d, w)| d[k] * w).sum::<f64>());
+                    let along = sum[0] * fd[0] + sum[1] * fd[1] + sum[2] * fd[2];
+                    let mag = (force[0] * force[0] + force[1] * force[1] + force[2] * force[2]).sqrt();
+                    if along <= 1e-6 * nodes.len() as f64 {
+                        unplaced.push(format!("wrap load {} finds no surface facing its force", li + 1));
+                        continue;
+                    }
+                    let k = mag / along;
+                    let rest: [f64; 3] = std::array::from_fn(|i| (force[i] - k * sum[i]) / nodes.len() as f64);
+                    for ((&v, d), w) in nodes.iter().zip(&inward).zip(&share) {
+                        for i in 0..3 {
+                            f[3 * v + i] += k * w * d[i] + rest[i];
                         }
                     }
                     add(&mut requested, *force);
@@ -1187,12 +1360,12 @@ impl<'a> Context<'a> {
                 requested[a] += acc[a] * m;
             }
         }
-        (f, loaded, requested, warnings)
+        (f, loaded, requested, warnings, unplaced)
     }
 
     fn solve(&self, case: &Case, prep: &Prepared) -> Result<(CaseResult, Vec<f32>, Vec<f32>), String> {
         let g = &self.grid;
-        let (f, loaded, requested, mut warnings) = self.forces(case, prep);
+        let (f, loaded, requested, mut warnings, unplaced) = self.forces(case, prep);
         let applied: [f64; 3] = std::array::from_fn(|a| (0..g.nodes()).map(|v| if prep.fixed[3 * v + a] { 0.0 } else { f[3 * v + a] }).sum());
         let lost = (0..g.dofs()).filter(|&d| prep.fixed[d]).map(|d| f[d].abs()).sum::<f64>();
         let total = f.iter().map(|x| x.abs()).sum::<f64>();
@@ -1290,6 +1463,9 @@ impl<'a> Context<'a> {
         }
         if stats.residual > 1e-3 || (stats.iterations >= 4000 && stats.residual > 10.0 * self.options.tolerance) {
             r.ill_posed = Some(format!("near-singular stiffness: the solve stopped at a relative residual of {:.1e} after {} iterations (something can move freely)", stats.residual, stats.iterations));
+        }
+        if !unplaced.is_empty() {
+            r.ill_posed = Some(format!("a load has no place on the part ({}): it is not moved onto the nearest node, the case is not judged", unplaced.join("; ")));
         }
         if let Some(why) = &r.ill_posed {
             warnings.push(format!("ill posed: {why}"));
@@ -1797,14 +1973,16 @@ mod tests {
         // A 40 mm bar on one 1.2 mm pin near its end, pushed across at its far end: the bar
         // turns about the pin (the pin's wall carries the moment) and the case must fail as ill
         // posed. Held on that pin and its far face, the same bar is well posed.
-        let mesh = block_with_hole([0.0; 3], [40.0, 8.0, 4.0], 4.0, 4.0, 1.2, 32);
+        // 128 sides: the outer outline is sampled at the hole's angles, and 32 cut the bar's
+        // far end to a spike (a push there found no surface).
+        let mesh = block_with_hole([0.0; 3], [40.0, 8.0, 4.0], 4.0, 4.0, 1.2, 128);
         let petg = PrintMaterial::preset("PETG").unwrap();
         let pin = Fixture { name: "pin".into(), target: Target::Bore { base: [4.0, 4.0, 0.0], axis: [0.0, 0.0, 1.0], radius: 1.2, length: 4.0 }, fix: [true; 3], optional: false };
         let push = |at: f64| Case { name: "push".into(), loads: vec![Load::Force { target: Target::Patch { center: [at, 8.0, 2.0], radius: 1.5 }, force: [0.0, -20.0, 0.0] }], ..Default::default() };
         let opts = Options { voxel: Some(0.4), ..Options::default() };
         let one = stress_test(&mesh, &petg, &Setup::Cases { fixtures: vec![pin.clone()], cases: vec![push(38.0)] }, &opts).unwrap();
         let c = &one.report.cases[0];
-        assert!(c.ill_posed.as_deref().is_some_and(|w| w.contains("rigid rotation")), "share {} turn {} disp {}", c.rigid_share, c.rigid_rotation_deg, c.max_displacement);
+        assert!(c.ill_posed.as_deref().is_some_and(|w| w.contains("rigid rotation")), "share {} turn {} disp {} {:?}", c.rigid_share, c.rigid_rotation_deg, c.max_displacement, c.ill_posed);
         assert!(!one.report.passed);
         // A second hold that misses the part (optional) is skipped, not an error.
         let miss = Fixture { name: "elsewhere".into(), target: Target::Bore { base: [100.0, 4.0, 0.0], axis: [0.0, 0.0, 1.0], radius: 1.0, length: 4.0 }, fix: [true; 3], optional: true };

@@ -17,6 +17,10 @@
 //! - tendons (`tendons`: sites and wrapping cylinders per link): each tendon passing on the
 //!   part pulls on it at every site, with the resultant of its two segments there
 //!   (T (u_in + u_out)), in each pose the file gives, one case per tendon and pose (rule 3);
+//!   at a wrapping cylinder the resultant is a pressure over the arc of contact on the drum's
+//!   surface (its radius, the angle between the two segments), or, when the cylinder is a
+//!   bought pin of the link (`bought`, kind `pin`, coaxial, with the cylinder on the pin or a
+//!   bought bearing riding it), a bearing load on the part's bores of that pin;
 //! - fasteners (`fasteners`, screws and inserts) on the part take their preload (rule 6);
 //! - a pad, skin or shell rests on the stiffer parts of its link (look Mech over Shell over
 //!   Pad and Skin): the touching surface is held (rule 1c);
@@ -33,7 +37,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::stress::{Case, Fixture, Infill, Load, Options, PrintMaterial, Target};
-use super::stress_auto::{Anchor, AutoInput, AutoParams, Contact, Fastener, Hit, Pin, PinTorque, TendonEnd};
+use super::stress_auto::{Anchor, AutoInput, AutoParams, Contact, Fastener, Hit, Pin, PinTorque, TendonEnd, Wrap, WrapPin};
 use super::Region;
 
 /// Rules for the parts whose name contains any of `matches`.
@@ -273,6 +277,13 @@ fn unit3(v: [f64; 3]) -> Option<[f64; 3]> {
     (n > 1e-9).then(|| v.map(|x| x / n))
 }
 
+/// A pin's diameter from a spec that starts "D x L" ("3 x 8 mm ..."), mm.
+fn pin_diameter(spec: &str) -> Option<f64> {
+    let mut it = spec.split_whitespace();
+    let d: f64 = it.next()?.parse().ok()?;
+    (it.next()? == "x").then_some(d).filter(|d| *d > 0.0 && *d < 30.0)
+}
+
 /// Hole radius from a fastener's spec ("M3", "M6", "1/4-20"), mm.
 fn hole_radius_of(spec: &str) -> f64 {
     if spec.contains("1/4") {
@@ -318,6 +329,43 @@ pub fn jobs(assembly: &Path, params: &AssemblyParams) -> Result<Vec<PartJob>, St
     let joints = a["joints"].as_array().cloned().unwrap_or_default();
     let tendons = a["tendons"].as_array().cloned().unwrap_or_default();
     let fasteners = a["fasteners"].as_array().cloned().unwrap_or_default();
+    let bought = a["bought"].as_array().cloned().unwrap_or_default();
+    // The bought pin a wrapping cylinder is (link frame): coaxial within 0.6 mm, the cylinder's
+    // plane on the pin, and the cylinder the pin itself (its radius within 0.6 mm of the pin's,
+    // from a "D x L" spec, or 2 mm and under when the spec gives no size) or a bought bearing
+    // centred on the pin there. Its middle, axis, length and radius.
+    let pin_of = |link: &str, c: [f64; 3], axis: [f64; 3], radius: f64| -> Option<([f64; 3], [f64; 3], f64, Option<f64>)> {
+        let ax = unit3(axis)?;
+        let off_axis = |q: [f64; 3], o: [f64; 3], pa: [f64; 3]| -> (f64, f64) {
+            let d = [q[0] - o[0], q[1] - o[1], q[2] - o[2]];
+            let s = d[0] * pa[0] + d[1] * pa[1] + d[2] * pa[2];
+            ((d[0] * d[0] + d[1] * d[1] + d[2] * d[2] - s * s).max(0.0).sqrt(), s)
+        };
+        bought.iter().filter(|b| b["kind"].as_str() == Some("pin") && b["link"].as_str() == Some(link)).find_map(|b| {
+            let (o, pa) = (arr3(&b["com_link_mm"])?, unit3(arr3(&b["axis_link"])?)?);
+            if (pa[0] * ax[0] + pa[1] * ax[1] + pa[2] * ax[2]).abs() < 0.999 {
+                return None;
+            }
+            let len = b["length_mm"].as_f64().unwrap_or(6.0);
+            let (r, s) = off_axis(c, o, pa);
+            if r > 0.6 || s.abs() > 0.5 * len + 1.0 {
+                return None;
+            }
+            let pin_r = pin_diameter(b["spec"].as_str().unwrap_or_default()).map(|d| 0.5 * d);
+            let on_pin = match pin_r {
+                Some(pr) => radius <= pr + 0.6,
+                None => radius <= 2.0,
+            };
+            let on_bearing = bought.iter().filter(|q| q["kind"].as_str() == Some("bearing") && q["link"].as_str() == Some(link)).any(|q| {
+                arr3(&q["com_link_mm"]).is_some_and(|qc| {
+                    let (qr, qs) = off_axis(qc, o, pa);
+                    let (_, cs) = off_axis(c, o, pa);
+                    qr < 0.6 && (qs - cs).abs() < 0.5 * len
+                })
+            });
+            (on_pin || on_bearing).then_some((o, pa, len, pin_r))
+        })
+    };
     let mut poses: Vec<String> = Vec::new();
     for o in &occ {
         let pose = o["pose"].as_str().unwrap_or("home").to_string();
@@ -591,9 +639,11 @@ pub fn jobs(assembly: &Path, params: &AssemblyParams) -> Result<Vec<PartJob>, St
                                     }
                                 }
                                 let mut f = [0.0; 3];
+                                let mut legs: Vec<[f64; 3]> = Vec::new();
                                 for k in [i.wrapping_sub(1), i + 1] {
                                     if let Some(Some(q)) = pts.get(k) {
                                         if let Some(u) = unit3([q[0] - at[0], q[1] - at[1], q[2] - at[2]]) {
+                                            legs.push(u);
                                             for c in 0..3 {
                                                 f[c] += u[c] * tension / div;
                                             }
@@ -601,7 +651,38 @@ pub fn jobs(assembly: &Path, params: &AssemblyParams) -> Result<Vec<PartJob>, St
                                     }
                                 }
                                 let mag = (f[0] * f[0] + f[1] * f[1] + f[2] * f[2]).sqrt();
-                                let point = apply(&ph2b, at);
+                                // A wrapping cylinder: the load goes on the drum's arc of contact
+                                // or, for a bought pin, on its bores; the anchor point is where it
+                                // meets the part (not the side site off the surface).
+                                let mut wrap: Option<Wrap> = None;
+                                let mut point = apply(&ph2b, at);
+                                if e["type"].as_str() == Some("cylinder") {
+                                    if let (Some(c), Some(ax), Some(r), Some(l2h)) = (arr3(&e["centre_link_mm"]), arr3(&e["axis_link"]), e["radius_mm"].as_f64(), link_frame(link, pose)) {
+                                        let l2b = compose(&ph2b, &l2h);
+                                        let angle = match legs.as_slice() {
+                                            [u, v] => 180.0 - (u[0] * v[0] + u[1] * v[1] + u[2] * v[2]).clamp(-1.0, 1.0).acos().to_degrees(),
+                                            _ => 90.0,
+                                        };
+                                        let (cb, axb) = (apply(&l2b, c), rotate(&l2b, ax));
+                                        let fb = rotate(&ph2b, f);
+                                        let fu = unit3(fb).unwrap_or([0.0, 0.0, 1.0]);
+                                        let a_u = unit3(axb).unwrap_or([0.0, 0.0, 1.0]);
+                                        let s = fu[0] * a_u[0] + fu[1] * a_u[1] + fu[2] * a_u[2];
+                                        let across = unit3([fu[0] - s * a_u[0], fu[1] - s * a_u[1], fu[2] - s * a_u[2]]).unwrap_or(fu);
+                                        match pin_of(link, c, ax, r) {
+                                            Some((pc, pa, plen, pr)) => {
+                                                let pcb = apply(&l2b, pc);
+                                                let rr = pr.unwrap_or(r);
+                                                point = std::array::from_fn(|k| cb[k] + across[k] * rr);
+                                                wrap = Some(Wrap { center: cb, axis: rotate(&l2b, pa), radius: r, angle_deg: angle, pin: Some(WrapPin { center: pcb, length: plen, radius: pr }) });
+                                            }
+                                            None => {
+                                                point = std::array::from_fn(|k| cb[k] - across[k] * r);
+                                                wrap = Some(Wrap { center: cb, axis: a_u, radius: r, angle_deg: angle, pin: None });
+                                            }
+                                        }
+                                    }
+                                }
                                 if mag < 1.0 || soft || !near(point, 3.0) || by_stiffer(point, 3.0) {
                                     continue;
                                 }
@@ -612,6 +693,7 @@ pub fn jobs(assembly: &Path, params: &AssemblyParams) -> Result<Vec<PartJob>, St
                                     direction: rotate(&ph2b, f),
                                     force: Some(mag),
                                     group: Some(format!("tendon {tname} {:.0} N ({pose})", tension / div)),
+                                    wrap,
                                 });
                             }
                         }
@@ -641,6 +723,7 @@ pub fn jobs(assembly: &Path, params: &AssemblyParams) -> Result<Vec<PartJob>, St
                             length: len,
                             radius: hole_radius_of(f["spec"].as_str().unwrap_or("M3")),
                             preload: None,
+                            insert: f["kind"].as_str() == Some("insert"),
                         });
                     }
                 }

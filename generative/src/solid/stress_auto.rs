@@ -19,14 +19,23 @@
 //!    its axis: along the part (support to pin, the tendon or link pull) and across it (bending
 //!    about the pin).
 //! 3. Each anchor (tendon end, cable clamp) takes its force (else the actuator peak) along its
-//!    direction, on a 1.5 mm patch.
+//!    direction, on a 1.5 mm patch. A cord wrapped on a drum of the part (`Anchor::wrap`) is a
+//!    uniform pressure over its arc of contact on the drum's real surface (the wrap angle, the
+//!    cord's width); a cord on a bought pin or a bearing riding one bears on the part's bores
+//!    of that pin (cosine pressure over the half facing the load, the pin's length).
 //! 4. Press: the press force on a 2 mm patch at the surface point farthest from the support,
 //!    across the part (perpendicular to the support-to-tip line and to the support pin axis).
 //! 5. Impacts and drops: each takes its peak force `F = (pi / 2) m v (1 + e) / t` (half-sine
 //!    pulse of contact time `t` carrying the momentum change), on a patch of its contact radius
 //!    at the same exposed point, across the part; a drop takes `v = sqrt(2 g h)`.
-//! 6. Fasteners: each takes its preload along its axis on a ring around its hole at its head
-//!    end, the ring at the other end held.
+//! 6. Fasteners: each preload is reacted inside the clamped stack, never by the part's pins:
+//!    under the head the bolt-head footprint pushes into the part and the clamped face at the
+//!    part's far end is held; a part that holds the thread (or an insert) has its thread
+//!    pulled toward the head and the clamped face toward the head held; a middle member is
+//!    pressed between its two faces.
+//!
+//! No load or hold is ever moved onto the one surface node nearest it: a target that finds no
+//! surface fails its case as ill posed (see [`super::stress::Target`]).
 //! 7. Extra cases given in full are run as given (a CAD study's own load cases).
 //!
 //! A part with no pin and no bore is held on its bed face (the lowest solid layer in the build
@@ -79,6 +88,36 @@ pub struct Anchor {
     /// passes on this part); none: a case of its own.
     #[serde(default)]
     pub group: Option<String>,
+    /// The cord wraps a drum here: the load is its arc of contact, not a patch at `point`.
+    #[serde(default)]
+    pub wrap: Option<Wrap>,
+}
+
+/// A cord wrapped on a cylinder, mesh frame mm.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Wrap {
+    /// A point on the axis, in the cord's plane.
+    pub center: [f64; 3],
+    pub axis: [f64; 3],
+    /// Radius the cord lies on, mm.
+    pub radius: f64,
+    /// Angle the cord turns through on the drum, degrees (180: both legs the same way).
+    pub angle_deg: f64,
+    /// The cylinder is a bought pin (or a bearing on one): the cord's pull goes through the pin
+    /// into the part's bores.
+    #[serde(default)]
+    pub pin: Option<WrapPin>,
+}
+
+/// The bought pin a cord bears on.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct WrapPin {
+    /// The pin's middle, on its axis.
+    pub center: [f64; 3],
+    pub length: f64,
+    /// Pin radius, mm; none: the bore found on that axis, else the cord's radius.
+    #[serde(default)]
+    pub radius: Option<f64>,
 }
 
 /// A screw through the part.
@@ -98,6 +137,10 @@ pub struct Fastener {
     /// Preload, N; none: `AutoParams::fastener_preload`.
     #[serde(default)]
     pub preload: Option<f64>,
+    /// A threaded insert in the part (the screw comes from another part): the part holds the
+    /// thread whatever its geometry.
+    #[serde(default)]
+    pub insert: bool,
 }
 
 fn hole_radius() -> f64 {
@@ -178,6 +221,8 @@ pub struct AutoParams {
     /// next link is held by its own tendons, and one pin alone would let the part turn about it.
     #[serde(default = "yes")]
     pub secondary_holds: bool,
+    /// Width of a cord's contact on a drum, mm (a flattened braid).
+    pub cord_width: f64,
 }
 
 fn yes() -> bool {
@@ -196,7 +241,7 @@ pub struct PinTorque {
 
 impl Default for AutoParams {
     fn default() -> Self {
-        Self { actuator_force: 60.0, press_force: 20.0, hits: Vec::new(), fastener_preload: 300.0, detect_bores: true, max_pins: 4, end_depth: 5.0, contact_at: "farthest".into(), torques: Vec::new(), secondary_holds: true }
+        Self { actuator_force: 60.0, press_force: 20.0, hits: Vec::new(), fastener_preload: 300.0, detect_bores: true, max_pins: 4, end_depth: 5.0, contact_at: "farthest".into(), torques: Vec::new(), secondary_holds: true, cord_width: 2.0 }
     }
 }
 
@@ -530,8 +575,7 @@ pub fn infer(mesh: &Mesh, vox: &Voxels, bores: &[Bore], input: &AutoInput) -> Re
         let name = if a.name.is_empty() { format!("anchor {}", i + 1) } else { a.name.clone() };
         let d = unit(a.direction);
         let case = a.group.clone().unwrap_or_else(|| name.clone());
-        let load = Load::Force { target: Target::Patch { center: a.point, radius: 1.5 }, force: scale(d, f) };
-        let what = format!("{name}: {f:.0} N at {} toward {}", fmt3(a.point), fmt3(d));
+        let (load, what) = anchor_load(a, f, d, &name, bores, p, h);
         match groups.iter_mut().find(|g| g.0 == case) {
             Some(g) => {
                 g.1.push(load);
@@ -582,28 +626,16 @@ pub fn infer(mesh: &Mesh, vox: &Voxels, bores: &[Bore], input: &AutoInput) -> Re
             acceleration: None,
         });
     }
-    // Rule 6: fasteners.
+    // Rule 6: fasteners, each reacted inside its clamped stack.
     for (i, fz) in input.fasteners.iter().enumerate() {
-        let f = fz.preload.unwrap_or(p.fastener_preload);
-        let a = unit(fz.axis);
         let name = if fz.name.is_empty() { format!("fastener {} preload", i + 1) } else { format!("{} preload", fz.name) };
-        let ring = |c: [f64; 3]| Target::Region { region: Region::Tube { base: sub(c, scale(a, 0.75 * h)), axis: a, inner: fz.radius, outer: fz.radius + 2.5, length: 1.5 * h } };
-        let far = [fz.base[0] + a[0] * fz.length, fz.base[1] + a[1] * fz.length, fz.base[2] + a[2] * fz.length];
-        note(&name, "load", format!("{f:.0} N preload on a ring round the hole at {} along {}, ring at {} held with the part's support", fmt3(fz.base), fmt3(a), fmt3(far)), "rule 6 (assembly fastener)");
-        // The thread or nut side: points round the hole there (holds nothing when the hole ends
-        // in another part), with the part's own support so the part cannot spin about the hole.
-        let (e1, e2) = {
-            let t = across(a, [0.0, 0.0, 1.0]);
-            (t, unit(cross(a, t)))
-        };
-        let rr = fz.radius + 1.25;
-        let nut: Vec<[f64; 3]> = (0..24).map(|k| {
-            let t = k as f64 * std::f64::consts::TAU / 24.0;
-            std::array::from_fn(|i| far[i] + rr * (t.cos() * e1[i] + t.sin() * e2[i]))
-        }).collect();
-        let mut fixtures = held.clone();
-        fixtures.push(Fixture { name: "nut side".into(), target: Target::Near { points: nut, reach: 1.5 }, fix: [true; 3], optional: false });
-        cases.push(Case { name, note: "screw preload".into(), fixtures, loads: vec![Load::Force { target: ring(fz.base), force: scale(a, f) }], acceleration: None });
+        match preload_case(vox, bores, fz, p.fastener_preload, &name) {
+            Ok((case, what)) => {
+                note(&name, "load", what, "rule 6 (assembly fastener, reacted on the clamped face)");
+                cases.push(case);
+            }
+            Err(why) => note(&name, "skipped", why, "rule 6"),
+        }
     }
     // Rule 2b: torques on pins.
     for tq in &p.torques {
@@ -642,6 +674,134 @@ pub fn infer(mesh: &Mesh, vox: &Voxels, bores: &[Bore], input: &AutoInput) -> Re
     }
     let _ = mesh;
     Ok(Inference { cases, inferred })
+}
+
+/// The load of one anchor: a patch at its point, the arc of contact of a cord on a drum, or a
+/// pin bearing on the part's bores.
+fn anchor_load(a: &Anchor, f: f64, d: [f64; 3], name: &str, bores: &[Bore], p: &AutoParams, h: f64) -> (Load, String) {
+    let force = scale(d, f);
+    let Some(w) = &a.wrap else {
+        return (Load::Force { target: Target::Patch { center: a.point, radius: 1.5 }, force }, format!("{name}: {f:.0} N at {} toward {}", fmt3(a.point), fmt3(d)));
+    };
+    let ax = unit(w.axis);
+    if let Some(pin) = &w.pin {
+        // The pull goes through the bought pin into the bores along its length.
+        let near = bores
+            .iter()
+            .filter(|b| dot(b.axis, ax).abs() > 0.95)
+            .map(|b| {
+                let q = sub(pin.center, b.base);
+                let off = sub(q, scale(b.axis, dot(q, b.axis)));
+                (b.radius, dot(off, off).sqrt())
+            })
+            .filter(|x| x.1 < 1.0)
+            .min_by(|x, y| x.1.total_cmp(&y.1));
+        let radius = near.map(|x| x.0).or(pin.radius).unwrap_or(w.radius);
+        let length = pin.length.max(2.0 * h);
+        let base = sub(pin.center, scale(ax, length / 2.0));
+        let what = format!("{name}: {f:.0} N toward {} through the bought pin at {} (axis {}, radius {radius:.2} mm, {length:.1} mm), cosine bearing on its bores", fmt3(d), fmt3(pin.center), fmt3(ax));
+        return (Load::Bearing { target: Target::Bore { base, axis: ax, radius, length }, force }, what);
+    }
+    // A drum of the part: the cord lies on the side away from its resultant.
+    let across_f = sub(d, scale(ax, dot(d, ax)));
+    if dot(across_f, across_f) < 1e-6 {
+        return (Load::Force { target: Target::Patch { center: a.point, radius: 1.5 }, force }, format!("{name}: {f:.0} N at {} toward {} (along the drum axis: a patch)", fmt3(a.point), fmt3(d)));
+    }
+    let toward = scale(unit(across_f), -1.0);
+    let min_half = (1.0f64.max(h) / w.radius.max(h)).to_degrees();
+    let half = (0.5 * w.angle_deg).clamp(min_half, 90.0);
+    let width = p.cord_width.max(h);
+    let what = format!("{name}: {f:.0} N toward {} as a pressure over the arc of contact on the drum (axis {} through {}, radius {:.2} mm, {:.0} deg of wrap, {width:.1} mm wide)", fmt3(d), fmt3(ax), fmt3(w.center), w.radius, 2.0 * half);
+    (Load::Wrap { target: Target::Arc { center: w.center, axis: ax, radius: w.radius, width, toward, half_angle: half }, force }, what)
+}
+
+/// Whether the voxel holding `p` is solid.
+fn solid_at(vox: &Voxels, p: [f64; 3]) -> bool {
+    let g = &vox.grid;
+    let mut ijk = [0usize; 3];
+    for a in 0..3 {
+        let x = ((p[a] - g.origin[a]) / g.h).floor();
+        if x < 0.0 || x >= g.n[a] as f64 {
+            return false;
+        }
+        ijk[a] = x as usize;
+    }
+    vox.solid[g.element(ijk[0], ijk[1], ijk[2])]
+}
+
+/// The preload case of one fastener (rule 6). Along the screw from its head end, the part's
+/// material round the hole tells which member it is:
+/// - it starts at the head: the bolt-head footprint pushes into it; the clamped face at its far
+///   end is held, or the thread near the tip when the screw ends in it;
+/// - it starts past the head and the screw ends in it (or it holds an insert): the thread is
+///   pulled toward the head and the clamped face toward the head is held;
+/// - it starts past the head and the screw goes through: a middle member, pressed between its
+///   two faces.
+/// The preload is self-equilibrated in the stack: no pin of the part reacts it.
+fn preload_case(vox: &Voxels, bores: &[Bore], fz: &Fastener, default_preload: f64, name: &str) -> Result<(Case, String), String> {
+    let g = &vox.grid;
+    let h = g.h;
+    let f = fz.preload.unwrap_or(default_preload);
+    let a = unit(fz.axis);
+    let len = fz.length.max(h);
+    // The hole's wall: a bore found on the axis (an insert's pocket), else the screw's hole.
+    let r = bores
+        .iter()
+        .filter(|b| dot(b.axis, a).abs() > 0.95)
+        .filter_map(|b| {
+            let q = sub(fz.base, b.base);
+            let off = sub(q, scale(b.axis, dot(q, b.axis)));
+            (dot(off, off).sqrt() < 1.0 && b.radius >= fz.radius - 0.5 * h && b.radius <= fz.radius + 3.0).then_some(b.radius)
+        })
+        .fold(fz.radius, f64::max);
+    let (e1, e2) = {
+        let t = across(a, [0.0, 0.0, 1.0]);
+        (t, unit(cross(a, t)))
+    };
+    let at = |s: f64| -> [f64; 3] { std::array::from_fn(|k| fz.base[k] + a[k] * s) };
+    let rho = r + h.max(0.6);
+    let ring = |s: f64| (0..16).any(|k| {
+        let t = k as f64 * std::f64::consts::TAU / 16.0;
+        let c = at(s);
+        solid_at(vox, std::array::from_fn(|i| c[i] + rho * (t.cos() * e1[i] + t.sin() * e2[i])))
+    });
+    let step = 0.5 * h;
+    let n = ((len + 2.0) / step).ceil() as usize;
+    let solid: Vec<f64> = (0..=n).map(|i| -1.0 + i as f64 * step).filter(|&s| ring(s)).collect();
+    let (Some(&s0), Some(&s1)) = (solid.first(), solid.last()) else {
+        return Err(format!("{name}: no material round the hole along the screw ({} along {}, {len:.1} mm): not this part's", fmt3(fz.base), fmt3(a)));
+    };
+    let head_here = !fz.insert && s0 <= 1.0 + h;
+    let tip_inside = fz.insert || s1 >= len - h;
+    // A face of the part across the screw at `s`: the surface in a band of three voxels.
+    let face = |s: f64, inner: f64, outer: f64| Target::Region { region: Region::Tube { base: at(s - 1.5 * h), axis: a, inner: inner.max(0.0), outer, length: 3.0 * h } };
+    let thread = |from: f64, to: f64| {
+        let from = from.min(to - 2.0 * h);
+        Target::Region { region: Region::Tube { base: at(from), axis: a, inner: (r - 0.5 * h).max(0.0), outer: r + h, length: to - from } }
+    };
+    let head = r * 1.75 + 0.5 * h;
+    let clamp = r + 2.5;
+    let (load, dir, hold, how) = match (head_here, tip_inside) {
+        (true, false) => (face(s0, r - 0.5 * h, head), a, face(s1, r + 0.5 * h, clamp), "bolt-head footprint pushing in, clamped face at the far end held"),
+        (true, true) => {
+            let eng = (4.0 * r).min(s1 - s0 - 3.0 * h).max(2.0 * h);
+            (face(s0, r - 0.5 * h, head), a, thread(s1 - eng, s1), "bolt-head footprint pushing in, the thread near the tip held (head and thread in this part)")
+        }
+        (false, true) => {
+            let end = s1.min(len);
+            (thread((s0 + 2.0 * h).min(end), end), scale(a, -1.0), face(s0, r + 0.5 * h, clamp), "thread (or insert) pulled toward the head, clamped face toward the head held")
+        }
+        (false, false) => (face(s1, r + 0.5 * h, clamp), scale(a, -1.0), face(s0, r + 0.5 * h, clamp), "a middle member: the far face pushed back, the face toward the head held"),
+    };
+    let what = format!("{f:.0} N preload, hole at {} along {} ({len:.1} mm, wall radius {r:.2} mm, part from {s0:.1} to {s1:.1} mm along it): {how}", fmt3(fz.base), fmt3(a));
+    let case = Case {
+        name: name.to_string(),
+        note: "screw preload".into(),
+        fixtures: vec![Fixture { name: "clamped face".into(), target: hold, fix: [true; 3], optional: false }],
+        loads: vec![Load::Force { target: load, force: scale(dir, f) }],
+        acceleration: None,
+    };
+    Ok((case, what))
 }
 
 fn solid_centroid(vox: &Voxels) -> [f64; 3] {
@@ -742,7 +902,7 @@ mod tests {
         // The pins sit in solid (a hole printed solid and drilled): seated. A third pin 12 mm
         // beside the bar only passes by and takes nothing.
         let pin = |name: &str, x: f64, role: &str| Pin { name: name.into(), center: [x, 4.0, 2.0], axis: [0.0, 0.0, 1.0], radius: Some(1.0), length: Some(4.0), role: role.into(), force: Some(50.0) };
-        let anchor = Anchor { name: "site".into(), point: [20.0, 8.0, 2.0], direction: [0.0, -1.0, 0.0], force: Some(60.0), group: Some("tendon t 60 N".into()) };
+        let anchor = Anchor { name: "site".into(), point: [20.0, 8.0, 2.0], direction: [0.0, -1.0, 0.0], force: Some(60.0), group: Some("tendon t 60 N".into()), wrap: None };
         let hit = Hit { name: "ball".into(), mass_kg: 0.05, speed: Some(5.0), height_m: None, contact_ms: 6.0, restitution: 0.3, contact_radius: 2.0, point: Some([30.0, 8.0, 2.0]), direction: Some([0.0, -1.0, 0.0]) };
         let input = |secondary: bool| AutoInput {
             pins: vec![pin("root", 4.0, "support"), pin("tip", 36.0, "load"), Pin { name: "passer".into(), center: [20.0, 20.0, 2.0], axis: [1.0, 0.0, 0.0], radius: Some(1.0), length: Some(40.0), role: "load".into(), force: Some(50.0) }],

@@ -70,9 +70,17 @@ yield_xy, yield_z, shear_z, source}`. `mesh` (inline `{positions, indices}`) can
 
 Targets (`kind`): `faces` (picked points; each grows over connected triangles within `angle`
 deg of its normal), `bore` (the wall round an axis segment; with no wall there, the surface
-within 4 mm of the axis), `patch` (surface within `radius` of a point), `region` (a generative
-Region: box, sphere, cylinder, tube), `slab` (surface within `depth` behind a plane), `near`
-(surface within `reach`, default 0.6 mm, of any of `points`: where the part rests on another).
+within 4 mm of the axis), `patch` (surface within `radius` of a point; a point up to 1.5 mm off the part slides onto
+the surface keeping its radius), `region` (a generative Region: box, sphere, cylinder, tube),
+`slab` (surface within `depth` behind a plane), `near` (surface within `reach`, default
+0.6 mm, of any of `points`: where the part rests on another), `arc` (`center`, `axis`,
+`radius`, `width`, `toward`, `half_angle` deg: the arc of contact of a cord on a drum, the
+outermost surface under the circle within `half_angle` of `toward` and `width` along the axis;
+the search widens from 1.5 voxels to 3 mm inside and outside the circle). No target falls back
+to the one surface node nearest it: a target that finds no surface selects nothing. A load
+that finds nothing, or lands only on material no fixture holds, makes its case ill posed (the
+case is not judged and fails the part); a hold that is not `optional` and lands nowhere does
+the same (the case is reported unsolved, `ill_posed` says which hold).
 
 `infill` (optional): material deeper than `skin` mm is sparse infill of volume fraction
 `density`, a homogeneous solid with stiffness x density^stiffness_exponent and strength x
@@ -80,9 +88,13 @@ density^strength_exponent (cellular solids, Gibson and Ashby: 1 stretch-dominate
 bending-dominated; 1.5 by default for gyroid and grid infill). Omitted: solid.
 
 Loads (`type`): `force` (N, even over the target's surface nodes, at least `min_contact_mm2`),
-`bearing` (N, cosine-weighted on the wall facing the force: a pin in a bore), `pressure` (MPa,
-on picked faces along each triangle's inward normal), `torque` (N mm about `axis` through
-`center`). A case may carry its own `fixtures` and a body `acceleration` (mm/s2).
+`bearing` (N, cosine-weighted on the wall facing the force: a pin in a bore; on a `bore`
+target only the wall, not the rims of the faces it crosses), `wrap` (N on an `arc` target: a
+uniform pressure over the arc of contact, every node pushed toward the axis, so the resultant
+acts through the drum's centre), `pressure` (MPa, on picked faces along each triangle's inward
+normal), `torque` (N mm about `axis` through `center`). Bearing and wrap weigh each node by
+the true surface it stands for (1 / (|nx| + |ny| + |nz|) of the face normal: a curved wall in
+voxels is a staircase with more nodes where it runs across the grid). A case may carry its own `fixtures` and a body `acceleration` (mm/s2).
 
 Automatic setup: `{"mode": "auto", "pins": [...], "anchors": [...], "fasteners": [...],
 "params": {...}, "extra_cases": [...]}` (all optional), see section 4.
@@ -148,17 +160,30 @@ secondary pin or screw hole that misses the voxels) holds nothing instead of fai
 2. Every other pin (nearest `max_pins`) takes a bearing load of its force (else
    `actuator_force`) along the part and across it. 2b: `torques` on named pins.
 3. Anchors take their force along their direction on a 1.5 mm patch; anchors sharing a `group`
-   load the part together in one case (one tendon's sites on the part).
+   load the part together in one case (one tendon's sites on the part). An anchor with a
+   `wrap` (`center`, `axis`, `radius`, `angle_deg`, optional `pin`) is a cord on a cylinder:
+   on a drum of the part it is a `wrap` load over its arc of contact (half angle half the wrap
+   angle, at least 1 mm of arc, at most 90 deg; `cord_width`, default 2 mm, along the axis);
+   on a bought pin (`pin`: `center`, `length`, optional `radius`) it is a `bearing` load on the
+   part's bores along the pin (radius of the bore found on that axis, else the given one).
 4. Press: `press_force` on a 2 mm patch at the contact point, across the part (perpendicular to
    the support axis and the support-to-tip line). Contact point: `contact_at` = `farthest`
    (exposed part) or `between_pins` (a core under a shell).
 5. Hits (balls, drops): peak force `F = (pi / 2) m v (1 + e) / t` (half-sine pulse of contact
    time `t`; a drop takes `v = sqrt(2 g h)`), quasi-static, on a patch of the contact radius.
-6. Fasteners: preload on a ring round the hole at the head end, the ring at the other end held.
+6. Fasteners: the preload is reacted inside the clamped stack, never by the part's pins. Along
+   the screw from its head end (`base`), the material round the hole says which member the part
+   is: from the head on, the bolt-head footprint (1.75 hole radii) pushes into it and its far
+   face (the clamped face, out to 2.5 mm past the hole) is held, or the thread near the tip
+   when the screw ends in it; past the head with the screw ending in it, or an `insert`, the
+   thread is pulled toward the head and the face toward the head is held; past the head with
+   the screw going through, it is a middle member pressed between its two faces. A hole with
+   no material round it along the screw is skipped (reported).
 7. `extra_cases` run as given (with the support when they hold nothing).
 
 `AutoParams` defaults: actuator_force 60 N, press_force 20 N, no hits, fastener_preload 300 N,
-detect_bores true, max_pins 4, end_depth 5 mm, contact_at "farthest", secondary_holds true.
+detect_bores true, max_pins 4, end_depth 5 mm, contact_at "farthest", secondary_holds true,
+cord_width 2 mm.
 
 Assembly files (`stress_assembly::jobs`, CAD `assembly.json`): a joint whose child is the part's
 link is a support pin, whose parent is the part's link a load pin, the seat spans the part along
@@ -174,8 +199,14 @@ the link frame to the print frame). Tendons (`tendons[].branches[].elements`, si
 wrapping cylinders per link): every site of a tendon on the part's link, inside its box, pulls
 with T (u_prev + u_next) / divisor (the resultant of the two tendon segments there), one case
 per tendon and pose (`tendon <name> <T> N (<pose>)`), T from `tendon_forces` by unit or name.
+A wrapping cylinder (`centre_link_mm`, `axis_link`, `radius_mm`) is loaded where the tendon
+meets the part, not at its `sidesite_link_mm` (off the surface): when a bought pin of the link
+(`bought[]`, kind pin) is coaxial with it (within 0.6 mm) and the cylinder is that pin (radius
+within 0.6 mm of the pin's, from a "D x L" spec, or 2 mm and under without one) or a bought
+bearing riding it, the resultant bears on the part's bores along the pin; otherwise it is a
+pressure over its arc of contact on the drum (wrap angle from the two segments).
 Fasteners (`fasteners[]`, kind screw or insert) in the part take their preload (rule 6, hole
-radius from the spec: M3 1.6 mm). A part with look Pad or Skin, or a Shell on a link with a
+radius from the spec: M3 1.6 mm; kind insert marks the part as holding the thread). A part with look Pad or Skin, or a Shell on a link with a
 Mech part, rests on its link's stiffer parts (Mech over Shell over Pad and Skin): their surface
 in this part's frame becomes a contact (rule 1c). The last site of each tendon branch on the
 part's link (home pose) becomes a tendon end (rule 1d). A mate (`mates[]`, `part` onto `onto`)
