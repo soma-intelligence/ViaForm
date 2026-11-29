@@ -1,5 +1,5 @@
 # Board
-<!-- board v1 prefix:VF next:50 -->
+<!-- board v1 prefix:VF next:51 -->
 
 ## Roadmap
 
@@ -52,6 +52,8 @@
   Question : Quentin doit lancer le benchmark d'acceptation sur le M3 Pro (docs/render-acceptance.md), et cliquer Allow une fois pour l'accès au Bureau avant les auto-tests.
   Réponse : Décide toi-même : prends l'option la plus prudente et réversible, explique ton choix dans le commit.
 - VF-19 P0 Apple Pencil Pro : pincement, rotation, survol
+- VF-50 P2 Stabiliser deux tests de timing de viaform-generative
+  Reste : deux tests échouent sous charge dans la suite complète `cargo test --release --workspace`, mais passent seuls (2/2, 0,78 s). Cause probable : charge machine (load ~960), pas le code. Isoler ou rendre les seuils robustes.
 
 ## Later
 - VF-17 P3 Sélection GPU par rendu des identifiants
