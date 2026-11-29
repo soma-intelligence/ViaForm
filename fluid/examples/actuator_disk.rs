@@ -23,6 +23,11 @@
 //! upstream face, pressure outlets (density 1) on both z faces with a density sponge, free slip
 //! on the four sides. The force ramps in over 1,000 steps (sin^2).
 //!
+//! Handedness: the disk's rotation sense is +z with the axis along +z, the mirror of the loft's
+//! handedness (the loft spins the other way about its own axis). That flips only the sign of the
+//! swirl; the compared quantities (axial velocity, contraction, momentum balance) are
+//! axisymmetric and do not depend on it.
+//!
 //! Lattice scaling: `dx = R / (d / 2)`, the velocity scale is chosen so that the momentum theory
 //! induced velocity `v_i = sqrt(T / (2 rho A))` maps to `vi` lattice units (0.04 by default, far
 //! wake 0.08, Mach 0.14). The lattice viscosity is set by `tau` for stability, not by air: the
@@ -710,20 +715,31 @@ fn main() {
         )
     } else {
         format!(
-            "stopped at the step cap of {} steps without reaching the tolerance: the far-wake velocity still moved by {:.2} % over the last {window} steps, and the numbers are means over that window",
+            "stopped at the step cap of {} steps without reaching the tolerance: the slipstream velocity still moved by {:.2} % over the last {window} steps (tolerance {:.1} %), and the numbers are means over that window",
             s.steps(),
-            100.0 * measure_val
+            100.0 * measure_val,
+            100.0 * tol
         )
     };
+    // Drift of the disk-plane ratio over the last half of the run: the window mean against the
+    // sample halfway through, quoted as the uncertainty of that ratio (at least 0.01).
+    let half = &hist[hist.len() / 2];
+    let disk_drift = (disk_mean - half.disk_mean).abs() / disk_mean;
+    let disk_pm = ((r_disk * disk_drift * 100.0).ceil() / 100.0).max(0.01);
+    let conv = format!(
+        "{conv}; the disk-plane ratio moved by {:.1} % over the last {} steps, so read it as {r_disk:.2} plus or minus {disk_pm:.2}",
+        100.0 * disk_drift,
+        s.steps() - half.step
+    );
     let md = format!(
         "## CFD cross-check: actuator disk\n\n\
 Source: `{input}` (mode {mode}{src_note}).\n\n\
 Method. The chosen design's hover loads (thrust and torque per unit span at the {ns} BEMT stations, times {nb} blades, {thrust:.3} N and {torque:.4} N m) were spread as a body force on a disk of voxels in ViaForm's own lattice Boltzmann solver (`viaform-fluid`, D3Q19, regularized collision with Smagorinsky LES, Guo forcing per cell). The solver has no rotating geometry, so the rotor is an actuator disk: one cell thick, {d} cells across, regularised by a Gaussian of 1.5 cells. Domain 4D by 4D by 8D ({nx} by {ny} by {nz} cells), disk 2D from the upstream face, pressure outlets at both ends, free slip on the sides. The swirl from the torque is included, as a tangential force. Run with `cargo run --release -p viaform-fluid --example actuator_disk {input}`: {conv}, {steps_run} steps, {wall:.0} s wall time on a shared machine.\n\n\
 Scaling. One cell is {dx_mm:.2} mm and one step {dt:.2e} s. The lattice velocity was chosen so that the momentum theory induced velocity ({vi_phys:.2} m/s) runs at {vi_lat} lattice units; the highest velocity in the box is {umax:.3} lattice units (Mach {mach:.2}). The comparison is in ratios, so the scaling only matters for the m/s values. The Reynolds number is not matched: about {re_lat:.0} on the disk diameter in the lattice against about {re_phys:.1e} for the real slipstream.\n\n\
-Numbers. The far wake is read at the vena contracta, the downstream plane where the stream tube that carries the disk's mass flow is narrowest ({far_z_r:.1}R downstream here); the velocity is flux weighted inside that tube.\n\n\
+Numbers. The far wake is read at the vena contracta, the downstream plane where the stream tube that carries the disk's mass flow is narrowest ({far_z_r:.2}R downstream here); the velocity is flux weighted inside that tube. Because that plane is picked as the narrowest one, it is not yet the far wake of momentum theory: the pressure there is still slightly below ambient, so even an inviscid jet would read a little under 1 at that plane. The 4R row brackets the result from the other side.\n\n\
 | Check | Momentum theory or BEMT | Actuator disk | Ratio |\n\
 |---|---|---|---|\n\
-| Far-wake velocity | sqrt(2T / (rho A)) = {w_mom_phys:.2} m/s | {w_far_phys:.2} m/s | {r_far:.3} |\n\
+| Slipstream velocity at the vena contracta ({far_z_r:.2}R) | far-wake sqrt(2T / (rho A)) = {w_mom_phys:.2} m/s | {w_far_phys:.2} m/s | {r_far:.3} |\n\
 | Slipstream contraction r_w / R | 1/sqrt(2) = 0.707 | {contraction:.3} | {r_con:.3} |\n\
 | Same two, 4R downstream | {w_mom_phys:.2} m/s, 0.707 | {w4_phys:.2} m/s, {c4:.3} | {r_w4:.3}, {r_c4:.3} |\n\
 | Mean axial velocity over the disk | BEMT annulus mean {vb_phys:.2} m/s | {disk_phys:.2} m/s | {r_disk:.3} |\n\

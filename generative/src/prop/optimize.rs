@@ -278,8 +278,11 @@ pub struct Context {
 }
 
 impl Context {
-    /// XING2 2306 1755KV on the 6S 21700 pack, sea level air, default BEMT, frame bounds, frame
-    /// fit on. The baseline is identified and evaluated once here.
+    /// XING2 2306 1755KV on the 6S 21700 pack shared by the four motors of the quad (R21: hover
+    /// and full throttle sag the pack with all four motors' current), sea level air, default
+    /// BEMT, frame bounds, frame fit on. The baseline is identified (on the single-motor 24 V
+    /// bench supply) and its hover and full throttle are evaluated once here on the same shared
+    /// pack as every design, so the full-thrust floor compares like with like.
     pub fn new(polars: PolarSet, airfoils: &Path) -> Result<Context, String> {
         let motor = Motor::xing2_2306_1755();
         let supply = Supply::Pack(Pack::six_s_21700());

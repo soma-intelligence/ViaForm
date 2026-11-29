@@ -2048,6 +2048,7 @@ mod broadband_tests {
                 }
             }
             assert!(s.dba.is_finite() && s.dba > 20.0 && s.dba < 110.0);
+            // Wall-clock budget: skipped in CI (.github/workflows/ci.yml), run by hand on an idle Mac.
             assert!(dt.as_millis() < 500, "spectrum took {dt:?}");
         }
     }

@@ -7,7 +7,9 @@
 //!   rpm = (V_motor - I Rm) * KV    back-EMF balance
 //!   V_motor = esc_eff * V_bus      full throttle; esc_eff lumps ESC and switching losses
 //! Electrical power is battery side: P_bat = V_m I_m / esc_eff, I_bat = P_bat / V_bus. Shaft power is Q * omega (in `Performance`).
-//! With a pack, V_bus = cells * v_cell - I * r_int.
+//! With a pack shared by `motors` motors all at the same point (hover and full throttle of the
+//! quad are symmetric states), V_bus = cells * v_cell - r_int * motors * I, I the battery current
+//! of one motor (ruling R21).
 
 use super::bemt::{rpm_for_thrust, solve, BemtOptions, Performance};
 use super::blade::Rotor;
@@ -50,36 +52,49 @@ pub struct Pack {
     pub v_cell: f64,
     /// Internal resistance of the whole pack in ohm.
     pub r_int: f64,
+    /// Motors drawing from the pack, all at the same operating point: the pack current is
+    /// `motors` times the battery current of one motor. 4 for the quad, 1 for a single-motor
+    /// bench test on a battery.
+    pub motors: usize,
 }
 
 impl Pack {
-    /// 6S1P Molicel INR-21700-P45B (drone5.json B1): 3.6 V per cell, 21.6 V nominal. The
-    /// document gives no internal resistance: `r_int` 0.090 ohm is an ESTIMATE, not from a
-    /// datasheet.
+    /// 6S1P Molicel INR-21700-P45B (drone5.json B1) feeding the four motors of the 823 g quad:
+    /// 3.6 V per cell, 21.6 V modelled (22.2 V is the label nominal at 3.7 V per cell). The
+    /// document gives no internal resistance: `r_int` 0.090 ohm for the whole pack is an
+    /// ESTIMATE, not from a datasheet.
     pub fn six_s_21700() -> Pack {
-        Pack { cells: 6, v_cell: 3.6, r_int: 0.090 }
+        Pack { cells: 6, v_cell: 3.6, r_int: 0.090, motors: 4 }
     }
 
     fn open_circuit(&self) -> f64 {
         self.cells as f64 * self.v_cell
+    }
+
+    /// Resistance seen by one motor's battery current: r_int * motors (all motors at the same
+    /// point, so the pack current is motors * I and the sag is r_int * motors * I).
+    fn r_per_motor(&self) -> f64 {
+        self.r_int * self.motors as f64
     }
 }
 
 /// Where the bus voltage comes from.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Supply {
-    /// Bench supply: constant volts, no sag.
+    /// Bench supply: constant volts, no sag, one motor. The single-motor bench references (the
+    /// iFlight 24 V point, the identification, the UIUC and structure checks) use this.
     Fixed(f64),
     /// Battery pack with internal resistance.
     Pack(Pack),
 }
 
 impl Supply {
-    /// Bus voltage when drawing `current` amps.
+    /// Bus voltage when each motor draws `current` battery amps (a pack carries `motors` times
+    /// that).
     pub fn bus_voltage(&self, current: f64) -> f64 {
         match self {
             Supply::Fixed(v) => *v,
-            Supply::Pack(p) => p.open_circuit() - current * p.r_int,
+            Supply::Pack(p) => p.open_circuit() - current * p.r_per_motor(),
         }
     }
 }
@@ -110,8 +125,9 @@ fn current_from_torque(m: &Motor, torque: f64) -> f64 {
 /// Operating point of a solved rotor on this motor and supply (any rpm, not only hover or full
 /// throttle). Motor side: I_m = i0 + Q / Kt, V_m = rpm / KV + I_m Rm,
 /// P_m = V_m I_m. Battery side: P_bat = P_m / esc_eff and I_bat from V_bus = supply(I_bat),
-/// V_bus I_bat = P_bat. For a pack this is a quadratic, I_bat = (V0 - sqrt(V0^2 - 4 r P)) / (2 r),
-/// with no real root when P > V0^2 / (4 r): the pack cannot supply that power, `Err`. At full
+/// V_bus I_bat = P_bat. For a pack this is a quadratic, I_bat = (V0 - sqrt(V0^2 - 4 r P)) / (2 r)
+/// with r = r_int * motors (every motor at this point), with no real root when P > V0^2 / (4 r):
+/// the pack cannot supply that power, `Err`. At full
 /// throttle V_m = esc_eff V_bus, so I_bat = I_m exactly.
 pub fn point(m: &Motor, s: &Supply, perf: Performance) -> Result<OperatingPoint, String> {
     let motor_current = current_from_torque(m, perf.torque);
@@ -123,13 +139,13 @@ pub fn point(m: &Motor, s: &Supply, perf: Performance) -> Result<OperatingPoint,
     let (current, voltage) = match s {
         Supply::Fixed(v) => (p_bat / v, *v),
         Supply::Pack(p) => {
-            let v0 = p.open_circuit();
-            let disc = v0 * v0 - 4.0 * p.r_int * p_bat;
+            let (v0, r) = (p.open_circuit(), p.r_per_motor());
+            let disc = v0 * v0 - 4.0 * r * p_bat;
             if disc < 0.0 {
-                return Err(format!("pack cannot supply {p_bat:.0} W (limit {:.0} W)", v0 * v0 / (4.0 * p.r_int)));
+                return Err(format!("pack cannot supply {p_bat:.0} W per motor (limit {:.0} W)", v0 * v0 / (4.0 * r)));
             }
-            let i = if p.r_int > 0.0 { (v0 - disc.sqrt()) / (2.0 * p.r_int) } else { p_bat / v0 };
-            (i, v0 - i * p.r_int)
+            let i = if r > 0.0 { (v0 - disc.sqrt()) / (2.0 * r) } else { p_bat / v0 };
+            (i, v0 - i * r)
         }
     };
     if !(voltage > 0.0 && current.is_finite()) {
@@ -226,6 +242,35 @@ mod tests {
         assert!(h.throttle < 1.0 && h.throttle > 0.0);
         assert!(h.elec_power < full.elec_power && h.motor_current > m.i0);
         println!("hover pack: rpm {:.0}, I {:.2} A, V {:.2} V, P {:.1} W, throttle {:.3}", h.perf.rpm, h.current, h.voltage, h.elec_power, h.throttle);
+    }
+
+    #[test]
+    fn shared_pack_sags_with_all_motors() {
+        // R21: four motors on one pack, all at the same point (hover and full throttle are both
+        // symmetric quad states): V_bus = 21.6 - r_int * motors * I_bat per motor.
+        let pol = polars();
+        let rotor = gemfan_51466(&pol).unwrap();
+        let m = Motor::xing2_2306_1755();
+        let (air, o) = (Air::sea_level(), BemtOptions::default());
+        let quad = Pack::six_s_21700();
+        assert_eq!(quad.motors, 4);
+        let f4 = full_throttle(&rotor, &pol, &m, &Supply::Pack(quad), &air, &o).unwrap();
+        let want4 = 21.6 - 0.090 * 4.0 * f4.current;
+        assert!((f4.voltage - want4).abs() < 1e-3, "{} vs {want4}", f4.voltage);
+        let single = Pack { motors: 1, ..quad };
+        let f1 = full_throttle(&rotor, &pol, &m, &Supply::Pack(single), &air, &o).unwrap();
+        let want1 = 21.6 - 0.090 * f1.current;
+        assert!((f1.voltage - want1).abs() < 1e-3, "{} vs {want1}", f1.voltage);
+        // motors = 1 is the old single-motor model: same as a pack of r_int 0.090 alone.
+        let old = full_throttle(&rotor, &pol, &m, &Supply::Pack(Pack { cells: 6, v_cell: 3.6, r_int: 0.090, motors: 1 }), &air, &o).unwrap();
+        assert_eq!((f1.voltage, f1.perf.rpm), (old.voltage, old.perf.rpm));
+        // The shared pack sags more and the rotor turns slower.
+        assert!(f4.voltage < f1.voltage - 1.0 && f4.perf.thrust < f1.perf.thrust);
+        // Hover battery power per motor is the same (P = V_m I_m / esc_eff), the current is not.
+        let (h1, h4) = (hover(&rotor, &pol, &m, &Supply::Pack(single), &air, &o).unwrap(), hover(&rotor, &pol, &m, &Supply::Pack(quad), &air, &o).unwrap());
+        assert!((h1.elec_power - h4.elec_power).abs() < 1e-9 && h4.current > h1.current);
+        assert!((h4.voltage - (21.6 - 0.36 * h4.current)).abs() < 1e-9);
+        println!("full throttle: 1 motor {:.0} rpm {:.2} N {:.2} V {:.1} A; 4 motors {:.0} rpm {:.2} N {:.2} V {:.1} A", f1.perf.rpm, f1.perf.thrust, f1.voltage, f1.current, f4.perf.rpm, f4.perf.thrust, f4.voltage, f4.current);
     }
 
     #[test]

@@ -31,7 +31,8 @@ jobs:
       # a_cancelled_job_stops_early (core/tests/generative_solid.rs) times a cancel against a
       # full run; k1_fk_jacobian_timing and k4_drag_timing (kin/tests/acceptance.rs) assert
       # microsecond budgets; scenario_runs_through_the_facade (phys/tests/ph7_scenario_facade.rs)
-      # runs a timed job. Run them by hand on an idle Mac.
+      # runs a timed job; baseline_51466_spectrum (generative/src/prop/acoustics.rs) asserts a
+      # 500 ms budget for one hover spectrum. Run them by hand on an idle Mac.
       - name: Workspace tests
         run: >
           cargo test --release --workspace --
@@ -39,6 +40,7 @@ jobs:
           --skip k1_fk_jacobian_timing
           --skip k4_drag_timing
           --skip scenario_runs_through_the_facade
+          --skip baseline_51466_spectrum
 
   # The Swift apps: the Rust bridge for macOS and the iOS simulator, the Xcode project from
   # apple/project.yml (XcodeGen), then the Mac and iOS targets. Build only, unsigned.

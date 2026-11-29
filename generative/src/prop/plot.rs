@@ -705,18 +705,26 @@ mod tests {
         assert!(hi > lo);
     }
 
-    /// Writes the three kinds to the temp dir for a visual check.
+    /// Renders the three kinds and checks each is a non-empty PNG. Writes them to the temp dir
+    /// for a visual check only when `PROP5_WRITE_SAMPLES` is set.
     #[test]
     fn write_samples() {
         let d = std::env::temp_dir();
+        let write = std::env::var_os("PROP5_WRITE_SAMPLES").is_some();
+        let check = |name: &str, png: Vec<u8>| {
+            assert!(png.len() > 8 && png[..8] == [0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A], "{name} is not a PNG");
+            if write {
+                std::fs::write(d.join(name), &png).unwrap();
+            }
+        };
         let s = vec![
             series("RE 20K", [30, 90, 200], |x| 0.3 * x.log10() - 0.4),
             series("RE 100K", [210, 60, 40], |x| 0.5 * x.log10() - 0.9),
             series("RE 500K", [30, 150, 70], |x| 0.2 * x.log10() + 0.1),
         ];
-        std::fs::write(d.join("prop5_plot_lines.png"), lines("LIFT COEFFICIENT VS REYNOLDS", "REYNOLDS NUMBER", "CL (-)", &s, true)).unwrap();
+        check("prop5_plot_lines.png", lines("LIFT COEFFICIENT VS REYNOLDS", "REYNOLDS NUMBER", "CL (-)", &s, true));
         let bands: Vec<(f64, f64)> = (0..24).map(|i| (50.0 * 2f64.powf(i as f64 / 3.0), 30.0 + 25.0 * (-((i as f64 - 9.0) / 5.0).powi(2)).exp())).collect();
-        std::fs::write(d.join("prop5_plot_bars.png"), bars("HOVER SPECTRUM AT 1 M", "FREQUENCY (HZ)", "SPL (DBA)", &bands, &[(293.0, 52.0), (586.0, 47.0), (879.0, 40.0)])).unwrap();
-        std::fs::write(d.join("prop5_plot_blade.png"), blade_views(&rotor())).unwrap();
+        check("prop5_plot_bars.png", bars("HOVER SPECTRUM AT 1 M", "FREQUENCY (HZ)", "SPL (DBA)", &bands, &[(293.0, 52.0), (586.0, 47.0), (879.0, 40.0)]));
+        check("prop5_plot_blade.png", blade_views(&rotor()));
     }
 }

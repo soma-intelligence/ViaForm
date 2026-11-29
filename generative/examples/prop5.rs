@@ -202,6 +202,8 @@ fn main() {
             "ref_hover_power_w": ctx.ref_hover_power,
             "ref_dba_1m_loop": ctx.ref_dba_1m,
             "ref_full_thrust_n": ctx.ref_full_thrust,
+            "supply": supply_json(&ctx.supply),
+            "motor": { "kv": ctx.motor.kv, "rm_ohm": ctx.motor.rm, "i0_a": ctx.motor.i0, "esc_eff": ctx.motor.esc_eff, "note": "i0 and esc_eff are estimates" },
             "airfoils": names,
             "complete": false,
         },
@@ -474,6 +476,22 @@ fn op_json(op: &OperatingPoint) -> Value {
         "fm": op.perf.fm,
         "tip_mach": op.perf.tip_mach,
     })
+}
+
+/// The supply of hover and full throttle (R21: one pack shared by the quad's motors).
+fn supply_json(s: &Supply) -> Value {
+    match s {
+        Supply::Fixed(v) => json!({ "kind": "fixed", "voltage_v": v }),
+        Supply::Pack(p) => json!({
+            "kind": "pack",
+            "cells": p.cells,
+            "v_cell": p.v_cell,
+            "open_circuit_v": p.cells as f64 * p.v_cell,
+            "r_int_ohm": p.r_int,
+            "motors": p.motors,
+            "note": "r_int is an estimate for the whole pack; every motor at the same point, sag r_int * motors * I per motor",
+        }),
+    }
 }
 
 /// The 51466 bench point (iFlight, 24 V, 100 %): the identification (R8) and the estimated
