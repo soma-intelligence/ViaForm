@@ -1,5 +1,5 @@
 # Board
-<!-- board v1 prefix:VF next:48 -->
+<!-- board v1 prefix:VF next:49 -->
 
 ## Roadmap
 
@@ -32,6 +32,8 @@
   Reste : 4 films provisoires rendus avec ViaScan sur le candidat 513c681e… non figé : rattrapage balle de tennis et lancer rapide, échecs rebond sur le pouce et grosse balle (marqués en rouge). Petite balle refusée automatiquement (repose sur une tête de goupille). Chaque film porte la mention provisoire, la version de la main et le taux de 15,8 % (carte de titre et coin). Revue des films par Quentin pas faite. Corriger la gestion des graines et des épisodes avant d'utiliser un résultat dans le film.
 - VF-44 P2 Invite d'accès au Bureau encore affichée dans l'app `since:2026-11-27`
   Reste : une ancienne demande d'accès au Bureau reste affichée. Cause : anciennes versions de l'app (builds de test). Dossier /tmp/vf-dd-fea supprimé (2,3 Go), aucune version lancée ; target/dd-a3 déjà absent. Exemples intégrés au bundle, l'app ne lit plus le Bureau (VF-37). À vérifier sur un build neuf. Taille de l'app +360 Mo (maillages d'échantillons) à surveiller avant une version publiée.
+- VF-48 P2 Cadre drone5 par optimisation topologique, rattaché au support `since:2026-11-29`
+  Reste : bloc plein sain au voxel 2,5 (modes vers 430 Hz, déplacements de l'ordre du µm). Au voxel 4 mm (12 itérations) et au voxel 3,12, le cadre se détache du support au seuillage (environ 0,3 g de reste). Essais faits : maintien 3-2-1 sur les bosses (insuffisant), puis plaque de plancher pleine sous le stack reliant les 4 bosses, support au centre (garde 6,2 g, le reste du cadre se détache encore). Cause probable : avec l'inertia relief, les charges s'équilibrent sans passer par le cadre. Relire le résultat de l'optimisation voxel 3,12 (30 itérations, lancée) et le champ de densité brut à la dernière itération. Dire si le détachement vient de la grille grossière ou apparaît aussi au maillage réel. Long run sur le Mac seulement après un check grossier. Rien commité.
 
 ## Blocked
 
