@@ -605,11 +605,15 @@ pub fn run(h: &Hand, meshes: &BTreeMap<String, TriMesh>, bought: &[(Bought, TriM
     let t = std::time::Instant::now();
     let bs = bodies(h, meshes, bought);
     // Counts.
-    let printed_instances: usize = h.parts.iter().filter(|p| p.assembled).map(|p| p.places.len()).sum();
+    // Spools belong to their muscle unit kit (one kit per unit, with the printed cycloidal
+    // stage, not counted either; GAPS CAD line R5 muscle unit), so they are listed apart.
+    let kit = |p: &&crate::parts::PartDef| p.name.starts_with("spool");
+    let printed_instances: usize = h.parts.iter().filter(|p| p.assembled && !kit(p)).map(|p| p.places.len()).sum();
+    let kit_instances: usize = h.parts.iter().filter(|p| p.assembled && kit(p)).map(|p| p.places.len()).sum();
     let screws: usize = bought.iter().filter(|(b, _)| b.kind == Kind::Screw).count();
     let pins: usize = bought.iter().filter(|(b, _)| b.kind == Kind::Pin).count();
-    let counts = json!({"scope": "handkit", "printed_parts": printed_instances, "printed_designs": h.parts.iter().filter(|p| p.assembled).count(), "fit_coupon_extra": 1, "screws": screws, "pins_and_rods": pins, "glue": 0,
-        "pass": printed_instances <= 40 && screws <= 40, "rule": "at most 40 printed parts and 40 screws, no glue"});
+    let counts = json!({"scope": "handkit", "printed_parts": printed_instances, "unit_kit_printed_parts": kit_instances, "printed_designs": h.parts.iter().filter(|p| p.assembled).count(), "fit_coupon_extra": 1, "screws": screws, "pins_and_rods": pins, "glue": 0,
+        "pass": printed_instances <= 40 && screws <= 40, "rule": "at most 40 printed parts (muscle unit kits apart: spools and cycloidal stages) and 40 screws, no glue"});
     // Mesh health.
     let mut health = Vec::new();
     for p in &h.parts {
@@ -673,7 +677,19 @@ pub fn run(h: &Hand, meshes: &BTreeMap<String, TriMesh>, bought: &[(Bought, TriM
     let opp = opposition(h, &bs);
     eprintln!("checks: opposition {:.1}s", t.elapsed().as_secs_f64());
     let sec = sections(h);
-    let bl = ball(h, &bs);
+    let mut bl = ball(h, &bs);
+    let sm = seat_metrics(&meshes["palm_pad"], &meshes["palm"]);
+    let seat_ok = sm["pass"].as_bool().unwrap_or(false);
+    bl["seat_mesh"] = sm;
+    bl["pass"] = json!(bl["pass"].as_bool().unwrap_or(false) && seat_ok);
+    // The ball check's wrap centre against the seat (sim item 13), reported.
+    {
+        let c = bl["ball_centre_hand_mm"].clone();
+        let st = &crate::parts::SEAT;
+        if let (Some(x), Some(z)) = (c[0].as_f64(), c[2].as_f64()) {
+            bl["wrap_to_seat_xz_mm"] = json!(r2(((x - st.c[0]).powi(2) + (z - st.c[1]).powi(2)).sqrt()));
+        }
+    }
     // Pin fits and orientation.
     let (po, so) = fits();
     let mut pin_rows = Vec::new();
@@ -749,4 +765,131 @@ pub fn run(h: &Hand, meshes: &BTreeMap<String, TriMesh>, bought: &[(Bought, TriM
         "pin_fits": pins_v,
         "dfm": {"scope": "generic", "rows": dfm, "pass": dfm_ok},
     })
+}
+
+/// Most palmar (min y) surface point of a mesh along y at each (x, z) (palm link frame), by ray
+/// casting the triangles: None where the ray misses.
+pub fn height_map(m: &TriMesh, xs: &[f64], zs: &[f64]) -> Vec<Vec<Option<f64>>> {
+    let (x0, z0) = (xs[0], zs[0]);
+    let cell = 2.0;
+    let (nx, nz) = (((xs[xs.len() - 1] - x0) / cell) as usize + 2, ((zs[zs.len() - 1] - z0) / cell) as usize + 2);
+    let mut bins: Vec<Vec<usize>> = vec![Vec::new(); nx * nz];
+    for (k, f) in m.f.iter().enumerate() {
+        let p = [m.v[f[0] as usize], m.v[f[1] as usize], m.v[f[2] as usize]];
+        let (lx, hx) = (p.iter().map(|q| q[0]).fold(f64::MAX, f64::min), p.iter().map(|q| q[0]).fold(f64::MIN, f64::max));
+        let (lz, hz) = (p.iter().map(|q| q[2]).fold(f64::MAX, f64::min), p.iter().map(|q| q[2]).fold(f64::MIN, f64::max));
+        if hx < x0 || hz < z0 { continue; }
+        let (i0, i1) = (((lx - x0) / cell).floor().max(0.0) as usize, ((hx - x0) / cell).floor().max(0.0) as usize);
+        let (j0, j1) = (((lz - z0) / cell).floor().max(0.0) as usize, ((hz - z0) / cell).floor().max(0.0) as usize);
+        for j in j0..=j1.min(nz - 1) {
+            for i in i0..=i1.min(nx - 1) {
+                bins[j * nx + i].push(k);
+            }
+        }
+    }
+    zs.iter().map(|&z| xs.iter().map(|&x| {
+        let (i, j) = (((x - x0) / cell) as usize, ((z - z0) / cell) as usize);
+        if i >= nx || j >= nz { return None; }
+        let mut best: Option<f64> = None;
+        for &k in &bins[j * nx + i] {
+            let f = m.f[k];
+            let (a, b, c) = (m.v[f[0] as usize], m.v[f[1] as usize], m.v[f[2] as usize]);
+            let det = (b[0] - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (b[2] - a[2]);
+            if det.abs() < 1e-12 { continue; }
+            let u = ((x - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (z - a[2])) / det;
+            let v = ((b[0] - a[0]) * (z - a[2]) - (x - a[0]) * (b[2] - a[2])) / det;
+            if u < -1e-9 || v < -1e-9 || u + v > 1.0 + 1e-9 { continue; }
+            let y = a[1] + u * (b[1] - a[1]) + v * (c[1] - a[1]);
+            if best.map_or(true, |q| y < q) { best = Some(y); }
+        }
+        best
+    }).collect()).collect()
+}
+
+/// The palm seat measured on the exported palm pad and palm meshes (palm link frame), with the
+/// sim workstream's criteria (docs/handkit/sim/cad_requests.md items 9, 10, 15): the cone within
+/// 1 mm of palm_seat.json for rho under the seat radius in every direction, the eminence tops
+/// and the heel lip within 1 mm of their json tops, and a ball laid in the seat (40, 67 and 100
+/// mm, pressed into the palm along +y) coming to rest within 2 mm of the seat axis: the rest is
+/// the local top of the ball-centre height over (x, z), climbed from the axis.
+pub fn seat_metrics(pad: &TriMesh, palm: &TriMesh) -> Value {
+    let st = &crate::parts::SEAT;
+    let po = crate::model::palm_origin();
+    let (cx, cz) = (st.c[0] - po[0], st.c[1] - po[2]);
+    let r2 = |x: f64| (x * 100.0).round() / 100.0;
+    // Cone.
+    let n = (2.0 * st.r) as usize + 1;
+    let xs: Vec<f64> = (0..n).map(|i| cx - st.r + i as f64).collect();
+    let zs: Vec<f64> = (0..n).map(|i| cz - st.r + i as f64).collect();
+    let hm = height_map(pad, &xs, &zs);
+    let mut worst = (0.0f64, [0.0; 2]);
+    let mut missing = 0usize;
+    for (j, z) in zs.iter().enumerate() {
+        for (i, x) in xs.iter().enumerate() {
+            let rho = ((x - cx).powi(2) + (z - cz).powi(2)).sqrt();
+            if rho > st.r - 0.5 { continue; }
+            let want = st.surface_y(rho) - po[1];
+            match hm[j][i] {
+                Some(y) => { if (y - want).abs() > worst.0 { worst = ((y - want).abs(), [*x, *z]); } }
+                None => { missing += 1; worst = (worst.0.max(99.0), [*x, *z]); }
+            }
+        }
+    }
+    let cone_ok = worst.0 <= 1.0 && missing == 0;
+    // Eminences and heel lip.
+    let ry = st.rim_y() - po[1];
+    let one = |x: f64, z: f64| height_map(pad, &[x], &[z])[0][0];
+    let mut feats = Vec::new();
+    let mut feats_ok = true;
+    for (k, (c, _)) in crate::parts::EMINENCES.iter().enumerate() {
+        let want = ry - crate::parts::EMINENCE_H;
+        let got = one(c[0] - po[0], c[1] - po[2]);
+        let ok = got.map_or(false, |y| (y - want).abs() <= 1.0);
+        feats_ok &= ok;
+        feats.push(json!({"feature": format!("eminence_{k}"), "at_xz_mm": [c[0] - po[0], c[1] - po[2]], "json_top_y_mm": r2(want), "stl_y_mm": got.map(r2), "pass": ok}));
+    }
+    let lz = st.lip_z - po[2];
+    let lxs: Vec<f64> = (0..=((st.lip_x[1] - st.lip_x[0]) as usize)).map(|i| st.lip_x[0] - po[0] + i as f64).collect();
+    let lrow = &height_map(pad, &lxs, &[lz])[0];
+    let lip_top = lrow.iter().flatten().cloned().fold(f64::MAX, f64::min);
+    let lip_worst = lrow.iter().map(|y| y.unwrap_or(0.0)).fold(f64::MIN, f64::max);
+    let lip_want = ry - st.lip_proud;
+    let lip_ok = (lip_top - lip_want).abs() <= 1.0 && lip_worst <= ry - 3.0;
+    feats_ok &= lip_ok;
+    feats.push(json!({"feature": "heel_lip", "z_mm": lz, "x_span_mm": [lxs[0], lxs[lxs.len() - 1]], "json_top_y_mm": r2(lip_want), "stl_top_y_mm": r2(lip_top), "stl_lowest_along_span_y_mm": r2(lip_worst), "pass": lip_ok}));
+    // Rest: ball centre height (y, palm presses +y) over (x, z) from the pad and palm vertices.
+    let pts: Vec<V3> = pad.v.iter().chain(palm.v.iter()).cloned().collect();
+    let centre_y = |x: f64, z: f64, r: f64| -> f64 {
+        let mut y = f64::MAX;
+        for p in &pts {
+            let h2 = (p[0] - x).powi(2) + (p[2] - z).powi(2);
+            if h2 < r * r { y = y.min(p[1] - (r * r - h2).sqrt()); }
+        }
+        y
+    };
+    let mut rest = Vec::new();
+    let mut rest_ok = true;
+    for d in [40.0, 67.0, 100.0] {
+        let r = 0.5 * d;
+        let (mut x, mut z) = (cx, cz);
+        let mut y = centre_y(x, z, r);
+        let mut step = 1.0;
+        for _ in 0..400 {
+            let mut moved = false;
+            for (dx, dz) in [(step, 0.0), (-step, 0.0), (0.0, step), (0.0, -step), (step, step), (step, -step), (-step, step), (-step, -step)] {
+                let yy = centre_y(x + dx, z + dz, r);
+                if yy > y + 1e-6 { x += dx; z += dz; y = yy; moved = true; break; }
+            }
+            if !moved { if step < 0.26 { break; } step *= 0.5; }
+            if ((x - cx).powi(2) + (z - cz).powi(2)).sqrt() > 40.0 { break; }
+        }
+        let off = ((x - cx).powi(2) + (z - cz).powi(2)).sqrt();
+        rest_ok &= off <= 2.0;
+        rest.push(json!({"ball_diameter_mm": d, "rest_centre_mm": [r2(x), r2(y), r2(z)], "offset_from_seat_axis_mm": r2(off), "pass": off <= 2.0}));
+    }
+    json!({"frame": "palm link", "seat_centre_xz_mm": [cx, cz], "seat_radius_mm": st.r,
+        "cone_max_error_mm": r2(worst.0), "cone_worst_at_xz_mm": worst.1, "cone_points_missing": missing, "cone_pass": cone_ok,
+        "features": feats, "features_pass": feats_ok, "rest": rest, "rest_pass": rest_ok,
+        "pass": cone_ok && feats_ok && rest_ok,
+        "rule": "on the meshes that are exported (the export re-reads parts/palm_pad.stl and refuses to publish if it differs): cone within 1 mm of palm_seat.json for rho under the seat radius, eminence tops and heel lip within 1 mm of their json tops (lip at least 3 mm proud all along its span), a 40 / 67 / 100 mm ball laid on the seat axis rests within 2 mm of it (quasi-static, ball pressed into the palm)"})
 }

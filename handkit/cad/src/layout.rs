@@ -15,25 +15,38 @@ use crate::tendons::*;
 /// Frame wrist forks: |x| from FORK_X[0] to FORK_X[1], flexion pins on the x axis.
 pub const FORK_X: [f64; 2] = [14.2, 20.0];
 pub const FORK_R: f64 = 6.0;
+/// Wrist flexion rod diameter (mm). 4 mm hardened ground rod (2026-11-28): the flexors
+/// bear on it bare over the 20 mm carpal tunnel (about 380 N), which puts a 3 mm rod at
+/// about 700 MPa bending; 4 mm is about 300 MPa.
+pub const FLEX_ROD_D: f64 = 4.0;
 /// Carpus body half width and its y / z extent.
 pub const CARPUS_HX: f64 = 13.6;
-pub const CARPUS_Y: [f64; 2] = [-4.0, 14.5];
+/// The top is at the dorsal rod's centre (2026-11-28, FEA carpus wfx_extensor 0.48): the rod
+/// sits half sunk in the body, and 5.2 mm of wall stands between the clevis slot and its groove.
+pub const CARPUS_Y: [f64; 2] = [-4.0, 18.5];
 pub const CARPUS_Z: [f64; 2] = [-7.0, 11.0];
 /// Dev clevis (carpus plates) and the palm tongue between them.
-pub const CLEVIS_SLOT_Y: [f64; 2] = [5.0, 10.6];
+pub const CLEVIS_SLOT_Y: [f64; 2] = [6.0, 11.6];
 pub const DEV_TONGUE_R: f64 = 6.5;
 /// Carpal tunnel: steel floor and roof rods along x (3 mm dowels), walls at |x| 10.
 pub const TUNNEL_HX: f64 = 10.0;
-pub const FLOOR_ROD: [f64; 2] = [-5.6, 1.0];
+/// EDC central slip pin on the middle phalanx (link frame): 7 mm distal of the PIP, in a
+/// dorsal tubercle.
+pub const CENTRAL_SLIP: [f64; 3] = [0.0, 5.6, 7.0];
+/// TAB adductor redirect pin: share of the way from the palm entry to the old channel end.
+pub const TAB_REDIRECT_T: f64 = 0.45;
 pub const ROOF_ROD: [f64; 2] = [-16.4, 1.0];
 pub const EAR_Y: f64 = -18.0;
 /// Dorsal carpal rod: extensors wrap it in wrist flexion; WFX dorsal anchor.
-pub const DORSAL_ROD: [f64; 2] = [16.0, 0.0];
+pub const DORSAL_ROD: [f64; 2] = [18.5, 0.0];
 /// Frame eyelet plane (the extensor retinaculum and the carpal tunnel entrance): far
 /// enough from the flexion axis that the carpus sweeps clear of it.
 pub const EYELET_Z: f64 = -27.0;
 /// Palm side of the carpal tunnel (tendons enter the palm channels here).
 pub const PALM_ENTRY_Z: f64 = 17.0;
+/// Palm side of the tunnel, y: -7 (was -11) since the flexors come down from the wrist
+/// flexion rod (sim item 16); the bend there stays near the old one (FEA palm FDP index).
+pub const TUNNEL_EXIT_Y: f64 = -7.0;
 /// TAB drum on the trapezium: groove bottom radius and the two grooves' offset along the
 /// abduction pin (either side of the trapezium bar).
 pub const TAB_DRUM_R: f64 = 7.0;
@@ -68,12 +81,14 @@ impl Unit {
 
 /// Station motor-base z (encoder end) for stations A, B, C, from the unit length in
 /// handkit/actuator.json: row A starts over the elbow cap lip, rows 8 mm apart (the idler wheels sit over the spool, the unit leads run in the gap).
-/// Rows A and B hold four units in a diamond, row C two side by side.
+/// Rows A and B hold four units in a diamond, row C two side by side, row D (proximal of A) TAB.
 pub const STATION_A_Z: f64 = -211.0;
 pub const STATION_GAP: f64 = 8.0;
-pub fn station_z(a: &Actuator) -> [f64; 3] {
+/// Index 3 is row D, one unit length plus the gap proximal of row A (by the elbow): TAB alone
+/// on the dorsal slot since the forearm grew 52 mm (2026-11-27).
+pub fn station_z(a: &Actuator) -> [f64; 4] {
     let p = a.length() + STATION_GAP;
-    [STATION_A_Z, STATION_A_Z + p, STATION_A_Z + 2.0 * p]
+    [STATION_A_Z, STATION_A_Z + p, STATION_A_Z + 2.0 * p, STATION_A_Z - p]
 }
 /// Distal end of the muscle bank (lane ends), hand frame z.
 pub fn bank_end(a: &Actuator) -> f64 {
@@ -97,8 +112,8 @@ pub fn sea_z(a: &Actuator) -> [f64; 2] {
     [z0, z0 + SEA_LEN]
 }
 /// Diamond slots: radial, ulnar, dorsal, palmar; then row C's radial and ulnar slots.
-/// Slot 6 (row C, dorsal centre) carries TAB, the thumb abduction unit: 33.5 mm from FPL and
-/// OPP (the same 2.5 mm between bodies as row B), clear of the dorsal lanes.
+/// Slot 6 (row C, dorsal centre) carried TAB until 2026-11-27; TAB now sits on the dorsal
+/// slot (2) of row D by the elbow, and slot 6 is unused.
 pub const SLOT: [[f64; 2]; 7] = [[28.5, 1.0], [-28.5, 1.0], [0.0, 19.5], [0.0, -17.5], [17.0, 0.8], [-17.0, 0.8], [0.0, 29.7]];
 /// Row B (the mid forearm, 115 to 159 mm from the wrist) packs its diamond tighter than row A
 /// so the forearm can taper toward the 90 x 70 mid-forearm section: radial and ulnar units
@@ -131,7 +146,7 @@ pub fn units(a: &Actuator) -> Vec<Unit> {
         Unit { id: 8, name: "OPP", muscle: "abductor pollicis longus with the opponens action (thumb CMC)", place: "deep dorsal radial, distal belly", link: "radius", base: at(5, 2), axis: ax, looped: true, lane: Some(3) },
         Unit { id: 9, name: "WFX", muscle: "flexor carpi radialis + ulnaris against extensor carpi radialis + ulnaris", place: "superficial palmar, proximal", link: "radius", base: at(3, 0), axis: ax, looped: true, lane: Some(0) },
         Unit { id: 10, name: "WDV", muscle: "extensor carpi radialis longus + flexor carpi radialis against extensor + flexor carpi ulnaris", place: "radial, proximal (the mobile wad)", link: "radius", base: at(0, 0), axis: ax, looped: true, lane: Some(2) },
-        Unit { id: 12, name: "TAB", muscle: "abductor pollicis brevis against adductor pollicis (thumb CMC abduction, the second thumb base axis)", place: "dorsal, distal belly, centre (row C)", link: "radius", base: at(6, 2), axis: ax, looped: true, lane: Some(2) },
+        Unit { id: 12, name: "TAB", muscle: "abductor pollicis brevis against adductor pollicis (thumb CMC abduction, the second thumb base axis)", place: "dorsal, proximal, by the elbow (row D)", link: "radius", base: at(2, 3), axis: ax, looped: true, lane: Some(2) },
         Unit { id: 11, name: "PRO", muscle: "pronator teres / supinator", place: "at the elbow, on the pronation axis (elbow cap)", link: "elbow", base: add(PRO_A, scale(pro_axis(), PRO_OUTPUT_FROM_A - a.body_l())), axis: pro_axis(), looped: false, lane: None },
     ]
 }
@@ -280,7 +295,7 @@ pub fn finger_sites<'a>(r: Route<'a>, n: &str, d: &Digit, flexor: bool) -> Route
             .site_local("ext_in", &px, [0.0, 6.6, 7.0])
             .site_local("ext_out", &px, [0.0, 6.2, d.pp - 8.0])
             .wrap_local("PIP_dorsal_drum", &md, [0.0; 3], x, 6.4, [0.0, 1.0, 0.0])
-            .site_local("central_slip", &md, [0.0, 6.0, 3.5])
+            .site_local("central_slip", &md, CENTRAL_SLIP)
     }
 }
 
@@ -294,7 +309,11 @@ pub fn tendons(m: &Model, a: &Actuator) -> Vec<Tendon> {
     let mut out = Vec::new();
     fn roof<'a>(r: Route<'a>, tx: f64) -> Route<'a> {
         let x = [1.0, 0.0, 0.0];
-        r.wrap("carpal_roof_rod", "carpus", [tx, ROOF_ROD[0], ROOF_ROD[1]], x, 1.5, [0.0, 1.0, 0.0]).wrap("carpal_floor_rod", "carpus", [tx, FLOOR_ROD[0], FLOOR_ROD[1]], x, 1.5, [0.0, -1.0, 0.0])
+        // Carpal tunnel at the wrist flexion axis (sim item 16): the flexors run over the
+        // through flexion rod (4 mm steel, coaxial with wrist_flex), from the eyelet up to
+        // the rod and down to the palm, so over the whole wrist range their moment arm is the
+        // rod radius (2 mm): the grip no longer flexes the wrist.
+        r.wrap("wrist_axis_rod", "radius", [tx, 0.0, 0.0], x, 0.5 * FLEX_ROD_D, [0.0, 0.906, 0.423])
     }
     fn dorsal<'a>(r: Route<'a>, tx: f64) -> Route<'a> {
         r.wrap("dorsal_carpal_rod", "carpus", [tx, DORSAL_ROD[0], DORSAL_ROD[1]], [1.0, 0.0, 0.0], 1.5, [0.0, 1.0, 0.0])
@@ -310,7 +329,7 @@ pub fn tendons(m: &Model, a: &Actuator) -> Vec<Tendon> {
         r = r.site("sea_in", "radius", [sea_x(s.tendon), SEA_Y, sz[0]]).site("sea_out", "radius", [sea_x(s.tendon), SEA_Y, sz[1]]).site("tunnel_entrance", "radius", s.eyelet);
         r = roof(r, s.eyelet[0]);
         let px = s.eyelet[0] * 1.15;
-        r = r.site("tunnel_exit", "palm", [px, -11.0, PALM_ENTRY_Z]);
+        r = r.site("tunnel_exit", "palm", [px, TUNNEL_EXIT_Y, PALM_ENTRY_Z]);
         r = r.site("palm_channel", "palm", kn.point([0.0, -9.5, -26.0]));
         r = r.site("A1_mouth", "palm", kn.point([0.0, -10.0, -9.0]));
         r = finger_sites(r, n, d, true);
@@ -362,7 +381,7 @@ pub fn tendons(m: &Model, a: &Actuator) -> Vec<Tendon> {
         let sz = sea_z(a);
         let mut r = lane_sites(Route::new(&homes), s, &u, a).site("sea_in", "radius", [sea_x(s.tendon), SEA_Y, sz[0]]).site("sea_out", "radius", [sea_x(s.tendon), SEA_Y, sz[1]]).site("tunnel_entrance", "radius", s.eyelet);
         r = roof(r, s.eyelet[0]);
-        r = r.site("tunnel_exit", "palm", [10.0, -11.0, PALM_ENTRY_Z]);
+        r = r.site("tunnel_exit", "palm", [10.0, TUNNEL_EXIT_Y, PALM_ENTRY_Z]);
         r = r.site("thenar_channel", "palm", cmc.point([0.0, -7.5, -10.0]));
         r = r.wrap_local("CMC_palmar", "thumb_metacarpal", [0.0; 3], x, 7.0, [0.0, -1.0, 0.0]);
         r = r.site_local("mc_in", "thumb_metacarpal", [0.0, -6.5, 9.0]).site_local("mc_out", "thumb_metacarpal", [0.0, -6.5, THUMB.mc - 8.5]);
@@ -376,7 +395,9 @@ pub fn tendons(m: &Model, a: &Actuator) -> Vec<Tendon> {
         let s = strand("epl");
         let u = unit_of(s);
         let mut r = lane_sites(Route::new(&homes), s, &u, a).site("bank_to_retinaculum", "radius", [s.eyelet[0], 17.0, bank_end(a) + 5.0]).site("retinaculum", "radius", s.eyelet);
-        r = dorsal(r, s.eyelet[0]);
+        // Over the dorsal rod 1.8 mm inside the radial ear (x 10.2 to 13.6): at the eyelet's
+        // x 10.5 the strand ran through the ear itself (FEA carpus SF 0.31 there).
+        r = dorsal(r, 8.4);
         r = r.site("dorsal_entry", "palm", [13.0, 12.0, PALM_ENTRY_Z]);
         r = r.site("thumb_dorsal_channel", "palm", cmc.point([0.0, 9.0, -9.0]));
         r = r.wrap_local("CMC_dorsal", "thumb_metacarpal", [0.0; 3], x, 7.0, [0.0, 1.0, 0.0]);
@@ -416,13 +437,22 @@ pub fn tendons(m: &Model, a: &Actuator) -> Vec<Tendon> {
         let entry = if k == 0 { [14.0, 8.0, PALM_ENTRY_Z] } else { [16.5, 11.0, PALM_ENTRY_Z] };
         let mut r = lane_sites(Route::new(&homes), s, &u, a).site("bank_to_wrist", "radius", [s.eyelet[0], s.eyelet[1] + 4.0, bank_end(a) + 5.0]).site("first_compartment", "radius", s.eyelet);
         r = r.site("radial_entry", "palm", entry);
-        // Channel end in the palm, on the drum's tangent line where the palm wall is solid (11
-        // and 17 mm before the tangent point; at 6.4 mm it hung in the trapezium slot and the
-        // pull landed on a 0.3 mm sliver, FEA SF 0). The tangent line, so the drum lever, stays.
+        // Channel end in the palm, on the drum's tangent line 6.4 mm before the tangent point.
         let c45 = std::f64::consts::FRAC_1_SQRT_2;
         let tp = [-side * c45 * TAB_DRUM_R, yg, side * c45 * TAB_DRUM_R];
-        let back = if k == 0 { 11.0 } else { 17.0 };
-        r = r.site("tab_channel", "palm", homes["thumb_cmc"].point([tp[0] - back * c45, yg, tp[2] - back * c45]));
+        let ch = homes["thumb_cmc"].point([tp[0] - 6.4 * c45, yg, tp[2] - 6.4 * c45]);
+        if k == 0 {
+            r = r.site("tab_channel", "palm", ch);
+        } else {
+            // Adductor: the channel end 6.4 mm before the tangent point lies inside the thumb
+            // metacarpal's sweep (no palm can hold it, FEA SF 0). The strand turns instead
+            // on a 3 mm steel redirect pin where its channel leaves solid palm (45 % of the
+            // way from the entry), in a rib outside the sweep (parts.rs), then runs free to
+            // the drum: the drum lever (7 mm) is unchanged.
+            let e = entry;
+            let q = [e[0] + TAB_REDIRECT_T * (ch[0] - e[0]), e[1] + TAB_REDIRECT_T * (ch[1] - e[1]), e[2] + TAB_REDIRECT_T * (ch[2] - e[2])];
+            r = r.site("tab_redirect", "palm", q);
+        }
         // Tangent on the drum side `side` (x-z plane of thumb_cmc), anchor 165 deg further round.
         r = r.wrap_local("tab_drum", "thumb_cmc", [0.0, yg, 0.0], [0.0, 1.0, 0.0], TAB_DRUM_R, [-side * c45, 0.0, side * c45]);
         let ang: f64 = if *side > 0.0 { -30.0f64 } else { 120.0f64 };
@@ -444,7 +474,7 @@ pub fn tendons(m: &Model, a: &Actuator) -> Vec<Tendon> {
         out.push(Tendon { name: "wfx_flexor".into(), unit: Some("WFX".into()), role: "wrist flexion (flexor carpi radialis + ulnaris)".into(), branches: vec![Branch { elems: r.done(), divisor: 1.0 }], sea_k: None, note: "anchored round the carpal roof rod (on the carpus: pure flexion, no deviation coupling)".into() });
         let s = strand("wfx_extensor");
         let u = unit_of(s);
-        let r = lane_sites(Route::new(&homes), s, &u, a).site("bank_to_retinaculum", "radius", [-3.0, 17.5, bank_end(a) + 5.0]).site("retinaculum", "radius", s.eyelet).site("dorsal_rod_anchor", "carpus", [-4.0, DORSAL_ROD[0] - 1.4, DORSAL_ROD[1] - 1.0]);
+        let r = lane_sites(Route::new(&homes), s, &u, a).site("bank_to_retinaculum", "radius", [-3.0, 17.5, bank_end(a) + 5.0]).site("retinaculum", "radius", s.eyelet).site("dorsal_rod_anchor", "carpus", [-9.0, DORSAL_ROD[0] - 1.4, DORSAL_ROD[1] - 1.0]);
         out.push(Tendon { name: "wfx_extensor".into(), unit: Some("WFX".into()), role: "wrist extension (extensor carpi radialis brevis + ulnaris)".into(), branches: vec![Branch { elems: r.done(), divisor: 1.0 }], sea_k: None, note: "anchored round the dorsal carpal rod".into() });
         for (tname, sx) in [("wdv_radial", 1.0), ("wdv_ulnar", -1.0)] {
             let s = strand(tname);
@@ -505,8 +535,8 @@ pub fn homes(m: &Model) -> BTreeMap<String, Pose> {
 pub const LEAD_R: f64 = 2.0;
 pub const LEAD_CORNER_R: f64 = 33.5;
 pub const LEAD_LOOP_R: f64 = 28.0;
-pub const LEAD_LOW_Z: f64 = -214.0;
-pub const LEAD_LOOP_Z: f64 = -226.0;
+pub const LEAD_LOW_Z: f64 = -266.0;
+pub const LEAD_LOOP_Z: f64 = -278.0;
 pub const BUNDLE_R: f64 = 3.0;
 /// Elbow-side bundle drop, hand frame x (ulnar side, clear of the fans and the gland).
 pub const BUNDLE_DROP_ANGLE_DEG: f64 = 180.0;
@@ -543,7 +573,7 @@ pub fn unit_leads(a: &Actuator) -> Vec<(&'static str, Vec<V3>)> {
             let slot = (0..7).position(|k| { let s = slot_xy(k, row); (s[0] - u.base[0]).abs() < 0.1 && (s[1] - u.base[1]).abs() < 0.1 }).unwrap_or(0);
             let deg = corner_deg(slot, row);
             let mut pts = Vec::new();
-            if row == 0 {
+            if row == 3 {
                 pts.push([u.base[0], u.base[1], LEAD_LOW_Z]);
             } else {
                 let zg = u.base[2] - 0.5 * STATION_GAP;

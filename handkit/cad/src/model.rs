@@ -15,7 +15,7 @@ pub const HAND_LENGTH: f64 = 190.0;
 pub const BREADTH: f64 = 86.0;
 pub const PALM_THICKNESS: f64 = 28.0;
 /// Elbow to wrist crease (R5), the wrist crease taken at z = 0.
-pub const FOREARM_LENGTH: f64 = 265.0;
+pub const FOREARM_LENGTH: f64 = 317.0;
 pub const ELBOW_Z: f64 = -FOREARM_LENGTH;
 
 #[derive(Clone, Copy, Debug)]
@@ -53,7 +53,7 @@ pub const DEV_OFFSET: f64 = 6.0;
 /// Pronation axis: from the centre of the elbow seam ring to the ulnar head at the wrist, as
 /// the human axis runs from the radial head to the ulnar head; the hand turns about its ulnar
 /// side.
-pub const PRO_A: V3 = [0.0, 0.0, -222.0];
+pub const PRO_A: V3 = [0.0, 0.0, -274.0];
 pub const PRO_B: V3 = [-12.0, 3.0, 0.0];
 pub fn pro_axis() -> V3 {
     unit(sub(PRO_B, PRO_A))
@@ -78,6 +78,28 @@ pub const WRIST_DEV: [f64; 2] = [-20.0, 30.0];
 /// little; radial for the middle). Toward a neighbour the limit stops at contact with the
 /// neighbour at zero: spread comes from the fingers moving apart together, as in a hand.
 pub const ABD_LIMITS: [[f64; 2]; 4] = [[-3.0, 20.0], [-5.0, 5.0], [-3.0, 6.0], [-3.0, 25.0]];
+/// Rest spread of each finger (deg, positive away from the middle finger): where the MCP
+/// ligament cord holds the finger when no muscle acts (sim bounce study 2026-11-28: ring 5,
+/// little 18 cup the hand for large balls). The spread converges as the MCP flexes.
+pub const ABD_REST_DEG: [f64; 4] = [0.0, 0.0, 5.0, 18.0];
+pub fn abd_rest(fi: usize) -> f64 {
+    ABD_REST_DEG[fi]
+}
+/// MCP ligament hooks (hand frame): the palmar base of each proximal phalanx at the rest
+/// spread, 10.6 mm palmar of and 2 mm distal of the abduction axis.
+pub fn ligament_hooks(m: &Model) -> [V3; 4] {
+    let mut ra = zero();
+    for (i, f) in FINGERS.iter().enumerate() {
+        ra.insert(format!("{}_abd", f.name), abd_rest(i));
+    }
+    let rp = m.poses(&ra);
+    let hook = |f: usize| -> V3 { rp[&format!("{}_knuckle", FINGERS[f].name)].point([0.0, -10.6, 2.0]) };
+    [hook(0), hook(1), hook(2), hook(3)]
+}
+/// The palm's ulnar hook post for the little finger's outer loop (hand frame).
+pub fn ulnar_ligament_post() -> V3 {
+    [-45.0, -11.0, 54.0]
+}
 pub fn abd_limits(fi: usize) -> [f64; 2] {
     ABD_LIMITS[fi]
 }
@@ -88,7 +110,9 @@ pub const DIP: [f64; 2] = [0.0, 80.0];
 pub const DIP_RATIO: f64 = 0.7;
 /// CMC flexion: the lower limit is the reposition (open) limit, the catch pre-shape the ball
 /// check uses; +60 is full opposition across the palm.
-pub const CMC_FLEX: [f64; 2] = [-15.0, 60.0];
+/// Upper stop 47 (sim item 17: the thumb closes to about 45 deg in use; was 60, whose
+/// sweep cut the low band of the palm pad).
+pub const CMC_FLEX: [f64; 2] = [-15.0, 47.0];
 /// CMC abduction (R5 second thumb axis, unit TAB): -65 swings the thumb out beside the palm
 /// (radial abduction, the catch pre-shape), +20 brings it across toward the little finger.
 pub const CMC_ABD: [f64; 2] = [-65.0, 20.0];
@@ -419,12 +443,16 @@ impl Model {
         out
     }
     pub fn poses(&self, a: &Angles) -> BTreeMap<String, Pose> {
-        let a = self.resolve(a);
+        self.poses_raw(&self.resolve(a))
+    }
+    /// Link poses from every joint angle as given: coupled joints are not re-derived from
+    /// their master (missing joints at 0). For per-joint arms with the others held.
+    pub fn poses_raw(&self, a: &Angles) -> BTreeMap<String, Pose> {
         let mut out = BTreeMap::new();
         out.insert("elbow".to_string(), Pose::ID);
         for j in &self.joints {
             let p = out[&j.parent];
-            let q = a[&j.name].to_radians();
+            let q = a.get(&j.name).copied().unwrap_or(0.0).to_radians();
             out.insert(j.child.clone(), p.then(&j.origin).then(&Pose::rot(j.axis, q)));
         }
         out
@@ -475,7 +503,7 @@ pub fn power_grasp() -> Angles {
 }
 
 /// The forearm outer section (half width a, half depth b, centre x0 y0) at z, hand frame.
-/// Human 50th percentile male forearm, elbow at z = -265: a round elbow (the seam ring), the
+/// Human 50th percentile male forearm, elbow at z = -317 (the forearm carries a fourth unit station, row D, by the elbow since 2026-11-27): a round elbow (the seam ring), the
 /// muscle belly at one third from the elbow, a flattened oval tapering to the wrist.
 pub struct Section {
     pub a: f64,
@@ -487,25 +515,29 @@ pub struct Section {
 }
 
 /// Control stations (s = mm from the wrist crease): full width, full depth, centre x, y.
-pub const PROFILE: [(f64, f64, f64, f64, f64); 9] = [
+pub const PROFILE: [(f64, f64, f64, f64, f64); 11] = [
     (-4.0, 60.0, 40.0, -2.0, 0.0),
     (20.0, 62.0, 43.0, -2.0, 0.0),
-    // Row C (s 63 to 107) carries TAB on its dorsal centre since the second thumb axis
-    // (2026-11-27): the dorsal skin rises to y 52 over it.
-    (60.0, 72.0, 78.0, -1.5, 13.0),
-    (100.0, 86.0, 84.0, -1.0, 10.0),
+    // Row C (s 63 to 107) holds FPL and OPP side by side; TAB moved to row D by the elbow
+    // (2026-11-27), so the distal forearm tapers to a human oval with no dorsal hump.
+    (60.0, 72.0, 58.0, -1.5, 1.0),
+    (100.0, 86.0, 70.0, -1.0, 0.0),
     // Mid forearm over row B (its tighter diamond, layout::SLOT_B): 93 x 74.
     (125.0, 93.0, 74.0, 0.0, 1.0),
     (177.0, 96.0, 76.0, 0.0, 1.0),
-    (205.0, 95.0, 80.0, 0.0, 0.5),
-    (222.0, 92.0, 88.0, 0.0, 0.0),
-    (265.0, 88.0, 88.0, 0.0, 0.0),
+    (211.0, 96.0, 77.0, 0.0, 1.5),
+    // Row D (s 219 to 263, TAB on the dorsal slot) and the elbow: the section rounds off
+    // (human forearm near the epicondyles) and meets the elbow cap lip as one circle, 92 mm.
+    (257.0, 95.0, 85.0, 0.0, 0.3),
+    (266.0, 92.2, 91.2, 0.0, 0.0),
+    (274.0, 92.0, 92.0, 0.0, 0.0),
+    (317.0, 88.0, 88.0, 0.0, 0.0),
 ];
 
 /// Human target for the section report (50th percentile adult male; belly and wrist from SPEC
 /// 4T; mid-forearm from a 25.5 cm mid-forearm circumference, flattened 0.78).
 pub const HUMAN_TARGET: [(f64, f64, f64, &str); 3] = [
-    (177.0, 95.0, 75.0, "muscle belly, one third from the elbow (SPEC 4T)"),
+    (211.0, 95.0, 75.0, "muscle belly, one third from the elbow (SPEC 4T)"),
     (130.0, 90.0, 70.0, "mid-forearm (circumference about 25.5 cm, depth / width 0.78)"),
     (0.0, 60.0, 40.0, "wrist crease (SPEC 4T)"),
 ];
@@ -529,7 +561,10 @@ pub fn section(z: f64) -> Section {
     };
     let w = herm(&|c| c.1);
     let d = herm(&|c| c.2);
-    Section { a: 0.5 * w, b: 0.5 * d, x0: herm(&|c| c.3), y0: herm(&|c| c.4), n: 2.25 }
+    // Superellipse 2.25 along the forearm, a true circle at the cap lip (the sleeve turns in
+    // the cap with pronation, so only a round section meets the lip flush at every angle).
+    let n = 2.25 - 0.25 * smoothstep(260.0, 270.0, s);
+    Section { a: 0.5 * w, b: 0.5 * d, x0: herm(&|c| c.3), y0: herm(&|c| c.4), n }
 }
 
 /// Densities g/mm3 (PETG Basic 1.27, TPU 95A 1.21 g/cm3).

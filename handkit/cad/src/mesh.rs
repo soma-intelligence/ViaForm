@@ -35,6 +35,90 @@ pub type FxMap<K, V> = HashMap<K, V, BuildHasherDefault<Fx>>;
 
 /// Surfaces `shape` at grid step `h` (mm). The grid covers the shape's box plus two cells.
 pub fn surface(shape: &Shape, h: f64) -> TriMesh {
+    surface_open(shape, h, 0.0)
+}
+
+/// Squared Euclidean distance transform along one axis (Felzenszwalb and Huttenlocher): `f`
+/// holds 0 at the seeds and a large value elsewhere, in cells squared.
+fn edt_1d(f: &mut [f64], v: &mut [usize], z: &mut [f64], d: &mut [f64]) {
+    let n = f.len();
+    let x = |q: usize, p: usize, f: &[f64]| ((f[q] + (q * q) as f64) - (f[p] + (p * p) as f64)) / (2.0 * (q as f64 - p as f64));
+    let mut k = 0usize;
+    v[0] = 0;
+    z[0] = f64::NEG_INFINITY;
+    z[1] = f64::INFINITY;
+    for q in 1..n {
+        let mut s = x(q, v[k], f);
+        while s <= z[k] {
+            k -= 1;
+            s = x(q, v[k], f);
+        }
+        k += 1;
+        v[k] = q;
+        z[k] = s;
+        z[k + 1] = f64::INFINITY;
+    }
+    k = 0;
+    for q in 0..n {
+        while z[k + 1] < q as f64 {
+            k += 1;
+        }
+        let p = v[k];
+        d[q] = (q as f64 - p as f64).powi(2) + f[p];
+    }
+    f.copy_from_slice(&d[..n]);
+}
+
+/// Squared distance (cells) of every grid point to the nearest seed (`seed[i]`), 3D.
+fn edt_3d(seed: &[bool], n: [usize; 3]) -> Vec<f64> {
+    let [nx, ny, nz] = n;
+    let big = 1e20f64;
+    let mut g: Vec<f64> = seed.iter().map(|&s| if s { 0.0 } else { big }).collect();
+    let m = nx.max(ny).max(nz);
+    g.par_chunks_mut(nx).for_each(|line| {
+        let (mut v, mut z, mut d) = (vec![0usize; m], vec![0f64; m + 1], vec![0f64; m]);
+        edt_1d(line, &mut v, &mut z, &mut d);
+    });
+    for axis in [1usize, 2usize] {
+        let (stride, len) = if axis == 1 { (nx, ny) } else { (nx * ny, nz) };
+        let others: Vec<usize> = if axis == 1 { (0..nz).flat_map(|k| (0..nx).map(move |i| i + nx * ny * k)).collect() } else { (0..nx * ny).collect() };
+        let cols: Vec<(usize, Vec<f64>)> = others
+            .par_iter()
+            .map(|&base| {
+                let mut line: Vec<f64> = (0..len).map(|t| g[base + t * stride]).collect();
+                let (mut v, mut z, mut d) = (vec![0usize; m], vec![0f64; m + 1], vec![0f64; m]);
+                edt_1d(&mut line, &mut v, &mut z, &mut d);
+                (base, line)
+            })
+            .collect();
+        for (base, line) in cols {
+            for (t, x) in line.into_iter().enumerate() {
+                g[base + t * stride] = x;
+            }
+        }
+    }
+    g
+}
+
+/// Morphological opening of the sampled field by a ball of radius `r` mm: material that a
+/// ball of radius `r` cannot reach from inside (fins, slivers and webs thinner than 2 r left
+/// between sweeps) becomes outside; everything else keeps its field.
+fn open_field(field: &mut [f32], n: [usize; 3], h: f64, r: f64) {
+    let rc2 = (r / h).powi(2);
+    let outside: Vec<bool> = field.iter().map(|&v| v >= 0.0).collect();
+    let d_out = edt_3d(&outside, n);
+    let core: Vec<bool> = d_out.iter().zip(&outside).map(|(&d, &o)| !o && d > rc2).collect();
+    let d_core = edt_3d(&core, n);
+    let cut = 0.5 * h as f32;
+    field.par_iter_mut().zip(d_core.par_iter()).for_each(|(v, &d)| {
+        if *v < 0.0 && d > rc2 {
+            *v = cut;
+        }
+    });
+}
+
+/// As `surface`, then opened by a ball of radius `open` mm (0: as is).
+pub fn surface_open(shape: &Shape, h: f64, open: f64) -> TriMesh {
     let b = shape.b.pad(2.0 * h);
     let size = b.size();
     let n = size.map(|s| (s / h).ceil() as usize + 1);
@@ -79,6 +163,9 @@ pub fn surface(shape: &Shape, h: f64) -> TriMesh {
             }
         }
     });
+    if open > 0.0 {
+        open_field(&mut field, [nx, ny, nz], h, open);
+    }
     let n_pts = (nx * ny * nz) as u64;
     // Kuhn split: six tetrahedra per cube along the main diagonal, the same in every cube.
     const TETS: [[usize; 4]; 6] = [[0, 1, 3, 7], [0, 1, 5, 7], [0, 2, 3, 7], [0, 2, 6, 7], [0, 4, 5, 7], [0, 4, 6, 7]];

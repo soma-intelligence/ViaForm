@@ -45,10 +45,40 @@ pub struct Bought {
 const STEEL: f64 = 7.85e-3;
 
 fn pin(name: &str, link: &str, c: V3, axis: V3, len: f64, spec: &str, order: u32) -> Bought {
+    rod(name, link, c, axis, len, 3.0, "ISO 8734 3 mm steel dowel, 7.85 g/cm3 by volume", spec, order)
+}
+
+/// A steel pin or rod of diameter `d`.
+fn rod(name: &str, link: &str, c: V3, axis: V3, len: f64, d: f64, source: &str, spec: &str, order: u32) -> Bought {
     let a = unit(axis);
+    let r = 0.5 * d;
     let (p0, p1) = (sub(c, scale(a, 0.5 * len)), add(c, scale(a, 0.5 * len)));
-    let vol = std::f64::consts::PI * 1.5 * 1.5 * len;
-    Bought { name: format!("pin_{name}"), link: link.into(), kind: Kind::Pin, shape: cylinder(p0, p1, 1.5), res: 0.25, mass_g: STEEL * vol, source: "ISO 8734 3 mm steel dowel, 7.85 g/cm3 by volume".into(), count: 1, spec: spec.into(), axis: Some(a), length_mm: Some(len), order }
+    let vol = std::f64::consts::PI * r * r * len;
+    Bought { name: format!("pin_{name}"), link: link.into(), kind: Kind::Pin, shape: cylinder(p0, p1, r), res: 0.25, mass_g: STEEL * vol, source: source.into(), count: 1, spec: spec.into(), axis: Some(a), length_mm: Some(len), order }
+}
+
+/// A pin whose heads sit on the surface a ball can touch (termination anchors, DIP and PIP
+/// pins in the middle's cheeks): each end is pulled in until it is 0.4 mm under the outer
+/// surface of the parts on its link (pads included), so no head stands proud (render and sim
+/// request 2026-11-28). Never longer than asked, never under 4 mm.
+fn pin_flush(h: &Hand, name: &str, link: &str, c: V3, axis: V3, len: f64, spec: &str, order: u32) -> Bought {
+    let a = unit(axis);
+    let own: Vec<&crate::parts::PartDef> = h.parts.iter().filter(|p| p.link == link && p.assembled).collect();
+    let d = |q: V3| own.iter().map(|p| p.shape.d(q)).fold(f64::INFINITY, f64::min);
+    // The axis itself runs in the bore, so the test samples a 2.2 mm ring round it: the end is
+    // under the skin when at least 3 of 4 ring points are 0.4 mm inside.
+    let u0 = unit(cross(a, if a[2].abs() < 0.9 { [0.0, 0.0, 1.0] } else { [1.0, 0.0, 0.0] }));
+    let u1 = cross(a, u0);
+    let inside = |q: V3| [u0, u1, scale(u0, -1.0), scale(u1, -1.0)].iter().filter(|u| d(add(q, scale(**u, 2.2))) <= -0.4).count() >= 3;
+    let end = |sgn: f64| -> f64 {
+        let mut t = 0.5 * len;
+        while t > 2.0 && !inside(add(c, scale(a, sgn * t))) { t -= 0.1; }
+        t
+    };
+    let (t0, t1) = (end(-1.0), end(1.0));
+    let l = (t0 + t1).max(4.0);
+    let cc = add(c, scale(a, 0.5 * (t1 - t0)));
+    pin(name, link, cc, a, (l * 10.0).floor() / 10.0, spec, order)
 }
 
 /// Lead mass per metre for one unit (3 x 18 AWG silicone and a 6-way ribbon).
@@ -74,17 +104,17 @@ pub fn bought(h: &Hand) -> Vec<Bought> {
         let shape = tube(sub(c, scale(ax, 1.25)), add(c, scale(ax, 1.25)), 1.5, IDLER_R);
         let t = idl.name.trim_start_matches("idler_").to_string();
         v.push(Bought { name: format!("bearing_mr63_{t}"), link: "radius".into(), kind: Kind::Bearing, shape, res: 0.15, mass_g: 0.5, source: "MR63ZZ 3 x 6 x 2.5 mm, catalogue 0.5 g".into(), count: 1, spec: "MR63ZZ".into(), axis: Some(ax), length_mm: Some(2.5), order: 7 });
-        v.push(pin(&format!("idler_{t}"), "radius", c, ax, 6.4, "3 x 6.4 mm (cut from 3 x 8)", 7));
+        v.push(pin(&format!("idler_{t}"), "radius", c, ax, 8.0, "3 x 8 mm, through both clevis cheeks", 7));
     }
     // Finger pins.
     for d in FINGERS.iter() {
         let n = d.name;
         let w = d.w_pip;
         v.push(pin(&format!("{n}_mcp"), &format!("{n}_proximal"), [0.0; 3], [1.0, 0.0, 0.0], (w + 2.0).round(), "rocking MCP pin, pressed in the phalanx", 31));
-        v.push(pin(&format!("{n}_pip"), &format!("{n}_middle"), [0.0; 3], [1.0, 0.0, 0.0], w.round(), "PIP pin, pressed in the middle's cheeks", 30));
-        v.push(pin(&format!("{n}_dip"), &format!("{n}_middle"), [0.0, 0.0, d.mp], [1.0, 0.0, 0.0], (0.92 * w).round(), "DIP pin, pressed in the middle's cheeks", 30));
-        v.push(pin(&format!("{n}_fdp_anchor"), &format!("{n}_distal"), [0.0, -4.2, 5.5], [1.0, 0.0, 0.0], (w - 4.0).round(), "FDP termination pin (drum wrap + loop)", 30));
-        v.push(pin(&format!("{n}_slip_anchor"), &format!("{n}_middle"), [0.0, 6.0, 3.5], [1.0, 0.0, 0.0], 5.0, "EDC central slip termination pin", 30));
+        v.push(pin_flush(h, &format!("{n}_pip"), &format!("{n}_middle"), [0.0; 3], [1.0, 0.0, 0.0], w.round(), "PIP pin, pressed in the middle's cheeks", 30));
+        v.push(pin_flush(h, &format!("{n}_dip"), &format!("{n}_middle"), [0.0, 0.0, d.mp], [1.0, 0.0, 0.0], (0.92 * w).round(), "DIP pin, pressed in the middle's cheeks", 30));
+        v.push(pin_flush(h, &format!("{n}_fdp_anchor"), &format!("{n}_distal"), [0.0, -4.2, 5.5], [1.0, 0.0, 0.0], (w - 4.0).round(), "FDP termination pin (drum wrap + loop)", 30));
+        v.push(pin_flush(h, &format!("{n}_slip_anchor"), &format!("{n}_middle"), CENTRAL_SLIP, [1.0, 0.0, 0.0], 10.0, "EDC central slip termination pin, in the dorsal tubercle", 30));
         let kn = rel(&h.model, "palm", &format!("{n}_knuckle"), &zero());
         v.push(pin(&format!("{n}_sagittal"), "palm", kn.point([0.0, 8.2, -9.0]), kn.vector([1.0, 0.0, 0.0]), 10.0, "extensor hood (sagittal band) pin", 21));
     }
@@ -94,21 +124,35 @@ pub fn bought(h: &Hand) -> Vec<Bought> {
     let ab = rel(&h.model, "palm", "thumb_cmc", &zero());
     v.push(pin("thumb_cmc_abd", "palm", ab.t, ab.vector([0.0, 1.0, 0.0]), 20.0, "thumb CMC abduction pin (pressed in the palm, running in the trapezium; the TAB drum turns on it)", 39));
     v.push(pin("thumb_mcp", "thumb_proximal", [0.0; 3], [1.0, 0.0, 0.0], tw.round(), "thumb MCP pin", 41));
-    v.push(pin("thumb_ip", "thumb_distal", [0.0; 3], thumb_ip_axis(), (0.95 * tw).round(), "thumb IP pin (7 deg tilt)", 42));
+    v.push(pin_flush(h, "thumb_ip", "thumb_distal", [0.0; 3], thumb_ip_axis(), (0.95 * tw).round(), "thumb IP pin (7 deg tilt)", 42));
     v.push(pin("thumb_epl", "thumb_metacarpal", [0.0, 7.5, THUMB.mc - 3.0], [1.0, 0.0, 0.0], 6.0, "EPL redirect pin over the MCP head", 40));
-    v.push(pin("thumb_fpl_anchor", "thumb_distal", [0.0, -4.5, 6.0], [1.0, 0.0, 0.0], (tw - 4.0).round(), "FPL termination pin", 42));
+    v.push(pin_flush(h, "thumb_fpl_anchor", "thumb_distal", [0.0, -4.5, 6.0], [1.0, 0.0, 0.0], (tw - 4.0).round(), "FPL termination pin", 42));
     // MCP ligament: the deep transverse metacarpal ligament, a 2 mm silicone cord (Shore 70A)
     // across the palmar side of the four MCP heads, its loops on the phalanx bases' palmar hooks.
+    // Since 2026-11-28 it holds a rest spread (ABD_REST_DEG: ring 5, little 18 deg): the hooks
+    // sit where the phalanx bases are at that spread (2 mm distal of the abduction axis, so the
+    // cord has a lever about it), and the little finger's ulnar loop runs on to a hook post
+    // on the palm's ulnar edge; with the cord taut the strands either side of each hook balance
+    // at the rest spread.
     {
-        let band: Vec<Shape> = (0..3).map(|f| { let (a, b) = (mcp_centre(f), mcp_centre(f + 1)); capsule(to("palm", add(a, [0.0, -10.6, -2.0])), to("palm", add(b, [0.0, -10.6, -2.0])), 1.0) }).collect();
+        let hk = ligament_hooks(&h.model);
+        let mut band: Vec<Shape> = (0..3).map(|f| capsule(to("palm", hk[f]), to("palm", hk[f + 1]), 1.0)).collect();
+        band.push(capsule(to("palm", hk[3]), to("palm", ulnar_ligament_post()), 1.0));
         v.push(Bought { name: "mcp_ligament".into(), link: "palm".into(), kind: Kind::Cable, shape: union(band), res: 0.25, mass_g: 0.6, source: "2 mm silicone cord, Shore 70A, about 110 mm with the four loops (passive abduction centring)".into(), count: 1, spec: "MCP ligament cord (2 mm silicone, four loops on the phalanx hooks)".into(), axis: None, length_mm: Some(110.0), order: 35 });
     }
-    // Wrist pins and carpal rods.
-    for (s, nm) in [(1.0, "radial"), (-1.0, "ulnar")] {
-        v.push(pin(&format!("wrist_flex_{nm}"), "radius", to("radius", [s * 15.5, 0.0, 0.0]), [1.0, 0.0, 0.0], 12.0, "wrist flexion pin, pressed in the frame fork, running in the carpus", 16));
+    // Wrist extension stop: an O-ring in the frame boss groove, struck by the carpus lug.
+    {
+        let (sf, st) = ext_stop_seat(&h.model);
+        let (id, cs) = STOP_ORING;
+        v.push(Bought { name: "wrist_ext_stop_oring".into(), link: "radius".into(), kind: Kind::Ring, shape: union((0..STOP_N).map(|k| tube(to("radius", add(sf, scale(st, STOP_GROOVE - cs * (k + 1) as f64))), to("radius", add(sf, scale(st, STOP_GROOVE - cs * k as f64))), 0.5 * id, 0.5 * id + cs)).collect()), res: 0.1, mass_g: 0.18, source: "O-ring AS568-104, NBR 90 Shore A (ID 1.78 x CS 2.62 mm, OD 7.02)".into(), count: STOP_N, spec: "wrist extension stop bumper: two rings stacked on the frame boss post (in series, no washer), the stack 1.57 mm proud (30 % of its height); the carpus lug meets it past -60 deg and lands on the boss rim and post about 6 deg later (assembly.json wrist_extension_stop)".into(), axis: Some(st), length_mm: None, order: 16 });
     }
-    v.push(pin("wrist_dev", "carpus", to("carpus", [0.0, 5.25, DEV_OFFSET]), [0.0, 1.0, 0.0], 18.0, "wrist deviation pin, pressed in the carpus, running in the palm tongue", 22));
-    for (nm, y, z) in [("carpal_floor", FLOOR_ROD[0], FLOOR_ROD[1]), ("carpal_roof", ROOF_ROD[0], ROOF_ROD[1]), ("dorsal_carpal", DORSAL_ROD[0], DORSAL_ROD[1])] {
+    // Wrist pins and carpal rods.
+    // One through rod (sim item 16): pressed in both frame forks, running in the carpus,
+    // and the bearing of the finger and thumb flexors in the carpal tunnel at the axis.
+    v.push(rod("wrist_flex", "radius", to("radius", [0.0, 0.0, 0.0]), [1.0, 0.0, 0.0], 43.0, FLEX_ROD_D, "4 mm hardened ground rod (h6, 58 HRC class, e.g. ISO 8734 4 x 45 cut to 43), 7.85 g/cm3 by volume", "wrist flexion rod, 4 x 43 mm hardened steel: pressed in the frame forks, running in the carpus, flexor bearing in the carpal tunnel (380 N over 20 mm: about 300 MPa)", 16));
+    // The deviation pin starts above the tunnel roof (y 3.4; the flexors pass under it).
+    v.push(pin("wrist_dev", "carpus", to("carpus", [0.0, 10.95, DEV_OFFSET]), [0.0, 1.0, 0.0], 15.0, "wrist deviation pin, pressed in the carpus, running in the palm tongue", 22));
+    for (nm, y, z) in [("carpal_roof", ROOF_ROD[0], ROOF_ROD[1]), ("dorsal_carpal", DORSAL_ROD[0], DORSAL_ROD[1])] {
         v.push(pin(nm, "carpus", to("carpus", [0.0, y, z]), [1.0, 0.0, 0.0], 28.0, "3 x 28 mm steel rod (tendon bearing surface)", 15));
     }
     // Palm redirect and anchor pins (OPP loop, WDV anchors).
@@ -123,6 +167,10 @@ pub fn bought(h: &Hand) -> Vec<Bought> {
                 }
             }
         }
+    }
+    // TAB adductor redirect pin: outside the thumb metacarpal sweep, square to the strand's bend.
+    if let Some((q, ax)) = tab_redirect_pin(&h.model, &h.tendons) {
+        v.push(pin("tab_adductor_tab_redirect", "palm", q, ax, 6.0, "TAB adductor redirect pin, in the palm rib outside the thumb metacarpal sweep", 21));
     }
     // Race balls (44 x 5 mm) between the elbow cap and the frame.
     {
@@ -216,8 +264,8 @@ pub fn bought(h: &Hand) -> Vec<Bought> {
         v.push(Bought { name: "insert_m6_loading".into(), link: "elbow".into(), kind: Kind::Insert, shape: cylinder(rp.point([RACE_R + 1.5, 0.0, 0.0]), rp.point([RACE_R + 7.5, 0.0, 0.0]), 4.0), res: 0.3, mass_g: 2.0, source: "M6 brass heat-set insert".into(), count: 1, spec: "M6 insert for the ball loading plug".into(), axis: Some(rp.vector([-1.0, 0.0, 0.0])), length_mm: Some(6.0), order: 4 });
     }
     for (i, s) in [1.0, -1.0].iter().enumerate() {
-        let sc = section(-218.0);
-        let p = [sc.x0, sc.y0 + s * (sc.b - 4.2), -218.0];
+        let sc = section(-270.0);
+        let p = [sc.x0, sc.y0 + s * (sc.b - 4.2), -270.0];
         v.push(Bought { name: format!("insert_m3_sleeve_{}", i + 1), link: "radius".into(), kind: Kind::Insert, shape: cylinder(to("radius", p), to("radius", sub(p, [0.0, s * 4.0, 0.0])), 2.0), res: 0.2, mass_g: 0.4, source: "M3 x 4 brass heat-set insert".into(), count: 1, spec: "M3 heat-set insert".into(), axis: Some(tov("radius", [0.0, -s, 0.0])), length_mm: Some(4.0), order: 5 });
     }
     // Screws, from the printed parts' fastener lists.

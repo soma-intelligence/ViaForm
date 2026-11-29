@@ -183,6 +183,16 @@ fn wrap_segment(p: V3, q: V3, c: V3, ax: V3, r: f64, side: V3) -> (Vec<V3>, f64)
     if mid.cos() < 0.0 {
         da = if da > 0.0 { da - std::f64::consts::TAU } else { da + std::f64::consts::TAU };
     }
+    // p to q runs round the centre through the side (angle 0) one way. When the two side
+    // tangent points come in the other order the chord already clears the cylinder on the
+    // side (a grazing chord): no wrap. Without this the path doubled back over a tiny arc
+    // and its length fell as the joint opened the wrap (EDC at the MCP: -8 mm/rad, sim
+    // item 20).
+    let (ap, aq) = (py.atan2(px), qy.atan2(qx));
+    let sense = if ap > 0.0 && aq < 0.0 { -1.0 } else if ap < 0.0 && aq > 0.0 { 1.0 } else { 0.0 };
+    if sense * da < 0.0 {
+        return (vec![], 0.0);
+    }
     let l_in = ((t1.0 - px).powi(2) + (t1.1 - py).powi(2)).sqrt();
     let l_arc = da.abs() * r;
     let l_out = ((qx - t2.0).powi(2) + (qy - t2.1).powi(2)).sqrt();
@@ -204,6 +214,48 @@ impl Tendon {
     pub fn length(&self, m: &Model, a: &Angles) -> f64 {
         let poses = m.poses(a);
         self.branches.iter().map(|b| branch_path(b, &poses).1 / b.divisor).sum()
+    }
+    /// Length with every joint angle as given (coupled joints not re-derived).
+    pub fn length_raw(&self, m: &Model, a: &Angles) -> f64 {
+        let poses = m.poses_raw(a);
+        self.branches.iter().map(|b| branch_path(b, &poses).1 / b.divisor).sum()
+    }
+    /// Per-joint arms (mm per rad, dL/dq) at `a`, each joint moved alone with every other
+    /// joint held, coupled ones included (what a simulator's tendon Jacobian gives per dof).
+    /// Returns (joint, central +-0.5 deg, minus side over 1 deg, plus side over 1 deg).
+    pub fn joint_arms(&self, m: &Model, a: &Angles) -> Vec<(String, f64, f64, f64)> {
+        let base = m.resolve(a);
+        let l0 = self.length_raw(m, &base);
+        let mut out = Vec::new();
+        for j in &m.joints {
+            let q = base.get(&j.name).copied().unwrap_or(0.0);
+            let at = |d: f64| {
+                let mut b = base.clone();
+                b.insert(j.name.clone(), q + d);
+                self.length_raw(m, &b)
+            };
+            let c = (at(0.5) - at(-0.5)) / 1f64.to_radians();
+            let lo = (l0 - at(-1.0)) / 1f64.to_radians();
+            let hi = (at(1.0) - l0) / 1f64.to_radians();
+            if c.abs() > 0.05 || lo.abs() > 0.05 || hi.abs() > 0.05 {
+                out.push((j.name.clone(), c, lo, hi));
+            }
+        }
+        out
+    }
+    /// dL/dq of each branch alone (not over its divisor) about `joint`, others held: the arm
+    /// of one slip of a whiffletree tendon.
+    pub fn branch_arms(&self, m: &Model, a: &Angles, joint: &str) -> Vec<f64> {
+        let base = m.resolve(a);
+        let q = base.get(joint).copied().unwrap_or(0.0);
+        let at = |d: f64| {
+            let mut b = base.clone();
+            b.insert(joint.to_string(), q + d);
+            let poses = m.poses_raw(&b);
+            self.branches.iter().map(|br| branch_path(br, &poses).1).collect::<Vec<f64>>()
+        };
+        let (p, n) = (at(0.5), at(-0.5));
+        p.iter().zip(&n).map(|(x, y)| (x - y) / 1f64.to_radians()).collect()
     }
     pub fn polylines(&self, m: &Model, a: &Angles) -> Vec<Vec<V3>> {
         let poses = m.poses(a);
@@ -270,6 +322,13 @@ impl Tendon {
             "series_elastic_n_per_mm": self.sea_k,
             "note": self.note,
             "crosses_at_home": crossing,
+            "joint_arms_at_home": self.joint_arms(m, &zero()).iter().map(|(j, c, lo, hi)| {
+                let mut v = json!({"joint": j, "dL_dq_mm_per_rad": c, "minus_side_mm_per_rad": lo, "plus_side_mm_per_rad": hi, "kink": (hi - lo).abs() > 2.0});
+                if self.branches.len() > 1 {
+                    v["per_branch_dL_dq_mm_per_rad"] = json!(self.branch_arms(m, &zero(), j));
+                }
+                v
+            }).collect::<Vec<_>>(),
             "branches": branches,
             "poses": Value::Object(poses),
         })
