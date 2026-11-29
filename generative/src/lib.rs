@@ -13,6 +13,7 @@
 pub mod emit;
 pub mod frame;
 pub mod geometry;
+pub mod prop;
 pub mod solid;
 pub mod spec;
 pub mod topology;
