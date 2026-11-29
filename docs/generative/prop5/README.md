@@ -3,7 +3,8 @@
 Card VF-46. Spec: [`docs/specs/2026-11-28-prop5-design.md`](../../specs/2026-11-28-prop5-design.md).
 Code: `generative/src/prop/` and `generative/examples/prop5.rs`. Every number below comes from
 [`results.json`](results.json) of the full run (`run.complete` true, seed 20261128) and, for
-the CFD section, [`cfd.json`](cfd.json). Rounding: power to 0.01 W, thrust to 0.01 N, dBA to
+the CFD section, [`cfd.json`](cfd.json), except the r_int and i0 sensitivity table in
+section 1 (see the note there). Rounding: power to 0.01 W, thrust to 0.01 N, dBA to
 0.1 dB, FM to 0.001, ratios to 3 decimals, shares and gains to 0.1 %. Every value is rounded
 once from the raw number; differences are computed from the unrounded values.
 
@@ -70,7 +71,11 @@ identified baseline gives the measured 16.19 N by construction; on the shared pa
 
 Sensitivity of full throttle to the two estimates (chosen rotor and identified baseline, same
 geometry, re-evaluated with the library outside the optimiser; the Campbell margin is taken at
-each full-throttle rpm, pass needs 0.10):
+each full-throttle rpm, pass needs 0.10). Provenance: only the row at the modelled values is in
+`results.json`; the other rows came from a one-off evaluation with a temporary example that was
+not committed, so they are not reproducible from this repository as is. Rerun them by calling
+`motor::full_throttle` and `structure::check_result` on the chosen rotor with a modified `Pack`
+and `Motor`.
 
 | r_int (ohm), i0 (A) | chosen rpm | chosen thrust (N) | baseline thrust (N) | ratio | Campbell PA66-GF30 | PA-CF FDM | PC | materials that pass |
 |---|---|---|---|---|---|---|---|---|
