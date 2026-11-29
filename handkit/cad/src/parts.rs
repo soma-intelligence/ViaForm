@@ -374,15 +374,19 @@ pub fn build() -> Hand {
         // Not on the little finger: its sweep cuts the palm's little tongue loose behind the
         // pin (a 399 mm3 second body).
         let p_raw = if n == "little" { p_raw } else { p_raw.smooth_union(&capsule([0.0, 7.0, -1.0], [0.0, 6.8, d.pp - 12.0], 3.0), 2.0) };
-        let p_raw = p_raw.minus(&sweep(&m, &palm_head(fi), &lp, "palm", &mcp_grid(fi), GAP));
+        let p_env = p_raw.clone();
+        let sw_palm = sweep(&m, &palm_head(fi), &lp, "palm", &mcp_grid(fi), GAP);
+        let p_raw = p_raw.minus(&sw_palm);
         let p_near = p_raw.and(&near([0.0, 0.0, d.pp], 13.0));
         let sw_pip = sweep(&m, &p_near, &lm, &lp, &g_pip, GAP);
         let m1 = m_raw.minus(&sw_pip);
         let m_near = m1.and(&near([0.0; 3], 13.0));
-        let p1 = p_raw.minus(&sweep(&m, &cheeks(&m_near, 0.5 * jp.t), &lp, &lm, &g_pip, SECOND_GAP));
+        let sw_mc = sweep(&m, &cheeks(&m_near, 0.5 * jp.t), &lp, &lm, &g_pip, SECOND_GAP);
+        let p1 = p_raw.minus(&sw_mc);
         // DIP: parent middle (fork), child distal (tongue).
         let d_near = d_raw.and(&near([0.0; 3], 12.0));
-        let m2 = m1.minus(&sweep(&m, &d_near, &lm, &ld, &g_dip, GAP));
+        let sw_dm = sweep(&m, &d_near, &lm, &ld, &g_dip, GAP);
+        let m2 = m1.minus(&sw_dm);
         let m_near2 = m2.and(&near([0.0, 0.0, d.mp], 12.0));
         let d1 = d_raw.minus(&sweep(&m, &cheeks(&m_near2, 0.5 * jd.t), &ld, &lm, &g_dip, SECOND_GAP));
         // Pins: PIP pressed in the middle's cheeks, running in the proximal tongue; DIP
@@ -427,6 +431,20 @@ pub fn build() -> Hand {
         let mpad = palmar_pad(&m2, jp.rc + 3.5, d.mp - jd.rt - 3.0, 1.0, &tendons, &lm);
         prox = prox.minus(&ppad.offset(0.15));
         mid = mid.minus(&mpad.offset(0.15));
+        // Cord edges (FEA VF-4, dc53ed5a): the pulley entries and exits (A2, A4) read the cord's
+        // own 1 mm, the FDP ran in an open groove with nothing palmar of it. Each bend gets a
+        // seat of R CORD_EDGE_R (a pulley roof at most 1.8 mm proud, inside the joint sweeps),
+        // the sharp corner cut back to it; the proximal pad clears its seats.
+        // No seat round the PIP head on either side: the other phalanx turns there (ROM
+        // pip_max met the seats at 0.5 mm).
+        let clip_p = p_env.offset(1.8).minus(&sw_palm).minus(&sw_mc).minus(&sphere([0.0, 0.0, d.pp], 14.0));
+        // The middle pad stays whole (a seat through it split or emptied it): no seat in it.
+        let clip_m = m_raw.offset(1.8).minus(&sw_pip).minus(&sw_dm).minus(&mpad.offset(0.15)).minus(&sphere([0.0; 3], 14.0));
+        let (p2, seat_p, _) = round_cord_edges(&prox, &bends(&m, &tendons, &lp, Pose::ID), Some(&clip_p), 1.0);
+        let (m3, _, _) = round_cord_edges(&mid, &bends(&m, &tendons, &lm, Pose::ID), Some(&clip_m), 1.0);
+        prox = p2.minus(&channels(&tendons, &lp, PTFE_R));
+        mid = m3.minus(&channels(&tendons, &lm, PTFE_R)).minus(&bx([-0.9, -4.9, -2.0], [0.9, 4.9, d.mp + 2.0]));
+        let ppad = ppad.minus(&seat_p.offset(0.15));
         let _ = (jm, dm);
         let mut pp = PartDef::new(&format!("{n}_proximal"), &lp, "PETG", Look::Shell, prox, 0.22);
         pp.print = side_print();
@@ -490,17 +508,22 @@ pub fn build() -> Hand {
         let g_mcp = grid(&[("thumb_mcp", linspace(THUMB_MCP[0] - 2.0, THUMB_MCP[1] + 2.0, 13))]);
         let g_ip = grid(&[("thumb_ip", linspace(THUMB_IP[0] - 2.0, THUMB_IP[1] + 2.0, 13))]);
         let near = |c: V3, r: f64| sphere(c, r);
-        let mc_raw = mc_raw.minus(&sweep(&m, &trapezium_tongue(), "thumb_metacarpal", "thumb_cmc", &cmc_flex_grid(), GAP));
+        let mc_env = mc_raw.clone();
+        let sw_mc_trap = sweep(&m, &trapezium_tongue(), "thumb_metacarpal", "thumb_cmc", &cmc_flex_grid(), GAP);
+        let mc_raw = mc_raw.minus(&sw_mc_trap);
         // Trapezium: the metacarpal fork's cheeks swept over flexion, pin holes, TAB anchors.
         let mut trap = trapezium_raw().minus(&sweep(&m, &cheeks(&mc_raw.and(&near([0.0; 3], 14.0)), 0.5 * jc.t), "thumb_cmc", "thumb_metacarpal", &cmc_flex_grid(), SECOND_GAP));
         let d = CMC_ABD_OFFSET;
         trap = trap.minus(&cylinder([-6.0, 0.0, d], [6.0, 0.0, d], sr)).minus(&cylinder([0.0, -7.0, 0.0], [0.0, 7.0, 0.0], sr));
         trap = trap.minus(&channels(&tendons, "thumb_cmc", PTFE_R));
-        let tp1 = tp_raw.minus(&sweep(&m, &mc_raw.and(&near([0.0, 0.0, THUMB.mc], 14.0)), "thumb_proximal", "thumb_metacarpal", &g_mcp, GAP));
-        let mc1 = mc_raw.minus(&sweep(&m, &cheeks(&tp1.and(&near([0.0; 3], 14.0)), 0.5 * jtm.t), "thumb_metacarpal", "thumb_proximal", &g_mcp, SECOND_GAP));
+        let sw_tp_mc = sweep(&m, &mc_raw.and(&near([0.0, 0.0, THUMB.mc], 14.0)), "thumb_proximal", "thumb_metacarpal", &g_mcp, GAP);
+        let tp1 = tp_raw.minus(&sw_tp_mc);
+        let sw_mc_tp = sweep(&m, &cheeks(&tp1.and(&near([0.0; 3], 14.0)), 0.5 * jtm.t), "thumb_metacarpal", "thumb_proximal", &g_mcp, SECOND_GAP);
+        let mc1 = mc_raw.minus(&sw_mc_tp);
         let td1 = td_raw.minus(&sweep(&m, &tp1.and(&near([0.0, 0.0, THUMB.pp], 13.0)), "thumb_distal", "thumb_proximal", &g_ip, GAP));
         let ipf = ip_frame([0.0; 3]);
-        let tp2 = tp1.minus(&sweep(&m, &cheeks(&td1.and(&near([0.0; 3], 13.0)).at(ipf.inverse()), 0.5 * jti.t).at(ipf), "thumb_proximal", "thumb_distal", &g_ip, SECOND_GAP));
+        let sw_tp_td = sweep(&m, &cheeks(&td1.and(&near([0.0; 3], 13.0)).at(ipf.inverse()), 0.5 * jti.t).at(ipf), "thumb_proximal", "thumb_distal", &g_ip, SECOND_GAP);
+        let tp2 = tp1.minus(&sw_tp_td);
         let wp = 0.5 * tw + 2.0;
         let ipa = thumb_ip_axis();
         let ip_hole = |r: f64| cylinder(scale(ipa, -wp), scale(ipa, wp), r);
@@ -510,6 +533,15 @@ pub fn build() -> Hand {
         mc = mc.minus(&channels(&tendons, "thumb_metacarpal", PTFE_R));
         tpx = tpx.minus(&channels(&tendons, "thumb_proximal", PTFE_R));
         tdx = tdx.minus(&channels(&tendons, "thumb_distal", PTFE_R));
+        // Cord edges (FEA VF-4): the mc_in, pp_in and pp_out bends get seats of R CORD_EDGE_R
+        // (the EPL pp_out roof was thinner than the 0.4 mm opening and printed as nothing).
+        let clip_mc = mc_env.offset(1.8).minus(&sw_mc_trap).minus(&sw_mc_tp);
+        // No seat round the IP head: the distal turns there (ROM thumb_ip_max met a seat).
+        let clip_tp = tp_raw.offset(1.8).minus(&sw_tp_mc).minus(&sw_tp_td).minus(&sphere([0.0, 0.0, THUMB.pp], 11.0));
+        let (mc_r, seat_mc, _) = round_cord_edges(&mc, &bends(&m, &tendons, "thumb_metacarpal", Pose::ID), Some(&clip_mc), 1.0);
+        let (tp_r, seat_tp, _) = round_cord_edges(&tpx, &bends(&m, &tendons, "thumb_proximal", Pose::ID), Some(&clip_tp), 1.0);
+        mc = mc_r.minus(&channels(&tendons, "thumb_metacarpal", PTFE_R)).minus(&pin_hole([0.0; 3], -wp, wp, pr)).minus(&pin_hole([0.0, 0.0, THUMB.mc], -wp, wp, sr));
+        tpx = tp_r.minus(&channels(&tendons, "thumb_proximal", PTFE_R)).minus(&pin_hole([0.0; 3], -wp, wp, pr)).minus(&cylinder(add([0.0, 0.0, THUMB.pp], scale(ipa, -wp)), add([0.0, 0.0, THUMB.pp], scale(ipa, wp)), sr));
         // EPL pin over the metacarpal head; OPP drum groove on the ulnar cheek (r 7, 1.4 wide).
         mc = mc.minus(&pin_hole([0.0, 7.5, THUMB.mc - 3.0], -3.0, 3.0, pr));
         mc = mc.minus(&cylinder([-8.7, 0.0, 0.0], [-7.3, 0.0, 0.0], 12.0).minus(&cylinder([-9.0, 0.0, 0.0], [-7.0, 0.0, 0.0], 7.0)));
@@ -519,12 +551,12 @@ pub fn build() -> Hand {
         let pegs = cylinder([0.0, -1.5, 0.55 * THUMB.dp], [0.0, -5.5, 0.55 * THUMB.dp], 1.3);
         let tpad = pad.union(&pegs.and(&td1.offset(-0.5))).minus(&channels(&tendons, "thumb_distal", PTFE_R));
         tdx = tdx.minus(&pad.offset(0.15)).minus(&pegs.offset(0.2));
-        let tppad = palmar_pad(&tp2, jtm.rc + 5.0, THUMB.pp - jti.rt - 3.5, 1.0, &tendons, "thumb_proximal");
+        let tppad = palmar_pad(&tp2, jtm.rc + 5.0, THUMB.pp - jti.rt - 3.5, 1.0, &tendons, "thumb_proximal").minus(&seat_tp.offset(0.15));
         tpx = tpx.minus(&tppad.offset(0.15));
         // Thenar: a soft 5 mm pad over the palmar-radial face of the metacarpal (the thenar
         // eminence), clipped on two pegs.
         let thenar_outer = loft(11.0, THUMB.mc - 7.0, 0.5 * tw + 4.5, 0.42 * tw + 4.5, 0.5 * tw + 2.0, 0.38 * tw + 2.5, -1.0, 2.3, 6.0);
-        let thenar = thenar_outer.minus(&mc_raw.offset(0.15)).and(&half_space([0.0, -1.0, 0.0], [0.0, 1.0, 0.0])).minus(&channels(&tendons, "thumb_metacarpal", PTFE_R + 0.3));
+        let thenar = thenar_outer.minus(&mc_raw.offset(0.15)).minus(&seat_mc.offset(0.15)).and(&half_space([0.0, -1.0, 0.0], [0.0, 1.0, 0.0])).minus(&channels(&tendons, "thumb_metacarpal", PTFE_R + 0.3));
         let tpegs = union(vec![cylinder([1.5, -4.0, 16.0], [1.5, -9.0, 16.0], 1.4), cylinder([1.5, -4.0, 30.0], [1.5, -9.0, 30.0], 1.4)]);
         let thenar = thenar.union(&tpegs.and(&mc_raw.offset(-0.6))).minus(&sweep(&m, &tp2.and(&near([0.0; 3], 16.0)), "thumb_metacarpal", "thumb_proximal", &g_mcp, GAP));
         mc = mc.minus(&tpegs.offset(0.2));
@@ -897,6 +929,14 @@ fn palm_parts(m: &Model, homes: &BTreeMap<String, Pose>, tendons: &[Tendon], pro
         if !inlet.is_empty() {
             core = core.minus(&union(inlet));
         }
+    }
+    // Cord edges (FEA VF-4): A1 mouths, the palm and dorsal channels, the hood and tunnel
+    // turns get seats of R CORD_EDGE_R inside the palm (0.8 mm proud at most, clear of every
+    // sweep; the pad clears the core). The pin pockets keep their steel pins.
+    {
+        let pb: Vec<(String, String, Bend)> = bends(m, tendons, "palm", Pose::ID).into_iter().filter(|(_, n, _)| !matches!(n.as_str(), "redirect_pin" | "palm_anchor" | "tab_redirect")).collect();
+        let (c2, _, _) = round_cord_edges(&core, &pb, Some(&outer.offset(0.8).minus(&cut_all)), 1.0);
+        core = c2.minus(&channels(tendons, "palm", PTFE_R));
     }
     // Redirect pins for the OPP loop and WDV anchors (3 mm steel pins across their pockets).
     for t in tendons.iter().filter(|t| t.name.starts_with("opp") || t.name.starts_with("wdv")) {
@@ -1396,10 +1436,28 @@ fn wrist_and_forearm(m: &Model, homes: &BTreeMap<String, Pose>, tendons: &[Tendo
     }
     // Lane bulkhead at the bank end (FEA 2026-11-28: the strands turn at their lane ends toward
     // the tunnel and the retinaculum, and nothing held that turn: the wfx_flexor lane end sat
-    // in air). A 3 mm plate with one PTFE eyelet per lane end; it also ties the posts' tops.
+    // in air). A 5 mm plate with one PTFE eyelet per lane end; it also ties the posts' tops
+    // (FEA VF-4: at 3 mm the opp and fdp_ring lane ends sat on 0.4 to 1.7 mm of wall).
     let zl = homes["radius"].point([0.0, 0.0, bank_end(a)])[2];
-    let lane_plate = bx([-60.0, -60.0, zl - 1.5], [60.0, 60.0, zl + 1.5]).and(&env_in);
-    let mut frame = union(vec![shell.minus(&union(windows)), union(mounts), race, race_plate, blocks, lane_plate, forks, rails, union(posts)]);
+    let lane_plate = bx([-60.0, -60.0, zl - 2.5], [60.0, 60.0, zl + 2.5]).and(&env_in);
+    // fdp_little_lane_bend (FEA: no surface within 10 mm, the cord in air): a lane clip, a
+    // ring round the lane at the bend tied out to the shell.
+    let mut clips = Vec::new();
+    for t in tendons.iter().filter(|t| t.name == "fdp_little") {
+        for b in &t.branches {
+            for e in &b.elems {
+                if let Elem::Site { link, p, name } = e {
+                    if link == "radius" && name.ends_with("_lane_bend") {
+                        let q = homes["radius"].point(*p);
+                        let dir = unit([q[0], q[1], 0.0]);
+                        clips.push(tube(sub(q, [0.0, 0.0, 3.0]), add(q, [0.0, 0.0, 3.0]), PTFE_R + 0.2, PTFE_R + 1.6).union(&capsule(add(q, scale(dir, PTFE_R + 1.0)), add(q, scale(dir, 14.0)), 1.5).and(&env_in)));
+                    }
+                }
+            }
+        }
+    }
+    let lane_clip = union(clips);
+    let mut frame = union(vec![shell.minus(&union(windows)), union(mounts), race, race_plate, blocks, lane_plate, forks, rails, union(posts), lane_clip.clone()]);
     // Running clearance round the idler wheels, the series elastic springs and the
     // whiffletree rings (they move with their tendon).
     let mut clear = Vec::new();
@@ -1490,6 +1548,8 @@ fn wrist_and_forearm(m: &Model, homes: &BTreeMap<String, Pose>, tendons: &[Tendo
             }
         }
     }
+    // The lane runs through its clip.
+    eyelets.push(channels(tendons, "radius", PTFE_R + 0.2).at(homes["radius"]).and(&lane_clip.offset(0.5)));
     frame = frame.minus(&union(eyelets));
     // Idler pins.
     for idl in idlers(a) {
@@ -1501,7 +1561,7 @@ fn wrist_and_forearm(m: &Model, homes: &BTreeMap<String, Pose>, tendons: &[Tendo
     // takes with 0.15 mm clearance; two radial set screws lock it.
     let zs = FRAME_SPLIT_Z;
     // Bolted flange (FEA 2026-11-28: the set screws in the 1.6 mm liner were at SF 0.25): a 7 mm
-    // ring inside the liner on each side of the split and four 7.2 mm bosses between the row A
+    // ring inside the liner on each side of the split and four bosses between the row A
     // units and the lead corners; four M3x10 from the elbow side into the distal bosses
     // (tapped 2.5). The spigot stays for alignment.
     let lead_clear = union(unit_leads(a).iter().flat_map(|(_, pts)| pts.windows(2).map(|w| capsule(w[0], w[1], LEAD_R + 0.4)).collect::<Vec<_>>()).collect());
@@ -1513,7 +1573,11 @@ fn wrist_and_forearm(m: &Model, homes: &BTreeMap<String, Pose>, tendons: &[Tendo
     }).collect();
     let e3 = env_in.clone();
     let ring = Shape::new(e3.b, move |p| { let d = e3.d(p); d.max(-7.0 - d) }).and(&bx([-60.0, -60.0, zs - 3.5], [60.0, 60.0, zs + 3.0]));
-    let bosses = union(boss_pts.iter().map(|c| cylinder([c[0], c[1], zs - 7.0], [c[0], c[1], zs + 4.0], 3.6)).collect()).and(&env_in);
+    // FEA VF-4: the flange screws read SF under 2 on a 3.6 mm boss. The boss is now OD 12.7
+    // (2.5 mm wall round the 7.7 mm counterbore head) and only the unit bodies and the leads
+    // trim it; toward the shell the 7 mm ring already closes it.
+    const BOSS_R: f64 = 6.35;
+    let bosses = union(boss_pts.iter().map(|c| cylinder([c[0], c[1], zs - 7.0], [c[0], c[1], zs + 4.0], BOSS_R)).collect()).and(&env_in);
     let flange = ring.union(&bosses).minus(&body_clear).minus(&lead_clear);
     let tap = union(boss_pts.iter().map(|c| cylinder([c[0], c[1], zs - 8.0], [c[0], c[1], zs + 4.5], 1.25)).collect());
     let through = union(boss_pts.iter().map(|c| cylinder([c[0], c[1], zs - 8.0], [c[0], c[1], zs + 0.1], 1.7)).collect());
@@ -1687,6 +1751,9 @@ fn wrist_and_forearm(m: &Model, homes: &BTreeMap<String, Pose>, tendons: &[Tendo
         // Boss 11 mm across, 5 tall, blended into the ledge (FEA: 300 N preload on the
         // 8 mm boss gave SF 0.17 to 0.26 at its root).
         cap = cap.smooth_union(&cylinder(c0, add(c0, [0.0, 0.0, 5.0]), 6.2).and(&cap_side.offset(-0.5)), 1.5);
+        // FEA VF-4 (dc53ed5a, SF 0.70 to 0.79): the boss was open on most of its turn by the
+        // insert hole; a full ring of OD 9 (2.5 mm wall round the 4 mm hole) out to the skin.
+        cap = cap.union(&cylinder(sub(c0, [0.0, 0.0, 0.0]), add(c0, [0.0, 0.0, 5.0]), 4.5).and(&cap_outer));
         // (The blend must not creep into the end plate's pocket.)
         cap = cap.minus(&cap_side.offset(-wall).and(&slab(end_z - 1.0, end_z + PLATE_T)));
         cap = cap.minus(&cylinder(sub(c0, [0.0, 0.0, 0.5]), add(c0, [0.0, 0.0, 4.6]), 2.0));
@@ -1740,7 +1807,10 @@ fn wrist_and_forearm(m: &Model, homes: &BTreeMap<String, Pose>, tendons: &[Tendo
     // of the frame's race ring, the neck and the ball groove), FEA preload SF 0.18 on the bare
     // wall.
     let plug_boss = cylinder(load.point([RACE_R + 1.4, 0.0, 0.0]), load.point([RACE_R + 9.0, 0.0, 0.0]), 8.0)
-        .and(&bx([RACE_R + 1.2, -8.0, -4.0], [RACE_R + 9.5, 8.0, 3.0]).at(load))
+        // 1.5 mm under the 8 mm bore (FEA VF-4: the bore broke through the boss at z 3 and left
+        // a 0.1 mm sliver, the 1 m drop peaked there at SF 0.33). Over it the frame's race end
+        // turns past at 0.3 mm (ROM random_38), so the top stays at z 3.
+        .and(&bx([RACE_R + 1.2, -8.0, -5.5], [RACE_R + 9.5, 8.0, 3.0]).at(load))
         .and(&cap_outer)
         .minus(&frame_race_clear)
         .minus(&cylinder([0.0, 0.0, 0.4], [0.0, 0.0, CAP_LIP_Z - SEAM_Z + 2.0], NECK_R + 0.4).at(pro_frame()))
@@ -1824,4 +1894,153 @@ pub fn fit_coupon() -> PartDef {
     p.order = 0;
     p.group = "test";
     p
+}
+
+// ---------------------------------------------------------------- cord edges (FEA VF-4)
+
+/// The cord edge radius each bend gets (FEA 2026-11-29: about half the bend sites read the
+/// cord's own 1 mm, the edge was sharp where the cord turns; the requests ask R 3 to 6).
+pub const CORD_EDGE_R: f64 = 6.0;
+
+/// A bend of a tendon at a plain site, in the frame the part is built in: the site, the unit
+/// legs, the half angle between them.
+#[derive(Clone, Copy)]
+pub struct Bend {
+    pub p: V3,
+    pub u1: V3,
+    pub u2: V3,
+}
+
+impl Bend {
+    fn alpha(&self) -> f64 {
+        dot(self.u1, self.u2).clamp(-1.0, 1.0).acos()
+    }
+    /// Unit resultant (the way the cord pushes the part) and the bend axis.
+    fn frame(&self) -> Option<(V3, V3)> {
+        let r = add(self.u1, self.u2);
+        let ax = cross(self.u1, self.u2);
+        if norm(r) < 1e-6 || norm(ax) < 1e-6 {
+            return None;
+        }
+        Some((unit(r), unit(ax)))
+    }
+    pub fn turn_deg(&self) -> f64 {
+        180.0 - self.alpha().to_degrees()
+    }
+}
+
+/// Every two-legged site of `link` in the home and power grasp poses (the FEA's tendon
+/// poses), as viaform-fea reads the legs, placed by `to_frame` (link to the build frame).
+pub fn bends(m: &Model, tendons: &[Tendon], link: &str, to_frame: Pose) -> Vec<(String, String, Bend)> {
+    let mut v = Vec::new();
+    for a in [zero(), power_grasp()] {
+        let poses = m.poses(&a);
+        for s in crate::tendons::site_legs(tendons, &poses, link) {
+            if let [u1, u2] = s.legs.as_slice() {
+                v.push((s.tendon.clone(), s.site.clone(), Bend { p: to_frame.point(s.p), u1: unit(to_frame.vector(*u1)), u2: unit(to_frame.vector(*u2)) }));
+            }
+        }
+    }
+    v
+}
+
+/// The gap from a bend's corner along its resultant to the first inside point of `s`
+/// (None: no material within `reach`).
+/// Material counts from 0.4 mm deep: the surfacing opens the finger parts by a 0.4 mm ball
+/// (PartDef::open), so a roof thinner than 0.8 mm is not there in the STL the FEA reads.
+pub fn bend_gap(s: &Shape, b: &Bend, reach: f64) -> Option<f64> {
+    let (d, _) = b.frame()?;
+    let deep = 0.4;
+    let mut t = 0.0;
+    while t <= reach + deep {
+        if s.d(add(b.p, scale(d, t))) < -deep {
+            return Some((t - deep).max(0.0));
+        }
+        t += 0.05;
+    }
+    None
+}
+
+/// The liner's seat of a bend rounded to `r`: the cord's centre line runs over an arc of
+/// radius `r` tangent to both legs, the PTFE liner round it, so the material inside the bend
+/// is a drum of radius r - PTFE_R on the arc's centre, `w` half wide along the bend axis.
+/// `seat`: that drum (material to add where the cord has nothing under it); `relief`: the
+/// material between the sharp corner and the drum (to cut where the edge is too close).
+pub fn bend_seat(b: &Bend, r: f64, w: f64) -> Option<(Shape, Shape)> {
+    let (d, ax) = b.frame()?;
+    let sh = (0.5 * b.alpha()).sin();
+    if sh > 1.0 - 1e-6 {
+        return None;
+    }
+    let c = add(b.p, scale(d, r / sh));
+    let rho = r - PTFE_R;
+    let seat = cylinder(sub(c, scale(ax, w)), add(c, scale(ax, w)), rho);
+    // Inner side of each leg: n1 is square to u1 in the bend plane, toward u2.
+    let side = |u: V3, o: V3| {
+        let n = unit(cross(ax, u));
+        if dot(n, o) < 0.0 { scale(n, -1.0) } else { n }
+    };
+    let (n1, n2) = (side(b.u1, b.u2), side(b.u2, b.u1));
+    let (p, rb) = (b.p, r / sh);
+    let wr = PTFE_R + 0.3;
+    let mut bb = Aabb::empty();
+    bb.grow(sub(c, [rb; 3]));
+    bb.grow(add(c, [rb; 3]));
+    let relief = Shape::new(bb, move |x| {
+        let q = sub(x, p);
+        let a = -dot(q, n1);
+        let bq = -dot(q, n2);
+        let s = dot(q, ax).abs() - wr;
+        let ball = norm(sub(x, c)) - rb;
+        let v = sub(x, c);
+        let perp = norm(sub(v, scale(ax, dot(v, ax))));
+        a.max(bq).max(s).max(ball).max(rho - perp)
+    });
+    Some((seat, relief))
+}
+
+/// The drum radius viaform-fea reads at a bend of `s` (1 mm when nothing is under the cord).
+pub fn bend_r(s: &Shape, b: &Bend) -> f64 {
+    let sh = (0.5 * b.alpha()).sin();
+    match bend_gap(s, b, 10.0) {
+        Some(_) if sh > 1.0 - 1e-6 => 10.0,
+        Some(g) => (g / (1.0 / sh - 1.0)).clamp(1.0, 10.0),
+        None => 1.0,
+    }
+}
+
+/// Rounds the cord edges of a part: at every bend of `bends` the corner is cut back to the
+/// liner's seat of an arc of CORD_EDGE_R (relief) and the seat is added inside `clip` (a
+/// pulley roof where the cord had nothing under it). A site is changed only when the drum
+/// radius read after the change is larger than before (where the seat would leave the part
+/// the edge stays as it is). Returns the part, the added seats (pads clear them) and a note
+/// per site.
+pub fn round_cord_edges(part: &Shape, bends: &[(String, String, Bend)], clip: Option<&Shape>, min_turn: f64) -> (Shape, Shape, Vec<String>) {
+    let mut cur = part.clone();
+    let mut adds = Vec::new();
+    let mut notes = Vec::new();
+    for (t, n, b) in bends {
+        if b.turn_deg() < min_turn {
+            continue;
+        }
+        let r0 = bend_r(&cur, b);
+        if r0 >= CORD_EDGE_R - 1e-6 {
+            continue;
+        }
+        let Some((seat, relief)) = bend_seat(b, CORD_EDGE_R, PTFE_R + 0.9) else { continue };
+        let seat = match clip {
+            Some(c) => seat.and(c),
+            None => Shape::nothing(),
+        };
+        let cand = cur.union(&seat).minus(&relief);
+        let r1 = bend_r(&cand, b);
+        if r1 > r0 + 0.25 {
+            notes.push(format!("{t} {n}: turn {:.0} deg, R {r0:.1} to {r1:.1}", b.turn_deg()));
+            cur = cand;
+            adds.push(seat);
+        } else {
+            notes.push(format!("{t} {n}: turn {:.0} deg, R {r0:.1} kept (no room: {r1:.1})", b.turn_deg()));
+        }
+    }
+    (cur, union(adds), notes)
 }

@@ -570,6 +570,9 @@ pub fn all(h: &Hand, meshes: &BTreeMap<String, TriMesh>, bought: &[(Bought, TriM
                 "coupled_to": j.coupled.as_ref().map(|(c, r)| json!({"joint": c, "ratio": r})),
                 "passive": j.passive, "stiffness_n_m_per_rad": if j.name.ends_with("_abd") && !j.name.starts_with("thumb") { Some(ABD_STIFFNESS) } else { None },
                 "passive_rest_deg": FINGERS.iter().position(|f| j.name == format!("{}_abd", f.name)).map(abd_rest),
+                // FEA VF-4: a finger abduction has no pin of its own. The MCP pin rocks in the
+                // palm's double-cone bore and carries it, so the palm needs no boss on this axis.
+                "carried_by": FINGERS.iter().find(|f| j.name == format!("{}_abd", f.name)).map(|f| json!({"pin": format!("pin_{}_mcp", f.name), "seat": "palm double-cone rocking bore", "note": "the abduction rocks the MCP pin in its bore; no separate abduction pin"})),
                 "servo_id": Value::Null})
         })
         .collect();

@@ -334,3 +334,47 @@ impl Tendon {
         })
     }
 }
+
+/// One plain site of a tendon in `link` with its legs at a pose, as viaform-fea reads the
+/// assembly: the neighbours are the next elements (a site's point, a cylinder's side site at
+/// r + 2 mm), all in `link`'s frame. `p` is the site (link frame), `legs` unit vectors.
+pub struct SiteLegs {
+    pub tendon: String,
+    pub site: String,
+    pub p: V3,
+    pub legs: Vec<V3>,
+}
+
+pub fn site_legs(tendons: &[Tendon], poses: &std::collections::BTreeMap<String, Pose>, link: &str) -> Vec<SiteLegs> {
+    let to_link = poses[link].inverse();
+    let mut out = Vec::new();
+    for t in tendons {
+        for b in &t.branches {
+            let pts: Vec<V3> = b
+                .elems
+                .iter()
+                .map(|e| match e {
+                    Elem::Site { link: l, p, .. } => to_link.point(poses[l].point(*p)),
+                    Elem::Wrap { link: l, c, r, side, .. } => to_link.point(poses[l].point(add(*c, scale(*side, r + 2.0)))),
+                })
+                .collect();
+            for (i, e) in b.elems.iter().enumerate() {
+                let Elem::Site { link: l, name, p } = e else { continue };
+                if l != link {
+                    continue;
+                }
+                let mut legs = Vec::new();
+                for k in [i.wrapping_sub(1), i + 1] {
+                    if let Some(q) = pts.get(k) {
+                        let u = sub(*q, *p);
+                        if norm(u) > 1e-6 {
+                            legs.push(unit(u));
+                        }
+                    }
+                }
+                out.push(SiteLegs { tendon: t.name.clone(), site: name.clone(), p: *p, legs });
+            }
+        }
+    }
+    out
+}

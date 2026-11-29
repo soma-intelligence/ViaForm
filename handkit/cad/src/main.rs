@@ -192,6 +192,30 @@ fn main() {
         }
         return;
     }
+    if std::env::var("HK_EDGES").is_ok() {
+        // Debug (FEA cord edges): every plain tendon site on a PETG part, home and power
+        // grasp, as viaform-fea reads it: the gap from the site along the resultant to the
+        // part's surface and the drum radius it gives (gap / (1 / sin(a / 2) - 1)).
+        if let Ok(q) = std::env::var("HK_EDGE_DBG") {
+            let v: Vec<&str> = q.split(';').collect();
+            let d = hand.parts.iter().find(|p| p.name == v[0]).unwrap();
+            for (t, n, b) in parts::bends(&hand.model, &hand.tendons, &d.link, geom::Pose::ID) {
+                if t == v[1] && n == v[2] {
+                    let r = geom::unit(geom::add(b.u1, b.u2));
+                    eprintln!("p {:?} d {:?} turn {:.1}", b.p, r, b.turn_deg());
+                    for i in 0..=24 {
+                        let x = geom::add(b.p, geom::scale(r, 0.25 * i as f64));
+                        eprint!("{:.2}:{:.2} ", 0.25 * i as f64, d.shape.d(x));
+                    }
+                    eprintln!();
+                }
+            }
+        }
+        for e in checks::cord_edges(&hand) {
+            eprintln!("{:<24} {:<16} {:<22} {:<11} turn {:>5.1} gap {:>5.2} R {:>5.2}", e.part, e.tendon, e.site, e.pose, e.turn_deg, e.gap, e.r);
+        }
+        return;
+    }
     if std::env::var("HK_PARTS").is_ok() {
         debug_parts(&hand);
         return;

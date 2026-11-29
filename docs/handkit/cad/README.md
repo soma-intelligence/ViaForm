@@ -38,8 +38,8 @@ Cooling (estimate, not measured): the two 25 x 25 x 7 mm fans in the PRO chamber
 
 - `parts/<name>.stl|3mf`: every printed part on the bed in its print pose (stable names, see `assembly.json` parts).
 - `plates/plate_petg_NN.3mf`, `plates/plate_tpu_NN.3mf`: 256 x 256 plates, the fit coupon on PETG plate 1 (7 plates).
-- `assembly_home.glb`, `assembly_power_grasp.glb`: light assemblies with bought parts and tendons (assembly_home.glb 37.6 MB 1716100 tris, assembly_power_grasp.glb 37.6 MB 1713398 tris).
-- `handkit_assembly.step`: planar B-rep (AP214), printed and bought parts at home (131.2 MB).
+- `assembly_home.glb`, `assembly_power_grasp.glb`: light assemblies with bought parts and tendons (assembly_home.glb 37.6 MB 1715458 tris, assembly_power_grasp.glb 37.5 MB 1712756 tris).
+- `handkit_assembly.step`: planar B-rep (AP214), printed and bought parts at home (130.8 MB).
 - `assembly.json`: the contract (schema below). `tendons.json`: the tendon routes alone. `checks.json`: every check.
 - `handkit/spec.json`: the numbers other workstreams read.
 - `../assembly/steps.json`: assembly order hints only.
@@ -48,7 +48,7 @@ Cooling (estimate, not measured): the two 25 x 25 x 7 mm fans in the PRO chamber
 
 - Printed parts: **51** (43 designs, fit coupon extra), limit 40.
 - Screws: **35**, limit 40. Steel pins and rods: 54. Glue: none (tendon ends wrap a drum then loop over a steel pin).
-- Printed mass 762 g, bought 1191 g, total **1952 g**.
+- Printed mass 765 g, bought 1191 g, total **1955 g**.
 
 ## Checks (checks.json)
 
@@ -106,7 +106,7 @@ Tendons (excursion over 88 poses, spool radius 8.5 mm):
 | orl_ring | passive | 4.7 | 0.09 | 0 | 0 | 1.04 |
 | orl_little | passive | 5.2 | 0.10 | 0 | 0 | 1.00 |
 
-Ball (67 mm) in the cupped palm: rigid inside 0.00 mm (), pads squeezed 1.72 mm; tip gaps: index 0.0, middle 0.0, ring 0.0, little 0.0, thumb 0.0.
+Ball (67 mm) in the cupped palm: rigid inside 0.09 mm (thumb_proximal), pads squeezed 1.72 mm; tip gaps: index 0.0, middle 0.0, ring 0.0, little 0.0, thumb 0.0.
 
 Static interference at home: 0 pairs over 0.3 mm.
 
@@ -176,7 +176,7 @@ Hand frame: +Z distal, +Y dorsal, +X radial; with right-handed axes this is a LE
 - Unit length: the layout fits the 44.0 mm units in actuator.json (12 units, OPP and TAB in the forearm); it would not fit the earlier 53 mm draft (fit table above).
 - Cooling: two 25 mm fans give about 2.3 W/K, not the 5.5 W/K of actuator.json's two 40 mm fans (estimate above), and they now also pull the drivers' heat; the hub's thermal model must use the lower figure until it is measured.
 - Elbow cap length: the drivers' envelope makes the arm end about 82 mm past the human elbow (actuator.json counted 65 mm without PRO in the cap).
-- FEA: results.json is `CAD CANDIDATE 513c681e, 2026-11-28` (43 parts under SF 2 of 44), run on the export before this one. The R5 FEA run had not written a part when this README was made.
+- FEA: results.json is `CAD CANDIDATE dc53ed5a, 2026-11-29 (load model VF-4, contact at every site)` (41 parts under SF 2 of 44), run on the export before this one. The R5 FEA run had not written a part when this README was made.
 - Tendon `path inside parts` (table above) is reported, not gated: it samples the tendon centreline against printed parts, so a path in a 1.15 mm channel reads up to about 1.2 mm; larger values at the power grasp are the tendon of one digit under another digit's pad.
 - STEP is a planar B-rep from the meshes (no exact surfaces): good for placement and measurement, not for CAD editing.
 - Printed masses are estimates (skin plus infill); weigh the first prints.

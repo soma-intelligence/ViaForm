@@ -893,3 +893,39 @@ pub fn seat_metrics(pad: &TriMesh, palm: &TriMesh) -> Value {
         "pass": cone_ok && feats_ok && rest_ok,
         "rule": "on the meshes that are exported (the export re-reads parts/palm_pad.stl and refuses to publish if it differs): cone within 1 mm of palm_seat.json for rho under the seat radius, eminence tops and heel lip within 1 mm of their json tops (lip at least 3 mm proud all along its span), a 40 / 67 / 100 mm ball laid on the seat axis rests within 2 mm of it (quasi-static, ball pressed into the palm)"})
 }
+
+/// A plain tendon site on a stiff printed part as viaform-fea loads it (see `cord_edges`).
+pub struct CordEdge {
+    pub part: String,
+    pub tendon: String,
+    pub site: String,
+    pub pose: &'static str,
+    pub turn_deg: f64,
+    pub gap: f64,
+    pub r: f64,
+}
+
+/// The cord edge radius at every bending site of a PETG part, home and power grasp, the way
+/// viaform-fea finds it: march from the site along the legs' resultant to the part's surface
+/// (gap), then R = gap / (1 / sin(a / 2) - 1), a the angle between the legs, 1 to 10 mm.
+pub fn cord_edges(h: &Hand) -> Vec<CordEdge> {
+    let mut v = Vec::new();
+    for p in h.parts.iter().filter(|p| p.assembled && p.material == "PETG" && p.link != "none") {
+        for (k, (t, n, b)) in bends(&h.model, &h.tendons, &p.link, Pose::ID).into_iter().enumerate() {
+            if p.shape.d(b.p).abs() > 3.0 {
+                continue;
+            }
+            let pose = if k < bends(&h.model, &h.tendons, &p.link, Pose::ID).len() / 2 { "home" } else { "power_grasp" };
+            let alpha = (180.0 - b.turn_deg()).to_radians();
+            let sh = (0.5 * alpha).sin();
+            let gap = bend_gap(&p.shape, &b, 10.0);
+            let r = match gap {
+                Some(g) if sh < 1.0 - 1e-6 => (g / (1.0 / sh - 1.0)).clamp(1.0, 10.0),
+                Some(_) => 10.0,
+                None => 1.0,
+            };
+            v.push(CordEdge { part: p.name.clone(), tendon: t, site: n, pose, turn_deg: b.turn_deg(), gap: gap.unwrap_or(-1.0), r });
+        }
+    }
+    v
+}
