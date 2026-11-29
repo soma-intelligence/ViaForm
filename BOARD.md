@@ -33,7 +33,7 @@
 - VF-44 P2 Invite d'accès au Bureau encore affichée dans l'app `since:2026-11-27`
   Reste : une ancienne demande d'accès au Bureau reste affichée. Cause : anciennes versions de l'app (builds de test). Dossier /tmp/vf-dd-fea supprimé (2,3 Go), aucune version lancée ; target/dd-a3 déjà absent. Exemples intégrés au bundle, l'app ne lit plus le Bureau (VF-37). À vérifier sur un build neuf. Taille de l'app +360 Mo (maillages d'échantillons) à surveiller avant une version publiée.
 - VF-46 P2 Hélice 5 pouces générative silencieuse (prop5) `since:2026-11-28`
-  Reste : spec 100be34, plan 62dc8a9, polars NeuralFoil pour 7 profils et données UIUC E387 en 7a3e3fe. Exécution du plan non tracée dans la session : vérifier les commits après 7a3e3fe avant de reprendre.
+  Reste : spec 100be34, plan 62dc8a9, polars NeuralFoil pour 7 profils et données UIUC E387 en 7a3e3fe. Plan exécuté de b1c5a6f à 35531f3. Tâche 7 (bruit large bande BPM) validée après deux passes de correction : 9181382, f1f0afb. Tâche 8 (structure de pale) committée en 35531f3 : revue spec et qualité non lue. R12 (épaississement du pied de pale, 40 % au moyeu) décidé, implémentation non vérifiée : pied actuel à 4,7 mm de corde et 0,56 mm d'épaisseur, casse vers 550 MPa à 35 159 tr/min sur les trois matériaux. Tâches après la 8 : non tracées.
 
 ## Blocked
 
