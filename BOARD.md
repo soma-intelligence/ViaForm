@@ -35,7 +35,7 @@
 - VF-48 P2 Cadre drone5 par optimisation topologique, rattaché au support `since:2026-11-29`
   Reste : bloc plein sain au voxel 2,5 (modes vers 430 Hz, déplacements de l'ordre du µm). Au voxel 4 mm (12 itérations) et au voxel 3,12, le cadre se détache du support au seuillage (environ 0,3 g de reste). Essais faits : maintien 3-2-1 sur les bosses (insuffisant), puis plaque de plancher pleine sous le stack reliant les 4 bosses, support au centre (garde 6,2 g, le reste du cadre se détache encore). Cause probable : avec l'inertia relief, les charges s'équilibrent sans passer par le cadre. Relire le résultat de l'optimisation voxel 3,12 (30 itérations, lancée) et le champ de densité brut à la dernière itération. Dire si le détachement vient de la grille grossière ou apparaît aussi au maillage réel. Long run sur le Mac seulement après un check grossier. Rien commité.
 - VF-49 P1 Module fluide généraliste : corps mobiles, maillage, raffinement, acoustique, GPU, app `since:2026-11-29`
-  Reste : Spec docs/superpowers/specs/2026-11-29-fluid-general-module-design.md. Maillage fait : f37c79b (STL binaire et ASCII, BVH, test d'inclusion par nombre d'enroulement, Shape::Mesh, tests), doc 5031bae. Reste phase 1 : corps mobiles, acoustique, GPU.
+  Reste : Phase 1 commitée : maillage f37c79b/5031bae, corps mobiles 669f931, GPU 4453920, acoustique f5e104a. En cours : raffinement de grille, corps mobiles sur GPU, façade JSON des cas fluides. Puis espace Fluide dans l'app et banc hélice.
 
 ## Blocked
 
