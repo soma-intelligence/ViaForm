@@ -5,6 +5,7 @@
 
 pub mod bemt;
 pub mod blade;
+pub mod motor;
 pub mod polar;
 
 /// Hover thrust one motor must give: 823 g all-up mass over 4 motors, in newtons.
