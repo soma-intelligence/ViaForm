@@ -559,6 +559,7 @@ mod tests {
             tip_start: 1.0,
             sweep_deg: 0.0,
             rake: 0.0,
+            table: None,
         };
         let rpm = 20_000.0;
         let omega = rpm * PI / 30.0;

@@ -7,6 +7,7 @@ pub mod bemt;
 pub mod blade;
 pub mod motor;
 pub mod polar;
+pub mod validate;
 
 /// Hover thrust one motor must give: 823 g all-up mass over 4 motors, in newtons.
 pub const HOVER_THRUST_N: f64 = 2.018;

@@ -4,7 +4,10 @@
 //! SI inside (m, rad). `Blade::twist` is a Bezier in degrees (design sheet convention) and
 //! `Station::twist` is already in radians.
 
+use super::bemt::BemtOptions;
+use super::motor::{full_throttle, Motor, Supply};
 use super::polar::PolarSet;
+use super::Air;
 use std::f64::consts::PI;
 
 /// Cubic Bezier in one variable, given by its four control values (Bernstein form).
@@ -90,6 +93,27 @@ pub struct Blade {
     pub sweep_deg: f64,
     /// Rake (z offset) at the tip, m.
     pub rake: f64,
+    /// Measured geometry `(r/R, c/R, beta deg)`, r/R strictly increasing. When present it
+    /// replaces `chord` and `twist` in `stations` and `root_chord` (linear interpolation in
+    /// r/R, end values held outside the table). Used for validation against measured props,
+    /// where a cubic Bezier is not close enough; `chord` and `twist` then hold a least squares
+    /// fit to the same table for code that reads the laws directly. `None` for designed blades.
+    pub table: Option<Vec<(f64, f64, f64)>>,
+}
+
+/// Linear interpolation in a `(x, c, beta)` table at x, end values held outside.
+fn table_at(table: &[(f64, f64, f64)], x: f64) -> (f64, f64) {
+    let (first, last) = (table[0], table[table.len() - 1]);
+    if x <= first.0 {
+        return (first.1, first.2);
+    }
+    if x >= last.0 {
+        return (last.1, last.2);
+    }
+    let k = table.windows(2).position(|w| x <= w[1].0).unwrap_or(table.len() - 2);
+    let (a, b) = (table[k], table[k + 1]);
+    let w = (x - a.0) / (b.0 - a.0);
+    (a.1 + w * (b.1 - a.1), a.2 + w * (b.2 - a.2))
 }
 
 /// One radial station of a blade, as used by blade element momentum.
@@ -148,11 +172,15 @@ impl Blade {
                 } else {
                     (0.0, 0.0)
                 };
+                let (c_r, twist_deg) = match &self.table {
+                    Some(tab) => table_at(tab, x),
+                    None => (self.chord.at(t), self.twist.at(t)),
+                };
                 Station {
                     r,
                     dr: (s1 - s0) * span,
-                    chord: self.chord.at(t) * self.radius,
-                    twist: self.twist.at(t).to_radians(),
+                    chord: c_r * self.radius,
+                    twist: twist_deg.to_radians(),
                     airfoil: (
                         self.airfoil_root,
                         self.airfoil_tip,
@@ -168,7 +196,10 @@ impl Blade {
 
     /// Chord at the root in m.
     pub fn root_chord(&self) -> f64 {
-        self.chord.at(0.0) * self.radius
+        match &self.table {
+            Some(tab) => table_at(tab, self.hub_radius / self.radius).0 * self.radius,
+            None => self.chord.at(0.0) * self.radius,
+        }
     }
 }
 
@@ -181,8 +212,37 @@ pub struct Rotor {
 }
 
 impl Rotor {
+    /// The single entry point for blade element stations (Bezier laws, or the measured table
+    /// when `blade.table` is set).
     pub fn stations(&self, n: usize) -> Vec<Station> {
         self.blade.stations(n)
+    }
+
+    /// Rotor from a measured geometry table `(r/R, c/R, beta deg)` (UIUC Propeller Data Site
+    /// format): `blades` evenly spaced blades, one airfoil (index in `PolarSet::names()`) over
+    /// the whole span, t/c 0.12, no sweep or rake. Stations interpolate the table linearly
+    /// (`Blade::table`); the Bezier laws are a least squares fit kept for reference only.
+    pub fn from_table(radius: f64, hub_radius: f64, blades: usize, table: &[(f64, f64, f64)], airfoil: usize) -> Rotor {
+        let t_of = |x: f64| ((x * radius - hub_radius) / (radius - hub_radius)).clamp(0.0, 1.0);
+        let chord = Bezier4::fit(&table.iter().map(|p| (t_of(p.0), p.1)).collect::<Vec<_>>());
+        let twist = Bezier4::fit(&table.iter().map(|p| (t_of(p.0), p.2)).collect::<Vec<_>>());
+        Rotor {
+            blade: Blade {
+                radius,
+                hub_radius,
+                chord,
+                twist,
+                airfoil_root: airfoil,
+                airfoil_tip: airfoil,
+                tc_root: 0.12,
+                tc_tip: 0.12,
+                tip_start: 1.0,
+                sweep_deg: 0.0,
+                rake: 0.0,
+                table: Some(table.to_vec()),
+            },
+            azimuths: even_azimuths(blades),
+        }
     }
 
     pub fn blade_count(&self) -> usize {
@@ -302,9 +362,104 @@ pub fn gemfan_51466(polars: &PolarSet) -> Result<Rotor, String> {
             tip_start: 0.85,
             sweep_deg: 0.0,
             rake: 0.0,
+            table: None,
         },
         azimuths: even_azimuths(3),
     })
+}
+
+/// iFlight bench point of the Gemfan 51466 on the XING2 2306 1755KV at 24 V, 100 % throttle:
+/// 1651 g thrust, 36.21 A, 869 W battery power.
+pub const REF_51466_THRUST_N: f64 = 1.651 * 9.80665;
+/// Battery power at the reference point, W.
+pub const REF_51466_POWER_W: f64 = 869.0;
+/// Battery current at the reference point, A.
+pub const REF_51466_CURRENT_A: f64 = 36.21;
+
+/// Result of `gemfan_51466_identified`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Identification {
+    /// Factor on the whole chord law (0.5 to 1.5).
+    pub chord_scale: f64,
+    /// Angle added to the whole twist law, degrees (-6 to +6).
+    pub pitch_offset_deg: f64,
+    /// thrust / 16.19 N - 1 at the identified geometry.
+    pub thrust_err: f64,
+    /// battery power / 869 W - 1 at the identified geometry.
+    pub power_err: f64,
+    /// Predicted battery current, A (measured 36.21 A). On `Supply::Fixed` this is battery power
+    /// over 24 V, so once the power matches it matches too: a consistency check of the
+    /// iFlight table (869 W = 24 V x 36.21 A), not an independent check of the motor model.
+    pub current: f64,
+}
+
+/// `gemfan_51466` with the chord law scaled by `s` and `dbeta` degrees added to the twist.
+/// Bernstein weights sum to one, so scaling or shifting the control values scales or shifts
+/// the whole law.
+fn scaled_51466(base: &Rotor, s: f64, dbeta: f64) -> Rotor {
+    let mut r = base.clone();
+    r.blade.chord = Bezier4(base.blade.chord.0.map(|c| c * s));
+    r.blade.twist = Bezier4(base.blade.twist.0.map(|b| b + dbeta));
+    r
+}
+
+/// Gemfan 51466 with geometry IDENTIFIED from the measured point, not measured: starting from
+/// `gemfan_51466`, finds a chord scale s in [0.5, 1.5] and a pitch offset dbeta in [-6, +6] deg
+/// so the full throttle point at `Supply::Fixed(24.0)` gives 16.19 N thrust and 869 W battery
+/// power (two equations, two unknowns). The polars are not touched; s and dbeta absorb every
+/// error of the model at that point (estimated chord law, airfoil, polar bias, motor model).
+///
+/// Method: Newton on the relative residuals (T / T_ref - 1, P / P_ref - 1) with a forward
+/// difference Jacobian (steps 1e-4 in s, 1e-3 deg in dbeta), each step clipped to the box and
+/// halved until the residual norm drops. Stops at a norm below 1e-6 or after 40 iterations.
+/// If the box holds no exact solution the result is the best least squares point found, with
+/// its residuals in `Identification` (the caller decides; the ranges are never widened).
+pub fn gemfan_51466_identified(polars: &PolarSet, motor: &Motor, air: &Air, o: &BemtOptions) -> Result<(Rotor, Identification), String> {
+    let base = gemfan_51466(polars)?;
+    let supply = Supply::Fixed(24.0);
+    let (s_lo, s_hi, b_lo, b_hi) = (0.5, 1.5, -6.0, 6.0);
+    let eval = |s: f64, db: f64| -> Result<(f64, f64, f64), String> {
+        let op = full_throttle(&scaled_51466(&base, s, db), polars, motor, &supply, air, o)?;
+        Ok((op.perf.thrust / REF_51466_THRUST_N - 1.0, op.elec_power / REF_51466_POWER_W - 1.0, op.current))
+    };
+    let norm = |r: (f64, f64, f64)| r.0.hypot(r.1);
+    let (mut s, mut db) = (1.0, 0.0);
+    let mut res = eval(s, db)?;
+    for _ in 0..40 {
+        if norm(res) < 1e-6 {
+            break;
+        }
+        let (hs, hb) = (1e-4, 1e-3);
+        let rs = eval(s + hs, db)?;
+        let rb = eval(s, db + hb)?;
+        let j = [[(rs.0 - res.0) / hs, (rb.0 - res.0) / hb], [(rs.1 - res.1) / hs, (rb.1 - res.1) / hb]];
+        let det = j[0][0] * j[1][1] - j[0][1] * j[1][0];
+        if !(det.is_finite() && det.abs() > 1e-14) {
+            break;
+        }
+        let ds = -(j[1][1] * res.0 - j[0][1] * res.1) / det;
+        let dd = -(-j[1][0] * res.0 + j[0][0] * res.1) / det;
+        let mut lambda = 1.0;
+        let mut moved = false;
+        for _ in 0..20 {
+            let (sn, dn) = ((s + lambda * ds).clamp(s_lo, s_hi), (db + lambda * dd).clamp(b_lo, b_hi));
+            if let Ok(rn) = eval(sn, dn) {
+                if norm(rn) < norm(res) {
+                    s = sn;
+                    db = dn;
+                    res = rn;
+                    moved = true;
+                    break;
+                }
+            }
+            lambda *= 0.5;
+        }
+        if !moved {
+            break;
+        }
+    }
+    let id = Identification { chord_scale: s, pitch_offset_deg: db, thrust_err: res.0, power_err: res.1, current: res.2 };
+    Ok((scaled_51466(&base, s, db), id))
 }
 
 #[cfg(test)]
@@ -324,6 +479,7 @@ mod tests {
             tip_start: 0.8,
             sweep_deg: 20.0,
             rake: 0.002,
+            table: None,
         }
     }
 
@@ -397,6 +553,39 @@ mod tests {
         // b >= 4 really is uneven.
         let az = modulated_azimuths(5, 0.2);
         assert!((az[1] - 2.0 * PI / 5.0).abs() > 1e-3 || (az[2] - 4.0 * PI / 5.0).abs() > 1e-3);
+    }
+
+    #[test]
+    fn from_table_interpolates_measured_geometry() {
+        // r/R, c/R, beta deg: a short made-up table, only the interpolation is under test.
+        let table = [(0.2, 0.25, 30.0), (0.6, 0.20, 20.0), (1.0, 0.05, 10.0)];
+        let radius = 0.0635;
+        let rotor = Rotor::from_table(radius, 0.2 * radius, 2, &table, 1);
+        assert_eq!(rotor.blade_count(), 2);
+        assert!(rotor.imbalance() < 1e-12);
+        let st = rotor.stations(30);
+        let sum: f64 = st.iter().map(|s| s.dr).sum();
+        assert!((sum - 0.8 * radius).abs() < 1e-12);
+        for s in &st {
+            let x = s.r / radius;
+            let (c, b) = if x <= 0.6 {
+                let w = (x - 0.2) / 0.4;
+                (0.25 + w * (0.20 - 0.25), 30.0 + w * (20.0 - 30.0))
+            } else {
+                let w = (x - 0.6) / 0.4;
+                (0.20 + w * (0.05 - 0.20), 20.0 + w * (10.0 - 20.0))
+            };
+            assert!((s.chord - c * radius).abs() < 1e-12, "chord at r/R {x}");
+            assert!((s.twist - b.to_radians()).abs() < 1e-12, "twist at r/R {x}");
+            assert_eq!(s.airfoil, (1, 1, s.airfoil.2));
+            assert_eq!((s.x_qc, s.z), (0.0, 0.0));
+        }
+        assert!((rotor.blade.root_chord() - 0.25 * radius).abs() < 1e-12);
+        // Outside the table the end values hold (no extrapolation).
+        let short = Rotor::from_table(radius, 0.1 * radius, 2, &table, 0);
+        assert!((short.stations(40)[0].chord - 0.25 * radius).abs() < 1e-12);
+        // The Bezier path is untouched.
+        assert!(gemfan_51466(&polars()).unwrap().blade.table.is_none());
     }
 
     #[test]
