@@ -90,7 +90,7 @@
     {
       "case": "tendon fdp_ring 131 N (home)",
       "kind": "load",
-      "what": "fdp_ring at DIP_palmar: 73 N at (121.4, 120.1, 8.0) toward (1.0, -0.1, 0.0)",
+      "what": "fdp_ring at DIP_palmar: 73 N toward (1.0, -0.1, 0.0) as a pressure over the arc of contact on the drum (axis (0.0, 0.0, 1.0) through (128.0, 120.1, 8.0), radius 4.60 mm, 32 deg of wrap, 2.0 mm wide)",
       "rule": "rule 3 (assembly anchor or tendon site)"
     },
     {
@@ -126,7 +126,7 @@
     {
       "case": "tendon fdp_ring 131 N (power_grasp)",
       "kind": "load",
-      "what": "fdp_ring at DIP_palmar: 226 N at (121.4, 120.1, 8.0) toward (-0.1, 1.0, 0.0)",
+      "what": "fdp_ring at DIP_palmar: 226 N toward (-0.1, 1.0, 0.0) as a pressure over the arc of contact on the drum (axis (0.0, 0.0, 1.0) through (128.0, 120.1, 8.0), radius 4.60 mm, 120 deg of wrap, 2.0 mm wide)",
       "rule": "rule 3 (assembly anchor or tendon site)"
     },
     {
@@ -182,32 +182,32 @@
     {
       "name": "tendon fdp_ring 131 N (home)",
       "note": "tendon or cable at peak force",
-      "max_von_mises": 37.47395822753956,
-      "max_von_mises_raw": 60.212829931933044,
+      "max_von_mises": 37.582404986461235,
+      "max_von_mises_raw": 60.1221121213401,
       "von_mises_at": [
         122.14201354980469,
         126.04345092773438,
         7.95
       ],
-      "max_interlayer": 0.7847773294036011,
-      "utilisation": 1.5397405106105233,
-      "safety_factor": 0.6494600831171803,
+      "max_interlayer": 0.7822696213699643,
+      "utilisation": 1.5352179455372001,
+      "safety_factor": 0.6513733134158239,
       "mode": "in_layer",
       "critical_at": [
         124.84201354980469,
         128.14345092773436,
         7.95
       ],
-      "max_displacement": 0.13148435067528194,
+      "max_displacement": 0.13058670308681417,
       "displacement_at": [
         122.89201354980469,
         126.49345092773437,
         8.1
       ],
       "applied": [
-        19.919491137266327,
-        -129.47669239223077,
-        6.505906924303422e-14
+        19.919491137266302,
+        -129.47669239223072,
+        6.505906924303417e-14
       ],
       "requested": [
         19.919491137266355,
@@ -215,10 +215,10 @@
         6.505906924303417e-14
       ],
       "iterations": 24,
-      "residual": 9.232973579140934e-7,
+      "residual": 8.356752650326111e-7,
       "warnings": [],
-      "rigid_share": 0.6071261604804009,
-      "rigid_rotation_deg": 0.11339053042935003,
+      "rigid_share": 0.6096987392506719,
+      "rigid_rotation_deg": 0.11035595315357541,
       "pivot_share": 0.0,
       "ill_posed": null
     },
@@ -268,32 +268,32 @@
     {
       "name": "tendon fdp_ring 131 N (power_grasp)",
       "note": "tendon or cable at peak force",
-      "max_von_mises": 67.4037230346076,
-      "max_von_mises_raw": 119.27654959946209,
+      "max_von_mises": 37.84150061452753,
+      "max_von_mises_raw": 59.983349626803125,
       "von_mises_at": [
-        121.5420135498047,
-        121.54345092773438,
-        7.05
+        122.14201354980469,
+        126.04345092773438,
+        7.95
       ],
-      "max_interlayer": 0.9842212711203934,
-      "utilisation": 1.4978605118801687,
-      "safety_factor": 0.6676189084821816,
+      "max_interlayer": 0.7813239855113444,
+      "utilisation": 1.8625536138595937,
+      "safety_factor": 0.5368972965711277,
       "mode": "in_layer",
       "critical_at": [
-        121.5420135498047,
-        121.54345092773438,
-        7.05
+        129.6420135498047,
+        117.64345092773438,
+        7.95
       ],
-      "max_displacement": 0.194654865914336,
+      "max_displacement": 0.1285781723981408,
       "displacement_at": [
-        121.39201354980469,
-        120.79345092773438,
-        7.5
+        122.89201354980469,
+        126.49345092773437,
+        8.1
       ],
       "applied": [
-        -78.60936492596845,
-        104.79297565169139,
-        9.769962616701361e-14
+        -78.60936492596834,
+        104.79297565169122,
+        9.76996261670133e-14
       ],
       "requested": [
         -78.60936492596832,
@@ -301,10 +301,10 @@
         9.769962616701378e-14
       ],
       "iterations": 24,
-      "residual": 7.470707808318609e-7,
+      "residual": 7.69448889561681e-7,
       "warnings": [],
-      "rigid_share": 0.11851711567960943,
-      "rigid_rotation_deg": 0.029091903049519238,
+      "rigid_share": 0.6150617881015877,
+      "rigid_rotation_deg": 0.10408028949716731,
       "pivot_share": 0.0,
       "ill_posed": null
     },
@@ -485,7 +485,7 @@
   "governing_case": "ball tennis 58 g 9 m/s",
   "safety_target": 2.0,
   "passed": false,
-  "seconds": 2.970864791,
+  "seconds": 13.954716625,
   "warnings": [],
   "infill_fraction": 0.3097623661677593
 }

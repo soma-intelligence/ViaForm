@@ -1,6 +1,6 @@
 {
   "name": "",
-  "material": "TPU 85A",
+  "material": "TPU 95A",
   "build": [
     0.0,
     0.0,
@@ -43,23 +43,23 @@
     {
       "name": "press 20 N",
       "note": "press",
-      "max_von_mises": 4.304621080093429,
-      "max_von_mises_raw": 6.3322267083514765,
+      "max_von_mises": 4.333592843078002,
+      "max_von_mises_raw": 6.410640076319904,
       "von_mises_at": [
         140.12179412841797,
         114.28612976074218,
         0.45
       ],
-      "max_interlayer": 0.5642182719036445,
-      "utilisation": 1.0761552700233572,
-      "safety_factor": 0.9292339384987592,
+      "max_interlayer": 0.29226147227854066,
+      "utilisation": 0.5416991053847503,
+      "safety_factor": 1.8460432924099706,
       "mode": "in_layer",
       "critical_at": [
         140.12179412841797,
         114.28612976074218,
         0.45
       ],
-      "max_displacement": 1.0572863584720127,
+      "max_displacement": 0.4869067064121781,
       "displacement_at": [
         142.07179412841796,
         115.03612976074218,
@@ -75,36 +75,36 @@
         0.010725610809905375,
         -0.0948412466585953
       ],
-      "iterations": 34,
-      "residual": 8.380222374414295e-7,
+      "iterations": 32,
+      "residual": 6.885453931337588e-7,
       "warnings": [
         "7 % of the load lands on held nodes and is carried straight to the fixture"
       ],
-      "rigid_share": 0.05806465057843557,
-      "rigid_rotation_deg": 0.02866850378065786,
+      "rigid_share": 0.0600271766521967,
+      "rigid_rotation_deg": 0.013547561233414052,
       "pivot_share": 0.0,
       "ill_posed": null
     },
     {
       "name": "ball 150 g 9 m/s",
       "note": "impact, quasi-static peak force 551 N",
-      "max_von_mises": 24.898908760282136,
-      "max_von_mises_raw": 35.82284435491951,
+      "max_von_mises": 25.166311293019792,
+      "max_von_mises_raw": 36.30204640129551,
       "von_mises_at": [
         140.12179412841797,
         114.28612976074218,
         0.45
       ],
-      "max_interlayer": 3.3428467612650974,
-      "utilisation": 9.095897492577015,
-      "safety_factor": 0.10993967344245915,
+      "max_interlayer": 1.7313837153474954,
+      "utilisation": 4.598481371863476,
+      "safety_factor": 0.21746309686468573,
       "mode": "in_layer",
       "critical_at": [
         140.72179412841797,
         116.0861297607422,
         2.25
       ],
-      "max_displacement": 7.902419112642926,
+      "max_displacement": 3.6354965759671587,
       "displacement_at": [
         142.97179412841797,
         116.53612976074218,
@@ -120,22 +120,22 @@
         0.29567801360268403,
         -2.6145337469934775
       ],
-      "iterations": 35,
-      "residual": 9.061615269914041e-7,
+      "iterations": 33,
+      "residual": 7.25608972134487e-7,
       "warnings": [
         "30 % of the load lands on held nodes and is carried straight to the fixture"
       ],
-      "rigid_share": 0.03129308964983257,
-      "rigid_rotation_deg": 0.2505450212142052,
+      "rigid_share": 0.03166641867729525,
+      "rigid_rotation_deg": 0.1166389741511962,
       "pivot_share": 0.0,
       "ill_posed": null
     }
   ],
-  "min_safety_factor": 0.10993967344245915,
+  "min_safety_factor": 0.21746309686468573,
   "governing_case": "ball 150 g 9 m/s",
   "safety_target": 2.0,
   "passed": false,
-  "seconds": 1.248725208,
+  "seconds": 6.682200375,
   "warnings": [],
   "infill_fraction": 0.39229136503563344
 }

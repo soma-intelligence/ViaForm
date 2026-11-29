@@ -6,39 +6,39 @@
     0.0,
     1.0
   ],
-  "voxel": 0.8024930720371324,
+  "voxel": 0.8038384852505998,
   "grid": [
     121,
     117,
     186
   ],
-  "elements": 253291,
-  "fill": 1.0131640000000002,
-  "mesh_mm3": 129200.40769659802,
+  "elements": 250110,
+  "fill": 1.0004400000000002,
+  "mesh_mm3": 129851.32744073,
   "open_columns": 0,
   "pieces": 1,
   "floating_mm3": 0.0,
   "bores": [
     {
       "base": [
-        171.0089037246686,
-        127.92444144890948,
-        138.88187875688
+        170.35927893937577,
+        127.88071775741676,
+        139.20988705408507
       ],
       "axis": [
         1.0,
         0.0,
         0.0
       ],
-      "radius": 4.032684134480851,
-      "length": 2.407479216111397
+      "radius": 4.175069526548727,
+      "length": 3.215353941002399
     }
   ],
   "inferred": [
     {
       "case": "all",
       "kind": "fixture",
-      "what": "far end held: surface within 5.0 mm of the plane through (81.9, 134.1, 0.0) facing (-0.6, 0.1, -0.8)",
+      "what": "far end held: surface within 5.0 mm of the plane through (81.9, 134.2, -0.0) facing (-0.6, 0.1, -0.8)",
       "rule": "rule 1b: the part's pins all load it, so it is held at its other end (where it mounts)"
     },
     {
@@ -128,455 +128,455 @@
     {
       "case": "drop 1 m on the elbow cap",
       "kind": "load",
-      "what": "3891 N peak on a 8.0 mm patch at (171.8, 118.8, 147.7) toward (0.1, 1.0, 0.0) (2.330 kg at 4.43 m/s, 5.0 ms contact, e = 0.20)",
+      "what": "3891 N peak on a 8.0 mm patch at (173.6, 124.5, 147.1) toward (0.1, 1.0, -0.0) (2.330 kg at 4.43 m/s, 5.0 ms contact, e = 0.20)",
       "rule": "rule 5 (half-sine impulse, quasi-static peak; farthest surface point from the support, across the part)"
     },
     {
       "case": "insert_m3_plate_1 preload",
       "kind": "load",
-      "what": "300 N preload on a ring round the hole at (171.0, 127.9, 5.0) along (0.0, 0.0, 1.0), ring at (171.0, 127.9, 9.0) held with the part's support",
-      "rule": "rule 6 (assembly fastener)"
+      "what": "300 N preload, hole at (171.0, 127.9, 5.0) along (0.0, 0.0, 1.0) (4.0 mm, wall radius 1.60 mm, part from -1.0 to 5.0 mm along it): thread (or insert) pulled toward the head, clamped face toward the head held",
+      "rule": "rule 6 (assembly fastener, reacted on the clamped face)"
     },
     {
       "case": "insert_m3_plate_2 preload",
       "kind": "load",
-      "what": "300 N preload on a ring round the hole at (85.0, 127.9, 5.0) along (0.0, 0.0, 1.0), ring at (85.0, 127.9, 9.0) held with the part's support",
-      "rule": "rule 6 (assembly fastener)"
+      "what": "300 N preload, hole at (85.0, 127.9, 5.0) along (0.0, 0.0, 1.0) (4.0 mm, wall radius 1.60 mm, part from -1.0 to 5.0 mm along it): thread (or insert) pulled toward the head, clamped face toward the head held",
+      "rule": "rule 6 (assembly fastener, reacted on the clamped face)"
     },
     {
       "case": "insert_m3_plate_3 preload",
       "kind": "load",
-      "what": "300 N preload on a ring round the hole at (128.0, 160.9, 5.0) along (0.0, 0.0, 1.0), ring at (128.0, 160.9, 9.0) held with the part's support",
-      "rule": "rule 6 (assembly fastener)"
+      "what": "300 N preload, hole at (128.0, 160.9, 5.0) along (0.0, 0.0, 1.0) (4.0 mm, wall radius 1.60 mm, part from -1.0 to 5.0 mm along it): thread (or insert) pulled toward the head, clamped face toward the head held",
+      "rule": "rule 6 (assembly fastener, reacted on the clamped face)"
     },
     {
       "case": "insert_m3_plate_4 preload",
       "kind": "load",
-      "what": "300 N preload on a ring round the hole at (128.0, 94.9, 5.0) along (0.0, 0.0, 1.0), ring at (128.0, 94.9, 9.0) held with the part's support",
-      "rule": "rule 6 (assembly fastener)"
+      "what": "300 N preload, hole at (128.0, 94.9, 5.0) along (0.0, 0.0, 1.0) (4.0 mm, wall radius 1.60 mm, part from -1.0 to 5.0 mm along it): thread (or insert) pulled toward the head, clamped face toward the head held",
+      "rule": "rule 6 (assembly fastener, reacted on the clamped face)"
     },
     {
       "case": "insert_m6_loading preload",
       "kind": "load",
-      "what": "300 N preload on a ring round the hole at (173.1, 127.9, 138.9) along (-1.0, 0.0, -0.0), ring at (167.1, 127.9, 138.7) held with the part's support",
-      "rule": "rule 6 (assembly fastener)"
+      "what": "300 N preload, hole at (173.1, 127.9, 138.9) along (-1.0, 0.0, -0.0) (6.0 mm, wall radius 4.18 mm, part from -1.0 to 6.6 mm along it): thread (or insert) pulled toward the head, clamped face toward the head held",
+      "rule": "rule 6 (assembly fastener, reacted on the clamped face)"
     },
     {
       "case": "screw_elbow_cap_1 preload",
       "kind": "load",
-      "what": "300 N preload on a ring round the hole at (129.9, 127.5, 99.9) along (-0.0, 0.0, 1.0), ring at (129.6, 127.5, 105.9) held with the part's support",
-      "rule": "rule 6 (assembly fastener)"
+      "what": "300 N preload, hole at (129.9, 127.5, 99.9) along (-0.0, 0.0, 1.0) (6.0 mm, wall radius 1.60 mm, part from 1.4 to 4.2 mm along it): bolt-head footprint pushing in, clamped face at the far end held",
+      "rule": "rule 6 (assembly fastener, reacted on the clamped face)"
     },
     {
       "case": "screw_elbow_cap_2 preload",
       "kind": "load",
-      "what": "300 N preload on a ring round the hole at (171.0, 127.9, -1.5) along (0.0, 0.0, 1.0), ring at (171.0, 127.9, 6.5) held with the part's support",
-      "rule": "rule 6 (assembly fastener)"
+      "what": "300 N preload, hole at (171.0, 127.9, -1.5) along (0.0, 0.0, 1.0) (8.0 mm, wall radius 1.60 mm, part from 1.8 to 9.0 mm along it): thread (or insert) pulled toward the head, clamped face toward the head held",
+      "rule": "rule 6 (assembly fastener, reacted on the clamped face)"
     },
     {
       "case": "screw_elbow_cap_3 preload",
       "kind": "load",
-      "what": "300 N preload on a ring round the hole at (85.0, 127.9, -1.5) along (0.0, 0.0, 1.0), ring at (85.0, 127.9, 6.5) held with the part's support",
-      "rule": "rule 6 (assembly fastener)"
+      "what": "300 N preload, hole at (85.0, 127.9, -1.5) along (0.0, 0.0, 1.0) (8.0 mm, wall radius 1.60 mm, part from 1.8 to 9.0 mm along it): thread (or insert) pulled toward the head, clamped face toward the head held",
+      "rule": "rule 6 (assembly fastener, reacted on the clamped face)"
     },
     {
       "case": "screw_elbow_cap_4 preload",
       "kind": "load",
-      "what": "300 N preload on a ring round the hole at (128.0, 160.9, -1.5) along (0.0, 0.0, 1.0), ring at (128.0, 160.9, 6.5) held with the part's support",
-      "rule": "rule 6 (assembly fastener)"
+      "what": "300 N preload, hole at (128.0, 160.9, -1.5) along (0.0, 0.0, 1.0) (8.0 mm, wall radius 1.60 mm, part from 1.8 to 9.0 mm along it): thread (or insert) pulled toward the head, clamped face toward the head held",
+      "rule": "rule 6 (assembly fastener, reacted on the clamped face)"
     },
     {
       "case": "screw_elbow_cap_5 preload",
       "kind": "load",
-      "what": "300 N preload on a ring round the hole at (128.0, 94.9, -1.5) along (0.0, 0.0, 1.0), ring at (128.0, 94.9, 6.5) held with the part's support",
-      "rule": "rule 6 (assembly fastener)"
+      "what": "300 N preload, hole at (128.0, 94.9, -1.5) along (0.0, 0.0, 1.0) (8.0 mm, wall radius 1.60 mm, part from 1.8 to 9.0 mm along it): thread (or insert) pulled toward the head, clamped face toward the head held",
+      "rule": "rule 6 (assembly fastener, reacted on the clamped face)"
     },
     {
       "case": "screw_elbow_cap_6 preload",
       "kind": "load",
-      "what": "300 N preload on a ring round the hole at (173.6, 127.9, 139.0) along (-1.0, 0.0, -0.0), ring at (167.6, 127.9, 138.7) held with the part's support",
-      "rule": "rule 6 (assembly fastener)"
+      "what": "300 N preload, hole at (173.6, 127.9, 139.0) along (-1.0, 0.0, -0.0) (6.0 mm, wall radius 4.18 mm, part from -0.6 to 7.0 mm along it): bolt-head footprint pushing in, the thread near the tip held (head and thread in this part)",
+      "rule": "rule 6 (assembly fastener, reacted on the clamped face)"
     }
   ],
   "cases": [
     {
       "name": "forearm_pro bearing along",
       "note": "pin load, along the part",
-      "max_von_mises": 7.541443075186004,
-      "max_von_mises_raw": 9.811364115756115,
+      "max_von_mises": 0.17050803625034788,
+      "max_von_mises_raw": 5.294510264030425,
       "von_mises_at": [
-        132.8904828029048,
-        126.45769990968193,
-        98.30540132454871
+        131.37311240472167,
+        130.55306576000504,
+        103.29324535470208
       ],
-      "max_interlayer": 0.7721664987178127,
-      "utilisation": 0.7721664987178127,
-      "safety_factor": 1.2950574800389634,
-      "mode": "interlayer",
+      "max_interlayer": 0.015458911084209057,
+      "utilisation": 0.017551052405463993,
+      "safety_factor": 56.97664031181857,
+      "mode": "in_layer",
       "critical_at": [
-        127.2730312986449,
-        127.26019298171906,
-        102.31786668473437
+        131.37311240472167,
+        129.74922727475445,
+        102.48940686945147
       ],
-      "max_displacement": 0.29469915549812103,
+      "max_displacement": 0.0050671262772974636,
       "displacement_at": [
-        147.7366046355918,
-        126.8589464457005,
-        114.75650930130992
+        130.16735467684578,
+        128.54346954687855,
+        102.89132611207677
       ],
       "applied": [
-        82.65113002916289,
-        -12.158906920450121,
-        3.7528842376324536
+        6.038682610081523,
+        -0.8989963261824315,
+        0.2743108770055644
       ],
       "requested": [
-        127.10243984850989,
-        -18.698192449817068,
-        5.77125494719544
+        127.06997256760125,
+        -18.917278135410015,
+        5.772231770866517
       ],
-      "iterations": 191,
-      "residual": 9.552087344175962e-7,
+      "iterations": 78,
+      "residual": 9.68679365921614e-7,
       "warnings": [
-        "35 % of the load lands on held nodes and is carried straight to the fixture"
+        "95 % of the load lands on held nodes and is carried straight to the fixture"
       ],
-      "rigid_share": 0.15727933945064876,
-      "rigid_rotation_deg": 0.006049708569083632,
+      "rigid_share": 0.06680564316824955,
+      "rigid_rotation_deg": 1.8930695900535513e-6,
       "pivot_share": 0.0,
       "ill_posed": null
     },
     {
       "name": "forearm_pro bearing across",
       "note": "pin load, across the part",
-      "max_von_mises": 8.15195831824405,
-      "max_von_mises_raw": 13.484142338212699,
+      "max_von_mises": 0.618309765466809,
+      "max_von_mises_raw": 13.701059516520687,
       "von_mises_at": [
-        130.48300358679342,
-        130.4701652698676,
-        98.30540132454871
+        131.37311240472167,
+        130.55306576000504,
+        103.29324535470208
       ],
-      "max_interlayer": 0.6806322392632292,
-      "utilisation": 0.6806322392632292,
-      "safety_factor": 1.469222205933824,
-      "mode": "interlayer",
+      "max_interlayer": 0.06511213376273582,
+      "utilisation": 0.07516480167352474,
+      "safety_factor": 13.304099495179397,
+      "mode": "in_layer",
       "critical_at": [
-        129.6805105147563,
-        125.65520683764481,
-        103.1203597567715
+        131.37311240472167,
+        129.74922727475445,
+        102.48940686945147
       ],
-      "max_displacement": 0.2602326226758857,
+      "max_displacement": 0.01311320042960948,
       "displacement_at": [
-        130.88425012281198,
-        146.11878017459168,
-        113.9540162292728
+        130.16735467684578,
+        128.54346954687855,
+        102.08748762682617
       ],
       "applied": [
-        12.289023729405269,
-        83.41981802765996,
-        -0.3751502530296227
+        2.8693015524660117,
+        19.24753577623294,
+        -0.08507660109163018
       ],
       "requested": [
-        18.74229330595795,
-        127.22562275333051,
-        -0.5721509072572848
+        18.961166775272428,
+        127.19323124211724,
+        -0.5622105562886223
       ],
-      "iterations": 195,
-      "residual": 9.859029243860499e-7,
+      "iterations": 105,
+      "residual": 9.513723054144981e-7,
       "warnings": [
-        "34 % of the load lands on held nodes and is carried straight to the fixture"
+        "85 % of the load lands on held nodes and is carried straight to the fixture"
       ],
-      "rigid_share": 0.14259826421191968,
-      "rigid_rotation_deg": 0.007407090956710959,
+      "rigid_share": 0.12290531389457904,
+      "rigid_rotation_deg": 0.000011288251611285586,
       "pivot_share": 0.0,
       "ill_posed": null
     },
     {
       "name": "drop 1 m on the elbow cap",
       "note": "impact, quasi-static peak force 3891 N",
-      "max_von_mises": 181.76564610769677,
-      "max_von_mises_raw": 269.0056634265497,
+      "max_von_mises": 103.66490899020084,
+      "max_von_mises_raw": 418.45483432993166,
       "von_mises_at": [
-        173.81762947679857,
-        126.45769990968193,
-        143.24501335862814
+        173.97655212300347,
+        129.74922727475445,
+        140.26981567622965
       ],
-      "max_interlayer": 8.548381763412515,
-      "utilisation": 11.021804800903894,
-      "safety_factor": 0.09072924244838652,
+      "max_interlayer": 5.318753605169381,
+      "utilisation": 6.7806447521511855,
+      "safety_factor": 0.14747860071606703,
       "mode": "in_layer",
       "critical_at": [
-        172.21264333272433,
-        124.05022069357054,
-        142.44252028659102
+        172.36887515250226,
+        123.31851939274964,
+        141.87749264673087
       ],
-      "max_displacement": 1.9169761416339017,
+      "max_displacement": 0.952264827034462,
       "displacement_at": [
-        169.40391758059434,
-        110.80908500495785,
-        147.65872525483238
+        169.55544045412518,
+        123.72043863537493,
+        147.10244280085976
       ],
       "applied": [
-        573.4272339082625,
-        3847.9874799564514,
-        48.30386913829565
+        481.0570856066538,
+        3661.12643656302,
+        -59.60104109509272
       ],
       "requested": [
-        573.4272339082625,
-        3847.9874799564154,
-        48.303869138296086
+        506.80960624941076,
+        3857.118215822328,
+        -62.791674986693415
       ],
-      "iterations": 180,
-      "residual": 9.60404255276955e-7,
-      "warnings": [],
-      "rigid_share": 0.38815121790232665,
-      "rigid_rotation_deg": 0.10753464163902118,
+      "iterations": 215,
+      "residual": 9.516902384017386e-7,
+      "warnings": [
+        "5 % of the load lands on held nodes and is carried straight to the fixture"
+      ],
+      "rigid_share": 0.5212084265185484,
+      "rigid_rotation_deg": 0.08604725609737085,
       "pivot_share": 0.0,
       "ill_posed": null
     },
     {
       "name": "insert_m3_plate_1 preload",
       "note": "screw preload",
-      "max_von_mises": 24.866459548622462,
-      "max_von_mises_raw": 24.866459548622462,
+      "max_von_mises": 9.436170183907539,
+      "max_von_mises_raw": 24.84635603408592,
       "von_mises_at": [
-        170.60765718865002,
-        130.4701652698676,
-        6.821191112315626
+        173.17271363775288,
+        128.14155030425326,
+        4.421111668878299
       ],
-      "max_interlayer": 0.31567970149033403,
-      "utilisation": 0.6685976507395426,
-      "safety_factor": 1.495667833851779,
+      "max_interlayer": 0.4382894316111084,
+      "utilisation": 0.44763278911171317,
+      "safety_factor": 2.233973972247229,
       "mode": "in_layer",
       "critical_at": [
-        169.00267104457578,
-        130.4701652698676,
-        6.018698040278492
+        172.36887515250226,
+        130.55306576000504,
+        6.028788639379498
       ],
-      "max_displacement": 0.059718346332314,
+      "max_displacement": 0.1963140059653959,
       "displacement_at": [
-        168.60142450855722,
-        130.06891873384905,
-        4.814958432222795
+        85.1523995028122,
+        114.07437681236775,
+        143.88708885985736
       ],
       "applied": [
         0.0,
         0.0,
-        299.99999999999966
+        -299.9999999999998
       ],
       "requested": [
         0.0,
         0.0,
-        300.0
+        -300.0
       ],
-      "iterations": 147,
-      "residual": 9.414563729930189e-7,
+      "iterations": 136,
+      "residual": 9.590864938674457e-7,
       "warnings": [],
-      "rigid_share": 0.9670905744919638,
-      "rigid_rotation_deg": 0.008108837434219114,
-      "pivot_share": 0.0,
+      "rigid_share": 0.9999499556488818,
+      "rigid_rotation_deg": 0.07182022114944829,
+      "pivot_share": 0.011774904295859034,
       "ill_posed": null
     },
     {
       "name": "insert_m3_plate_2 preload",
       "note": "screw preload",
-      "max_von_mises": 23.631284475631578,
-      "max_von_mises_raw": 23.631284475631578,
+      "max_von_mises": 6.769364682325197,
+      "max_von_mises_raw": 25.039297330046967,
       "von_mises_at": [
-        86.34588462475115,
-        129.66767219783046,
-        6.821191112315626
+        83.1428032896857,
+        128.94538878950385,
+        10.047981065632497
       ],
-      "max_interlayer": 0.33663805919636364,
-      "utilisation": 0.5411470582760628,
-      "safety_factor": 1.8479265196150363,
+      "max_interlayer": 0.39866694755966325,
+      "utilisation": 0.46191358407839334,
+      "safety_factor": 2.16490710485424,
       "mode": "in_layer",
       "critical_at": [
-        87.14837769678827,
-        129.66767219783046,
-        6.018698040278492
+        83.1428032896857,
+        130.55306576000504,
+        6.028788639379498
       ],
-      "max_displacement": 0.05429838560103463,
+      "max_displacement": 0.07428304898912683,
       "displacement_at": [
-        85.94463808873257,
-        129.2664256618119,
-        4.814958432222795
+        173.57463288037818,
+        124.52427712062554,
+        147.10244280085976
       ],
       "applied": [
         0.0,
         0.0,
-        274.1379310344829
+        -299.9999999999998
       ],
       "requested": [
         0.0,
         0.0,
-        300.0
+        -300.0
       ],
-      "iterations": 140,
-      "residual": 9.657747815176682e-7,
-      "warnings": [
-        "9 % of the load lands on held nodes and is carried straight to the fixture"
-      ],
-      "rigid_share": 0.9746719208592758,
-      "rigid_rotation_deg": 0.008858884356566364,
-      "pivot_share": 0.0,
+      "iterations": 143,
+      "residual": 9.954753541039282e-7,
+      "warnings": [],
+      "rigid_share": 0.9995016313172582,
+      "rigid_rotation_deg": 0.028043395482712584,
+      "pivot_share": 0.0007522228119276608,
       "ill_posed": null
     },
     {
       "name": "insert_m3_plate_3 preload",
       "note": "screw preload",
-      "max_von_mises": 25.130860391865728,
-      "max_von_mises_raw": 25.130860391865728,
+      "max_von_mises": 6.4964177244186505,
+      "max_von_mises_raw": 22.791049936706127,
       "von_mises_at": [
-        129.6805105147563,
-        159.35991586320438,
-        6.821191112315626
+        129.76543543422048,
+        162.70660517002904,
+        10.047981065632497
       ],
-      "max_interlayer": 0.23919707356404274,
-      "utilisation": 0.5584635642636828,
-      "safety_factor": 1.7906271133703584,
+      "max_interlayer": 0.391214086496534,
+      "utilisation": 0.48565470241780817,
+      "safety_factor": 2.059076119353007,
       "mode": "in_layer",
       "critical_at": [
-        129.6805105147563,
-        159.35991586320438,
-        6.821191112315626
+        130.56927391947107,
+        162.70660517002904,
+        6.028788639379498
       ],
-      "max_displacement": 0.05508024545544034,
+      "max_displacement": 0.04464816580408873,
       "displacement_at": [
-        126.87178476262633,
-        159.76116239922294,
-        4.814958432222795
+        126.95200073584338,
+        159.89317047165193,
+        5.6268693967541985
       ],
       "applied": [
         0.0,
         0.0,
-        299.9999999999999
+        -300.00000000000006
       ],
       "requested": [
         0.0,
         0.0,
-        300.0
+        -300.0
       ],
-      "iterations": 146,
-      "residual": 9.58301743147906e-7,
+      "iterations": 143,
+      "residual": 9.697843537994927e-7,
       "warnings": [],
-      "rigid_share": 0.9839782133118465,
-      "rigid_rotation_deg": 0.014855564056382456,
-      "pivot_share": 0.0,
+      "rigid_share": 0.9975308691577889,
+      "rigid_rotation_deg": 0.008180753974764289,
+      "pivot_share": 0.013806275699747017,
       "ill_posed": null
     },
     {
       "name": "insert_m3_plate_4 preload",
       "note": "screw preload",
-      "max_von_mises": 26.314934578283943,
-      "max_von_mises_raw": 26.314934578283943,
+      "max_von_mises": 9.605813662075414,
+      "max_von_mises_raw": 24.484936500206228,
       "von_mises_at": [
-        126.47053822660777,
-        96.76545624430804,
-        6.821191112315626
+        128.1577584637193,
+        92.77265695322686,
+        4.421111668878299
       ],
-      "max_interlayer": 0.21338324178607035,
-      "utilisation": 0.5847763239618654,
-      "safety_factor": 1.7100555529078025,
-      "mode": "in_layer",
+      "max_interlayer": 0.41477385058506866,
+      "utilisation": 0.41477385058506866,
+      "safety_factor": 2.4109523746239723,
+      "mode": "interlayer",
       "critical_at": [
-        126.47053822660777,
-        96.76545624430804,
-        6.821191112315626
+        128.96159694896988,
+        92.77265695322686,
+        10.047981065632497
       ],
-      "max_displacement": 0.05681743597340172,
+      "max_displacement": 0.14363056560770218,
       "displacement_at": [
-        126.87178476262633,
-        96.36420970828948,
-        4.814958432222795
+        100.42533072257359,
+        163.91236289790493,
+        143.88708885985736
       ],
       "applied": [
         0.0,
         0.0,
-        299.9999999999999
+        -300.00000000000017
       ],
       "requested": [
         0.0,
         0.0,
-        300.0
+        -300.0
       ],
-      "iterations": 147,
-      "residual": 9.359645653424562e-7,
+      "iterations": 143,
+      "residual": 9.626418184459776e-7,
       "warnings": [],
-      "rigid_share": 0.9843370326220566,
-      "rigid_rotation_deg": 0.01384057431413739,
-      "pivot_share": 0.0,
+      "rigid_share": 0.9998429776346675,
+      "rigid_rotation_deg": 0.0551495376884831,
+      "pivot_share": 0.043859632642244795,
       "ill_posed": null
     },
     {
       "name": "insert_m6_loading preload",
       "note": "screw preload",
-      "max_von_mises": 30.962771352183612,
-      "max_von_mises_raw": 30.962771352183612,
+      "max_von_mises": 12.386117809244197,
+      "max_von_mises_raw": 13.717776754460337,
       "von_mises_at": [
-        171.41015026068717,
-        124.85271376560767,
-        141.64002721455387
+        173.17271363775288,
+        126.53387333375204,
+        134.64294627947547
       ],
-      "max_interlayer": 0.3910325487752283,
-      "utilisation": 0.6978953089471043,
-      "safety_factor": 1.4328796700305564,
+      "max_interlayer": 0.4115280940768692,
+      "utilisation": 0.5463475476229039,
+      "safety_factor": 1.8303367597253548,
       "mode": "in_layer",
       "critical_at": [
-        171.41015026068717,
-        124.05022069357054,
-        141.64002721455387
+        172.36887515250226,
+        124.12235787800024,
+        142.68133113198147
       ],
-      "max_displacement": 0.10610926104140705,
+      "max_displacement": 0.08444509849058435,
       "displacement_at": [
-        173.41638294078,
-        128.46393258977477,
-        142.04127375057243
+        98.0138152668218,
+        99.60528407785695,
+        0.0
       ],
       "applied": [
-        -299.71270476491395,
+        299.71270476491424,
         0.0,
-        -13.126103858317403
+        13.126103858317359
       ],
       "requested": [
-        -299.7127047649143,
+        299.7127047649143,
         0.0,
-        -13.126103858317414
+        13.126103858317414
       ],
-      "iterations": 169,
-      "residual": 9.836113213951846e-7,
+      "iterations": 199,
+      "residual": 9.156786432191657e-7,
       "warnings": [],
-      "rigid_share": 0.30693577598381827,
-      "rigid_rotation_deg": 0.002214379357572938,
-      "pivot_share": 0.0,
+      "rigid_share": 0.9874915269917608,
+      "rigid_rotation_deg": 0.02545103347993067,
+      "pivot_share": 0.004676724371204255,
       "ill_posed": null
     },
     {
       "name": "screw_elbow_cap_1 preload",
       "note": "screw preload",
-      "max_von_mises": 96.33395770619889,
-      "max_von_mises_raw": 214.19212795150784,
+      "max_von_mises": 3.992754259399985,
+      "max_von_mises_raw": 20.240880926978367,
       "von_mises_at": [
-        127.2730312986449,
-        129.66767219783046,
-        103.1203597567715
+        132.98078937522288,
+        128.94538878950385,
+        99.27405292844908
       ],
-      "max_interlayer": 7.323932155966688,
-      "utilisation": 7.505724860811421,
-      "safety_factor": 0.13323163565735782,
+      "max_interlayer": 0.2939570737999737,
+      "utilisation": 0.7216830813667616,
+      "safety_factor": 1.3856497759461772,
       "mode": "in_layer",
       "critical_at": [
-        128.07552437068202,
-        128.86517912579333,
-        103.1203597567715
+        131.37311240472167,
+        129.74922727475445,
+        102.48940686945147
       ],
-      "max_displacement": 1.4194839069747407,
+      "max_displacement": 0.1321550519747693,
       "displacement_at": [
-        146.93411156355464,
-        122.0439880134777,
-        114.75650930130992
+        172.77079439512755,
+        117.28973075337015,
+        0.0
       ],
       "applied": [
-        -13.125318665983366,
-        3.2813296664958416,
+        -13.125318665983345,
+        3.2813296664958362,
         299.69477620662025
       ],
       "requested": [
@@ -584,237 +584,235 @@
         3.2813296664958416,
         299.69477620662025
       ],
-      "iterations": 206,
-      "residual": 9.39258715839657e-7,
+      "iterations": 150,
+      "residual": 9.792782748852827e-7,
       "warnings": [],
-      "rigid_share": 0.5606515812889004,
-      "rigid_rotation_deg": 0.12181225813674666,
-      "pivot_share": 0.0,
+      "rigid_share": 0.9997322282285449,
+      "rigid_rotation_deg": 0.06534040208745369,
+      "pivot_share": 0.0003240000290265499,
       "ill_posed": null
     },
     {
       "name": "screw_elbow_cap_2 preload",
       "note": "screw preload",
-      "max_von_mises": 94.90265594664756,
-      "max_von_mises_raw": 117.76031753187019,
+      "max_von_mises": 88.53249355631152,
+      "max_von_mises_raw": 99.40293679793403,
       "von_mises_at": [
-        173.01513640476145,
-        128.0626860537562,
-        2.006232680092831
+        173.17271363775288,
+        130.55306576000504,
+        2.0095962131264997
       ],
-      "max_interlayer": 1.4057586083356777,
-      "utilisation": 2.1089479099255013,
-      "safety_factor": 0.4741700803958335,
+      "max_interlayer": 3.332742351656022,
+      "utilisation": 3.5113181810638348,
+      "safety_factor": 0.28479333071918506,
       "mode": "in_layer",
       "critical_at": [
-        173.01513640476145,
-        128.0626860537562,
-        2.006232680092831
+        173.97655212300347,
+        129.74922727475445,
+        2.0095962131264997
       ],
-      "max_displacement": 0.4017159380980259,
+      "max_displacement": 45.180412080683524,
       "displacement_at": [
-        172.6138898687429,
-        127.66143951773763,
-        0.0
+        82.7408840470604,
+        134.17033894363274,
+        143.08325037460676
       ],
       "applied": [
         0.0,
         0.0,
-        299.99999999999994
+        -299.9999999999999
       ],
       "requested": [
         0.0,
         0.0,
-        300.0
+        -300.0
       ],
-      "iterations": 122,
-      "residual": 9.587505525562853e-7,
+      "iterations": 172,
+      "residual": 9.330266153741587e-7,
       "warnings": [],
-      "rigid_share": 0.9846715191392239,
-      "rigid_rotation_deg": 0.02785751509598224,
-      "pivot_share": 0.0,
+      "rigid_share": 0.9999998465120584,
+      "rigid_rotation_deg": 15.37170664414478,
+      "pivot_share": 0.00007122234014922402,
       "ill_posed": null
     },
     {
       "name": "screw_elbow_cap_3 preload",
       "note": "screw preload",
-      "max_von_mises": 0.0,
-      "max_von_mises_raw": 0.0,
+      "max_von_mises": 109.42537872019942,
+      "max_von_mises_raw": 112.17290762827326,
       "von_mises_at": [
-        122.4580728664221,
-        91.95049781208525,
-        0.4012465360185662
+        83.1428032896857,
+        124.92619636325085,
+        2.0095962131264997
       ],
-      "max_interlayer": 0.0,
-      "utilisation": 0.0,
-      "safety_factor": 999.0,
+      "max_interlayer": 2.6105652859627977,
+      "utilisation": 2.7409318290983786,
+      "safety_factor": 0.36483942773905,
       "mode": "in_layer",
       "critical_at": [
-        122.4580728664221,
-        91.95049781208525,
-        0.4012465360185662
+        82.3389648044351,
+        132.96458121575682,
+        5.224950154128899
       ],
-      "max_displacement": 0.0,
+      "max_displacement": 36.65080672086214,
       "displacement_at": [
-        79.52469351243552,
-        81.11684133958396,
-        -0.8024930720371324
+        173.57463288037818,
+        130.15114651737974,
+        147.10244280085976
       ],
       "applied": [
         0.0,
         0.0,
-        0.0
+        -299.99999999999994
       ],
       "requested": [
         0.0,
         0.0,
-        300.0
+        -300.0
       ],
-      "iterations": 0,
-      "residual": 0.0,
-      "warnings": [
-        "100 % of the load lands on held nodes and is carried straight to the fixture"
-      ],
-      "rigid_share": 0.0,
-      "rigid_rotation_deg": 0.0,
-      "pivot_share": 0.0,
+      "iterations": 165,
+      "residual": 9.894346123702663e-7,
+      "warnings": [],
+      "rigid_share": 0.9999998003192762,
+      "rigid_rotation_deg": 12.213628695085038,
+      "pivot_share": 0.00004007151355078786,
       "ill_posed": null
     },
     {
       "name": "screw_elbow_cap_4 preload",
       "note": "screw preload",
-      "max_von_mises": 104.6312341795722,
-      "max_von_mises_raw": 128.414670059501,
+      "max_von_mises": 104.4137102407029,
+      "max_von_mises_raw": 125.95180275567066,
       "von_mises_at": [
-        127.2730312986449,
-        163.37238122339002,
-        2.006232680092831
+        129.76543543422048,
+        163.51044365527963,
+        2.0095962131264997
       ],
-      "max_interlayer": 1.400860478640853,
-      "utilisation": 2.3251385373238267,
-      "safety_factor": 0.43008190004496405,
-      "mode": "in_layer",
+      "max_interlayer": 5.373832366698065,
+      "utilisation": 5.373832366698065,
+      "safety_factor": 0.18608693605648272,
+      "mode": "interlayer",
       "critical_at": [
-        127.2730312986449,
-        163.37238122339002,
-        2.006232680092831
+        128.1577584637193,
+        164.31428214053022,
+        2.0095962131264997
       ],
-      "max_displacement": 0.4551299957533086,
+      "max_displacement": 62.81387916279286,
       "displacement_at": [
-        127.67427783466346,
-        162.97113468737146,
-        0.0
+        128.5596777063446,
+        83.52851437284495,
+        146.29860431560917
       ],
       "applied": [
         0.0,
         0.0,
-        299.99999999999994
+        -299.9999999999999
       ],
       "requested": [
         0.0,
         0.0,
-        300.0
+        -300.0
       ],
-      "iterations": 147,
-      "residual": 9.242692426675504e-7,
+      "iterations": 183,
+      "residual": 9.846325095663761e-7,
       "warnings": [],
-      "rigid_share": 0.9937140019336836,
-      "rigid_rotation_deg": 0.047541752424102156,
-      "pivot_share": 0.0,
+      "rigid_share": 0.9999998736565917,
+      "rigid_rotation_deg": 21.741443578088187,
+      "pivot_share": 0.00007876472392043254,
       "ill_posed": null
     },
     {
       "name": "screw_elbow_cap_5 preload",
       "note": "screw preload",
-      "max_von_mises": 102.45599660107428,
-      "max_von_mises_raw": 127.2304401675234,
+      "max_von_mises": 88.80057424324411,
+      "max_von_mises_raw": 101.43097271689818,
       "von_mises_at": [
-        127.2730312986449,
-        92.75299088412237,
-        2.006232680092831
+        130.56927391947107,
+        92.77265695322686,
+        2.0095962131264997
       ],
-      "max_interlayer": 1.3830716159791845,
-      "utilisation": 2.276799924468317,
-      "safety_factor": 0.43921294499933805,
+      "max_interlayer": 3.3232605666493757,
+      "utilisation": 3.37136267648156,
+      "safety_factor": 0.29661596688364167,
       "mode": "in_layer",
       "critical_at": [
-        127.2730312986449,
-        92.75299088412237,
-        2.006232680092831
+        126.55008149321809,
+        91.96881846797625,
+        2.0095962131264997
       ],
-      "max_displacement": 0.44093664996129334,
+      "max_displacement": 44.31857539218788,
       "displacement_at": [
-        127.67427783466346,
-        93.15423742014094,
-        0.0
+        137.40190104410118,
+        171.95074775041093,
+        145.49476583035857
       ],
       "applied": [
         0.0,
         0.0,
-        299.99999999999994
+        -299.99999999999983
       ],
       "requested": [
         0.0,
         0.0,
-        300.0
+        -300.0
       ],
-      "iterations": 151,
-      "residual": 9.192345632511269e-7,
+      "iterations": 185,
+      "residual": 9.715969674212857e-7,
       "warnings": [],
-      "rigid_share": 0.9915935689328228,
-      "rigid_rotation_deg": 0.04209613174556003,
-      "pivot_share": 0.0,
+      "rigid_share": 0.999999736744344,
+      "rigid_rotation_deg": 15.422122482730972,
+      "pivot_share": 0.00005775691403342442,
       "ill_posed": null
     },
     {
       "name": "screw_elbow_cap_6 preload",
       "note": "screw preload",
-      "max_von_mises": 24.34710579034245,
-      "max_von_mises_raw": 24.34710579034245,
+      "max_von_mises": 12.193721223479857,
+      "max_von_mises_raw": 12.193721223479857,
       "von_mises_at": [
-        172.21264333272433,
-        125.65520683764481,
-        135.22008263825683
+        172.36887515250226,
+        130.55306576000504,
+        142.68133113198147
       ],
-      "max_interlayer": 0.34510050757214095,
-      "utilisation": 0.5410467953409434,
-      "safety_factor": 1.8482689641842254,
+      "max_interlayer": 0.5111976521773259,
+      "utilisation": 0.6021957443927735,
+      "safety_factor": 1.660589616102907,
       "mode": "in_layer",
       "critical_at": [
-        172.21264333272433,
-        125.65520683764481,
-        135.22008263825683
+        172.36887515250226,
+        125.73003484850145,
+        133.83910779422487
       ],
-      "max_displacement": 0.08055621258437827,
+      "max_displacement": 0.07323054130397036,
       "displacement_at": [
-        173.41638294078,
-        127.66143951773763,
-        137.22631531834963
+        111.679069516082,
+        163.10852441265433,
+        0.8038384852505998
       ],
       "applied": [
-        -299.71270476491344,
+        -299.7127047649144,
         0.0,
-        -13.126103858317421
+        -13.126103858317352
       ],
       "requested": [
         -299.7127047649143,
         0.0,
         -13.126103858317414
       ],
-      "iterations": 166,
-      "residual": 9.571153209107908e-7,
+      "iterations": 199,
+      "residual": 9.398860064017477e-7,
       "warnings": [],
-      "rigid_share": 0.3751783176319261,
-      "rigid_rotation_deg": 0.0026129121770802925,
-      "pivot_share": 0.0,
+      "rigid_share": 0.9950635520711665,
+      "rigid_rotation_deg": 0.015808051335440266,
+      "pivot_share": 0.014147523143895113,
       "ill_posed": null
     }
   ],
-  "min_safety_factor": 0.09072924244838652,
+  "min_safety_factor": 0.14747860071606703,
   "governing_case": "drop 1 m on the elbow cap",
   "safety_target": 2.0,
   "passed": false,
-  "seconds": 109.711338417,
+  "seconds": 1307.985133042,
   "warnings": [],
-  "infill_fraction": 0.4331500132258943
+  "infill_fraction": 0.430486585902203
 }

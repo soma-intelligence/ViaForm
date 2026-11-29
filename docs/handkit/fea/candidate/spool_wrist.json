@@ -278,7 +278,7 @@
   "governing_case": "tendon wfx_flexor 129 N (home)",
   "safety_target": 2.0,
   "passed": false,
-  "seconds": 0.643801083,
+  "seconds": 24.06728,
   "warnings": [],
   "infill_fraction": 0.0
 }

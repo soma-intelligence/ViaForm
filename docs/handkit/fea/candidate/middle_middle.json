@@ -144,7 +144,7 @@
     {
       "case": "tendon edc 35 N (home)",
       "kind": "load",
-      "what": "edc branch 3 at PIP_dorsal_drum: 22 N at (135.6, 112.1, 11.1) toward (-1.0, -0.1, 0.0)",
+      "what": "edc branch 3 at PIP_dorsal_drum: 22 N toward (-1.0, -0.1, 0.0) as a pressure over the arc of contact on the drum (axis (0.0, 0.0, 1.0) through (127.2, 112.1, 11.1), radius 6.40 mm, 37 deg of wrap, 2.0 mm wide)",
       "rule": "rule 3 (assembly anchor or tendon site)"
     },
     {
@@ -169,12 +169,6 @@
       "case": "tendon fdp_middle 131 N (power_grasp)",
       "kind": "load",
       "what": "fdp_middle at A4_out: 162 N at (121.6, 137.9, 11.1) toward (0.8, -0.6, 0.0)",
-      "rule": "rule 3 (assembly anchor or tendon site)"
-    },
-    {
-      "case": "tendon edc 35 N (power_grasp)",
-      "kind": "load",
-      "what": "edc branch 3 at PIP_dorsal_drum: 50 N at (135.6, 112.1, 11.1) toward (-0.9, 0.4, 0.0)",
       "rule": "rule 3 (assembly anchor or tendon site)"
     },
     {
@@ -206,23 +200,23 @@
     {
       "name": "middle_dip bearing along",
       "note": "pin load, along the part",
-      "max_von_mises": 19.959886720441094,
-      "max_von_mises_raw": 19.959886720441094,
+      "max_von_mises": 19.938281898421856,
+      "max_von_mises_raw": 19.938281898421856,
       "von_mises_at": [
         128.35693359375,
         135.2877426147461,
         2.5500000000000003
       ],
-      "max_interlayer": 1.4652335081849452,
-      "utilisation": 1.4652335081849452,
-      "safety_factor": 0.6824850745044371,
+      "max_interlayer": 1.4639167355353577,
+      "utilisation": 1.4639167355353577,
+      "safety_factor": 0.6830989602931875,
       "mode": "interlayer",
       "critical_at": [
         127.75693359375,
         121.7877426147461,
         7.05
       ],
-      "max_displacement": 0.5823939434157062,
+      "max_displacement": 0.5816388243288177,
       "displacement_at": [
         125.20693359375001,
         151.3377426147461,
@@ -230,7 +224,7 @@
       ],
       "applied": [
         0.0,
-        128.59999999999965,
+        128.59999999999957,
         0.0
       ],
       "requested": [
@@ -239,40 +233,40 @@
         0.0
       ],
       "iterations": 33,
-      "residual": 6.651215014131513e-7,
+      "residual": 5.97256534133712e-7,
       "warnings": [],
-      "rigid_share": 0.8203768009807699,
-      "rigid_rotation_deg": 0.641878856231605,
-      "pivot_share": 0.7163267243080629,
+      "rigid_share": 0.8203443535852634,
+      "rigid_rotation_deg": 0.6411791121282784,
+      "pivot_share": 0.716244481859635,
       "ill_posed": null
     },
     {
       "name": "middle_dip bearing across",
       "note": "pin load, across the part",
-      "max_von_mises": 82.18831655576403,
-      "max_von_mises_raw": 149.60644131101876,
+      "max_von_mises": 82.19580668482986,
+      "max_von_mises_raw": 149.62156536276603,
       "von_mises_at": [
         134.35693359375,
         119.9877426147461,
         10.95
       ],
-      "max_interlayer": 1.2731434634483567,
-      "utilisation": 3.3854416653760677,
-      "safety_factor": 0.29538243421155397,
+      "max_interlayer": 1.2729553580648663,
+      "utilisation": 3.3862463779298912,
+      "safety_factor": 0.295312239096828,
       "mode": "in_layer",
       "critical_at": [
         128.05693359375,
         121.7877426147461,
         7.05
       ],
-      "max_displacement": 2.55966758693494,
+      "max_displacement": 2.5589584770799845,
       "displacement_at": [
         125.20693359375001,
         151.3377426147461,
         17.7
       ],
       "applied": [
-        -128.60000000000076,
+        -128.59999999999982,
         0.0,
         0.0
       ],
@@ -282,13 +276,13 @@
         0.0
       ],
       "iterations": 35,
-      "residual": 9.148058850878873e-7,
+      "residual": 8.265904596020141e-7,
       "warnings": [
         "ill posed: rigid rotation: the part is held on one pin or one line only (axis 0.00, -0.00, 1.00) and 87 % of its displacement field is a turn about it (2.75 deg, 2.56 mm): a pin cannot hold that turn, so the stress at its wall judges the turn, not the walls; the part needs a second support"
       ],
-      "rigid_share": 0.9061691277347975,
-      "rigid_rotation_deg": 3.154518547433869,
-      "pivot_share": 0.8650317459815309,
+      "rigid_share": 0.9061678002055599,
+      "rigid_rotation_deg": 3.1548420964165818,
+      "pivot_share": 0.8650283215554861,
       "ill_posed": "rigid rotation: the part is held on one pin or one line only (axis 0.00, -0.00, 1.00) and 87 % of its displacement field is a turn about it (2.75 deg, 2.56 mm): a pin cannot hold that turn, so the stress at its wall judges the turn, not the walls; the part needs a second support"
     },
     {
@@ -337,31 +331,31 @@
     {
       "name": "tendon edc 35 N (home)",
       "note": "tendon or cable at peak force",
-      "max_von_mises": 16.138225200150796,
-      "max_von_mises_raw": 21.120504903252993,
+      "max_von_mises": 9.931418874547505,
+      "max_von_mises_raw": 16.54368399785037,
       "von_mises_at": [
-        133.45693359375,
-        114.2877426147461,
-        12.149999999999999
+        134.35693359375,
+        113.08774261474609,
+        10.049999999999999
       ],
-      "max_interlayer": 0.38770495303043995,
-      "utilisation": 0.38770495303043995,
-      "safety_factor": 2.5792809511037813,
+      "max_interlayer": 0.25342172577001404,
+      "utilisation": 0.25342172577001404,
+      "safety_factor": 3.945991595477977,
       "mode": "interlayer",
       "critical_at": [
         134.05693359375,
         113.9877426147461,
-        11.249999999999998
+        11.549999999999999
       ],
-      "max_displacement": 0.09436804913103365,
+      "max_displacement": 0.06350581013800727,
       "displacement_at": [
         135.10693359375,
         112.9377426147461,
         11.1
       ],
       "applied": [
-        -9.200929960830164,
-        -33.457927130291516,
+        -9.200929960830157,
+        -33.45792713029152,
         0.0
       ],
       "requested": [
@@ -370,33 +364,33 @@
         0.0
       ],
       "iterations": 27,
-      "residual": 6.940357189093065e-7,
+      "residual": 6.06145210712781e-7,
       "warnings": [],
-      "rigid_share": 0.21373341474822005,
-      "rigid_rotation_deg": 0.003780216768824848,
+      "rigid_share": 0.2388997842000229,
+      "rigid_rotation_deg": 0.0035774831201357076,
       "pivot_share": 0.0,
       "ill_posed": null
     },
     {
       "name": "tendon orl_middle 69 N (home)",
       "note": "tendon or cable at peak force",
-      "max_von_mises": 1.0077066449545093,
-      "max_von_mises_raw": 1.3879300495885079,
+      "max_von_mises": 0.6663558314179009,
+      "max_von_mises_raw": 0.8822899225080872,
       "von_mises_at": [
-        128.35693359375,
-        129.5877426147461,
-        12.45
+        128.65693359375,
+        129.8877426147461,
+        12.149999999999999
       ],
-      "max_interlayer": 0.011593225053345164,
-      "utilisation": 0.022393480998989097,
-      "safety_factor": 44.655853194290906,
+      "max_interlayer": 0.011533191041579217,
+      "utilisation": 0.014807907364842242,
+      "safety_factor": 67.53148674972506,
       "mode": "in_layer",
       "critical_at": [
-        128.35693359375,
-        129.5877426147461,
-        12.45
+        128.65693359375,
+        129.8877426147461,
+        12.149999999999999
       ],
-      "max_displacement": 0.0019214256250381348,
+      "max_displacement": 0.0015583427606793462,
       "displacement_at": [
         128.20693359375,
         128.23774261474608,
@@ -404,7 +398,7 @@
       ],
       "applied": [
         0.0,
-        -2.297442842929798,
+        -2.2974428429297937,
         0.0
       ],
       "requested": [
@@ -412,11 +406,11 @@
         -2.2974428429297973,
         0.0
       ],
-      "iterations": 27,
-      "residual": 8.676214920114648e-7,
+      "iterations": 28,
+      "residual": 6.913169374005786e-7,
       "warnings": [],
-      "rigid_share": 0.2706756312279701,
-      "rigid_rotation_deg": 0.000033932241363588966,
+      "rigid_share": 0.2759453354782343,
+      "rigid_rotation_deg": 0.00003146753513228377,
       "pivot_share": 0.0,
       "ill_posed": null
     },
@@ -466,74 +460,74 @@
     {
       "name": "tendon edc 35 N (power_grasp)",
       "note": "tendon or cable at peak force",
-      "max_von_mises": 32.10629853459608,
-      "max_von_mises_raw": 37.1728839553858,
+      "max_von_mises": 9.101932832850887,
+      "max_von_mises_raw": 16.59239612750107,
       "von_mises_at": [
         133.45693359375,
-        114.2877426147461,
-        12.149999999999999
+        120.58774261474609,
+        11.549999999999999
       ],
-      "max_interlayer": 0.6657566309975393,
-      "utilisation": 0.7134733007688018,
-      "safety_factor": 1.4015941436385242,
+      "max_interlayer": 0.13672654675386958,
+      "utilisation": 0.20226517406335304,
+      "safety_factor": 4.944004842310532,
       "mode": "in_layer",
       "critical_at": [
         133.45693359375,
-        114.2877426147461,
-        12.149999999999999
+        120.58774261474609,
+        11.549999999999999
       ],
-      "max_displacement": 0.1610716721480462,
+      "max_displacement": 0.022599110082137937,
       "displacement_at": [
-        135.10693359375,
-        112.9377426147461,
+        133.90693359375,
+        119.83774261474609,
         11.1
       ],
       "applied": [
-        -32.45797274623077,
-        -12.270697013818943,
+        12.88725646948742,
+        -32.21814117371851,
         0.0
       ],
       "requested": [
-        -32.45797274623071,
-        -12.270697013818936,
+        12.88725646948742,
+        -32.21814117371849,
         0.0
       ],
-      "iterations": 28,
-      "residual": 5.488286606362328e-7,
+      "iterations": 27,
+      "residual": 6.025268502336438e-7,
       "warnings": [],
-      "rigid_share": 0.08732376279033582,
-      "rigid_rotation_deg": 0.005552235842674596,
+      "rigid_share": 0.3809715101380523,
+      "rigid_rotation_deg": 0.0007993102706869031,
       "pivot_share": 0.0,
       "ill_posed": null
     },
     {
       "name": "tendon orl_middle 69 N (power_grasp)",
       "note": "tendon or cable at peak force",
-      "max_von_mises": 8.51307463806289,
-      "max_von_mises_raw": 10.411361036950842,
+      "max_von_mises": 5.611504067266557,
+      "max_von_mises_raw": 6.503716086721535,
       "von_mises_at": [
-        129.55693359375,
+        129.85693359375,
         128.3877426147461,
         12.149999999999999
       ],
-      "max_interlayer": 0.20317025144074585,
-      "utilisation": 0.20317025144074585,
-      "safety_factor": 4.921980422373242,
+      "max_interlayer": 0.19976272036832118,
+      "utilisation": 0.19976272036832118,
+      "safety_factor": 5.0059390368543575,
       "mode": "interlayer",
       "critical_at": [
         133.45693359375,
         130.1877426147461,
         11.85
       ],
-      "max_displacement": 0.029445271455300733,
+      "max_displacement": 0.02573051734344364,
       "displacement_at": [
         128.50693359375,
         128.23774261474608,
         11.999999999999998
       ],
       "applied": [
-        -17.70858987834922,
-        -1.557941337698901,
+        -17.708589878349215,
+        -1.5579413376988998,
         0.0
       ],
       "requested": [
@@ -541,11 +535,11 @@
         -1.5579413376989022,
         0.0
       ],
-      "iterations": 29,
-      "residual": 9.201284192615785e-7,
+      "iterations": 30,
+      "residual": 6.988583405991845e-7,
       "warnings": [],
-      "rigid_share": 0.37866565120101026,
-      "rigid_rotation_deg": 0.003108864029960869,
+      "rigid_share": 0.3812806227171057,
+      "rigid_rotation_deg": 0.0032834329939618696,
       "pivot_share": 0.0,
       "ill_posed": null
     },
@@ -636,11 +630,11 @@
       "ill_posed": null
     }
   ],
-  "min_safety_factor": 0.29538243421155397,
+  "min_safety_factor": 0.295312239096828,
   "governing_case": "middle_dip bearing across",
   "safety_target": 2.0,
   "passed": false,
-  "seconds": 12.611172792,
+  "seconds": 49.043148666,
   "warnings": [
     "1 ill-posed case(s), failed: middle_dip bearing across"
   ],

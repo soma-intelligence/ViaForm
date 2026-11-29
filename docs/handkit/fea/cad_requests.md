@@ -1,5 +1,8 @@
 # HandKit CANDIDATE: parts still under safety factor 2 (requests to the CAD workstream)
 
+> Superseded for the figures: this list is from the 513c681e run (2026-11-28). The run on
+> CANDIDATE d420e8f4 with the VF-4 load model is in README.md and results.json.
+
 From ViaForm's own stress tests (`viaform-fea --auto --json`, see README.md in this folder), run
 on the CAD CANDIDATE: `docs/handkit/cad/assembly.json` sha256
 `513c681e0c3c124478ed2d465c3487d9450f1cbbc707ae664326cf80db2dbf47`, parts read from a copy taken

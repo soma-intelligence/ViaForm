@@ -1,3 +1,6 @@
+> Superseded for the figures: this list is from the 513c681e run (2026-11-28). The run on
+> CANDIDATE d420e8f4 with the VF-4 load model is in README.md and results.json.
+
 ### palm (PETG), min SF 0.02, MUST FIX (primary case under 2)
 
 - little_abd bearing across [bending]: SF 0.02, interlayer, 1299 MPa. Fix: layers open at (96, 156, 8) mm: the part is loaded across its layers; rotate it on the bed so the load runs along the layers, or thicken the section there (interlayer strength is 0.6 of in-layer).

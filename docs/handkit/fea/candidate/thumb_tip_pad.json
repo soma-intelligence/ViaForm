@@ -1,6 +1,6 @@
 {
   "name": "",
-  "material": "TPU 85A",
+  "material": "TPU 95A",
   "build": [
     0.0,
     0.0,
@@ -49,23 +49,23 @@
     {
       "name": "press 20 N",
       "note": "press",
-      "max_von_mises": 1.5110176925398844,
-      "max_von_mises_raw": 2.48372333022754,
+      "max_von_mises": 1.5204331643709086,
+      "max_von_mises_raw": 2.5129179088474833,
       "von_mises_at": [
         125.98169097900391,
         119.62884216308593,
         8.85
       ],
-      "max_interlayer": 0.3091392916284353,
-      "utilisation": 0.3777544231349711,
-      "safety_factor": 2.6472224777701716,
+      "max_interlayer": 0.15579664253936085,
+      "utilisation": 0.19005414554636357,
+      "safety_factor": 5.261658445414182,
       "mode": "in_layer",
       "critical_at": [
         125.98169097900391,
         119.62884216308593,
         8.85
       ],
-      "max_displacement": 0.37120379900610095,
+      "max_displacement": 0.16955113356017684,
       "displacement_at": [
         125.23169097900391,
         118.87884216308593,
@@ -81,36 +81,36 @@
         16.327061396639813,
         11.477457238835548
       ],
-      "iterations": 31,
-      "residual": 7.844820585750632e-7,
+      "iterations": 29,
+      "residual": 6.761775275019648e-7,
       "warnings": [
         "36 % of the load lands on held nodes and is carried straight to the fixture"
       ],
-      "rigid_share": 0.12295803614774659,
-      "rigid_rotation_deg": 0.032852135313442714,
+      "rigid_share": 0.12406587283198267,
+      "rigid_rotation_deg": 0.01501230833640106,
       "pivot_share": 0.0,
       "ill_posed": null
     },
     {
       "name": "ball tennis 58 g 9 m/s",
       "note": "impact, quasi-static peak force 178 N",
-      "max_von_mises": 3.486213822993989,
-      "max_von_mises_raw": 4.755059659665312,
+      "max_von_mises": 3.554733345063972,
+      "max_von_mises_raw": 4.743903252160275,
       "von_mises_at": [
         121.78169097900391,
         121.42884216308595,
         7.05
       ],
-      "max_interlayer": 1.6111949604094693,
-      "utilisation": 1.8576856041149112,
-      "safety_factor": 0.5383042199309322,
+      "max_interlayer": 0.8284143984996678,
+      "utilisation": 0.9527083728551532,
+      "safety_factor": 1.0496391429867666,
       "mode": "in_layer",
       "critical_at": [
         123.8816909790039,
         120.82884216308594,
         6.45
       ],
-      "max_displacement": 1.1717459428888184,
+      "max_displacement": 0.5363159289094493,
       "displacement_at": [
         124.9316909790039,
         119.17884216308595,
@@ -126,36 +126,36 @@
         145.03089003130663,
         101.95256808351088
       ],
-      "iterations": 34,
-      "residual": 7.223593085712084e-7,
+      "iterations": 31,
+      "residual": 9.024923498965463e-7,
       "warnings": [
         "48 % of the load lands on held nodes and is carried straight to the fixture"
       ],
-      "rigid_share": 0.1501386109769408,
-      "rigid_rotation_deg": 0.24613509491558472,
+      "rigid_share": 0.1517968530968581,
+      "rigid_rotation_deg": 0.11118153740516748,
       "pivot_share": 0.0,
       "ill_posed": null
     },
     {
       "name": "fall 1 m on the fingertips",
       "note": "impact, quasi-static peak force 139 N",
-      "max_von_mises": 3.7843198483304943,
-      "max_von_mises_raw": 5.111683536071952,
+      "max_von_mises": 3.848736328074922,
+      "max_von_mises_raw": 5.148278814988543,
       "von_mises_at": [
         125.3816909790039,
-        119.62884216308593,
+        120.22884216308594,
         8.249999999999998
       ],
-      "max_interlayer": 1.556233491240427,
-      "utilisation": 1.855545206256554,
-      "safety_factor": 0.5389251615256722,
+      "max_interlayer": 0.8024931601791323,
+      "utilisation": 0.9526009696671862,
+      "safety_factor": 1.0497574869668396,
       "mode": "in_layer",
       "critical_at": [
         124.78169097900391,
         120.52884216308594,
         7.35
       ],
-      "max_displacement": 1.0149580297141387,
+      "max_displacement": 0.4636952307092842,
       "displacement_at": [
         124.9316909790039,
         118.87884216308593,
@@ -171,22 +171,22 @@
         113.59975753742229,
         79.85738081111072
       ],
-      "iterations": 32,
-      "residual": 8.984659101454151e-7,
+      "iterations": 30,
+      "residual": 7.994321505717241e-7,
       "warnings": [
         "48 % of the load lands on held nodes and is carried straight to the fixture"
       ],
-      "rigid_share": 0.060449011934117114,
-      "rigid_rotation_deg": 0.14447138204472815,
+      "rigid_share": 0.06285822911535366,
+      "rigid_rotation_deg": 0.06609893106220827,
       "pivot_share": 0.0,
       "ill_posed": null
     }
   ],
-  "min_safety_factor": 0.5383042199309322,
+  "min_safety_factor": 1.0496391429867666,
   "governing_case": "ball tennis 58 g 9 m/s",
   "safety_target": 2.0,
   "passed": false,
-  "seconds": 1.058727167,
+  "seconds": 5.637480375,
   "warnings": [],
   "infill_fraction": 0.423346131629914
 }

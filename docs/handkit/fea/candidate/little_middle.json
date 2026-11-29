@@ -144,6 +144,12 @@
     {
       "case": "tendon edc 35 N (home)",
       "kind": "load",
+      "what": "edc branch 5 at PIP_dorsal_drum: 22 N toward (-1.0, -0.1, 0.0) as a pressure over the arc of contact on the drum (axis (0.0, 0.0, 1.0) through (126.7, 117.2, 9.6), radius 6.40 mm, 37 deg of wrap, 2.0 mm wide)",
+      "rule": "rule 3 (assembly anchor or tendon site)"
+    },
+    {
+      "case": "tendon edc 35 N (home)",
+      "kind": "load",
       "what": "edc branch 5 at central_slip: 35 N at (132.3, 124.2, 9.6) toward (0.4, -0.9, -0.0)",
       "rule": "rule 3 (assembly anchor or tendon site)"
     },
@@ -200,23 +206,23 @@
     {
       "name": "little_dip bearing along",
       "note": "pin load, along the part",
-      "max_von_mises": 31.678142714881073,
-      "max_von_mises_raw": 31.678142714881073,
+      "max_von_mises": 31.827750969610463,
+      "max_von_mises_raw": 31.827750969610463,
       "von_mises_at": [
         127.9663558959961,
         128.37761688232422,
         16.95
       ],
-      "max_interlayer": 1.1199517081159005,
-      "utilisation": 1.1199517081159005,
-      "safety_factor": 0.892895642511501,
+      "max_interlayer": 1.1275309889186897,
+      "utilisation": 1.1275309889186897,
+      "safety_factor": 0.8868935841479684,
       "mode": "interlayer",
       "critical_at": [
         127.66635589599609,
         131.9776168823242,
         13.35
       ],
-      "max_displacement": 0.43089699766195805,
+      "max_displacement": 0.4332489530404227,
       "displacement_at": [
         124.5163558959961,
         146.2276168823242,
@@ -224,7 +230,7 @@
       ],
       "applied": [
         0.0,
-        128.59999999999974,
+        128.60000000000005,
         0.0
       ],
       "requested": [
@@ -233,40 +239,40 @@
         0.0
       ],
       "iterations": 43,
-      "residual": 8.83343237339692e-7,
+      "residual": 8.529174327198431e-7,
       "warnings": [],
-      "rigid_share": 0.7218129041554546,
-      "rigid_rotation_deg": 0.5706796528014637,
+      "rigid_share": 0.7218314995808461,
+      "rigid_rotation_deg": 0.5715237226524784,
       "pivot_share": 0.0,
       "ill_posed": null
     },
     {
       "name": "little_dip bearing across",
       "note": "pin load, across the part",
-      "max_von_mises": 81.10053893338625,
-      "max_von_mises_raw": 167.74128546104083,
+      "max_von_mises": 81.1412480063078,
+      "max_von_mises_raw": 167.7987097117924,
       "von_mises_at": [
         132.7663558959961,
         125.97761688232421,
         9.749999999999998
       ],
-      "max_interlayer": 1.098525968433853,
-      "utilisation": 1.8022341985196944,
-      "safety_factor": 0.5548668429560223,
+      "max_interlayer": 1.0988308394875903,
+      "utilisation": 1.803138844584618,
+      "safety_factor": 0.5545884627816147,
       "mode": "in_layer",
       "critical_at": [
         132.7663558959961,
         125.97761688232421,
         9.749999999999998
       ],
-      "max_displacement": 1.4554277573996661,
+      "max_displacement": 1.4580600272442574,
       "displacement_at": [
         124.5163558959961,
         146.2276168823242,
         14.999999999999998
       ],
       "applied": [
-        -128.60000000000022,
+        -128.59999999999977,
         0.0,
         0.0
       ],
@@ -276,10 +282,10 @@
         0.0
       ],
       "iterations": 45,
-      "residual": 7.248086870167555e-7,
+      "residual": 6.34068642393735e-7,
       "warnings": [],
-      "rigid_share": 0.8034348405121099,
-      "rigid_rotation_deg": 2.1356029201415994,
+      "rigid_share": 0.8034213698958634,
+      "rigid_rotation_deg": 2.136938836449171,
       "pivot_share": 0.0,
       "ill_posed": null
     },
@@ -329,43 +335,43 @@
     {
       "name": "tendon edc 35 N (home)",
       "note": "tendon or cable at peak force",
-      "max_von_mises": 10.30392943068867,
-      "max_von_mises_raw": 27.015459822950177,
+      "max_von_mises": 47.02273543483709,
+      "max_von_mises_raw": 93.57447860037158,
       "von_mises_at": [
-        133.06635589599608,
-        125.67761688232422,
-        9.149999999999999
+        132.4663558959961,
+        120.27761688232422,
+        8.549999999999999
       ],
-      "max_interlayer": 0.16393564111464357,
-      "utilisation": 0.22897620957085935,
-      "safety_factor": 4.36726593506885,
+      "max_interlayer": 0.854266171944008,
+      "utilisation": 1.044949676329713,
+      "safety_factor": 0.9569838841545035,
       "mode": "in_layer",
       "critical_at": [
-        133.06635589599608,
-        125.67761688232422,
-        9.149999999999999
+        132.4663558959961,
+        120.27761688232422,
+        8.549999999999999
       ],
-      "max_displacement": 0.02977946872345007,
+      "max_displacement": 0.16250023963279941,
       "displacement_at": [
-        133.5163558959961,
-        124.62761688232422,
-        9.299999999999999
+        132.9163558959961,
+        119.82761688232422,
+        8.999999999999998
       ],
       "applied": [
-        12.887256469487415,
-        -32.21814117371851,
-        -6.2172489379008806e-15
+        -9.200929960830157,
+        -33.45792713029154,
+        8.021361352916754e-15
       ],
       "requested": [
-        12.887256469487404,
-        -32.2181411737185,
-        -6.217248937900877e-15
+        -9.200929960830166,
+        -33.45792713029154,
+        8.021361352916756e-15
       ],
-      "iterations": 29,
-      "residual": 6.933977967396512e-7,
+      "iterations": 33,
+      "residual": 8.83149329616764e-7,
       "warnings": [],
-      "rigid_share": 0.36792100277335105,
-      "rigid_rotation_deg": 0.004211551564170134,
+      "rigid_share": 0.1600936319963273,
+      "rigid_rotation_deg": 0.007046326951322663,
       "pivot_share": 0.0,
       "ill_posed": null
     },
@@ -630,11 +636,11 @@
       "ill_posed": null
     }
   ],
-  "min_safety_factor": 0.5548668429560223,
+  "min_safety_factor": 0.5545884627816147,
   "governing_case": "little_dip bearing across",
   "safety_target": 2.0,
   "passed": false,
-  "seconds": 10.910781834,
+  "seconds": 40.762144458,
   "warnings": [],
   "infill_fraction": 0.25110987791342954
 }

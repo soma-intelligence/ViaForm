@@ -36,6 +36,62 @@ Exit code 0 when every part keeps SF 2, 1 when some part is under it or has an i
 forearm frame and the frame joint are the long ones). Add `--part NAME` to run one; the frame
 joint runs with `--part joint_forearm_frame_on_forearm_frame_elbow`.
 
+## Run of 2026-11-29 on the CAD CANDIDATE d420e8f4 (load model VF-4)
+
+Input: `assembly.json` sha256
+`d420e8f43aff0cb6379849149ad55ad3bb748862f1f238be48bb9df650862642`, read from a copy of that
+export (its `checks.json`, `tendons.json` and README match the committed CANDIDATE). The CAD was
+not changed. `results.json`, `candidate/*` and `candidate/table.md` are this run; the sections
+below (2026-11-28, 513c681e) are kept for the record. `candidate/requests.md` and
+`cad_requests.md` still describe the 513c681e run.
+
+What changed in the load model (generic, `docs/generative/STRESS.md`, tests in
+`generative/tests/stress_loads.rs`):
+- A tendon on a drum is a pressure T/(r w) over its arc of contact on the real surface (w = cord
+  width, 2 mm), no longer a 1.5 mm patch at the side site off the surface. Beam check: within
+  7 % of beam theory.
+- A tendon on a bought pin is a cosine bearing on the bores that hold the pin (check: within 5 %
+  of the bearing estimate F/(d t)). A pin the part does not ring is noted `skipped` on it.
+- No load or hold falls back to the nearest node: one that finds no surface fails its case as ill
+  posed ("a load has no place on the part").
+- A screw preload is reacted on the clamped face or the head footprint, not on the pins.
+
+Runs: the parts at commit d8cf5f2; carpus, forearm_frame_elbow and thumb_metacarpal again at
+f6ed3bb (same figures); spool_loop, palm, forearm_frame and the frame joint at 7ecb2d5 (a pin
+that only passes by a part, such as the opponens idler beside spool_loop and forearm_frame, no
+longer loads it). `candidate/results.json` is rebuilt from the per-part reports in the CLI's
+format, since the run was done in parts.
+
+Result: 42 of 44 entries (43 parts and the frame joint) are under SF 2 in some case (before: 43);
+27 in a primary case (before: 27). wrist_skin (2.94) and little_middle_pad (5.27) pass. 9 cases
+are ill posed and not judged: forearm_frame wrist_flex bearing along and across and the joint's
+wrist_flex along (no bore wall faces the pin), palm thumb_cmc_abd along and across and
+little_abd along, middle and ring middle phalanges DIP across, forearm_sleeve_elbow press (its
+fixture finds no surface).
+
+Worst primary SF (before: 513c681e; old model: the 2026-11-28 model on this CAD):
+
+| Part | Before | Old model | VF-4 | Governing case |
+|---|---|---|---|---|
+| elbow_cap | 0.13 | - | 0.19 | screw_elbow_cap_4 preload |
+| forearm_frame | 0.09 | 0.17 | 0.19 | tendon opp_opponens 139 N |
+| frame joint | 0.09 | - | 0.27 | tendon fpl 131 N |
+| thumb_metacarpal | 0.26 | 0.26 | 0.31 | tendon fpl 131 N |
+| little_distal | 0.41 | 0.41 | 0.41 | tendon fdp_little 131 N |
+| index_proximal | 0.24 | 0.46 | 0.43 | tendon edc 35 N |
+| middle_middle | 0.47 | 0.47 | 0.47 | tendon fdp_middle 131 N |
+| palm | 0.45 | 0.30 | 0.49 | tendon opp_opponens 139 N |
+
+Up from before: carpus 0.31 to 0.70, thumb_trapezium 0.32 to 0.85, middle_proximal 0.24 to
+0.73, forearm_frame_elbow 0.25 to 0.52, forearm_sleeve_elbow 0.40 to 0.67, thumb_distal 0.34 to
+0.57. Down: the distal phalanges (index 0.79 to 0.58, middle 0.74 to 0.55, ring 0.65 to 0.54),
+where the DIP drum is now a 2 mm wide pressure band instead of a patch spread by the side site.
+
+Still under 2, and why: the plain tendon sites (lane ends, pulley mouths, insertions) are still
+1.5 mm patches carrying up to 184 N (forearm_frame opp_opponens lane end, 238 MPa); the elbow cap
+M3 bosses under a 300 N preload; the TPU pads under the 150 g ball and the falls (impact cases,
+a strain screen); palm little_abd bearing across (0.03, bending).
+
 ## Run of 2026-11-28 on the CAD CANDIDATE
 
 Input: `docs/handkit/cad/CANDIDATE`, `assembly.json` sha256

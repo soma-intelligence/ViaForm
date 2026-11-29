@@ -28,6 +28,18 @@
     },
     {
       "case": "tendon opp_opponens 139 N (home)",
+      "kind": "skipped",
+      "what": "opp_opponens at opp_opponens_idler: 207 N takes no load here: the part does not ring the bought pin (it passes by the part)",
+      "rule": "rule 3 (a pin held by another part)"
+    },
+    {
+      "case": "tendon opp_opponens 139 N (power_grasp)",
+      "kind": "skipped",
+      "what": "opp_opponens at opp_opponens_idler: 207 N takes no load here: the part does not ring the bought pin (it passes by the part)",
+      "rule": "rule 3 (a pin held by another part)"
+    },
+    {
+      "case": "tendon opp_opponens 139 N (home)",
       "kind": "load",
       "what": "opp_opponens at opp_opponens_spool: 139 N at (133.7, 134.3, 4.5) toward (-0.7, 0.7, -0.0)",
       "rule": "rule 3 (assembly anchor or tendon site)"
@@ -278,7 +290,7 @@
   "governing_case": "tendon opp_reposition 139 N (home)",
   "safety_target": 2.0,
   "passed": false,
-  "seconds": 1.050467834,
+  "seconds": 0.955941209,
   "warnings": [],
   "infill_fraction": 0.0
 }
