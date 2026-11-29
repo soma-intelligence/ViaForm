@@ -6,6 +6,20 @@
 //! (`g_i = -g_opp* + 2 w_i T_w`), adiabatic ones plain bounce-back. A volumetric source adds
 //! `w_i S` per step (S in temperature per step). One-way coupling: temperature does not change
 //! the flow (forced convection).
+//!
+//! Stabilisation. Near `tau_g = 1/2` (cell Peclet `|u| / kappa` above about 2) BGK
+//! over-relaxes the non-equilibrium and a sharp front oscillates: 6 % undershoot at cell Peclet
+//! 50 on an inlet step, 36 % below the inlet temperature next to the corners of a hot block at
+//! 100. On cells whose own Peclet is above 2 the post-collision state is limited (a
+//! non-equilibrium limiter in the spirit of the Ehrenfest steps of Brownlee, Gorban and
+//! Levesley 2007): with `g' = g_eq + a (g_post - g_eq)`, the largest `a` in `[0, 1]` keeps
+//! every population within `w_i (1 + 4 c_i.u) [T_lo, T_hi]`, the band of the equilibrium over
+//! the temperatures of the cell and its six neighbours at the previous step (and the cell's new
+//! temperature). Each population then streams within the local band, so no new extremum
+//! appears (a discrete maximum principle for a uniform flow); `a = 1` (plain BGK) wherever the
+//! field is resolved, so smooth fields and every cell at Peclet 2 or below are unchanged bit
+//! for bit. The limiter conserves the temperature of the cell (`sum_i (g_post - g_eq) = 0`).
+//! [`Thermal::set_limiter`] turns it off.
 
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -50,6 +64,9 @@ pub struct Thermal {
     fixed: Vec<f64>,
     source: Option<Vec<f64>>,
     heat: Vec<[f64; 2]>,
+    /// Temperatures being written by the current step (swapped with `temp`).
+    temp2: Vec<f64>,
+    limiter: bool,
 }
 
 impl Thermal {
@@ -94,12 +111,19 @@ impl Thermal {
             g2: g.clone(),
             g,
             temp: vec![t0; n],
+            temp2: vec![t0; n],
+            limiter: true,
             solid: vec![false; n],
             fixed: vec![f64::NAN; n],
             source: None,
             heat: vec![[0.0; 2]; nz],
             cfg,
         })
+    }
+
+    /// Turns the high-Peclet limiter on (the default) or off (plain BGK everywhere).
+    pub fn set_limiter(&mut self, on: bool) {
+        self.limiter = on;
     }
 
     /// Diffusivity, lattice units.
@@ -159,20 +183,43 @@ impl Thermal {
         let (nx, ny, nz) = (self.nx, self.ny, self.nz);
         let nxny = nx * ny;
         let omega = 1.0 / self.cfg.tau;
+        let kappa = self.diffusivity();
+        let limiter = self.limiter;
         let periodic = [
             self.cfg.faces[0] == ThermalFace::Periodic,
             self.cfg.faces[2] == ThermalFace::Periodic,
             self.cfg.faces[4] == ThermalFace::Periodic,
         ];
         let src = &self.g;
+        let old = &self.temp;
         let solid = &self.solid;
         let fixed = &self.fixed;
         let source = self.source.as_deref();
         let faces = &self.cfg.faces;
+        let n = [nx as isize, ny as isize, nz as isize];
         let sidx = |q: usize, x: usize, y: usize, z: usize| ((z * Q7 + q) * ny + y) * nx + x;
+        // Where a link from (x, y, z) along -c_q comes from: a cell (wrapped) or a face.
+        let upstream = |q: usize, x: usize, y: usize, z: usize| -> Result<usize, usize> {
+            let cq = C7[q];
+            let mut s = [
+                x as isize - cq[0] as isize,
+                y as isize - cq[1] as isize,
+                z as isize - cq[2] as isize,
+            ];
+            for a in 0..3 {
+                if s[a] < 0 || s[a] >= n[a] {
+                    if periodic[a] {
+                        s[a] = s[a].rem_euclid(n[a]);
+                    } else {
+                        return Err(2 * a + usize::from(s[a] >= n[a]));
+                    }
+                }
+            }
+            Ok((s[2] as usize * ny + s[1] as usize) * nx + s[0] as usize)
+        };
         self.g2
             .par_chunks_mut(Q7 * nxny)
-            .zip(self.temp.par_chunks_mut(nxny))
+            .zip(self.temp2.par_chunks_mut(nxny))
             .zip(self.heat.par_iter_mut())
             .enumerate()
             .for_each(|(z, ((dst, tp), heat))| {
@@ -183,7 +230,7 @@ impl Thermal {
                         let cell = z * nxny + c;
                         if solid[cell] {
                             tp[c] = if fixed[cell].is_nan() {
-                                tp[c]
+                                old[cell]
                             } else {
                                 fixed[cell]
                             };
@@ -194,26 +241,9 @@ impl Thermal {
                         }
                         let mut g = [0.0; Q7];
                         for q in 0..Q7 {
-                            let cq = C7[q];
-                            let mut s = [
-                                x as isize - cq[0] as isize,
-                                y as isize - cq[1] as isize,
-                                z as isize - cq[2] as isize,
-                            ];
-                            let n = [nx as isize, ny as isize, nz as isize];
-                            let mut face = None;
-                            for a in 0..3 {
-                                if s[a] < 0 || s[a] >= n[a] {
-                                    if periodic[a] {
-                                        s[a] = s[a].rem_euclid(n[a]);
-                                    } else {
-                                        face = Some(2 * a + usize::from(s[a] >= n[a]));
-                                    }
-                                }
-                            }
                             let back = src[sidx(OPP7[q], x, y, z)];
-                            g[q] = if let Some(fi) = face {
-                                match faces[fi] {
+                            g[q] = match upstream(q, x, y, z) {
+                                Err(fi) => match faces[fi] {
                                     ThermalFace::Adiabatic => back,
                                     ThermalFace::Fixed { temperature } => {
                                         let v = -back + 2.0 * W7[q] * temperature;
@@ -222,37 +252,83 @@ impl Thermal {
                                     }
                                     ThermalFace::Outflow => src[sidx(q, x, y, z)],
                                     ThermalFace::Periodic => unreachable!(),
-                                }
-                            } else {
-                                let (sx, sy, sz) = (s[0] as usize, s[1] as usize, s[2] as usize);
-                                let si = (sz * ny + sy) * nx + sx;
-                                if solid[si] {
-                                    if fixed[si].is_nan() {
-                                        back
+                                },
+                                Ok(si) => {
+                                    if solid[si] {
+                                        if fixed[si].is_nan() {
+                                            back
+                                        } else {
+                                            let v = -back + 2.0 * W7[q] * fixed[si];
+                                            heat[0] += v - back;
+                                            v
+                                        }
                                     } else {
-                                        let v = -back + 2.0 * W7[q] * fixed[si];
-                                        heat[0] += v - back;
-                                        v
+                                        let (sx, sy, sz) =
+                                            (si % nx, (si / nx) % ny, si / nxny);
+                                        src[sidx(q, sx, sy, sz)]
                                     }
-                                } else {
-                                    src[sidx(q, sx, sy, sz)]
                                 }
                             };
                         }
                         let t: f64 = g.iter().sum();
                         let u = flow.map_or([0.0; 3], |m| [m[cell][1], m[cell][2], m[cell][3]]);
                         let s = source.map_or(0.0, |v| v[cell]);
+                        // Equilibrium per unit temperature, the equilibrium, the BGK result.
+                        let mut fac = [0.0; Q7];
+                        let mut eq = [0.0; Q7];
+                        let mut post = [0.0; Q7];
                         for q in 0..Q7 {
                             let cu = C7[q][0] as f64 * u[0]
                                 + C7[q][1] as f64 * u[1]
                                 + C7[q][2] as f64 * u[2];
-                            let eq = W7[q] * t * (1.0 + 4.0 * cu);
-                            dst[q * nxny + c] = g[q] - omega * (g[q] - eq) + W7[q] * s;
+                            fac[q] = W7[q] * (1.0 + 4.0 * cu);
+                            eq[q] = W7[q] * t * (1.0 + 4.0 * cu);
+                            post[q] = g[q] - omega * (g[q] - eq[q]);
+                        }
+                        let umax = u[0].abs().max(u[1].abs()).max(u[2].abs());
+                        if limiter && umax > 2.0 * kappa && umax < 0.25 {
+                            // Band of the equilibrium over the local temperatures: the cell's old
+                            // and new values, the six neighbours (fixed solids and fixed faces at
+                            // their temperature; adiabatic solids and open faces left out).
+                            let (mut lo, mut hi) = (t.min(old[cell]), t.max(old[cell]));
+                            for q in 1..Q7 {
+                                let v = match upstream(q, x, y, z) {
+                                    Ok(si) if solid[si] => fixed[si],
+                                    Ok(si) => old[si],
+                                    Err(fi) => match faces[fi] {
+                                        ThermalFace::Fixed { temperature } => temperature,
+                                        _ => f64::NAN,
+                                    },
+                                };
+                                if !v.is_nan() {
+                                    lo = lo.min(v);
+                                    hi = hi.max(v);
+                                }
+                            }
+                            let mut a: f64 = 1.0;
+                            for q in 0..Q7 {
+                                let d = post[q] - eq[q];
+                                if d < 0.0 {
+                                    a = a.min((eq[q] - fac[q] * lo) / -d);
+                                } else if d > 0.0 {
+                                    a = a.min((fac[q] * hi - eq[q]) / d);
+                                }
+                            }
+                            if a < 1.0 {
+                                let a = a.max(0.0);
+                                for q in 0..Q7 {
+                                    post[q] = eq[q] + a * (post[q] - eq[q]);
+                                }
+                            }
+                        }
+                        for q in 0..Q7 {
+                            dst[q * nxny + c] = post[q] + W7[q] * s;
                         }
                         tp[c] = t;
                     }
                 }
             });
         std::mem::swap(&mut self.g, &mut self.g2);
+        std::mem::swap(&mut self.temp, &mut self.temp2);
     }
 }

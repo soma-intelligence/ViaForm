@@ -116,3 +116,123 @@ fn advection_diffusion_of_a_wave() {
     assert!((kappa / th.diffusivity() - 1.0).abs() < 0.01);
     assert!((speed / u - 1.0).abs() < 0.005);
 }
+
+/// A step entering a 1D channel through an inlet face at temperature 1, uniform flow `u`, cell
+/// Peclet `pe = u / kappa`, outflow face downstream. Returns the lowest and highest
+/// temperatures seen after the first 50 steps and the L1 distance (sum over cells) of the
+/// final profile to `erfc((x - u t) / (2 sqrt(kappa t))) / 2`.
+fn inlet_step(pe: f64, u: f64, n: usize, steps: usize) -> (f64, f64, f64) {
+    let kappa = u / pe;
+    let mut th = Thermal::new(
+        ThermalConfig {
+            dims: [n, 1, 1],
+            tau: 4.0 * kappa + 0.5,
+            faces: [
+                ThermalFace::Fixed { temperature: 1.0 },
+                ThermalFace::Outflow,
+                ThermalFace::Periodic,
+                ThermalFace::Periodic,
+                ThermalFace::Periodic,
+                ThermalFace::Periodic,
+            ],
+        },
+        0.0,
+    )
+    .unwrap();
+    let flow = vec![[1.0, u, 0.0, 0.0]; n];
+    let (mut lo, mut hi) = (f64::INFINITY, f64::NEG_INFINITY);
+    for k in 0..steps {
+        th.step(Some(&flow));
+        if k >= 50 {
+            for &t in th.temperature() {
+                lo = lo.min(t);
+                hi = hi.max(t);
+            }
+        }
+    }
+    let t = steps as f64;
+    let l1: f64 = (0..n)
+        .map(|x| {
+            let xi = (x as f64 + 0.5 - u * t) / (2.0 * (kappa * t).sqrt());
+            (th.at(x, 0, 0) - 0.5 * erfc(xi)).abs()
+        })
+        .sum();
+    (lo, hi, l1)
+}
+
+/// Complementary error function (Numerical Recipes erfcc, relative error under 1.2e-7).
+fn erfc(x: f64) -> f64 {
+    let z = x.abs();
+    let t = 1.0 / (1.0 + 0.5 * z);
+    let r = t * (-z * z - 1.265_512_23
+        + t * (1.000_023_68
+            + t * (0.374_091_96
+                + t * (0.096_784_18
+                    + t * (-0.186_288_06
+                        + t * (0.278_868_07
+                            + t * (-1.135_203_98
+                                + t * (1.488_515_87 + t * (-0.822_152_23 + t * 0.170_872_77)))))))))
+        .exp();
+    if x >= 0.0 { r } else { 2.0 - r }
+}
+
+#[test]
+fn step_at_high_peclet_stays_within_its_bounds() {
+    for pe in [50.0, 100.0, 200.0] {
+        let (lo, hi, l1) = inlet_step(pe, 0.05, 300, 3000);
+        println!("inlet step, cell Peclet {pe}: min {lo:+.3e}, max - 1 {:+.3e}, L1 to erfc {l1:.3}", hi - 1.0);
+        assert!(lo > -1e-6, "undershoot {lo} at Peclet {pe}");
+        assert!(hi < 1.0 + 1e-6, "overshoot {hi} at Peclet {pe}");
+        // The front stays sharp: the profile is within about one cell of the analytic one.
+        assert!(l1 < 1.5, "L1 {l1} at Peclet {pe}");
+    }
+}
+
+#[test]
+fn hot_block_in_a_fast_stream_has_no_undershoot() {
+    // Uniform flow at cell Peclet 100 past a block held at temperature 1, inlet at 0: the
+    // temperature must stay within [0, 1] around the block's corners.
+    let (nx, ny) = (80, 40);
+    let u = 0.05;
+    let kappa = u / 100.0;
+    let mut th = Thermal::new(
+        ThermalConfig {
+            dims: [nx, ny, 1],
+            tau: 4.0 * kappa + 0.5,
+            faces: [
+                ThermalFace::Fixed { temperature: 0.0 },
+                ThermalFace::Outflow,
+                ThermalFace::Adiabatic,
+                ThermalFace::Adiabatic,
+                ThermalFace::Periodic,
+                ThermalFace::Periodic,
+            ],
+        },
+        0.0,
+    )
+    .unwrap();
+    let mut solid = vec![false; nx * ny];
+    let mut fixed = vec![f64::NAN; nx * ny];
+    for y in 15..25 {
+        for x in 15..25 {
+            solid[y * nx + x] = true;
+            fixed[y * nx + x] = 1.0;
+        }
+    }
+    th.set_solids(&solid, &fixed).unwrap();
+    let flow = vec![[1.0, u, 0.0, 0.0]; nx * ny];
+    let (mut lo, mut hi) = (f64::INFINITY, f64::NEG_INFINITY);
+    for _ in 0..2000 {
+        th.step(Some(&flow));
+        for (i, &t) in th.temperature().iter().enumerate() {
+            if !solid[i] {
+                lo = lo.min(t);
+                hi = hi.max(t);
+            }
+        }
+    }
+    println!("hot block at cell Peclet 100: fluid temperature in [{lo:+.3e}, {hi:.6}]");
+    assert!(lo > -1e-6, "undershoot {lo}");
+    assert!(hi < 1.0 + 1e-6, "overshoot {hi}");
+    assert!(hi > 0.5, "the block should heat its wake: {hi}");
+}
