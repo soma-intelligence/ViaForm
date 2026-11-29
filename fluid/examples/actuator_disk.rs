@@ -383,8 +383,8 @@ fn main() {
     let vi_lat: f64 = arg("vi", 0.04);
     let tau: f64 = arg("tau", 0.51);
     let check: u64 = arg("check", 250);
-    let window: u64 = arg("window", 2000);
-    let tol: f64 = arg("tol", 5e-3);
+    let window: u64 = arg("window", 4000);
+    let tol: f64 = arg("tol", 2e-3);
     let ramp: u64 = 1000;
 
     let text = std::fs::read_to_string(&input).unwrap_or_else(|e| panic!("{input}: {e}"));
@@ -475,9 +475,9 @@ fn main() {
     s.set_sponge(SPONGE, 0.1);
 
     let t0 = Instant::now();
-    // At least two passages of the far-wake speed through the box before convergence counts,
+    // At least four passages of the far-wake speed through the box before convergence counts,
     // so the start-up vortex ring has left.
-    let min_steps = ramp + window + (2.0 * dims[2] as f64 / w_mom_lat) as u64;
+    let min_steps = ramp + window + (4.0 * dims[2] as f64 / w_mom_lat) as u64;
     let cells = radial_order(n, c);
     let pl = Planes {
         zd,
@@ -718,7 +718,7 @@ fn main() {
     let md = format!(
         "## CFD cross-check: actuator disk\n\n\
 Source: `{input}` (mode {mode}{src_note}).\n\n\
-Method. The chosen design's hover loads (thrust and torque per unit span at the {ns} BEMT stations, times {nb} blades, {thrust:.3} N and {torque:.4} N m) were spread as a body force on a disk of voxels in ViaForm's own lattice Boltzmann solver (`viaform-fluid`, D3Q19, regularized collision with Smagorinsky LES, Guo forcing per cell). The solver has no rotating geometry, so the rotor is an actuator disk: one cell thick, {d} cells across, regularised by a Gaussian of 1.5 cells. Domain 4D by 4D by 8D ({nx} by {ny} by {nz} cells), disk 2D from the upstream face, pressure outlets at both ends, free slip on the sides. The swirl from the torque is included, as a tangential force. Run with `cargo run --release -p viaform-fluid --example actuator_disk {input}`: {conv}, {steps_run} steps, {wall:.0} s wall time on a machine shared with the optimiser run.\n\n\
+Method. The chosen design's hover loads (thrust and torque per unit span at the {ns} BEMT stations, times {nb} blades, {thrust:.3} N and {torque:.4} N m) were spread as a body force on a disk of voxels in ViaForm's own lattice Boltzmann solver (`viaform-fluid`, D3Q19, regularized collision with Smagorinsky LES, Guo forcing per cell). The solver has no rotating geometry, so the rotor is an actuator disk: one cell thick, {d} cells across, regularised by a Gaussian of 1.5 cells. Domain 4D by 4D by 8D ({nx} by {ny} by {nz} cells), disk 2D from the upstream face, pressure outlets at both ends, free slip on the sides. The swirl from the torque is included, as a tangential force. Run with `cargo run --release -p viaform-fluid --example actuator_disk {input}`: {conv}, {steps_run} steps, {wall:.0} s wall time on a shared machine.\n\n\
 Scaling. One cell is {dx_mm:.2} mm and one step {dt:.2e} s. The lattice velocity was chosen so that the momentum theory induced velocity ({vi_phys:.2} m/s) runs at {vi_lat} lattice units; the highest velocity in the box is {umax:.3} lattice units (Mach {mach:.2}). The comparison is in ratios, so the scaling only matters for the m/s values. The Reynolds number is not matched: about {re_lat:.0} on the disk diameter in the lattice against about {re_phys:.1e} for the real slipstream.\n\n\
 Numbers. The far wake is read at the vena contracta, the downstream plane where the stream tube that carries the disk's mass flow is narrowest ({far_z_r:.1}R downstream here); the velocity is flux weighted inside that tube.\n\n\
 | Check | Momentum theory or BEMT | Actuator disk | Ratio |\n\
