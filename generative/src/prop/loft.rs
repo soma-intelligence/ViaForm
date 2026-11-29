@@ -321,6 +321,37 @@ fn star_shaped(p: &[(f64, f64)], c: (f64, f64)) -> bool {
     (turn - 2.0 * PI).abs() < 1e-6
 }
 
+/// Centre for the root loop's rays and zipper: its centroid when the loop is star-shaped about
+/// it, else the nearest point of a 61 x 61 grid over the loop's bounding box about which it is
+/// (a thick cambered root squashed into the hub height can graze its centroid along the lower
+/// trailing edge). Err when no grid point sees the whole loop.
+fn root_centre(p: &[(f64, f64)]) -> Result<(f64, f64), String> {
+    let c0 = centroid(p);
+    if star_shaped(p, c0) {
+        return Ok(c0);
+    }
+    let (mut lo, mut hi) = ((f64::MAX, f64::MAX), (f64::MIN, f64::MIN));
+    for q in p {
+        lo = (lo.0.min(q.0), lo.1.min(q.1));
+        hi = (hi.0.max(q.0), hi.1.max(q.1));
+    }
+    const N: usize = 60;
+    let mut best: Option<(f64, (f64, f64))> = None;
+    for i in 1..N {
+        for j in 1..N {
+            let c = (lo.0 + (hi.0 - lo.0) * i as f64 / N as f64, lo.1 + (hi.1 - lo.1) * j as f64 / N as f64);
+            let dist = (c.0 - c0.0).hypot(c.1 - c0.1);
+            if best.is_some_and(|b| b.0 <= dist) {
+                continue;
+            }
+            if star_shaped(p, c) {
+                best = Some((dist, c));
+            }
+        }
+    }
+    best.map(|b| b.1).ok_or_else(|| "loft: root loop is not star-shaped about any point".to_string())
+}
+
 /// Where the ray from `c` through `p` leaves the box `[u.0, u.1] x [z.0, z.1]` (c inside).
 fn ray_to_box(c: (f64, f64), p: (f64, f64), u: (f64, f64), z: (f64, f64)) -> (f64, f64) {
     let d = (p.0 - c.0, p.1 - c.1);
@@ -413,7 +444,8 @@ struct Plan {
     az: Vec<f64>,
     /// Gap from blade k to the next, rad.
     gaps: Vec<f64>,
-    /// Root loop (t, z), mm, wrapped on the hub cylinder, and its centroid.
+    /// Root loop (t, z), mm, wrapped on the hub cylinder, and the centre it is star-shaped about
+    /// (its centroid unless that one fails, see `root_centre`).
     root: Vec<(f64, f64)>,
     rc: (f64, f64),
     /// Plane rings (radius mm, polygon (t, z) mm) from the fillet start out to the last tip ring.
@@ -520,7 +552,7 @@ fn plan(rotor: &Rotor, airfoils: &Path, spanwise: usize, chordwise: usize) -> Re
     };
     fit(&mut root, HUB_HALF_HEIGHT_MM - HUB_Z_MARGIN_MM, |p| p.1, |p, x| p.1 = x);
     fit(&mut root, (1.0 - SECTOR_MARGIN) * half_min, |p| p.0, |p, x| p.0 = x);
-    let rc = centroid(&root);
+    let rc = root_centre(&root)?;
 
     // Ring radii and polygons, shared by every blade.
     let mut plan: Vec<(f64, Vec<(f64, f64)>)> = vec![(r_a, root.clone())];
@@ -690,9 +722,8 @@ pub fn mesh(rotor: &Rotor, airfoils: &Path, spanwise: usize, chordwise: usize) -
         // Two rings part way out along the rays from the loop centre to the rectangle: quads
         // between rings on the same rays cannot fold, and the zipper from a ring strictly
         // inside the convex rectangle cannot fold either.
-        if !star_shaped(&root, rc) {
-            return Err("loft: root loop is not star-shaped about its centroid".into());
-        }
+        // `plan` picked rc so that the root loop is star-shaped about it.
+        debug_assert!(star_shaped(root, rc));
         let hits: Vec<(f64, f64)> = root.iter().map(|&p| ray_to_box(rc, p, (ul, ur), (-h, h))).collect();
         let mut inner = loop_ids.clone();
         for s in [1.0 / 3.0, 2.0 / 3.0] {
@@ -1075,5 +1106,23 @@ mod tests {
             }
             let _ = std::fs::remove_file(&path);
         }
+    }
+
+    #[test]
+    fn root_centre_leaves_the_centroid_only_when_needed() {
+        // Root loop of the full-run chosen rotor (SD7037 root, 16 points per side): a grazing
+        // lower trailing edge makes it not star-shaped about its centroid by 5e-4 rad.
+        let root: Vec<(f64, f64)> = vec![(-3.159,-2.400), (-3.094,-2.346), (-2.897,-2.206), (-2.570,-2.004), (-2.124,-1.764), (-1.575,-1.506), (-0.944,-1.255), (-0.255,-1.032), (0.452,-0.814), (1.142,-0.595), (1.782,-0.374), (2.338,-0.144), (2.782,0.105), (3.088,0.380), (3.239,0.682), (3.213,1.050), (3.018,1.449), (2.646,1.918), (2.165,2.252), (1.607,2.400), (1.000,2.346), (0.368,2.098), (-0.264,1.678), (-0.874,1.123), (-1.446,0.493), (-1.967,-0.142), (-2.411,-0.764), (-2.762,-1.335), (-3.019,-1.779), (-3.181,-2.042), (-3.239,-2.122)];
+        assert!(!star_shaped(&root, centroid(&root)));
+        let c = root_centre(&root).unwrap();
+        assert!(star_shaped(&root, c));
+        let c0 = centroid(&root);
+        assert!((c.0 - c0.0).hypot(c.1 - c0.1) < 1.0, "{c:?} far from {c0:?}");
+        // A star-shaped loop keeps its centroid.
+        let sq = vec![(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)];
+        assert_eq!(root_centre(&sq).unwrap(), centroid(&sq));
+        // A thin C shape has no kernel: Err.
+        let cee = vec![(0.0, 0.0), (3.0, 0.0), (3.0, 0.2), (0.2, 0.2), (0.2, 2.8), (3.0, 2.8), (3.0, 3.0), (0.0, 3.0)];
+        assert!(root_centre(&cee).is_err());
     }
 }
