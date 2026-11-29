@@ -1176,15 +1176,16 @@ pub fn plate_screws(c: &CapSpec) -> Vec<[f64; 2]> {
 pub const FAN_BOXES: [[[f64; 3]; 2]; 2] = [[[-12.5, -32.0, -308.5], [12.5, -25.0, -283.5]], [[-12.5, 25.0, -308.5], [12.5, 32.0, -283.5]]];
 pub const CAP_LIP_Z: f64 = -268.5;
 /// Outer radius of the cap lip, equal to the sleeve's round section there (flush seam).
-pub const LIP_R: f64 = 46.0;
+/// 42 since 2026-11-29 (VF-4 silhouette: an 84 mm round elbow; neck and race 4 mm smaller).
+pub const LIP_R: f64 = 42.0;
 pub const SKIN_T: f64 = 2.0;
 /// Outer radius of the sleeve's round neck under the cap lip.
-pub const NECK_R: f64 = 42.0;
+pub const NECK_R: f64 = 38.0;
 /// Ball race between the cap and the frame: ball circle radius, ball diameter, race plane.
-pub const RACE_R: f64 = 37.5;
+pub const RACE_R: f64 = 33.5;
 pub const BALL_D: f64 = 5.0;
 pub const RACE_Z: f64 = -277.0;
-pub const N_BALLS: usize = 44;
+pub const N_BALLS: usize = 39;
 
 fn pro_frame() -> Pose {
     let z = pro_axis();
@@ -1200,12 +1201,12 @@ pub fn wrist_skin_outer_hand() -> Shape {
         let s = section(p[2].min(-1.0));
         // Grows into the palm base past z 0.
         let g = smoothstep(0.0, 18.0, p[2]);
-        // Proximal edge feathered over the sleeve end (VF-4: no step ring): the skin stands
-        // 1.0 / 0.6 mm proud past z -15 and 0.4 / 0.25 at its edge (z -22), see the shell below.
-        let e = 0.4 + 0.6 * smoothstep(-22.0, -15.0, p[2]);
-        let a = s.a + e + 4.0 * g;
-        let b = s.b + 0.6 * e + 2.0 * g;
-        let d = superellipse(p[0] - s.x0 + 2.0 * g, p[1] - s.y0, a, b, 2.4);
+        // Flush with the sleeve (VF-4, no collar): over the sleeve end the skin lies in the
+        // sleeve's 1 mm rebate with the sleeve's own section, then grows into the palm.
+        let a = s.a + 4.0 * g;
+        let b = s.b + 2.0 * g;
+        let n = lerp(s.n, 2.4, smoothstep(-10.0, 0.0, p[2]));
+        let d = superellipse(p[0] - s.x0 + 2.0 * g, p[1] - s.y0, a, b, n);
         // Creases: three shallow grooves.
         let crease = [-6.0, 1.0, 8.0].iter().map(|z0| 0.5 * (-((p[2] - z0) / 0.9).powi(2)).exp()).sum::<f64>();
         (d + crease).max((-22.0 - p[2]).max(p[2] - 16.0))
@@ -1277,7 +1278,10 @@ fn wrist_and_forearm(m: &Model, homes: &BTreeMap<String, Pose>, tendons: &[Tendo
         // Cradle round the motor (the unit's body), tied to the liner by two ribs; a radial
         // M3 through a boss locks the unit (the stage housing has an M3 thread).
         let (c0, c1) = (add(u.base, scale(u.axis, 1.0)), add(u.base, scale(u.axis, a.motor_l + a.stage_l - 1.0)));
-        let cradle = tube(c0, c1, r_env + 0.3, r_env + 2.0).and(&env_in);
+        // Outer side only (from 6 mm inside the axis outward): with row B 1 mm tighter (VF-4)
+        // the inner arcs of the four cradles were cut off by the neighbours' bodies and left a
+        // loose ring in the middle of the diamond.
+        let cradle = tube(c0, c1, r_env + 0.3, r_env + 2.0).and(&env_in).and(&half_space(sub(u.base, scale(dir, 6.0)), scale(dir, -1.0)));
         let side = unit(cross(u.axis, dir));
         let mid = add(u.base, scale(u.axis, 0.5 * (a.motor_l + a.stage_l)));
         let ribs = union(vec![
@@ -1386,7 +1390,9 @@ fn wrist_and_forearm(m: &Model, homes: &BTreeMap<String, Pose>, tendons: &[Tendo
             .union(&capsule(idl.centre, add(idl.centre, scale(strut, 40.0)), 2.4))
             .union(&found_ties)
             .and(&env_in);
-        posts.push(pin.union(&tie).minus(&wheel_clear));
+        // The cheeks stay 0.4 mm inside the sleeve (VF-4: the slimmer distal skin met the row C
+        // cheeks).
+        posts.push(pin.and(&forearm_outer(SEAM_Z - 4.0, 0.0).offset(-(SKIN_T + 0.4))).union(&tie).minus(&wheel_clear));
     }
     // Lane bulkhead at the bank end (FEA 2026-11-28: the strands turn at their lane ends toward
     // the tunnel and the retinaculum, and nothing held that turn: the wfx_flexor lane end sat
@@ -1560,9 +1566,11 @@ fn wrist_and_forearm(m: &Model, homes: &BTreeMap<String, Pose>, tendons: &[Tendo
     let sleeve_outer = forearm_outer(SLEEVE_Z[0], SLEEVE_Z[1]);
     // Open tube: the skin field comes from a longer outer surface, cut to length.
     let sl = forearm_outer(SLEEVE_Z[0] - 6.0, SLEEVE_Z[1] + 6.0);
+    // The wrist end (z -22.5 to the end) is rebated 1 mm on the outside for the wrist skin,
+    // which lies in it flush (VF-4: no collar at the wrist).
     let mut sleeve = Shape::new(sl.b, move |p| {
         let d = sl.d(p);
-        d.max(-SKIN_T - d)
+        (d + 1.0 * smoothstep(-23.5, -22.0, p[2])).max(-SKIN_T - d)
     })
     .and(&bx([-60.0, -60.0, SLEEVE_Z[0]], [60.0, 60.0, SLEEVE_Z[1]]));
     // Lip plane: square to the pronation axis, so the cap lip and the shoulder keep their
@@ -1576,7 +1584,7 @@ fn wrist_and_forearm(m: &Model, homes: &BTreeMap<String, Pose>, tendons: &[Tendo
     let shoulder = sleeve_outer.and(&bx([-60.0, -60.0, lip_l + 0.6], [60.0, 60.0, lip_l + 2.6]).at(pfn)).minus(&cylinder([0.0, 0.0, -20.0], [0.0, 0.0, 40.0], NECK_R - SKIN_T).at(pfn));
     // Rounded (k 1.0) where the oval skin stops on the shoulder: a sharp edge here meshed as
     // a torn, spiky rim in the photos (VF-4 review).
-    sleeve = sleeve.smooth_and(&half_space(add(PRO_A, scale(pax, lip_l + 0.6)), scale(pax, -1.0)), 1.0).smooth_union(&shoulder, 0.8).union(&neck_tube);
+    sleeve = sleeve.smooth_and(&half_space(add(PRO_A, scale(pax, lip_l + 0.6)), scale(pax, -1.0)), 2.0).smooth_union(&shoulder, 1.5).union(&neck_tube);
     // Wrist lip (hooks the frame's distal flange) is the end ring; Voronoi cooling over the
     // dorsal muscle bank.
     let region = {
@@ -1639,11 +1647,11 @@ fn wrist_and_forearm(m: &Model, homes: &BTreeMap<String, Pose>, tendons: &[Tendo
     let wo = ws_outer.clone();
     let skin = Shape::new(wo.b, move |p| {
         let d = wo.d(p);
-        // 1.6 mm wall, 1.0 at the feathered proximal edge (the inner face stays put).
-        let t = 1.0 + 0.6 * smoothstep(-22.0, -15.0, p[2]);
+        // 1.0 mm over the sleeve's rebate (z under -14), 1.6 past the sleeve end.
+        let t = 1.0 + 0.6 * smoothstep(-14.0, -10.0, p[2]);
         d.max(-t - d)
     });
-    let mut wsk = PartDef::new("wrist_skin", "radius", "TPU 95A", Look::Skin, to_link(homes, "radius", &skin), 0.35);
+    let mut wsk = PartDef::new("wrist_skin", "radius", "TPU 95A", Look::Shell, to_link(homes, "radius", &skin), 0.35);
     wsk.flexible = true;
     wsk.print = homes["radius"];
     wsk.print_note = "standing, 2 walls, no infill: a soft sleeve with three creases; bends with the wrist".into();

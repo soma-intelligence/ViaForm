@@ -20,17 +20,17 @@ Recomputed from the layout rules on every run (rows A and B: four units in a dia
 
 | unit length mm | row bases z | bank end z | row C top: section width / needed mm | springs end to tunnel eyelets mm | PRO base over the bay spider mm | 11 units fit |
 |---|---|---|---|---|---|---|
-| 44.0 (actuator.json) | -211, -159, -107 | -59.0 | 76.9 / 75.6 | 4.0 | 0.8 | no |
-| 48.0 | -211, -155, -99 | -47.0 | 73.4 / 75.6 | -8.0 | -3.2 | no |
-| 53.0 | -211, -150, -89 | -32.0 | 69.3 / 75.6 | -23.0 | -8.2 | no |
+| 44.0 (actuator.json) | -211, -159, -107 | -59.0 | 70.7 / 75.6 | 4.0 | 0.8 | no |
+| 48.0 | -211, -155, -99 | -47.0 | 68.1 / 75.6 | -8.0 | -3.2 | no |
+| 53.0 | -211, -150, -89 | -32.0 | 65.2 / 75.6 | -23.0 | -8.2 | no |
 
-With the 31 x 44 mm units of actuator.json (drivers in the elbow cap) all 12 units fit the 317 mm forearm and the 95 x 75 belly, OPP and TAB included, none in the thenar. Since 2026-11-27 the forearm is 52 mm longer and has a fourth station, row D, by the elbow: TAB left the dorsal centre of row C (where it raised the distal dorsal skin to y 52 over s 60 to 107, a hump a human forearm does not have) for the dorsal slot of row D, so the distal forearm tapers to a human oval. The electronics packer (greedy, 4 mm between all units) found 10; this layout keeps the diamond neighbours 3.0 mm apart in row A and 2.5 mm in row B (packed tighter so the forearm tapers to the 90 x 70 mid-forearm section over it) and runs every tendon in a lane between the units and the skin instead, with at least 1.5 mm between each 3.2 mm PTFE guide tube and the nearest unit body it passes. A 31 x 44 mm unit in the thenar would make the palm about 45 mm thick, which is not a human hand. At 53 mm (drivers on the units, the earlier review) 11 units would not fit: three rows cost 3 mm of forearm per mm of unit, the springs reach the tunnel eyelets, row C sits where the forearm is too narrow for two units and PRO would push the spider and the bay 9 mm further toward the end (table).
+With the 31 x 44 mm units of actuator.json (drivers in the elbow cap) all 12 units fit the 317 mm forearm and the 100 x 85 belly (VF-4 silhouette: 60 x 40 wrist, 88 x 70 at s 120, 86 x 80 at s 260, 84 mm round elbow lip), OPP and TAB included, none in the thenar. Since 2026-11-27 the forearm is 52 mm longer and has a fourth station, row D, by the elbow: TAB left the dorsal centre of row C (where it raised the distal dorsal skin to y 52 over s 60 to 107, a hump a human forearm does not have) for the dorsal slot of row D, so the distal forearm tapers to a human oval. The electronics packer (greedy, 4 mm between all units) found 10; this layout keeps the diamond neighbours 3.0 mm apart in row A and 1.7 mm in row B (packed tighter so the forearm tapers to the 90 x 70 mid-forearm section over it) and runs every tendon in a lane between the units and the skin instead, with at least 1.5 mm between each 3.2 mm PTFE guide tube and the nearest unit body it passes. A 31 x 44 mm unit in the thenar would make the palm about 45 mm thick, which is not a human hand. At 53 mm (drivers on the units, the earlier review) 11 units would not fit: three rows cost 3 mm of forearm per mm of unit, the springs reach the tunnel eyelets, row C sits where the forearm is too narrow for two units and PRO would push the spider and the bay 9 mm further toward the end (table).
 
 ## Elbow cap and the drivers
 
 Envelope from handkit/actuator.json `elbow_cap` (read): 95 x 75 mm oval outside, 2.5 mm wall, 95 mm inside: drivers 60 mm (12 HK-MD stacks, 30 x 12.5 mm, 3 per layer at 15 mm pitch, z -316.5 to -376.5), bank / hub / fuses 27 mm (z -376.5 to -403.5), end plate zone 8 mm. The bay starts under the PRO spider (z -316.5), so the cap ends at z -414.0: 97 mm past the human elbow (z -317) where actuator.json counts 65 mm (its cap had no PRO in it). The forearm itself is 317 mm (265 mm until 2026-11-27, then 52 mm more for row D).
 
-Leads (parts `lead_*`, 4 mm OD per unit: 3 x 18 AWG and the 6-way ribbon): from under each motor base along the 8 mm gap below its row, out to a bank corner (r 33.5 mm, 1 mm less for FPL, 10 deg off the tendon lane), down past the rows below, in to r 28 mm over the race plate and through its opening; longest 201 mm (actuator.json allows 250 mm for the phase leads, 300 for the ribbon, plus the loop and drop). On the elbow side one bundle (`lead_bundle_elbow`, 6 mm OD, 167 mm) makes a 270 deg service loop at r 28 mm over the fans, so the radius-side ends stay on it from -80 to +80 deg, and drops between two spider spokes to the top driver layer. The frame is cut 0.4 mm round every lead. Not modelled: the PTFE guide tubes of the tendons where the leads cross the lanes (the leads keep at least 5 mm from a lane centre by construction), and the phase leads inside the bay from the spider to each stack.
+Leads (parts `lead_*`, 4 mm OD per unit: 3 x 18 AWG and the 6-way ribbon): from under each motor base along the 8 mm gap below its row, out to a bank corner (r 33.5 mm, 3 mm less for the row C units, 10 deg off the tendon lane), down past the rows below, in to r 24 mm over the race plate and through its opening; longest 202 mm (actuator.json allows 250 mm for the phase leads, 300 for the ribbon, plus the loop and drop). On the elbow side one bundle (`lead_bundle_elbow`, 6 mm OD, 148 mm) makes a 270 deg service loop at r 24 mm over the fans, so the radius-side ends stay on it from -80 to +80 deg, and drops between two spider spokes to the top driver layer. The frame is cut 0.4 mm round every lead. Not modelled: the PTFE guide tubes of the tendons where the leads cross the lanes (the leads keep at least 5 mm from a lane centre by construction), and the phase leads inside the bay from the spider to each stack.
 
 Cooling (estimate, not measured): the two 25 x 25 x 7 mm fans in the PRO chamber now exhaust through the cap grilles, so the chamber is the low-pressure plenum. Two streams feed it: forearm air in through the dorsal Voronoi, along the bank between the units and through the race plate opening; bay air in through the 16 holes of the end plate, past the bank layer and the driver stacks and up through the spider. Together about 1.9 L/s, 2.3 W/K: with six units holding (32.4 W in the forearm) and the drivers' 19 W in the bay, the exhaust is about 23 K over ambient (28 K at 45 W in the forearm). actuator.json's thermal model assumes two 40 mm fans (5.5 W/K): they do not fit beside PRO (the annulus is about 20 mm deep), so the hub's thermal model should use 2.3 W/K for this arm until it is measured. Cable: one M20 gland in the end plate (6-12 mm clamp) for the 10 mm supply bundle.
 
@@ -38,8 +38,8 @@ Cooling (estimate, not measured): the two 25 x 25 x 7 mm fans in the PRO chamber
 
 - `parts/<name>.stl|3mf`: every printed part on the bed in its print pose (stable names, see `assembly.json` parts).
 - `plates/plate_petg_NN.3mf`, `plates/plate_tpu_NN.3mf`: 256 x 256 plates, the fit coupon on PETG plate 1 (7 plates).
-- `assembly_home.glb`, `assembly_power_grasp.glb`: light assemblies with bought parts and tendons (assembly_home.glb 36.7 MB 1677196 tris, assembly_power_grasp.glb 36.6 MB 1674494 tris).
-- `handkit_assembly.step`: planar B-rep (AP214), printed and bought parts at home (131.3 MB).
+- `assembly_home.glb`, `assembly_power_grasp.glb`: light assemblies with bought parts and tendons (assembly_home.glb 37.6 MB 1716100 tris, assembly_power_grasp.glb 37.6 MB 1713398 tris).
+- `handkit_assembly.step`: planar B-rep (AP214), printed and bought parts at home (131.2 MB).
 - `assembly.json`: the contract (schema below). `tendons.json`: the tendon routes alone. `checks.json`: every check.
 - `handkit/spec.json`: the numbers other workstreams read.
 - `../assembly/steps.json`: assembly order hints only.
@@ -48,7 +48,7 @@ Cooling (estimate, not measured): the two 25 x 25 x 7 mm fans in the PRO chamber
 
 - Printed parts: **51** (43 designs, fit coupon extra), limit 40.
 - Screws: **35**, limit 40. Steel pins and rods: 54. Glue: none (tendon ends wrap a drum then loop over a steel pin).
-- Printed mass 823 g, bought 1200 g, total **2023 g**.
+- Printed mass 762 g, bought 1191 g, total **1952 g**.
 
 ## Checks (checks.json)
 
@@ -71,9 +71,9 @@ Forearm sections (outer skin vs human target):
 
 | from wrist mm | width | depth | target |
 |---|---|---|---|
-| 211.0 | 100.0 | 80.4 | 95.0 x 75.0 |
-| 130.0 | 94.1 | 74.8 | 90.0 x 70.0 |
-| 0.0 | 60.6 | 40.5 | 60.0 x 40.0 |
+| 185.0 | 100.1 | 85.2 | 100.0 x 85.0 |
+| 120.0 | 88.5 | 70.5 | 88.0 x 70.0 |
+| 0.0 | 60.1 | 40.3 | 60.0 x 40.0 |
 
 Thumb opposition (pad centre distance, pads facing):
 
@@ -89,7 +89,7 @@ Tendons (excursion over 88 poses, spool radius 8.5 mm):
 | fdp_index | FDP2 | 38.4 | 0.72 | 91 | 12 | 2.88 |
 | fdp_middle | FDP3 | 40.2 | 0.75 | 91 | 13 | 1.31 |
 | fdp_ring | FDP4 | 37.9 | 0.71 | 91 | 12 | 1.31 |
-| fdp_little | FDP5 | 45.3 | 0.85 | 91 | 14 | 1.63 |
+| fdp_little | FDP5 | 45.3 | 0.85 | 91 | 14 | 1.67 |
 | edc | EDC | 49.3 | 0.92 | 91 | 16 | 2.07 |
 | fpl | FPL | 29.5 | 0.55 | 91 | 9 | 3.85 |
 | epl | EPL | 57.1 | 1.07 | 91 | 18 | 1.81 |
@@ -97,9 +97,9 @@ Tendons (excursion over 88 poses, spool radius 8.5 mm):
 | opp_reposition | OPP | 37.2 | 0.70 | 91 | 12 | 1.82 |
 | tab_abductor | TAB | 26.1 | 0.49 | 91 | 8 | 1.40 |
 | tab_adductor | TAB | 31.7 | 0.59 | 91 | 10 | 2.10 |
-| wfx_flexor | WFX | 24.7 | 0.65 | 129 | 11 | 0.88 |
+| wfx_flexor | WFX | 24.7 | 0.65 | 129 | 11 | 0.79 |
 | wfx_extensor | WFX | 28.9 | 0.77 | 129 | 13 | 1.88 |
-| wdv_radial | WDV | 20.7 | 0.55 | 129 | 9 | 0.60 |
+| wdv_radial | WDV | 20.7 | 0.55 | 129 | 9 | 0.80 |
 | wdv_ulnar | WDV | 21.4 | 0.57 | 129 | 10 | 1.09 |
 | orl_index | passive | 4.9 | 0.09 | 0 | 0 | 1.36 |
 | orl_middle | passive | 4.7 | 0.09 | 0 | 0 | 1.19 |
@@ -152,8 +152,8 @@ Hand frame: +Z distal, +Y dorsal, +X radial; with right-handed axes this is a LE
 
 ## Decisions (and why)
 
-- Units stand along the forearm in three diamond stations (A elbow, B belly, C distal), axes parallel to it, so the forearm stays 95 x 75 at the belly; each spool sends its tendon over an MR63ZZ idler into one of four quadrant lanes (palmar radial / ulnar, dorsal radial / ulnar) that run to the wrist like the deep and superficial compartments.
-- PRO sits coaxial in the elbow cap and turns the whole frame on a printed ball race (44 x 5 mm balls): pronation -80..+80 with no tendon. The motor drivers are in the cap too (lead decision 2026-11-27), in the envelope of actuator.json elbow_cap, under a printed spider that carries PRO; the forearm carries only each unit's short phase and encoder leads, modelled as parts, which cross the joint in one 270 deg service loop.
+- Units stand along the forearm in three diamond stations (A elbow, B belly, C distal), axes parallel to it, so the forearm stays 100 x 85 at the belly (VF-4 silhouette, 2026-11-29); each spool sends its tendon over an MR63ZZ idler into one of four quadrant lanes (palmar radial / ulnar, dorsal radial / ulnar) that run to the wrist like the deep and superficial compartments.
+- PRO sits coaxial in the elbow cap and turns the whole frame on a printed ball race (39 x 5 mm balls, ball circle 67 mm): pronation -80..+80 with no tendon. The motor drivers are in the cap too (lead decision 2026-11-27), in the envelope of actuator.json elbow_cap, under a printed spider that carries PRO; the forearm carries only each unit's short phase and encoder leads, modelled as parts, which cross the joint in one 270 deg service loop.
 - Elbow cap end: a bought 5 mm aluminium plate (cut, not printed, so the printed count stays at 40) closes the bay with four M3 into ledge inserts; it carries the M20 gland (12 V pair, USB-C, e-stop), the hidden 1/4-20 self-clinching nut and the bay intake holes. The cap prints open end down, so the support under the spider comes out through the open end.
 - Fork / tongue joints with the clearance cut by sweeps over the full range: the fork side is slotted by the tongue's sweep first, so the tongue keeps its neck. MCP and CMC pins rock in a double-cone bore: abduction is passive, centred by the TPU ligament band.
 - Tendon ends: three turns on a drum, then a loop over a pressed 3 mm steel pin. No glue, no lid screws.

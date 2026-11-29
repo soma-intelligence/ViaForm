@@ -8,82 +8,82 @@
    "material": "PETG",
    "returncode": 0,
    "sliced": "plates/plate_petg_01.gcode.3mf",
-   "time_s": 36773.0,
-   "time_h": 10.21,
-   "grams": 152.95,
-   "support_features": 3948,
-   "support_mm3": 31552.8
+   "time_s": 50588.0,
+   "time_h": 14.05,
+   "grams": 221.35,
+   "support_features": 5400,
+   "support_mm3": 49081.5
   },
   {
    "plate": "plates/plate_petg_02.3mf",
    "material": "PETG",
    "returncode": 0,
    "sliced": "plates/plate_petg_02.gcode.3mf",
-   "time_s": 19558.0,
-   "time_h": 5.43,
-   "grams": 138.73,
-   "support_features": 745,
-   "support_mm3": 12052.8
+   "time_s": 19231.0,
+   "time_h": 5.34,
+   "grams": 129.48,
+   "support_features": 797,
+   "support_mm3": 11581.9
   },
   {
    "plate": "plates/plate_petg_03.3mf",
    "material": "PETG",
    "returncode": 0,
    "sliced": "plates/plate_petg_03.gcode.3mf",
-   "time_s": 24369.0,
-   "time_h": 6.77,
-   "grams": 184.57,
-   "support_features": 1218,
-   "support_mm3": 19997.2
+   "time_s": 23002.0,
+   "time_h": 6.39,
+   "grams": 174.07,
+   "support_features": 1184,
+   "support_mm3": 18635.8
   },
   {
    "plate": "plates/plate_petg_04.3mf",
    "material": "PETG",
    "returncode": 0,
    "sliced": "plates/plate_petg_04.gcode.3mf",
-   "time_s": 6462.0,
-   "time_h": 1.79,
-   "grams": 48.86,
-   "support_features": 335,
-   "support_mm3": 3365.7
+   "time_s": 7158.0,
+   "time_h": 1.99,
+   "grams": 48.44,
+   "support_features": 487,
+   "support_mm3": 5328.2
   },
   {
    "plate": "plates/plate_petg_05.3mf",
    "material": "PETG",
    "returncode": 0,
    "sliced": "plates/plate_petg_05.gcode.3mf",
-   "time_s": 18829.0,
-   "time_h": 5.23,
-   "grams": 89.52,
-   "support_features": 1771,
-   "support_mm3": 23384.4
+   "time_s": 40546.0,
+   "time_h": 11.26,
+   "grams": 221.66,
+   "support_features": 2094,
+   "support_mm3": 34587.3
   },
   {
    "plate": "plates/plate_petg_06.3mf",
    "material": "PETG",
    "returncode": 0,
    "sliced": "plates/plate_petg_06.gcode.3mf",
-   "time_s": 44890.0,
-   "time_h": 12.47,
-   "grams": 248.64,
-   "support_features": 2035,
-   "support_mm3": 36514.9
+   "time_s": 2572.0,
+   "time_h": 0.71,
+   "grams": 9.74,
+   "support_features": 222,
+   "support_mm3": 2069.1
   },
   {
    "plate": "plates/plate_tpu_01.3mf",
    "material": "TPU",
    "returncode": 0,
    "sliced": "plates/plate_tpu_01.gcode.3mf",
-   "time_s": 23618.0,
-   "time_h": 6.56,
-   "grams": 82.11,
-   "support_features": 744,
+   "time_s": 23008.0,
+   "time_h": 6.39,
+   "grams": 79.5,
+   "support_features": 746,
    "support_mm3": 9249.3
   }
  ],
- "total_hours": 48.47,
- "total_grams": 945.4,
- "petg_grams": 863.3,
- "tpu_grams": 82.1,
- "support_mm3_total": 136117.1
+ "total_hours": 46.14,
+ "total_grams": 884.2,
+ "petg_grams": 804.7,
+ "tpu_grams": 79.5,
+ "support_mm3_total": 130533.1
 }

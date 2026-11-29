@@ -515,41 +515,38 @@ pub struct Section {
 }
 
 /// Control stations (s = mm from the wrist crease): full width, full depth, centre x, y.
-pub const PROFILE: [(f64, f64, f64, f64, f64); 12] = [
+pub const PROFILE: [(f64, f64, f64, f64, f64); 13] = [
     (-4.0, 59.5, 40.0, -2.0, 0.0),
-    // VF-4 look review (2026-11-29, "bottle"): the width now rises almost linearly from the
-    // wrist (0.23 to 0.30 mm per mm up to s 107), so there is no narrow neck and no shoulder
-    // where row C starts; the depth keeps the old values over row C (lanes and strands).
-    (20.0, 65.0, 43.0, -2.0, 0.0),
-    (60.0, 76.0, 58.0, -1.5, 1.0),
-    (100.0, 88.0, 70.0, -1.0, 0.5),
-    // Mid forearm over row B (its tighter diamond, layout::SLOT_B): 94 x 75 at s 130.
-    (125.0, 93.5, 74.3, 0.0, 1.0),
-    (160.0, 96.5, 77.0, 0.0, 1.0),
-    // Muscle belly in the proximal third, 100 x 80 at s 205 to 211 (95 x 75 target within the
-    // check's 6 % and 8 %): the forearm swells past row B and narrows again to the elbow.
-    (205.0, 100.0, 80.0, 0.0, 1.5),
-    (240.0, 98.0, 82.5, 0.0, 1.0),
-    // Row D (s 219 to 263, TAB on the dorsal slot) and the elbow: the section rounds off
-    // (human forearm near the epicondyles) and meets the elbow cap lip as one circle, 92 mm.
-    (257.0, 95.0, 86.0, 0.0, 0.3),
-    (266.0, 92.2, 91.2, 0.0, 0.0),
-    (274.0, 92.0, 92.0, 0.0, 0.0),
-    (317.0, 88.0, 88.0, 0.0, 0.0),
+    // VF-4 look review, second pass (coordinator silhouette, 2026-11-29): s0 60 x 40, s60
+    // 70 x 52, s120 88 x 70, belly 100 x 85 over s 170 to 200, elbow 86 x 80 at s 260, curved
+    // all along (no straight run over 30 mm). Row B's diamond is 1 mm narrower (SLOT_B) for
+    // the s 124 to 159 bodies, and the elbow lip is 84 mm round (LIP_R, race 4 mm smaller).
+    (20.0, 62.5, 42.0, -2.0, 0.0),
+    (60.0, 70.0, 52.0, -1.5, 0.5),
+    (90.0, 78.5, 61.0, -1.0, 0.5),
+    (120.0, 88.5, 70.5, 0.0, 1.0),
+    (145.0, 96.0, 79.0, 0.0, 1.0),
+    (170.0, 99.6, 84.4, 0.0, 1.5),
+    (200.0, 99.6, 85.0, 0.0, 1.5),
+    (230.0, 95.0, 83.5, 0.0, 1.0),
+    (257.0, 87.5, 81.0, 0.0, 0.3),
+    (266.0, 84.2, 83.6, 0.0, 0.0),
+    (274.0, 84.0, 84.0, 0.0, 0.0),
+    (317.0, 82.0, 82.0, 0.0, 0.0),
 ];
 
 /// Human target for the section report (50th percentile adult male; belly and wrist from SPEC
 /// 4T; mid-forearm from a 25.5 cm mid-forearm circumference, flattened 0.78).
 pub const HUMAN_TARGET: [(f64, f64, f64, &str); 3] = [
-    (211.0, 95.0, 75.0, "muscle belly, one third from the elbow (SPEC 4T)"),
-    (130.0, 90.0, 70.0, "mid-forearm (circumference about 25.5 cm, depth / width 0.78)"),
+    (185.0, 100.0, 85.0, "muscle belly, proximal third (VF-4 silhouette, 2026-11-29; SPEC 4T said 95 x 75)"),
+    (120.0, 88.0, 70.0, "mid-forearm (VF-4 silhouette, 2026-11-29)"),
     (0.0, 60.0, 40.0, "wrist crease (SPEC 4T)"),
 ];
 
-/// The frame's liner section (the muscle bank's outer wall, inside the sleeve): the sleeve's
-/// own section up to s 125, then the pre VF-4 forearm (LINER_PROFILE) past s 160, so the
-/// belly the sleeve gained (2026-11-29) is air between sleeve and frame, not a bigger frame
-/// (the frame stays where its unit cradles, idler ties and flange were sized).
+/// The frame's liner section (the muscle bank's outer wall, inside the sleeve): the smaller of
+/// the sleeve's section and the pre VF-4 forearm (LINER_PROFILE), half axis by half axis, so
+/// the belly the sleeve gained (2026-11-29) is air between sleeve and frame, not a bigger
+/// frame, and the liner follows the skin wherever the skin is slimmer than before.
 pub const LINER_PROFILE: [(f64, f64, f64, f64, f64); 11] = [
     (-4.0, 60.0, 40.0, -2.0, 0.0),
     (20.0, 62.0, 43.0, -2.0, 0.0),
@@ -570,8 +567,9 @@ pub fn section(z: f64) -> Section {
 
 pub fn liner_section(z: f64) -> Section {
     let (n, o) = (section(z), section_of(&LINER_PROFILE, z));
-    let t = smoothstep(125.0, 160.0, -z);
-    Section { a: lerp(n.a, o.a, t), b: lerp(n.b, o.b, t), x0: lerp(n.x0, o.x0, t), y0: lerp(n.y0, o.y0, t), n: n.n }
+    // Smooth minimum (k 2 mm) so the liner has no crease where the two cross.
+    let m = |x: f64, y: f64| x.min(y) - 0.125 * (2.0 - (x - y).abs()).max(0.0).powi(2);
+    Section { a: m(n.a, o.a), b: m(n.b, o.b), x0: n.x0, y0: n.y0, n: n.n }
 }
 
 fn section_of(p: &[(f64, f64, f64, f64, f64)], z: f64) -> Section {

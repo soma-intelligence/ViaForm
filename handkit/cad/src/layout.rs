@@ -119,7 +119,9 @@ pub const SLOT: [[f64; 2]; 7] = [[28.5, 1.0], [-28.5, 1.0], [0.0, 19.5], [0.0, -
 /// so the forearm can taper toward the 90 x 70 mid-forearm section: radial and ulnar units
 /// 0.5 mm further in, dorsal and palmar 0.1 mm in, neighbours 2.5 mm apart (row A: 3.0) and
 /// 1.0 mm between each unit and the sleeve's inside (row A: about 1.8).
-pub const SLOT_B: [[f64; 2]; 4] = [[28.0, 1.0], [-28.0, 1.0], [0.0, 19.4], [0.0, -17.4]];
+/// VF-4 (2026-11-29): radial and ulnar 1 mm further in again (x 27), so the skin can taper
+/// to 88 x 70 at s 120 just distal of the bodies.
+pub const SLOT_B: [[f64; 2]; 4] = [[27.0, 1.0], [-27.0, 1.0], [0.0, 19.4], [0.0, -17.4]];
 /// The (x, y) of a diamond slot in station `s` (0 A, 1 B, 2 C).
 pub fn slot_xy(slot: usize, s: usize) -> [f64; 2] {
     if s == 1 && slot < 4 { SLOT_B[slot] } else { SLOT[slot] }
@@ -154,16 +156,90 @@ pub fn units(a: &Actuator) -> Vec<Unit> {
 /// The PRO output face (where the frame hub couples) along the pronation axis from PRO_A.
 pub const PRO_OUTPUT_FROM_A: f64 = -1.0;
 
-/// A strand's spot: its lane spot; row C strands (no unit distal to them, and the forearm
-/// narrows there) sit 5 mm further in.
+/// A strand's spot at its idler: its lane spot; row C strands (no unit distal to them, and
+/// the forearm narrows there) sit 5 mm further in, then where the lane ends (see lane_ends).
 pub fn strand_spot(s: &Strand, u: &Unit, a: &Actuator) -> [f64; 2] {
+    if is_row_c(u, a) { lane_end_spot(s.tendon, a) } else { strand_spot0(s, u, a) }
+}
+
+fn is_row_c(u: &Unit, a: &Actuator) -> bool {
+    (u.base[2] - station_z(a)[2]).abs() < 1.0
+}
+
+fn strand_spot0(s: &Strand, u: &Unit, a: &Actuator) -> [f64; 2] {
     let p = lane_spot(s.lane, s.k);
-    if (u.base[2] - station_z(a)[2]).abs() < 1.0 {
+    if is_row_c(u, a) {
         let d = unit([LANES[s.lane][0], LANES[s.lane][1], 0.0]);
         [p[0] - 5.0 * d[0], p[1] - 5.0 * d[1]]
     } else {
         p
     }
+}
+
+/// Lane guide tube (3.2 mm OD) inside the sleeve wall (SKIN_T 2 mm) with 0.2 mm to spare.
+pub const LANE_INSET: f64 = 3.8;
+/// Two lane tubes on one ray of a lane keep this much between centres.
+pub const LANE_GAP: f64 = 3.4;
+/// How far a row C spot may give way to an outer strand on its ray.
+pub const ROW_C_GIVE: f64 = 0.0;
+
+/// Where each strand leaves the bank (x, y at bank_end). VF-4 second pass (2026-11-29): the
+/// skin narrows to 70 x 52 at s 60, so the lanes (laid out for the old 96 x 77 forearm) would
+/// poke through it. Each spot moves in along its lane's direction just enough to sit
+/// LANE_INSET inside the section there; spots on one ray of a lane stay LANE_GAP apart (the
+/// inner one gives way). Rows A, B and D bend in from row C's base on; row C strands start
+/// at the new spot (their idler moves with it).
+pub fn lane_ends(a: &Actuator) -> Vec<(&'static str, [f64; 2])> {
+    let us = units(a);
+    let z = bank_end(a);
+    let sec = section(z);
+    let inside = |q: [f64; 2]| -> bool {
+        ((q[0] - sec.x0).abs() / (sec.a - LANE_INSET)).powf(sec.n) + ((q[1] - sec.y0).abs() / (sec.b - LANE_INSET)).powf(sec.n) <= 1.0
+    };
+    // (tendon, lane, tangent offset, radial depth after the fit, row C)
+    let mut rows: Vec<(&'static str, usize, f64, f64, bool)> = Vec::new();
+    for s in strands() {
+        let u = us.iter().find(|u| u.name == s.unit).unwrap();
+        let p = strand_spot0(&s, u, a);
+        let d = unit([LANES[s.lane][0], LANES[s.lane][1], 0.0]);
+        let (r, t) = (p[0] * d[0] + p[1] * d[1], -p[0] * d[1] + p[1] * d[0]);
+        let at = |r: f64| [r * d[0] - t * d[1], r * d[1] + t * d[0]];
+        let mut rr = r;
+        while !inside(at(rr)) && rr > r - 15.0 {
+            rr -= 0.05;
+        }
+        rows.push((s.tendon, s.lane, t, rr, is_row_c(u, a)));
+    }
+    // Outermost first on each ray; an inner spot keeps LANE_GAP below the one outside it. A
+    // row C spot carries its idler right by its own spool (0.9 mm in already touches it), so
+    // it gives way at most ROW_C_GIVE; the outer strand stops short instead (EDC: its cord
+    // still clears the sleeve's inside by about 0.3 mm).
+    let mut order: Vec<usize> = (0..rows.len()).collect();
+    order.sort_by(|&i, &j| rows[j].3.partial_cmp(&rows[i].3).unwrap());
+    for (n, &i) in order.iter().enumerate() {
+        for &j in &order[..n] {
+            if rows[j].1 == rows[i].1 && (rows[j].2 - rows[i].2).abs() < 1.0 {
+                let want = rows[i].3.min(rows[j].3 - LANE_GAP);
+                let lim = rows[i].3 - ROW_C_GIVE;
+                if rows[i].4 && want < lim {
+                    rows[i].3 = lim;
+                    rows[j].3 = lim + LANE_GAP;
+                } else {
+                    rows[i].3 = want;
+                }
+            }
+        }
+    }
+    rows.iter()
+        .map(|&(n, l, t, r, _)| {
+            let d = unit([LANES[l][0], LANES[l][1], 0.0]);
+            (n, [r * d[0] - t * d[1], r * d[1] + t * d[0]])
+        })
+        .collect()
+}
+
+pub fn lane_end_spot(tendon: &str, a: &Actuator) -> [f64; 2] {
+    lane_ends(a).into_iter().find(|e| e.0 == tendon).unwrap().1
 }
 
 /// Spots in a lane: k = -1, 0, +1 along the skin tangent, 3 = inward.
@@ -273,7 +349,12 @@ fn lane_sites<'a>(r: Route<'a>, s: &Strand, u: &Unit, a: &Actuator) -> Route<'a>
         .wrap(&format!("{}_idler", s.tendon), "radius", idl.centre, idl.axis, IDLER_R, sub(scale(idl.u, 1.0), [0.0, 0.0, 1.0]));
     // Lane: one site after the idler and one at the end of the bank.
     r = r.site(&format!("{}_lane_{}", s.tendon, st), "radius", [spot[0], spot[1], idl.centre[2] + 4.0]);
-    r.site(&format!("{}_lane_end", s.tendon), "radius", [spot[0], spot[1], bank_end(a)])
+    let end = lane_end_spot(s.tendon, a);
+    if norm([end[0] - spot[0], end[1] - spot[1], 0.0]) > 0.01 {
+        // Straight past row C's units, then in toward the narrower distal forearm.
+        r = r.site(&format!("{}_lane_bend", s.tendon), "radius", [spot[0], spot[1], station_z(a)[2]]);
+    }
+    r.site(&format!("{}_lane_end", s.tendon), "radius", [end[0], end[1], bank_end(a)])
 }
 
 // ---------------------------------------------------------------- tendon routes
@@ -534,7 +615,8 @@ pub fn homes(m: &Model) -> BTreeMap<String, Pose> {
 /// the fans) and drops to the driver bay roof.
 pub const LEAD_R: f64 = 2.0;
 pub const LEAD_CORNER_R: f64 = 33.5;
-pub const LEAD_LOOP_R: f64 = 28.0;
+/// 24 since the race shrank 4 mm (VF-4, 2026-11-29): the loop passes the race plate opening.
+pub const LEAD_LOOP_R: f64 = 24.0;
 pub const LEAD_LOW_Z: f64 = -266.0;
 pub const LEAD_LOOP_Z: f64 = -278.0;
 pub const BUNDLE_R: f64 = 3.0;
@@ -580,9 +662,17 @@ pub fn unit_leads(a: &Actuator) -> Vec<(&'static str, Vec<V3>)> {
                 pts.push([u.base[0], u.base[1], zg]);
                 // The FPL lead runs 1 mm further in (the forearm tapers over its corner); the
                 // others keep the corner radius, clear of the wrist idler bearings.
-                let cr = if u.name == "FPL" { LEAD_CORNER_R - 1.0 } else { LEAD_CORNER_R };
-                pts.push(polar(cr, deg, zg));
-                pts.push(polar(cr, deg, LEAD_LOW_Z));
+                // Row C leads (FPL, OPP) start at s 111 where the skin tapers to 85 x 67 since
+                // VF-4 (2026-11-29): they leave 2.5 mm further in and reach r 32.5 (the old FPL
+                // corner, clear of the row A idlers) 16 mm proximal.
+                if row == 2 {
+                    pts.push(polar(LEAD_CORNER_R - 2.5, deg, zg));
+                    pts.push(polar(LEAD_CORNER_R - 1.0, deg, zg - 16.0));
+                    pts.push(polar(LEAD_CORNER_R - 1.0, deg, LEAD_LOW_Z));
+                } else {
+                    pts.push(polar(LEAD_CORNER_R, deg, zg));
+                    pts.push(polar(LEAD_CORNER_R, deg, LEAD_LOW_Z));
+                }
             }
             pts.push(polar(LEAD_LOOP_R, deg, LEAD_LOW_Z));
             pts.push(polar(LEAD_LOOP_R, deg, LEAD_LOOP_Z));

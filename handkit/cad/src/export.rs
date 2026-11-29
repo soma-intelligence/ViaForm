@@ -464,7 +464,22 @@ pub fn all(h: &Hand, meshes: &BTreeMap<String, TriMesh>, bought: &[(Bought, TriM
     // Voronoi panel and the split lap: at the 40k budget the quadric collapse tore their edges
     // in the photos (VF-4 review), so they keep up to 400k triangles each.
     let skin_part = |n: &str| matches!(n, "forearm_sleeve" | "forearm_sleeve_elbow" | "elbow_cap" | "wrist_skin");
-    let light_parts: BTreeMap<String, TriMesh> = meshes.par_iter().map(|(n, mm)| (n.clone(), if skin_part(n) { light(mm, 0.5, 4_000, 400_000) } else { light(mm, 0.10, 4_000, 40_000) })).collect();
+    // The forearm frame halves are large thin-walled parts: at 40k triangles the decimation
+    // itself left walls under 0.4 mm that viaform-report's DFM (run on the GLB) counted.
+    let frame_part = |n: &str| matches!(n, "forearm_frame" | "forearm_frame_elbow");
+    let light_parts: BTreeMap<String, TriMesh> = meshes
+        .par_iter()
+        .map(|(n, mm)| {
+            let l = if skin_part(n) {
+                light(mm, 0.5, 4_000, 400_000)
+            } else if frame_part(n) {
+                light(mm, 0.25, 4_000, 120_000)
+            } else {
+                light(mm, 0.10, 4_000, 40_000)
+            };
+            (n.clone(), l)
+        })
+        .collect();
     let light_bought: Vec<(Bought, TriMesh)> = bought.par_iter().map(|(b, mm)| (b.clone(), light(mm, 0.3, 200, 4_000))).collect();
     let mut glb_rows = Vec::new();
     for (name, a) in [("home", zero()), ("power_grasp", power_grasp())] {

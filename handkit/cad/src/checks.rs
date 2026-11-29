@@ -330,7 +330,7 @@ fn sections(h: &Hand) -> Value {
     }
     let a = &h.act;
     let row_b_end = station_z(a)[1] + a.length();
-    let mid_only = rows.iter().all(|r| r["pass"] == true || r["station_from_wrist_mm"].as_f64() == Some(130.0));
+    let mid_only = rows.iter().all(|r| r["pass"] == true || r["station_from_wrist_mm"].as_f64() == Some(120.0));
     let mut v = json!({"scope": "handkit", "rows": rows, "pass": ok, "rule": "outer skin width within 6 %, depth within 8 % of the human target"});
     if !ok && mid_only {
         v["explained"] = json!(format!("only the mid-forearm station misses. Its 90 x 70 target is this workstream's own human estimate (SPEC 4T fixes only the belly, 95 x 75, and the wrist, 60 x 40). Row B, four {:.0} x {:.0} mm units in a diamond, runs to {:.0} mm from the wrist, and a diamond of these units needs the belly section down to there: the forearm cannot taper before it.", a.motor_d, a.length(), -row_b_end));

@@ -584,68 +584,68 @@
       },
       {
         "fits_256_bed": true,
-        "overhang_over_45deg_mm2": 11513.24,
+        "overhang_over_45deg_mm2": 9520.82,
         "part": "forearm_frame_elbow",
         "print_note": "standing, elbow end (race ring) down; row D cradle (TAB) open to the side; the spigot socket prints as a straight wall",
         "print_size_mm": [
-          88.65,
-          84.9,
-          67.63
+          88.27,
+          77.42,
+          67.47
         ]
       },
       {
         "fits_256_bed": true,
-        "overhang_over_45deg_mm2": 6282.1,
+        "overhang_over_45deg_mm2": 5536.07,
         "part": "forearm_frame",
         "print_note": "standing, wrist end up, split face (spigot) down on the bed; unit windows open to the sides; drill the fork pin holes 2.9",
         "print_size_mm": [
-          88.55,
-          71.44,
+          88.36,
+          71.43,
           220.12
         ]
       },
       {
         "fits_256_bed": true,
-        "overhang_over_45deg_mm2": 1702.87,
+        "overhang_over_45deg_mm2": 1763.38,
         "part": "forearm_sleeve_elbow",
         "print_note": "standing, elbow end down; the lap (inner 0.8 mm of the wall, 6 mm) up",
         "print_size_mm": [
-          99.86,
-          91.99,
-          65.51
+          97.7,
+          85.67,
+          65.33
         ]
       },
       {
         "fits_256_bed": true,
-        "overhang_over_45deg_mm2": 1495.94,
+        "overhang_over_45deg_mm2": 1496.41,
         "part": "forearm_sleeve",
         "print_note": "standing, split end down (the widest section); a thin tapered tube, no support; Voronoi only on the dorsal bank; slides over the elbow piece's lap",
         "print_size_mm": [
-          100.01,
-          80.56,
+          100.12,
+          85.15,
           201.03
         ]
       },
       {
         "fits_256_bed": true,
-        "overhang_over_45deg_mm2": 33.7,
+        "overhang_over_45deg_mm2": 35.89,
         "part": "wrist_skin",
         "print_note": "standing, 2 walls, no infill: a soft sleeve with three creases; bends with the wrist",
         "print_size_mm": [
-          70.31,
-          45.52,
-          38.0
+          67.76,
+          44.12,
+          38.01
         ]
       },
       {
         "fits_256_bed": true,
-        "overhang_over_45deg_mm2": 5502.51,
+        "overhang_over_45deg_mm2": 5181.02,
         "part": "elbow_cap",
         "print_note": "open end down (the plate pocket on the bed), lip up; support only inside: under the race groove and under the PRO spider, pulled out through the open end",
         "print_size_mm": [
           95.34,
-          92.16,
-          147.43
+          84.26,
+          147.24
         ]
       },
       {
@@ -699,30 +699,30 @@
     "pass": true,
     "rows": [
       {
-        "depth_mm": 80.38,
+        "depth_mm": 85.17,
         "pass": true,
-        "station_from_wrist_mm": 211.0,
-        "target_depth_mm": 75.0,
-        "target_width_mm": 95.0,
-        "width_mm": 100.0,
-        "z_hand_mm": -211.0
+        "station_from_wrist_mm": 185.0,
+        "target_depth_mm": 85.0,
+        "target_width_mm": 100.0,
+        "width_mm": 100.13,
+        "z_hand_mm": -185.0
       },
       {
-        "depth_mm": 74.83,
+        "depth_mm": 70.5,
         "pass": true,
-        "station_from_wrist_mm": 130.0,
+        "station_from_wrist_mm": 120.0,
         "target_depth_mm": 70.0,
-        "target_width_mm": 90.0,
-        "width_mm": 94.14,
-        "z_hand_mm": -130.0
+        "target_width_mm": 88.0,
+        "width_mm": 88.5,
+        "z_hand_mm": -120.0
       },
       {
-        "depth_mm": 40.5,
+        "depth_mm": 40.33,
         "pass": true,
         "station_from_wrist_mm": 0.0,
         "target_depth_mm": 40.0,
         "target_width_mm": 60.0,
-        "width_mm": 60.62,
+        "width_mm": 60.09,
         "z_hand_mm": -1.0
       }
     ],
@@ -1010,7 +1010,7 @@
         "bodies": 1,
         "manifold": true,
         "part": "forearm_frame_elbow",
-        "triangles": 309670
+        "triangles": 259966
       },
       {
         "bad_edges": 0,
@@ -1018,7 +1018,7 @@
         "bodies": 1,
         "manifold": true,
         "part": "forearm_frame",
-        "triangles": 574618
+        "triangles": 517084
       },
       {
         "bad_edges": 0,
@@ -1026,7 +1026,7 @@
         "bodies": 1,
         "manifold": true,
         "part": "forearm_sleeve_elbow",
-        "triangles": 269860
+        "triangles": 210506
       },
       {
         "bad_edges": 0,
@@ -1034,7 +1034,7 @@
         "bodies": 1,
         "manifold": true,
         "part": "forearm_sleeve",
-        "triangles": 437256
+        "triangles": 366972
       },
       {
         "bad_edges": 0,
@@ -1042,7 +1042,7 @@
         "bodies": 1,
         "manifold": true,
         "part": "wrist_skin",
-        "triangles": 24040
+        "triangles": 23690
       },
       {
         "bad_edges": 0,
@@ -1050,7 +1050,7 @@
         "bodies": 1,
         "manifold": true,
         "part": "elbow_cap",
-        "triangles": 621528
+        "triangles": 588678
       },
       {
         "bad_edges": 0,
@@ -1940,8 +1940,8 @@
       {
         "excursion_mm": 38.42,
         "full_stroke_ms_no_load": 12.24,
-        "length_max_mm": 325.66,
-        "length_min_mm": 287.24,
+        "length_max_mm": 327.59,
+        "length_min_mm": 289.17,
         "moment_arms_home": [
           {
             "joint": "wrist_flex",
@@ -2004,8 +2004,8 @@
       {
         "excursion_mm": 37.94,
         "full_stroke_ms_no_load": 12.08,
-        "length_max_mm": 356.87,
-        "length_min_mm": 318.93,
+        "length_max_mm": 349.56,
+        "length_min_mm": 311.62,
         "moment_arms_home": [
           {
             "joint": "wrist_flex",
@@ -2036,8 +2036,8 @@
       {
         "excursion_mm": 45.29,
         "full_stroke_ms_no_load": 14.42,
-        "length_max_mm": 366.06,
-        "length_min_mm": 320.77,
+        "length_max_mm": 364.6,
+        "length_min_mm": 319.32,
         "moment_arms_home": [
           {
             "joint": "wrist_flex",
@@ -2056,8 +2056,8 @@
             "moment_arm_mm": 9.96
           }
         ],
-        "path_inside_parts_mm": 1.63,
-        "path_inside_where": "forearm_frame at home [-24.4, -17.46, -128.67]",
+        "path_inside_parts_mm": 1.67,
+        "path_inside_where": "forearm_frame at home [-24.4, -17.46, -128.81]",
         "peak_pull_n": 90.94,
         "pull_ok": true,
         "spool_ok": true,
@@ -2068,8 +2068,8 @@
       {
         "excursion_mm": 49.32,
         "full_stroke_ms_no_load": 15.71,
-        "length_max_mm": 373.83,
-        "length_min_mm": 324.51,
+        "length_max_mm": 372.71,
+        "length_min_mm": 323.39,
         "moment_arms_home": [
           {
             "joint": "wrist_flex",
@@ -2160,8 +2160,8 @@
       {
         "excursion_mm": 57.14,
         "full_stroke_ms_no_load": 18.2,
-        "length_max_mm": 322.61,
-        "length_min_mm": 265.47,
+        "length_max_mm": 321.75,
+        "length_min_mm": 264.61,
         "moment_arms_home": [
           {
             "joint": "wrist_flex",
@@ -2228,8 +2228,8 @@
       {
         "excursion_mm": 37.16,
         "full_stroke_ms_no_load": 11.84,
-        "length_max_mm": 191.6,
-        "length_min_mm": 154.44,
+        "length_max_mm": 190.23,
+        "length_min_mm": 153.07,
         "moment_arms_home": [
           {
             "joint": "wrist_flex",
@@ -2260,8 +2260,8 @@
       {
         "excursion_mm": 26.13,
         "full_stroke_ms_no_load": 8.32,
-        "length_max_mm": 304.17,
-        "length_min_mm": 278.04,
+        "length_max_mm": 298.6,
+        "length_min_mm": 272.47,
         "moment_arms_home": [
           {
             "joint": "wrist_flex",
@@ -2316,16 +2316,16 @@
       {
         "excursion_mm": 24.68,
         "full_stroke_ms_no_load": 11.14,
-        "length_max_mm": 218.75,
-        "length_min_mm": 194.06,
+        "length_max_mm": 213.75,
+        "length_min_mm": 189.06,
         "moment_arms_home": [
           {
             "joint": "wrist_flex",
             "moment_arm_mm": 14.61
           }
         ],
-        "path_inside_parts_mm": 0.88,
-        "path_inside_where": "forearm_sleeve at home [18.6, -23.54, -60.99]",
+        "path_inside_parts_mm": 0.79,
+        "path_inside_where": "forearm_frame at home [15.22, -20.31, -70.52]",
         "peak_pull_n": 128.83,
         "pull_ok": true,
         "spool_ok": true,
@@ -2336,8 +2336,8 @@
       {
         "excursion_mm": 28.88,
         "full_stroke_ms_no_load": 13.03,
-        "length_max_mm": 250.61,
-        "length_min_mm": 221.73,
+        "length_max_mm": 247.48,
+        "length_min_mm": 218.6,
         "moment_arms_home": [
           {
             "joint": "wrist_flex",
@@ -2356,16 +2356,16 @@
       {
         "excursion_mm": 20.7,
         "full_stroke_ms_no_load": 9.34,
-        "length_max_mm": 228.75,
-        "length_min_mm": 208.05,
+        "length_max_mm": 226.31,
+        "length_min_mm": 205.6,
         "moment_arms_home": [
           {
             "joint": "wrist_dev",
             "moment_arm_mm": 24.0
           }
         ],
-        "path_inside_parts_mm": 0.6,
-        "path_inside_where": "forearm_frame at home [24.54, 19.6, -68.95]",
+        "path_inside_parts_mm": 0.8,
+        "path_inside_where": "forearm_frame at home [22.28, 17.24, -70.52]",
         "peak_pull_n": 128.83,
         "pull_ok": true,
         "spool_ok": true,
@@ -2376,8 +2376,8 @@
       {
         "excursion_mm": 21.43,
         "full_stroke_ms_no_load": 9.67,
-        "length_max_mm": 264.39,
-        "length_min_mm": 242.96,
+        "length_max_mm": 258.44,
+        "length_min_mm": 237.01,
         "moment_arms_home": [
           {
             "joint": "wrist_dev",
