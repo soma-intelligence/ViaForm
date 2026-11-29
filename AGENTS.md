@@ -30,7 +30,7 @@ patches inside them.
 | Xcode project | `cd apple && xcodegen generate` (the `.xcodeproj` is generated from `apple/project.yml`) |
 | Apple self-test | launch the app with `--selftest`; `--compat-selftest` runs only the versions and compatibility checks |
 
-CI (`.github/workflows/ci.yml`) runs `cargo test --release --workspace` on macOS (four
+CI (`.github/workflows/ci.yml`) runs `cargo test --release --workspace` on macOS (five
 wall-clock tests skipped, listed in the workflow), builds the bridge, generates the Xcode
 project and builds `ViaForm-macOS` and `ViaForm-iOS` (simulator) unsigned. Run the same, plus
 the app's `--selftest`, before proposing a change.
