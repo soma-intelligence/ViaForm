@@ -73,6 +73,9 @@ const E387_LINEAR_DEG: (f64, f64) = (-3.0, 8.0);
 /// Spec 6 targets for the E387 check.
 const E387_CL_TOL: f64 = 0.1;
 const E387_CD_TOL: f64 = 0.20;
+/// Spec 6 targets for the BEMT against the UIUC static tests: CT within 10 %, CP within 15 %.
+const UIUC_CT_TOL: f64 = 0.10;
+const UIUC_CP_TOL: f64 = 0.15;
 /// Kinematic viscosity and speed of sound of the BPM prediction code (NASA RP-1218, appendix D,
 /// program PREDICT, DATA VISC and DATA C0), used for the table comparison.
 const BPM_NU: f64 = 1.4529e-5;
@@ -144,7 +147,10 @@ fn main() {
     };
     let docs = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../docs/generative/prop5");
     let out = if budget.name == "quick" { docs.join("quick") } else { docs.clone() };
-    std::fs::create_dir_all(&out).expect("output directory");
+    if let Err(e) = std::fs::create_dir_all(&out) {
+        eprintln!("prop5: cannot create {}: {e}", out.display());
+        std::process::exit(1);
+    }
     let airfoils = docs.join("airfoils");
     log(&format!(
         "prop5 {} mode, seed {SEED}: {} generations x {} population, weights {:?}, Nelder-Mead {} evaluations; sensitivity {} x {}, weights {:?}, Nelder-Mead {}; output {}",
@@ -160,30 +166,67 @@ fn main() {
         out.display()
     ));
 
-    let polars = PolarSet::load(&docs.join("polars.json")).expect("polars.json");
-    let mut ctx = Context::new(polars, &airfoils).expect("optimiser context");
+    // Setup: without the polars, the context or the thickness model nothing can run, so a
+    // failure here stops the run with the reason.
+    let fatal = |what: &str, e: String| -> ! {
+        eprintln!("prop5: {what}: {e}");
+        std::process::exit(1);
+    };
+    let polars = PolarSet::load(&docs.join("polars.json")).unwrap_or_else(|e| fatal("polars", e));
+    let mut ctx = Context::new(polars, &airfoils).unwrap_or_else(|e| fatal("optimiser context", e));
     ctx.nm_evals = budget.nm_evals;
     let names: Vec<String> = ctx.polars.names().to_vec();
-    let thick = ThicknessModel::with_names(&ctx.baseline, &airfoils, &names, ctx.full.chord_pts).expect("thickness model");
+    let thick = ThicknessModel::with_names(&ctx.baseline, &airfoils, &names, ctx.full.chord_pts).unwrap_or_else(|e| fatal("thickness model", e));
     log(&format!(
         "context ready: identified 51466 hover {:.2} W, dBA_ref {:.2} at 1 m, full throttle thrust floor {:.2} N",
         ctx.ref_hover_power, ctx.ref_dba_1m, ctx.ref_full_thrust
     ));
 
+    // results.json is written after every phase, so a late failure keeps what was computed.
+    let blades = ctx.bounds.blades;
+    let n_b = blades.1 - blades.0 + 1;
+    let main_evals = budget.main_evals(n_b);
+    let sens_evals = budget.sens_evals(n_b);
+    let mut results = json!({
+        "run": {
+            "mode": budget.name,
+            "seed": SEED,
+            "generations": budget.generations,
+            "population": budget.pop,
+            "weights": budget.weights,
+            "nm_evals": budget.nm_evals,
+            "evaluations_main": main_evals,
+            "sensitivity": { "generations": budget.sens_generations, "population": budget.sens_pop, "weights": budget.sens_weights, "nm_evals": budget.sens_nm_evals, "evaluations": sens_evals },
+            "observer_theta_deg_objective": THETA_OPT_DEG,
+            "hover_thrust_n": HOVER_THRUST_N,
+            "ref_hover_power_w": ctx.ref_hover_power,
+            "ref_dba_1m_loop": ctx.ref_dba_1m,
+            "ref_full_thrust_n": ctx.ref_full_thrust,
+            "airfoils": names,
+            "complete": false,
+        },
+    });
+    let save = |results: &Value, phase: &str| {
+        let text = serde_json::to_string_pretty(results).unwrap_or_else(|e| format!("{{\"error\": \"results not serialisable: {e}\"}}"));
+        match std::fs::write(out.join("results.json"), text) {
+            Ok(()) => log(&format!("results.json written ({phase})")),
+            Err(e) => log(&format!("ERROR: cannot write results.json ({phase}): {e}")),
+        }
+    };
+
     // Validation.
-    let validation = validation(&ctx, &docs);
+    results["validation"] = validation(&ctx, &docs);
     log("validation done");
+    save(&results, "validation");
 
     // Baseline at full acoustic settings (like for like with refine_final).
     let baseline = ctx.baseline_full_settings();
     log(&format!("baseline at full settings: hover {:.2} W, {:.2} dBA at 1 m", baseline.hover.elec_power, baseline.dba_1m));
+    results["baseline"] = summary_json(&baseline, &names);
 
     // Main Pareto scan, one blade count at a time so the progress is visible (the run seeds
     // depend only on the scan seed, the blade count and the weight index: same result as one
     // call over every blade count).
-    let blades = ctx.bounds.blades;
-    let n_b = blades.1 - blades.0 + 1;
-    let main_evals = budget.main_evals(n_b);
     log(&format!("Pareto scan: {} runs, about {main_evals} evaluations", n_b * budget.weights.len()));
     let t_main = Instant::now();
     let mut front_loop: Vec<Design> = Vec::new();
@@ -199,6 +242,11 @@ fn main() {
     let main_secs = t_main.elapsed().as_secs_f64();
     let per_eval_ms = 1e3 * main_secs / main_evals as f64;
     log(&format!("Pareto scan done in {main_secs:.1} s ({per_eval_ms:.2} ms wall per evaluation)"));
+    results["run"]["seconds_main"] = json!(main_secs);
+    results["run"]["ms_per_evaluation"] = json!(per_eval_ms);
+    // The raw front (loop acoustic settings) first, in case the full settings re-run fails.
+    results["pareto_loop_settings"] = Value::Array(front_loop.iter().map(|d| summary_json(d, &names)).collect());
+    save(&results, "Pareto scan, loop settings");
     let front: Vec<Design> = front_loop.par_iter().map(|d| refine_final(d, &ctx)).collect();
     let chosen = pick(&front).clone();
     log(&format!(
@@ -210,6 +258,9 @@ fn main() {
         chosen.feasible,
         chosen.violations
     ));
+    results["pareto"] = Value::Array(front.iter().map(|d| summary_json(d, &names)).collect());
+    results["chosen"] = summary_json(&chosen, &names);
+    save(&results, "Pareto scan and chosen design");
 
     // Best per blade count, same rule as the chosen design.
     let per_blade: Vec<Design> = (blades.0..=blades.1)
@@ -218,9 +269,10 @@ fn main() {
             (!sub.is_empty()).then(|| pick(&sub).clone())
         })
         .collect();
+    results["per_blade_count"] = Value::Array(per_blade.iter().map(|d| summary_json(d, &names)).collect());
+    save(&results, "per blade count");
 
     // Diameter sensitivity: own budget, frame fit off, diameter fixed per point.
-    let sens_evals = budget.sens_evals(n_b);
     log(&format!("diameter sensitivity: {} diameters, about {sens_evals} evaluations", SENS_DIAMETERS_IN.len()));
     let t_sens = Instant::now();
     let (saved_bounds, saved_fit, saved_nm) = (ctx.bounds.clone(), ctx.frame_fit, ctx.nm_evals);
@@ -261,12 +313,18 @@ fn main() {
     ctx.nm_evals = saved_nm;
     let sens_secs = t_sens.elapsed().as_secs_f64();
     log(&format!("diameter sensitivity done in {sens_secs:.1} s"));
+    results["diameter_sensitivity"] = Value::Array(sens);
+    results["run"]["seconds_sensitivity"] = json!(sens_secs);
+    save(&results, "diameter sensitivity");
 
     // Full reports of the baseline and the chosen design.
     let base_rep = DesignReport::new(&baseline, &ctx, &thick, &airfoils);
     let chosen_rep = DesignReport::new(&chosen, &ctx, &thick, &airfoils);
     log("baseline and chosen reports done");
-    let bound = bound_json(&baseline, &chosen, &ctx);
+    results["baseline"] = base_rep.json.clone();
+    results["chosen"] = chosen_rep.json.clone();
+    results["bound"] = bound_json(&baseline, &chosen, &ctx);
+    save(&results, "baseline, chosen and bound");
 
     // Meshes.
     let mut meshes = json!({});
@@ -274,12 +332,18 @@ fn main() {
         match loft::mesh(rotor, &airfoils, MESH_RES.0, MESH_RES.1) {
             Ok(m) => {
                 let stl = export::stl(&m, label);
-                std::fs::write(out.join(format!("{file}.stl")), &stl).expect("write stl");
                 let mut e = json!({ "stl_bytes": stl.len(), "triangles": m.indices.len() / 3, "volume_mm3": loft::volume_mm3(&m) });
+                if let Err(err) = std::fs::write(out.join(format!("{file}.stl")), &stl) {
+                    log(&format!("ERROR: cannot write {file}.stl: {err}"));
+                    e["error"] = json!(format!("write {file}.stl: {err}"));
+                }
                 if three {
                     let tmf = export::three_mf(&m, label);
-                    std::fs::write(out.join(format!("{file}.3mf")), &tmf).expect("write 3mf");
                     e["three_mf_bytes"] = json!(tmf.len());
+                    if let Err(err) = std::fs::write(out.join(format!("{file}.3mf")), &tmf) {
+                        log(&format!("ERROR: cannot write {file}.3mf: {err}"));
+                        e["error_3mf"] = json!(format!("write {file}.3mf: {err}"));
+                    }
                 }
                 let ff = loft::frame_fit(&m);
                 e["frame_fit_mesh"] = json!({ "z_min_mm": ff.z_min, "z_max_mm": ff.z_max, "r_max_mm": ff.r_max, "ok": ff.ok });
@@ -291,13 +355,15 @@ fn main() {
             }
         }
     }
-    log("meshes written");
+    results["meshes"] = meshes;
+    log("meshes done");
+    save(&results, "meshes");
 
-    // Plots.
-    write_plots(&out, &ctx, &baseline, &chosen, &base_rep, &chosen_rep, &front, &per_blade, &airfoils);
-    log("plots written");
+    // Plots (a failed file is logged and listed, the others still written).
+    results["plot_errors"] = Value::Array(write_plots(&out, &baseline, &chosen, &base_rep, &chosen_rep, &front, &per_blade, &airfoils).into_iter().map(Value::String).collect());
+    log("plots done");
 
-    // Timing and the full-run estimate (from the measured wall time per evaluation).
+    // Timing and the naive full-run extrapolation (wall time per evaluation of this run).
     let full = Budget::full();
     let est_full_s = per_eval_ms * 1e-3 * (full.main_evals(n_b) + full.sens_evals(n_b)) as f64;
     let total_secs = t0.elapsed().as_secs_f64();
@@ -309,73 +375,54 @@ fn main() {
         est_full_s / 60.0,
         other_s / 60.0
     ));
-
-    let results = json!({
-        "run": {
-            "mode": budget.name,
-            "seed": SEED,
-            "generations": budget.generations,
-            "population": budget.pop,
-            "weights": budget.weights,
-            "nm_evals": budget.nm_evals,
-            "evaluations_main": main_evals,
-            "sensitivity": { "generations": budget.sens_generations, "population": budget.sens_pop, "weights": budget.sens_weights, "nm_evals": budget.sens_nm_evals, "evaluations": sens_evals },
-            "seconds_main": main_secs,
-            "seconds_sensitivity": sens_secs,
-            "seconds_total": total_secs,
-            "ms_per_evaluation": per_eval_ms,
-            "naive_full_minutes_upper_bound": (est_full_s + other_s) / 60.0,
-            "observer_theta_deg_objective": THETA_OPT_DEG,
-            "hover_thrust_n": HOVER_THRUST_N,
-            "ref_hover_power_w": ctx.ref_hover_power,
-            "ref_dba_1m_loop": ctx.ref_dba_1m,
-            "ref_full_thrust_n": ctx.ref_full_thrust,
-            "airfoils": names,
-        },
-        "validation": validation,
-        "baseline": base_rep.json,
-        "chosen": chosen_rep.json,
-        "per_blade_count": per_blade.iter().map(|d| summary_json(d, &names)).collect::<Vec<_>>(),
-        "pareto": front.iter().map(|d| summary_json(d, &names)).collect::<Vec<_>>(),
-        "diameter_sensitivity": sens,
-        "bound": bound,
-        "meshes": meshes,
-    });
-    std::fs::write(out.join("results.json"), serde_json::to_string_pretty(&results).unwrap()).expect("write results.json");
-    log(&format!("results.json written; total {:.1} min", t0.elapsed().as_secs_f64() / 60.0));
+    results["run"]["seconds_total"] = json!(total_secs);
+    results["run"]["naive_full_minutes_upper_bound"] = json!((est_full_s + other_s) / 60.0);
+    results["run"]["complete"] = json!(true);
+    save(&results, "final");
+    log(&format!("done; total {:.1} min", t0.elapsed().as_secs_f64() / 60.0));
 }
 
 // ---------------------------------------------------------------------------------------------
 // Validation (spec 6)
 
-fn airfoil_index(polars: &PolarSet, name: &str) -> usize {
-    polars.names().iter().position(|n| n.to_lowercase().replace([' ', '-', '_'], "") == name).unwrap_or_else(|| panic!("{name} not in the polar set"))
+fn airfoil_index(polars: &PolarSet, name: &str) -> Result<usize, String> {
+    polars.names().iter().position(|n| n.to_lowercase().replace([' ', '-', '_'], "") == name).ok_or_else(|| format!("{name} not in the polar set"))
+}
+
+/// A check's value, or `{"error": ...}` so the other checks and the run go on.
+fn or_error(r: Result<Value, String>) -> Value {
+    r.unwrap_or_else(|e| {
+        eprintln!("prop5: validation check failed: {e}");
+        json!({ "error": e })
+    })
 }
 
 fn validation(ctx: &Context, docs: &Path) -> Value {
     json!({
-        "polar_e387": e387_check(&ctx.polars, docs),
-        "bemt_reference": reference_check(ctx),
-        "uiuc_static": uiuc_check(ctx, docs),
-        "gutin_vs_fwh": gutin_check(&ctx.polars),
-        "bpm_case": bpm_check(),
+        "polar_e387": or_error(e387_check(&ctx.polars, docs)),
+        "bemt_reference": or_error(reference_check(ctx)),
+        "uiuc_static": or_error(uiuc_check(ctx, docs)),
+        "gutin_vs_fwh": or_error(gutin_check(&ctx.polars)),
+        "bpm_case": or_error(bpm_check()),
         "beam_closed_form": beam_check(),
     })
 }
 
 /// NeuralFoil E387 against the UIUC measured polars at Re 100k and 200k (spec 6: cl within 0.1
 /// in the linear range, cd within 20 %).
-fn e387_check(polars: &PolarSet, docs: &Path) -> Value {
-    let text = std::fs::read_to_string(docs.join("validation/e387_measured.json")).expect("e387_measured.json");
-    let data: Value = serde_json::from_str(&text).expect("e387 json");
-    let k = airfoil_index(polars, "e387");
+fn e387_check(polars: &PolarSet, docs: &Path) -> Result<Value, String> {
+    let path = docs.join("validation/e387_measured.json");
+    let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let data: Value = serde_json::from_str(&text).map_err(|e| format!("e387_measured.json: {e}"))?;
+    let k = airfoil_index(polars, "e387")?;
     let mut per_re = Vec::new();
-    for (re_s, rows) in data["re"].as_object().expect("re table") {
-        let re: f64 = re_s.parse().expect("Re key");
+    for (re_s, rows) in data["re"].as_object().ok_or("e387_measured.json: no re table")? {
+        let re: f64 = re_s.parse().map_err(|e| format!("e387_measured.json: Re key {re_s}: {e}"))?;
         let mut pts = Vec::new();
         let (mut cl_max, mut cl_sum, mut cd_max, mut cd_sum, mut n) = (0.0f64, 0.0, 0.0f64, 0.0, 0usize);
-        for r in rows.as_array().unwrap() {
-            let (a, cl_m, cd_m) = (r[0].as_f64().unwrap(), r[1].as_f64().unwrap(), r[2].as_f64().unwrap());
+        for r in rows.as_array().ok_or("e387_measured.json: rows are not an array")? {
+            let num = |i: usize| r[i].as_f64().ok_or_else(|| format!("e387_measured.json: bad row {r}"));
+            let (a, cl_m, cd_m) = (num(0)?, num(1)?, num(2)?);
             let c = polars.eval(k, re, a.to_radians());
             let linear = a >= E387_LINEAR_DEG.0 && a <= E387_LINEAR_DEG.1;
             if linear {
@@ -401,13 +448,13 @@ fn e387_check(polars: &PolarSet, docs: &Path) -> Value {
             "points": pts,
         }));
     }
-    json!({
+    Ok(json!({
         "source": data["source"],
         "linear_range_deg": [E387_LINEAR_DEG.0, E387_LINEAR_DEG.1],
         "cl_tol": E387_CL_TOL,
         "cd_rel_tol": E387_CD_TOL,
         "per_re": per_re,
-    })
+    }))
 }
 
 fn op_json(op: &OperatingPoint) -> Value {
@@ -431,16 +478,16 @@ fn op_json(op: &OperatingPoint) -> Value {
 
 /// The 51466 bench point (iFlight, 24 V, 100 %): the identification (R8) and the estimated
 /// geometry before it, plus both hover points on the pack.
-fn reference_check(ctx: &Context) -> Value {
+fn reference_check(ctx: &Context) -> Result<Value, String> {
     let (p, m, a, o) = (&ctx.polars, &ctx.motor, &ctx.air, &ctx.bemt);
     let fixed = Supply::Fixed(24.0);
-    let (ident_rotor, id) = gemfan_51466_identified(p, m, a, o).expect("identification");
-    let ident_full = full_throttle(&ident_rotor, p, m, &fixed, a, o).expect("identified full throttle");
-    let est = gemfan_51466(p).expect("estimated 51466");
+    let (ident_rotor, id) = gemfan_51466_identified(p, m, a, o).map_err(|e| format!("identification: {e}"))?;
+    let ident_full = full_throttle(&ident_rotor, p, m, &fixed, a, o).map_err(|e| format!("identified full throttle: {e}"))?;
+    let est = gemfan_51466(p).map_err(|e| format!("estimated 51466: {e}"))?;
     let est_full = full_throttle(&est, p, m, &fixed, a, o);
     let est_hover = hover(&est, p, m, &ctx.supply, a, o);
     let ident_hover = hover(&ident_rotor, p, m, &ctx.supply, a, o);
-    json!({
+    Ok(json!({
         "reference": { "thrust_n": REF_51466_THRUST_N, "elec_power_w": REF_51466_POWER_W, "current_a": REF_51466_CURRENT_A, "voltage_v": 24.0 },
         "identification": {
             "label": "baseline identified from the measured point (ruling R8): chord scale and pitch offset fitted, polars untouched",
@@ -460,15 +507,15 @@ fn reference_check(ctx: &Context) -> Value {
             "power_err": est_full.as_ref().map(|f| f.elec_power / REF_51466_POWER_W - 1.0).ok(),
             "hover_pack": est_hover.as_ref().map(op_json).unwrap_or_else(|e| json!({ "error": e })),
         },
-    })
+    }))
 }
 
 /// BEMT against the UIUC static tests of two props with measured geometry (ruling R7).
-fn uiuc_check(ctx: &Context, docs: &Path) -> Value {
+fn uiuc_check(ctx: &Context, docs: &Path) -> Result<Value, String> {
     let mut v = Vec::new();
     for f in ["uiuc_apcff_4.2x4.json", "uiuc_gwsdd_5x4.3.json"] {
-        let data = StaticData::load(&docs.join("validation").join(f)).expect("uiuc file");
-        let rotor = data.rotor(&ctx.polars).expect("uiuc rotor");
+        let data = StaticData::load(&docs.join("validation").join(f))?;
+        let rotor = data.rotor(&ctx.polars)?;
         let rows = static_comparison(&rotor, &ctx.polars, &data, &ctx.bemt);
         let ct: Vec<f64> = rows.iter().map(|r| r.1 / r.2 - 1.0).collect();
         let cp: Vec<f64> = rows.iter().map(|r| r.3 / r.4 - 1.0).collect();
@@ -486,18 +533,18 @@ fn uiuc_check(ctx: &Context, docs: &Path) -> Value {
             "cp_err_mean": mean(&cp),
             "cp_err_mean_abs": mean_abs(&cp),
             "cp_err_max_abs": max_abs(&cp),
-            "ct_target": 0.10,
-            "cp_target": 0.15,
+            "ct_target": UIUC_CT_TOL,
+            "cp_target": UIUC_CP_TOL,
             "rows": rows.iter().map(|r| json!({ "rpm": r.0, "ct_model": r.1, "ct_meas": r.2, "cp_model": r.3, "cp_meas": r.4 })).collect::<Vec<_>>(),
         }));
     }
-    Value::Array(v)
+    Ok(Value::Array(v))
 }
 
 /// FW-H loading term against Gutin for one compact station at 0.8 R (B 2, tip Mach 0.3, theta
 /// 60 deg, 100 m), the case of `acoustics::tests::loading_matches_gutin`.
-fn gutin_check(polars: &PolarSet) -> Value {
-    let clark = airfoil_index(polars, "clarky");
+fn gutin_check(polars: &PolarSet) -> Result<Value, String> {
+    let clark = airfoil_index(polars, "clarky")?;
     let (radius, b) = (0.1, 2usize);
     let blade = Blade {
         radius,
@@ -534,18 +581,18 @@ fn gutin_check(polars: &PolarSet) -> Value {
             json!({ "m": m, "fwh_db": fwh, "gutin_db": g, "diff_db": fwh - g })
         })
         .collect();
-    let worst = rows.iter().map(|r| r["diff_db"].as_f64().unwrap().abs()).fold(0.0, f64::max);
-    json!({ "case": "one compact station at 0.8 R, B 2, tip Mach 0.3, T 5 N, Q 0.1 N m, observer 100 m at theta 60 deg", "rows": rows, "worst_abs_diff_db": worst })
+    let worst = rows.iter().filter_map(|r| r["diff_db"].as_f64()).map(f64::abs).fold(0.0, f64::max);
+    Ok(json!({ "case": "one compact station at 0.8 R, B 2, tip Mach 0.3, T 5 N, Q 0.1 N m, observer 100 m at theta 60 deg", "rows": rows, "worst_abs_diff_db": worst }))
 }
 
 /// BPM self-noise against NASA RP-1218 (Brooks, Pope and Marcolini 1989) appendix D, tables D2
 /// (untripped NACA 0012, figure 45(a)) and D3 (tripped, 10 segments, rounded tip, figure 91).
 /// The tabulated values are the report's published predictions (read from the NTRS PDF, see
 /// `acoustics::tests::bpm_naca0012_case`).
-fn bpm_check() -> Value {
+fn bpm_check() -> Result<Value, String> {
     let geo = BpmGeometry { r: 1.22, theta: PI / 2.0, phi: PI / 2.0 };
     let nominal = THIRD_OCTAVE_NOMINAL.to_vec();
-    let idx = |f: f64| THIRD_OCTAVE_NOMINAL.iter().position(|&x| x == f).expect("nominal band");
+    let idx = |f: f64| THIRD_OCTAVE_NOMINAL.iter().position(|&x| x == f).ok_or_else(|| format!("{f} Hz is not a nominal third-octave band"));
     let total = |v: &[f64]| 10.0 * v.iter().map(|x| 10f64.powf(x / 10.0)).sum::<f64>().log10();
     let d2: [(f64, f64, f64, f64, f64, f64); 8] = [
         (100.0, 20.654, 28.704, -100.000, -17.142, 29.336),
@@ -561,7 +608,7 @@ fn bpm_check() -> Value {
     let b = bpm_segment(&seg, &geo, BPM_NU, BPM_C0, &nominal);
     let (mut rows2, mut worst2) = (Vec::new(), 0.0f64);
     for &(fr, p, s, a, l, tot) in &d2 {
-        let i = idx(fr);
+        let i = idx(fr)?;
         let got = [b.pressure[i], b.suction[i], b.separation[i], b.lbl[i]];
         let g_tot = total(&got);
         let want = [p, s, a, l, tot];
@@ -585,7 +632,7 @@ fn bpm_check() -> Value {
     let ten = 10.0 * 10f64.log10();
     let (mut rows3, mut worst3) = (Vec::new(), 0.0f64);
     for &(fr, p, s, a, t, tot) in &d3 {
-        let i = idx(fr);
+        let i = idx(fr)?;
         let got = [b.pressure[i] + ten, b.suction[i] + ten, b.separation[i] + ten, b.tip[i]];
         let g_tot = total(&got);
         let want = [p, s, a, t, tot];
@@ -595,12 +642,12 @@ fn bpm_check() -> Value {
         }
         rows3.push(json!({ "f_hz": fr, "model_total_db": g_tot, "table_total_db": tot, "diff_total_db": g_tot - tot }));
     }
-    json!({
+    Ok(json!({
         "source": "Brooks, Pope and Marcolini, Airfoil Self-Noise and Prediction, NASA RP-1218 (1989), appendix D, tables D2 and D3",
         "d2": { "case": "NACA 0012, chord 0.3048 m, span 0.4572 m, U 71.3 m/s, alpha 1.516 deg, untripped, observer 1.22 m at 90/90 deg", "rows": rows2, "worst_abs_diff_db": worst2 },
         "d3": { "case": "NACA 0012, tripped, 10 segments chord 0.1524 m span 0.0305 m, U 71.3 m/s, alpha 5.4 deg, rounded tip alpha_tip 7.7 deg", "rows": rows3, "worst_abs_diff_db": worst3 },
         "worst_abs_diff_db": worst2.max(worst3),
-    })
+    }))
 }
 
 /// Beam modes of a uniform PC cantilever (8 x 1.5 mm, 90 mm long) against the closed forms:
@@ -706,7 +753,8 @@ struct SweepPoint {
 struct DesignReport {
     json: Value,
     sweep: Vec<SweepPoint>,
-    hover_1m: Spectrum,
+    /// Hover spectrum at 1 m, theta 135 deg; None when the design has no hover point.
+    hover_1m: Option<Spectrum>,
 }
 
 impl DesignReport {
@@ -737,7 +785,7 @@ impl DesignReport {
         } else {
             Vec::new()
         };
-        let hover_1m = if ok { at(&d.hover.perf, 1.0, THETA_OPT_DEG) } else { at(&ctx.baseline_hover_perf(), 1.0, THETA_OPT_DEG) };
+        let hover_1m = ok.then(|| at(&d.hover.perf, 1.0, THETA_OPT_DEG));
 
         // Structure per material at full throttle.
         let structure: Vec<Value> = MATERIALS
@@ -795,24 +843,15 @@ impl DesignReport {
             "hover_loads": loads_json(&d.hover.perf),
             "full_loads": loads_json(&d.full.perf),
             "rpm_sweep": sweep.iter().map(|p| json!({ "rpm": p.rpm, "thrust_n": p.thrust, "elec_power_w": p.elec_power, "dba_1m": p.dba_1m })).collect::<Vec<_>>(),
-            "hover_spectrum_1m": {
-                "bands": hover_1m.bands.iter().map(|b| [b.0, b.1]).collect::<Vec<_>>(),
-                "tones": hover_1m.tones.iter().filter(|t| t.spl > SPL_FLOOR_DB + 1.0).map(|t| [t.f, t.spl]).collect::<Vec<_>>(),
+            "hover_spectrum_1m": match &hover_1m {
+                Some(s) => json!({
+                    "bands": s.bands.iter().map(|b| [b.0, b.1]).collect::<Vec<_>>(),
+                    "tones": s.tones.iter().filter(|t| t.spl > SPL_FLOOR_DB + 1.0).map(|t| [t.f, t.spl]).collect::<Vec<_>>(),
+                }),
+                None => json!({ "error": "no hover point" }),
             },
         });
         DesignReport { json, sweep, hover_1m }
-    }
-}
-
-trait BaselineHover {
-    fn baseline_hover_perf(&self) -> Performance;
-}
-
-impl BaselineHover for Context {
-    /// Hover of the baseline (only used when a design has no hover point, so the spectrum plot
-    /// still gets a picture; flagged by its title).
-    fn baseline_hover_perf(&self) -> Performance {
-        hover(&self.baseline, &self.polars, &self.motor, &self.supply, &self.air, &self.bemt).expect("baseline hover").perf
     }
 }
 
@@ -857,8 +896,9 @@ fn bound_json(base: &Design, chosen: &Design, ctx: &Context) -> Value {
             "shaft_power_w": d.hover.perf.power,
             "elec_power_w": d.hover.elec_power,
             "fm": fm,
-            "max_hover_power_gain_if_fm_1": 1.0 - fm,
-            "thrust_ratio_bound_if_fm_1": (1.0 / fm).powf(2.0 / 3.0),
+            // The real ceiling at this design's own disc: FM = 1.
+            "ceiling_hover_power_gain_fm_1": 1.0 - fm,
+            "ceiling_thrust_ratio_fm_1": (1.0 / fm).powf(2.0 / 3.0),
         })
     };
     let (fb, fc) = (base.hover.perf.fm, chosen.hover.perf.fm);
@@ -866,14 +906,17 @@ fn bound_json(base: &Design, chosen: &Design, ctx: &Context) -> Value {
     let (t_elec, rpm_elec) = thrust_at_power(chosen, ctx, base.hover.elec_power, false);
     let (t_shaft, rpm_shaft) = thrust_at_power(chosen, ctx, base.hover.perf.power, true);
     json!({
-        "formula": "P_ideal = T^1.5 / sqrt(2 rho A), FM = P_ideal / P_shaft, at equal shaft power T2/T1 = (FM2/FM1)^(2/3) (A2/A1)^(1/3)",
+        "formula": "P_ideal = T^1.5 / sqrt(2 rho A), FM = P_ideal / P_shaft. Ceiling at a design's own disc: FM = 1, so power gain 1 - FM and thrust ratio (1/FM)^(2/3) at equal shaft power. Estimate between designs: T2/T1 = (FM2/FM1)^(2/3) (A2/A1)^(1/3) with both FM taken at hover; FM changes with thrust, so this is an estimate, not a bound (the measured ratios below can exceed it).",
         "hover_thrust_n": t,
         "baseline": one(base),
         "chosen": one(chosen),
         "hover_elec_power_gain": 1.0 - chosen.hover.elec_power / base.hover.elec_power,
         "hover_shaft_power_gain": 1.0 - chosen.hover.perf.power / base.hover.perf.power,
-        "thrust_ratio_bound_equal_shaft_power_equal_area": (fc / fb).powf(2.0 / 3.0),
-        "thrust_ratio_bound_equal_shaft_power_with_area": (fc / fb).powf(2.0 / 3.0) * area_ratio.powf(1.0 / 3.0),
+        // Estimates at equal shaft power from the hover FM of each design. FM varies with thrust,
+        // so these are not bounds. The first ignores the change of disc area (as if both discs
+        // were equal), the second includes it.
+        "thrust_ratio_estimate_fm_hover_if_equal_area": (fc / fb).powf(2.0 / 3.0),
+        "thrust_ratio_estimate_fm_hover_with_area": (fc / fb).powf(2.0 / 3.0) * area_ratio.powf(1.0 / 3.0),
         "area_ratio": area_ratio,
         "thrust_ratio_at_baseline_hover_elec_power": t_elec / t,
         "rpm_at_baseline_hover_elec_power": rpm_elec,
@@ -885,21 +928,27 @@ fn bound_json(base: &Design, chosen: &Design, ctx: &Context) -> Value {
 // ---------------------------------------------------------------------------------------------
 // Plots
 
-fn write_png(out: &Path, name: &str, png: Vec<u8>) {
-    std::fs::write(out.join(name), png).unwrap_or_else(|e| panic!("write {name}: {e}"));
+/// Writes one PNG; a failure is logged and pushed to `errors`, the run goes on.
+fn write_png(out: &Path, name: &str, png: Vec<u8>, errors: &mut Vec<String>) {
+    if let Err(e) = std::fs::write(out.join(name), png) {
+        eprintln!("prop5: cannot write {name}: {e}");
+        errors.push(format!("{name}: {e}"));
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
-fn write_plots(out: &Path, ctx: &Context, base: &Design, chosen: &Design, br: &DesignReport, cr: &DesignReport, front: &[Design], per_blade: &[Design], airfoils: &Path) {
+/// Writes every plot; returns the errors (file not written, plot skipped), empty when all went.
+fn write_plots(out: &Path, base: &Design, chosen: &Design, br: &DesignReport, cr: &DesignReport, front: &[Design], per_blade: &[Design], airfoils: &Path) -> Vec<String> {
+    let mut errors: Vec<String> = Vec::new();
     let lbl_b = "51466 IDENTIFIED".to_string();
     let lbl_c = format!("PROP5 CHOSEN (B {})", chosen.rotor.blade_count());
     let sweep = |r: &DesignReport, f: fn(&SweepPoint) -> f64| r.sweep.iter().map(|p| (p.rpm, f(p))).collect::<Vec<_>>();
     let pair = |f: fn(&SweepPoint) -> f64| {
         vec![Series { label: lbl_b.clone(), xy: sweep(br, f), color: BASE_COL }, Series { label: lbl_c.clone(), xy: sweep(cr, f), color: CHOSEN_COL }]
     };
-    write_png(out, "thrust_vs_rpm.png", plot::lines("THRUST VS RPM, HOVER TO FULL THROTTLE (6S PACK)", "RPM", "THRUST (N)", &pair(|p| p.thrust), false));
-    write_png(out, "battery_power_vs_rpm.png", plot::lines("BATTERY POWER VS RPM, ONE MOTOR (6S PACK)", "RPM", "BATTERY POWER (W)", &pair(|p| p.elec_power), false));
-    write_png(out, "dba_vs_rpm.png", plot::lines("NOISE VS RPM, ONE ROTOR, 1 M, 45 DEG BELOW DISC", "RPM", "LEVEL (DBA)", &pair(|p| p.dba_1m), false));
+    write_png(out, "thrust_vs_rpm.png", plot::lines("THRUST VS RPM, HOVER TO FULL THROTTLE (6S PACK)", "RPM", "THRUST (N)", &pair(|p| p.thrust), false), &mut errors);
+    write_png(out, "battery_power_vs_rpm.png", plot::lines("BATTERY POWER VS RPM, ONE MOTOR (6S PACK)", "RPM", "BATTERY POWER (W)", &pair(|p| p.elec_power), false), &mut errors);
+    write_png(out, "dba_vs_rpm.png", plot::lines("NOISE VS RPM, ONE ROTOR, 1 M, 45 DEG BELOW DISC", "RPM", "LEVEL (DBA)", &pair(|p| p.dba_1m), false), &mut errors);
 
     // Levels more than SPECTRUM_RANGE_DB below the loudest band or tone add nothing to the
     // dBA and would stretch the axis down to the numerical floor: left out of the picture.
@@ -908,18 +957,21 @@ fn write_plots(out: &Path, ctx: &Context, base: &Design, chosen: &Design, br: &D
         let keep = |l: f64| l > SPL_FLOOR_DB + 1.0 && l >= top - SPECTRUM_RANGE_DB;
         (s.bands.iter().copied().filter(|b| keep(b.1)).collect(), s.tones.iter().filter(|t| keep(t.spl)).map(|t| (t.f, t.spl)).collect())
     };
-    for (file, d, r, name) in [("hover_spectrum_chosen.png", chosen, cr, lbl_c.as_str()), ("hover_spectrum_baseline.png", base, br, lbl_b.as_str())] {
-        let (bands, tones) = spec(&r.hover_1m);
-        let ok = d.hover.perf.rpm.is_finite();
-        let title = if ok {
-            format!("HOVER SPECTRUM AT 1 M, {name}: {:.1} DBA", r.hover_1m.dba)
-        } else {
-            format!("NO HOVER POINT FOR {name}: BASELINE SHOWN")
-        };
-        write_png(out, file, plot::bars(&title, "FREQUENCY (HZ)", "SPL (DB RE 20 UPA)", &bands, &tones));
+    for (file, r, name) in [("hover_spectrum_chosen.png", cr, lbl_c.as_str()), ("hover_spectrum_baseline.png", br, lbl_b.as_str())] {
+        match &r.hover_1m {
+            Some(s) => {
+                let (bands, tones) = spec(s);
+                let title = format!("HOVER SPECTRUM AT 1 M, {name}: {:.1} DBA", s.dba);
+                write_png(out, file, plot::bars(&title, "FREQUENCY (HZ)", "SPL (DB RE 20 UPA)", &bands, &tones), &mut errors);
+            }
+            None => {
+                eprintln!("prop5: {file} skipped: {name} has no hover point");
+                errors.push(format!("{file}: skipped, no hover point"));
+            }
+        }
     }
-    write_png(out, "blade_chosen.png", plot::blade_views(&chosen.rotor));
-    write_png(out, "blade_baseline.png", plot::blade_views(&base.rotor));
+    write_png(out, "blade_chosen.png", plot::blade_views(&chosen.rotor), &mut errors);
+    write_png(out, "blade_baseline.png", plot::blade_views(&base.rotor), &mut errors);
 
     // Campbell diagram of the chosen design in its passing material (or the first tried).
     let mat = MATERIALS.iter().find(|m| Some(m.name) == chosen.material).unwrap_or(&MATERIALS[0]);
@@ -936,9 +988,12 @@ fn write_plots(out: &Path, ctx: &Context, base: &Design, chosen: &Design, br: &D
                 series.push(Series { label: format!("{k}P"), xy: vec![(0.0, 0.0), (r_max, k as f64 * r_max / 60.0)], color: [g, g, g] });
             }
             let title = format!("CAMPBELL, PROP5 IN {}, FULL THROTTLE {:.0} RPM", mat.name.to_uppercase(), chosen.full.perf.rpm);
-            write_png(out, "campbell_chosen.png", plot::lines(&title, "RPM", "FREQUENCY (HZ)", &series, false));
+            write_png(out, "campbell_chosen.png", plot::lines(&title, "RPM", "FREQUENCY (HZ)", &series, false), &mut errors);
         }
-        Err(e) => eprintln!("campbell failed: {e}"),
+        Err(e) => {
+            eprintln!("prop5: campbell_chosen.png skipped: {e}");
+            errors.push(format!("campbell_chosen.png: {e}"));
+        }
     }
 
     // Pareto: hover battery power against hover dBA at 1 m.
@@ -949,14 +1004,14 @@ fn write_plots(out: &Path, ctx: &Context, base: &Design, chosen: &Design, br: &D
         Series { label: lbl_b.clone(), xy: vec![(base.hover.elec_power, base.dba_1m)], color: BASE_COL },
         Series { label: lbl_c.clone(), xy: vec![(chosen.hover.elec_power, chosen.dba_1m)], color: CHOSEN_COL },
     ];
-    write_png(out, "pareto.png", plot::scatter("PARETO SCAN: HOVER POWER VS HOVER NOISE, ONE ROTOR AT 1 M", "HOVER BATTERY POWER (W)", "LEVEL (DBA)", &series));
+    write_png(out, "pareto.png", plot::scatter("PARETO SCAN: HOVER POWER VS HOVER NOISE, ONE ROTOR AT 1 M", "HOVER BATTERY POWER (W)", "LEVEL (DBA)", &series), &mut errors);
 
     // Best per blade count.
     let col = |d: &Design| if d.feasible { FEAS_COL } else { INFEAS_COL };
     let pc: Vec<(f64, f64, [u8; 3])> = per_blade.iter().map(|d| (d.rotor.blade_count() as f64, d.hover.elec_power, col(d))).collect();
     let dc: Vec<(f64, f64, [u8; 3])> = per_blade.iter().map(|d| (d.rotor.blade_count() as f64, d.dba_1m, col(d))).collect();
     let leg = [("FEASIBLE", FEAS_COL), ("INFEASIBLE (LEAST VIOLATING)", INFEAS_COL)];
-    write_png(out, "per_blade_count_power.png", plot::columns("BEST DESIGN PER BLADE COUNT: HOVER BATTERY POWER", "BLADE COUNT", "HOVER BATTERY POWER (W)", &pc, 1, &leg));
-    write_png(out, "per_blade_count_dba.png", plot::columns("BEST DESIGN PER BLADE COUNT: HOVER NOISE AT 1 M", "BLADE COUNT", "LEVEL (DBA)", &dc, 1, &leg));
-    let _ = ctx;
+    write_png(out, "per_blade_count_power.png", plot::columns("BEST DESIGN PER BLADE COUNT: HOVER BATTERY POWER", "BLADE COUNT", "HOVER BATTERY POWER (W)", &pc, 1, &leg), &mut errors);
+    write_png(out, "per_blade_count_dba.png", plot::columns("BEST DESIGN PER BLADE COUNT: HOVER NOISE AT 1 M", "BLADE COUNT", "LEVEL (DBA)", &dc, 1, &leg), &mut errors);
+    errors
 }

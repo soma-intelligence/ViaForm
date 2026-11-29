@@ -107,7 +107,8 @@ fn current_from_torque(m: &Motor, torque: f64) -> f64 {
     m.i0 + torque / m.kt()
 }
 
-/// Operating point from a solved rotor (public so a caller can price any rpm of a sweep). Motor side: I_m = i0 + Q / Kt, V_m = rpm / KV + I_m Rm,
+/// Operating point of a solved rotor on this motor and supply (any rpm, not only hover or full
+/// throttle). Motor side: I_m = i0 + Q / Kt, V_m = rpm / KV + I_m Rm,
 /// P_m = V_m I_m. Battery side: P_bat = P_m / esc_eff and I_bat from V_bus = supply(I_bat),
 /// V_bus I_bat = P_bat. For a pack this is a quadratic, I_bat = (V0 - sqrt(V0^2 - 4 r P)) / (2 r),
 /// with no real root when P > V0^2 / (4 r): the pack cannot supply that power, `Err`. At full
