@@ -1,0 +1,3868 @@
+//! The general fluid case: one JSON document describes any simulation the engine can run
+//! (fluid, domain and faces, optional grid refinement, bodies with their motion and the loads
+//! wanted, far-field acoustics, probes, run control), [`validate`] checks it with stable error
+//! codes, [`estimate`] sizes it before running, [`run_case`] runs it with progress and
+//! cancellation, and [`Job`] runs it on its own thread for the app to poll.
+//!
+//! Units: lengths in the case's `units` (`"mm"` by default, or `"m"`), everything else SI
+//! (m/s, s, Pa, kg/m3, rpm for rotation speeds, degrees for angles, C for temperatures).
+//! The full contract is in `docs/fluid/CASE.md`.
+
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Instant;
+
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+
+use crate::EngineError;
+use crate::acoustics as ac;
+use crate::geometry::{Shape, voxelize};
+use crate::motion::{Body, Motion, Sample, shape_bounds};
+use crate::solver::{BodyLoad, Collision, Config, Face, Profile, Solver};
+use crate::thermal::{Thermal, ThermalConfig, ThermalFace};
+use crate::units::Units;
+
+// ------------------------------------------------------------------------------------------
+// Schema.
+
+/// Length unit of every position and size in a case.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LengthUnit {
+    #[default]
+    Mm,
+    M,
+}
+
+impl LengthUnit {
+    /// Metres per unit.
+    pub fn metres(self) -> f64 {
+        match self {
+            LengthUnit::Mm => 1e-3,
+            LengthUnit::M => 1.0,
+        }
+    }
+}
+
+/// One simulation.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Case {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// Length unit of the case (`"mm"` or `"m"`).
+    #[serde(default)]
+    pub units: LengthUnit,
+    #[serde(default)]
+    pub fluid: FluidSpec,
+    pub domain: DomainSpec,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub refinement: Option<RefinementSpec>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub bodies: Vec<BodySpec>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub acoustics: Option<AcousticsSpec>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub probes: Vec<ProbeSpec>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub thermal: Option<ThermalSpec>,
+    #[serde(default)]
+    pub run: RunSpec,
+}
+
+/// The fluid: a preset name, a preset at a temperature, or explicit properties.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum FluidSpec {
+    /// `"air"` or `"water"` at 20 C.
+    Name(String),
+    /// `{"preset": "air", "temperature_c": 35}`.
+    Preset {
+        preset: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        temperature_c: Option<f64>,
+    },
+    /// Explicit properties: density kg/m3, kinematic viscosity m2/s, speed of sound m/s,
+    /// heat capacity J/(kg K), thermal conductivity W/(m K).
+    Custom {
+        rho: f64,
+        nu: f64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        c: Option<f64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        cp: Option<f64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        k: Option<f64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        temperature_c: Option<f64>,
+    },
+}
+
+impl Default for FluidSpec {
+    fn default() -> FluidSpec {
+        FluidSpec::Name("air".into())
+    }
+}
+
+/// Resolved fluid properties (SI).
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+pub struct FluidProps {
+    pub rho: f64,
+    pub nu: f64,
+    pub c: f64,
+    pub cp: f64,
+    pub k: f64,
+    pub temperature_c: f64,
+}
+
+impl FluidProps {
+    /// Dynamic viscosity, Pa s.
+    pub fn mu(&self) -> f64 {
+        self.rho * self.nu
+    }
+    /// Thermal diffusivity, m2/s.
+    pub fn alpha(&self) -> f64 {
+        self.k / (self.rho * self.cp)
+    }
+
+    /// Dry air at 1 atm: ideal gas density, Sutherland viscosity, `c = sqrt(1.4 R T)`.
+    pub fn air(t_c: f64) -> FluidProps {
+        let t = t_c + 273.15;
+        let rho = 101_325.0 / (287.05 * t);
+        let mu = 1.716e-5 * (t / 273.15).powf(1.5) * (273.15 + 110.4) / (t + 110.4);
+        FluidProps {
+            rho,
+            nu: mu / rho,
+            c: (1.4 * 287.05 * t).sqrt(),
+            cp: 1005.0,
+            k: 0.0241 * (t / 273.15).powf(0.81),
+            temperature_c: t_c,
+        }
+    }
+
+    /// Fresh water: Tanaka et al. (2001) density, Vogel viscosity, the Marczak (1997) speed of
+    /// sound (0 to 95 C).
+    pub fn water(t_c: f64) -> FluidProps {
+        let rho = 1000.0
+            * (1.0 - (t_c + 288.9414) / (508_929.2 * (t_c + 68.129_63)) * (t_c - 3.9863).powi(2));
+        let mu = 2.414e-5 * 10f64.powf(247.8 / (t_c + 273.15 - 140.0));
+        FluidProps {
+            rho,
+            nu: mu / rho,
+            c: 1402.385 + t_c * (5.038813 + t_c * (-5.799136e-2 + t_c * (3.287156e-4 + t_c * (-1.398845e-6 + t_c * 2.78786e-9)))),
+            cp: 4182.0,
+            k: 0.5562 + 0.0021 * t_c,
+            temperature_c: t_c,
+        }
+    }
+}
+
+/// The box.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DomainSpec {
+    /// Edge lengths `[x, y, z]`.
+    pub size: [f64; 3],
+    /// Low corner; default `-size / 2` (the box centred on the origin).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origin: Option<[f64; 3]>,
+    /// Finest cell edge. Give this or `target_cells`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cell: Option<f64>,
+    /// Total cells wanted (all levels); the finest cell edge follows.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target_cells: Option<f64>,
+    #[serde(default)]
+    pub faces: FacesSpec,
+    /// Velocity of the fluid at the start, m/s.
+    #[serde(default)]
+    pub initial_velocity: [f64; 3],
+}
+
+/// Conditions on the six faces; a face left out takes `default` (slip when none).
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FacesSpec {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default: Option<FaceSpec>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub x_min: Option<FaceSpec>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub x_max: Option<FaceSpec>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub y_min: Option<FaceSpec>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub y_max: Option<FaceSpec>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub z_min: Option<FaceSpec>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub z_max: Option<FaceSpec>,
+}
+
+impl FacesSpec {
+    /// Faces in the solver's order `-x, +x, -y, +y, -z, +z`.
+    pub fn resolved(&self) -> [FaceSpec; 6] {
+        let d = self.default.clone().unwrap_or(FaceSpec::Slip);
+        [
+            &self.x_min,
+            &self.x_max,
+            &self.y_min,
+            &self.y_max,
+            &self.z_min,
+            &self.z_max,
+        ]
+        .map(|f| f.clone().unwrap_or_else(|| d.clone()))
+    }
+}
+
+/// One face. A bare string (`"slip"`, `"wall"`, `"periodic"`, `"far_field"`, `"outlet"`) is
+/// accepted for the forms without parameters.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum FaceSpec {
+    /// Velocity inlet, m/s; `profile` `"uniform"` or `"parabolic"` (then `velocity` is the peak).
+    Inlet {
+        velocity: [f64; 3],
+        #[serde(default)]
+        profile: Profile,
+    },
+    /// Pressure outlet at a gauge pressure, Pa.
+    Outlet {
+        #[serde(default)]
+        pressure: f64,
+    },
+    /// Open boundary for a body in still or slowly moving fluid: a pressure face at the
+    /// reference pressure with an absorbing sponge in front of it.
+    FarField,
+    /// Free slip.
+    Slip,
+    /// No-slip wall, optionally moving tangentially, m/s.
+    Wall {
+        #[serde(default)]
+        velocity: [f64; 3],
+    },
+    /// Wraps to the opposite face (both faces of the axis).
+    Periodic,
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+enum FaceTagged {
+    Inlet {
+        velocity: [f64; 3],
+        #[serde(default)]
+        profile: Profile,
+    },
+    Outlet {
+        #[serde(default)]
+        pressure: f64,
+    },
+    FarField,
+    Slip,
+    Wall {
+        #[serde(default)]
+        velocity: [f64; 3],
+    },
+    Periodic,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum FaceArg {
+    Name(String),
+    Tagged(FaceTagged),
+}
+
+impl<'de> Deserialize<'de> for FaceSpec {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<FaceSpec, D::Error> {
+        use serde::de::Error;
+        Ok(match FaceArg::deserialize(d)? {
+            FaceArg::Name(n) => match n.as_str() {
+                "slip" => FaceSpec::Slip,
+                "wall" => FaceSpec::Wall { velocity: [0.0; 3] },
+                "periodic" => FaceSpec::Periodic,
+                "far_field" => FaceSpec::FarField,
+                "outlet" => FaceSpec::Outlet { pressure: 0.0 },
+                _ => {
+                    return Err(D::Error::custom(format!(
+                        "unknown face {n} (inlet, outlet, far_field, slip, wall, periodic)"
+                    )));
+                }
+            },
+            FaceArg::Tagged(t) => match t {
+                FaceTagged::Inlet { velocity, profile } => FaceSpec::Inlet { velocity, profile },
+                FaceTagged::Outlet { pressure } => FaceSpec::Outlet { pressure },
+                FaceTagged::FarField => FaceSpec::FarField,
+                FaceTagged::Slip => FaceSpec::Slip,
+                FaceTagged::Wall { velocity } => FaceSpec::Wall { velocity },
+                FaceTagged::Periodic => FaceSpec::Periodic,
+            },
+        })
+    }
+}
+
+/// Static nested refinement (ratio 2 per level), `viaform_fluid::multigrid`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum RefinementSpec {
+    /// Nested boxes `[min, max]`, coarsest first; the last one gets the finest cells
+    /// (`domain.cell`).
+    Boxes { boxes: Vec<[[f64; 3]; 2]> },
+    /// `levels` boxes around the swept envelope of every body, each `margin_cells` cells of
+    /// its own level larger than the next finer one.
+    Auto {
+        #[serde(default = "two")]
+        levels: usize,
+        #[serde(default = "twelve")]
+        margin_cells: f64,
+    },
+}
+
+fn two() -> usize {
+    2
+}
+fn twelve() -> f64 {
+    12.0
+}
+fn yes() -> bool {
+    true
+}
+fn z_axis() -> [f64; 3] {
+    [0.0, 0.0, 1.0]
+}
+
+/// One shape or a list of shapes (their union).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum Geometry {
+    One(Shape),
+    Many(Vec<Shape>),
+}
+
+impl Geometry {
+    pub fn shapes(&self) -> Vec<Shape> {
+        match self {
+            Geometry::One(s) => vec![s.clone()],
+            Geometry::Many(v) => v.clone(),
+        }
+    }
+}
+
+/// A rigid body.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BodySpec {
+    pub name: String,
+    /// Primitives (`box`, `sphere`, `cylinder`) or meshes (`{"type": "mesh", "mesh": {"path"
+    /// | "stl_ascii" | "vertices" + "triangles"}, "transform": {...}}`), in case units.
+    pub geometry: Geometry,
+    /// Solid outside the geometry and fluid inside it (a pipe, a duct, an enclosure).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub inside_out: bool,
+    #[serde(default)]
+    pub motion: MotionSpec,
+    #[serde(default)]
+    pub outputs: OutputsSpec,
+    /// Held at this temperature when `thermal` is on (fixed bodies only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub temperature_c: Option<f64>,
+}
+
+/// Prescribed rigid motion in physical units.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum MotionSpec {
+    #[default]
+    Fixed,
+    /// Steady rotation at `rpm` (right-handed about `axis`) about the axis through `center`,
+    /// optionally translating at `velocity` (m/s), with a smooth spin-up over `spin_up_s`
+    /// seconds or `spin_up_revolutions` revolutions (default one revolution).
+    Rotation {
+        rpm: f64,
+        #[serde(default = "z_axis")]
+        axis: [f64; 3],
+        #[serde(default)]
+        center: [f64; 3],
+        #[serde(default)]
+        velocity: [f64; 3],
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        spin_up_s: Option<f64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        spin_up_revolutions: Option<f64>,
+    },
+    /// Steady translation at `velocity` (m/s), ramped over `ramp_s`; `center` is the torque
+    /// reference point (default the body's centre).
+    Translation {
+        velocity: [f64; 3],
+        #[serde(default)]
+        ramp_s: f64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        center: Option<[f64; 3]>,
+    },
+    /// Sampled schedule about `axis` through `center`: `samples` of angle (degrees) and
+    /// displacement of the centre (case units) at times (s), or `rpm` samples `[t_s, rpm]`
+    /// integrated to angles. Cubic Hermite between samples.
+    Schedule {
+        #[serde(default = "z_axis")]
+        axis: [f64; 3],
+        #[serde(default)]
+        center: [f64; 3],
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        samples: Vec<ScheduleSample>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        rpm: Vec<[f64; 2]>,
+    },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ScheduleSample {
+    pub t_s: f64,
+    #[serde(default)]
+    pub angle_deg: f64,
+    #[serde(default)]
+    pub displacement: [f64; 3],
+}
+
+/// What to report for a body. Force and torque are always reported; the axis torque, power
+/// and thrust when the motion has an axis; rotor coefficients with `rotor`; drag and lift
+/// coefficients with `reference`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct OutputsSpec {
+    /// `false`: no loads at all (a fixed body then joins the static solids).
+    #[serde(default = "yes")]
+    pub loads: bool,
+    /// Torque reference point for a fixed or translating body (default the envelope centre).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub torque_about: Option<[f64; 3]>,
+    /// Thrust is the force along this direction (default the motion axis).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub thrust_direction: Option<[f64; 3]>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rotor: Option<RotorSpec>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reference: Option<ReferenceSpec>,
+}
+
+impl Default for OutputsSpec {
+    fn default() -> OutputsSpec {
+        OutputsSpec {
+            loads: true,
+            torque_about: None,
+            thrust_direction: None,
+            rotor: None,
+            reference: None,
+        }
+    }
+}
+
+/// Rotor data for CT, CP and FM (case units) and the blade count for blade harmonics.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RotorSpec {
+    pub diameter: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub blades: Option<usize>,
+}
+
+/// Reference area (case units squared), length (case units) and speed (m/s) for cD, cL.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ReferenceSpec {
+    pub area: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub length: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub velocity: Option<f64>,
+    /// Drag direction (default the free stream direction, else +x).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub drag_direction: Option<[f64; 3]>,
+    /// Lift direction (default +z, made normal to the drag direction).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lift_direction: Option<[f64; 3]>,
+}
+
+/// Far-field noise by FW-H (`viaform_fluid::acoustics`).
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AcousticsSpec {
+    pub surfaces: Vec<SurfaceSpec>,
+    pub observers: Vec<ObserverSpec>,
+    /// Source sample spacing, steps (default: as often as memory allows, at most 4096 samples).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sample_every: Option<u64>,
+    /// Recording start, s (default: the start of the averaging window).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub start_s: Option<f64>,
+    /// Body whose blade-passing harmonics are fitted (default the first body with
+    /// `outputs.rotor.blades`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rotor: Option<String>,
+    /// Blade harmonics fitted (default 5).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub harmonics: Option<usize>,
+    /// Loudness, sharpness, tonality and annoyance (default true).
+    #[serde(default = "yes")]
+    pub psychoacoustics: bool,
+    /// Return the observer pressure histories (f32 base64, default true).
+    #[serde(default = "yes")]
+    pub signals: bool,
+}
+
+/// An FW-H surface.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum SurfaceSpec {
+    /// Closed box, `panels[a]` panels along axis `a` (default from the cell size, at most 24).
+    PermeableBox {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        name: Option<String>,
+        #[serde(default)]
+        center: [f64; 3],
+        half: [f64; 3],
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        panels: Option<[usize; 3]>,
+    },
+    /// Closed cylinder.
+    PermeableCylinder {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        name: Option<String>,
+        #[serde(default)]
+        center: [f64; 3],
+        #[serde(default = "z_axis")]
+        axis: [f64; 3],
+        radius: f64,
+        length: f64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        n_theta: Option<usize>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        n_axial: Option<usize>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        n_rings: Option<usize>,
+    },
+    /// The wall of a body (loading noise and the thickness noise of its motion).
+    Solid {
+        body: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        max_panels: Option<usize>,
+    },
+}
+
+/// Where an observer is fixed.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ObserverFrame {
+    /// Fixed in the domain (a bench microphone, a wind tunnel microphone).
+    #[default]
+    Domain,
+    /// Fixed in the still fluid, which moves against the domain's free stream (a ground
+    /// microphone under a flying vehicle): hears the Doppler shift.
+    Medium,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ObserverSpec {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    pub position: [f64; 3],
+    #[serde(default)]
+    pub frame: ObserverFrame,
+}
+
+/// A sampled quantity.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Quantity {
+    Velocity,
+    Pressure,
+    Vorticity,
+}
+
+fn all_quantities() -> Vec<Quantity> {
+    vec![Quantity::Velocity, Quantity::Pressure, Quantity::Vorticity]
+}
+
+/// Axis name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Axis {
+    X,
+    Y,
+    Z,
+}
+
+impl Axis {
+    fn index(self) -> usize {
+        self as usize
+    }
+}
+
+/// A probe: a point or a line recorded as time series, or a plane recorded as slices.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum ProbeSpec {
+    Point {
+        name: String,
+        position: [f64; 3],
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        every: Option<u64>,
+        #[serde(default = "all_quantities")]
+        quantities: Vec<Quantity>,
+    },
+    Line {
+        name: String,
+        from: [f64; 3],
+        to: [f64; 3],
+        points: usize,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        every: Option<u64>,
+        #[serde(default = "all_quantities")]
+        quantities: Vec<Quantity>,
+    },
+    /// Plane normal to `axis` at `at`, over `[min, max]` of the two other axes in order
+    /// (default the whole domain), every `spacing` (default the finest cell, at most 512
+    /// points a side). One slice at the end, or one every `every` steps.
+    Plane {
+        name: String,
+        axis: Axis,
+        at: f64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        min: Option<[f64; 2]>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        max: Option<[f64; 2]>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        spacing: Option<f64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        every: Option<u64>,
+        #[serde(default = "all_quantities")]
+        quantities: Vec<Quantity>,
+    },
+}
+
+/// Forced convection (D3Q7 passive temperature): bodies with `temperature_c` are held there.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ThermalSpec {
+    /// Inflow and initial temperature, C (default the fluid's).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub inlet_c: Option<f64>,
+}
+
+/// Turbulence model.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum LesSpec {
+    /// `"auto"` (Smagorinsky 0.14 when the relaxation time is under 0.55), `"on"`, `"off"`.
+    Mode(LesMode),
+    /// Smagorinsky constant.
+    Constant(f64),
+    #[default]
+    #[serde(skip)]
+    Default,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LesMode {
+    Auto,
+    On,
+    Off,
+}
+
+/// Where to run.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum BackendSpec {
+    /// The GPU when it is built in, found and supports the case; else the CPU.
+    #[default]
+    Auto,
+    Cpu,
+    Gpu,
+}
+
+/// Run length: exactly one of the fields.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DurationSpec {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seconds: Option<f64>,
+    /// Revolutions of the reference rotor (`body`, default the first rotating body).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub revolutions: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub steps: Option<u64>,
+    /// Domain lengths travelled by the free stream along its direction.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub flow_throughs: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub body: Option<String>,
+}
+
+/// Averaging window of the means: one of the fields (default the last half of the run).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AveragingSpec {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_fraction: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from_s: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_revolutions: Option<f64>,
+}
+
+/// Stop early when the relative velocity change between two checks falls under `tolerance`.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ConvergenceSpec {
+    pub tolerance: f64,
+    /// Steps between checks (default 100).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub check_every: Option<u64>,
+}
+
+/// Run control.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RunSpec {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub duration: Option<DurationSpec>,
+    /// Lattice Mach number of the fastest characteristic speed (sets the time step).
+    #[serde(default = "mach_default")]
+    pub mach: f64,
+    #[serde(default, skip_serializing_if = "is_default_les")]
+    pub les: LesSpec,
+    #[serde(default)]
+    pub collision: Collision,
+    #[serde(default)]
+    pub backend: BackendSpec,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub convergence: Option<ConvergenceSpec>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub averaging: Option<AveragingSpec>,
+    /// Load time series spacing, steps (default: about 2000 points over the run).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub record_every: Option<u64>,
+    /// Progress callback spacing, steps (default: about 200 reports, at most 500 steps apart).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub progress_every: Option<u64>,
+    /// Guards: total cells (default 50 M) and memory (default 24 GB).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_cells: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_memory_gb: Option<f64>,
+    /// Inlet ramp from rest, s (default the smaller of one flow-through and a quarter of the run).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub inlet_ramp_s: Option<f64>,
+    /// Sponge cells in front of outlets and far-field faces (default `min(n / 8, 24)`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sponge_cells: Option<usize>,
+}
+
+fn mach_default() -> f64 {
+    0.1
+}
+fn is_default_les(l: &LesSpec) -> bool {
+    *l == LesSpec::Default
+}
+
+impl Default for RunSpec {
+    fn default() -> RunSpec {
+        RunSpec {
+            duration: None,
+            mach: 0.1,
+            les: LesSpec::Default,
+            collision: Collision::Regularized,
+            backend: BackendSpec::Auto,
+            convergence: None,
+            averaging: None,
+            record_every: None,
+            progress_every: None,
+            max_cells: None,
+            max_memory_gb: None,
+            inlet_ramp_s: None,
+            sponge_cells: None,
+        }
+    }
+}
+
+impl Case {
+    /// Reads a case (meshes given by path are loaded here).
+    pub fn from_json(v: &Value) -> Result<Case, EngineError> {
+        serde_json::from_value(v.clone()).map_err(|e| EngineError::new("bad_case", e.to_string()))
+    }
+
+    /// The case as JSON (meshes loaded from a file serialise as their path).
+    pub fn to_json(&self) -> Value {
+        serde_json::to_value(self).unwrap_or(Value::Null)
+    }
+
+    /// FNV-1a 64 of the canonical JSON, as 16 hex digits. Inline mesh triangles are put in a
+    /// canonical order first (the mesh index stores them in its own order, which a reload may
+    /// change), so a case and its reloaded copy hash the same.
+    pub fn hash(&self) -> String {
+        let mut v = self.to_json();
+        canonical_meshes(&mut v);
+        let s = serde_json::to_string(&v).unwrap_or_default();
+        let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+        for b in s.bytes() {
+            h ^= b as u64;
+            h = h.wrapping_mul(0x0100_0000_01b3);
+        }
+        format!("{h:016x}")
+    }
+}
+
+/// Rotates every inline triangle to start at its smallest index (keeping its winding) and
+/// sorts the triangle list.
+fn canonical_meshes(v: &mut Value) {
+    match v {
+        Value::Object(o) => {
+            if o.contains_key("vertices")
+                && let Some(Value::Array(tris)) = o.get_mut("triangles")
+            {
+                let mut t: Vec<[u64; 3]> = tris
+                    .iter()
+                    .filter_map(|x| serde_json::from_value::<[u64; 3]>(x.clone()).ok())
+                    .map(|t| {
+                        let k = (0..3).min_by_key(|&i| t[i]).unwrap_or(0);
+                        [t[k], t[(k + 1) % 3], t[(k + 2) % 3]]
+                    })
+                    .collect();
+                t.sort_unstable();
+                *tris = t.into_iter().map(|t| json!(t)).collect();
+            }
+            for x in o.values_mut() {
+                canonical_meshes(x);
+            }
+        }
+        Value::Array(a) => a.iter_mut().for_each(canonical_meshes),
+        _ => {}
+    }
+}
+
+// ------------------------------------------------------------------------------------------
+// Validation.
+
+/// An error or a warning with a stable `code`, a user-facing `message` and, when it concerns
+/// one item, its `path` in the case (`bodies[1]`, `domain.faces`).
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Issue {
+    pub code: &'static str,
+    pub message: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub path: Option<String>,
+}
+
+impl Issue {
+    fn new(code: &'static str, message: impl Into<String>) -> Issue {
+        Issue {
+            code,
+            message: message.into(),
+            path: None,
+        }
+    }
+    fn at(mut self, path: impl Into<String>) -> Issue {
+        self.path = Some(path.into());
+        self
+    }
+}
+
+/// What [`validate`] found.
+#[derive(Clone, Debug, Serialize)]
+pub struct Validation {
+    pub ok: bool,
+    pub errors: Vec<Issue>,
+    pub warnings: Vec<Issue>,
+    /// Resolved set-up when there is no error: fluid, cell sizes, time step, steps, relaxation
+    /// time, LES, backend, Mach numbers.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub summary: Option<Value>,
+}
+
+/// Checks a case; never fails (problems are in `errors`).
+pub fn validate(case: &Case) -> Validation {
+    match resolve(case) {
+        Ok(p) => Validation {
+            ok: true,
+            errors: vec![],
+            warnings: p.warnings.clone(),
+            summary: Some(p.summary()),
+        },
+        Err((errors, warnings)) => Validation {
+            ok: false,
+            errors,
+            warnings,
+            summary: None,
+        },
+    }
+}
+
+fn first_error(errors: Vec<Issue>) -> EngineError {
+    let code = errors.first().map_or("bad_case", |e| e.code);
+    let msg = errors
+        .iter()
+        .map(|e| match &e.path {
+            Some(p) => format!("{p}: {}", e.message),
+            None => e.message.clone(),
+        })
+        .collect::<Vec<_>>()
+        .join("; ");
+    EngineError::new(code, msg)
+}
+
+// ------------------------------------------------------------------------------------------
+// Resolved plan.
+
+#[derive(Clone, Debug)]
+struct BodyPlan {
+    name: String,
+    shapes: Vec<Shape>,
+    inside_out: bool,
+    /// Motion in case units and seconds.
+    motion: Motion,
+    fixed: bool,
+    /// Geometry bounds (case units).
+    bounds: Option<([f64; 3], [f64; 3])>,
+    /// Box the body stays inside over the run.
+    envelope: Option<[[f64; 3]; 2]>,
+    axis: Option<[f64; 3]>,
+    /// Torque reference point (motion centre), case units.
+    center: [f64; 3],
+    /// Full-speed angular velocity, rad/s (0 when not rotating).
+    omega: f64,
+    thrust_dir: Option<[f64; 3]>,
+    rotor: Option<RotorSpec>,
+    reference: Option<ReferenceSpec>,
+    loads: bool,
+    temperature_c: Option<f64>,
+    /// Voxelised once as a static solid (fixed, and loads not needed per body or a heated
+    /// body).
+    static_solid: bool,
+}
+
+#[derive(Clone, Debug)]
+struct AcPlan {
+    surfaces: Vec<(String, Vec<ac::Panel>, Option<usize>)>,
+    observers: Vec<(String, [f64; 3], ObserverFrame)>,
+    every: u64,
+    start: u64,
+    bpf: Option<f64>,
+    harmonics: usize,
+    psycho: bool,
+    signals: bool,
+}
+
+#[derive(Clone, Debug)]
+struct Plan {
+    case: Case,
+    ls: f64,
+    fluid: FluidProps,
+    origin: [f64; 3],
+    size: [f64; 3],
+    /// Level 0 cell (case units) and finest cell.
+    h0: f64,
+    finest: f64,
+    units: Units,
+    u_ref: f64,
+    cfg: Config,
+    faces: [FaceSpec; 6],
+    periodic: [bool; 3],
+    refinement: Option<crate::multigrid::RefinementPlan>,
+    level_cells: Vec<usize>,
+    bodies: Vec<BodyPlan>,
+    steps: u64,
+    avg_start: u64,
+    record_every: u64,
+    progress_every: u64,
+    ramp: u64,
+    sponge: usize,
+    convergence: Option<(f64, u64)>,
+    backend: BackendChoice,
+    acoustics: Option<AcPlan>,
+    thermal: Option<f64>,
+    free_stream: [f64; 3],
+    warnings: Vec<Issue>,
+    smagorinsky: Option<f64>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+enum BackendChoice {
+    Cpu,
+    CpuRefined,
+    Gpu,
+}
+
+impl BackendChoice {
+    fn name(self) -> &'static str {
+        match self {
+            BackendChoice::Cpu => "cpu",
+            BackendChoice::CpuRefined => "cpu_refined",
+            BackendChoice::Gpu => "gpu",
+        }
+    }
+}
+
+fn norm(v: [f64; 3]) -> f64 {
+    (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt()
+}
+fn unit(v: [f64; 3]) -> [f64; 3] {
+    let n = norm(v);
+    if n == 0.0 {
+        v
+    } else {
+        [v[0] / n, v[1] / n, v[2] / n]
+    }
+}
+fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+fn finite(v: &[f64]) -> bool {
+    v.iter().all(|x| x.is_finite())
+}
+
+/// Bounding box of a shape (meshes through their transform).
+fn bounds_of(s: &Shape) -> Option<([f64; 3], [f64; 3])> {
+    match s {
+        Shape::Mesh { mesh, transform } => Some(mesh.mesh.bbox_transformed(transform)),
+        _ => shape_bounds(s),
+    }
+}
+
+fn union_bounds(shapes: &[Shape]) -> Option<([f64; 3], [f64; 3])> {
+    let mut out: Option<([f64; 3], [f64; 3])> = None;
+    for s in shapes {
+        let (a, b) = bounds_of(s)?;
+        out = Some(match out {
+            None => (a, b),
+            Some((lo, hi)) => (
+                [lo[0].min(a[0]), lo[1].min(a[1]), lo[2].min(a[2])],
+                [hi[0].max(b[0]), hi[1].max(b[1]), hi[2].max(b[2])],
+            ),
+        });
+    }
+    out
+}
+
+/// Box swept by `lo..hi` turning about `axis` through `center`.
+fn rotation_envelope(lo: [f64; 3], hi: [f64; 3], center: [f64; 3], axis: [f64; 3]) -> [[f64; 3]; 2] {
+    rotation_envelope_r(lo, hi, center, axis, None)
+}
+
+/// Box swept by `lo..hi` turning about the axis; `r` caps the swept radius when the shapes
+/// give a tighter one than the box corners.
+fn rotation_envelope_r(lo: [f64; 3], hi: [f64; 3], center: [f64; 3], axis: [f64; 3], r_cap: Option<f64>) -> [[f64; 3]; 2] {
+    let a = unit(axis);
+    let (mut r, mut h0, mut h1) = (0.0f64, f64::INFINITY, f64::NEG_INFINITY);
+    for corner in 0..8 {
+        let p = [
+            if corner & 1 == 0 { lo[0] } else { hi[0] },
+            if corner & 2 == 0 { lo[1] } else { hi[1] },
+            if corner & 4 == 0 { lo[2] } else { hi[2] },
+        ];
+        let d = [p[0] - center[0], p[1] - center[1], p[2] - center[2]];
+        let h = dot(d, a);
+        let perp = [d[0] - h * a[0], d[1] - h * a[1], d[2] - h * a[2]];
+        r = r.max(norm(perp));
+        h0 = h0.min(h);
+        h1 = h1.max(h);
+    }
+    if let Some(c) = r_cap {
+        r = r.min(c);
+    }
+    let mut out = [[0.0; 3]; 2];
+    for k in 0..3 {
+        let e = r * (1.0 - a[k] * a[k]).max(0.0).sqrt();
+        let (x0, x1) = (a[k] * h0, a[k] * h1);
+        out[0][k] = center[k] + x0.min(x1) - e;
+        out[1][k] = center[k] + x0.max(x1) + e;
+    }
+    out
+}
+
+/// Largest distance of the shapes from the axis through `center`: exact for meshes (vertices),
+/// spheres and coaxial cylinders, the box corners otherwise.
+fn shapes_radius(shapes: &[Shape], center: [f64; 3], axis: [f64; 3]) -> Option<f64> {
+    let a = unit(axis);
+    let perp = |p: [f64; 3]| {
+        let d = [p[0] - center[0], p[1] - center[1], p[2] - center[2]];
+        let h = dot(d, a);
+        norm([d[0] - h * a[0], d[1] - h * a[1], d[2] - h * a[2]])
+    };
+    let mut r = 0.0f64;
+    for s in shapes {
+        let rs = match s {
+            Shape::Mesh { mesh, transform } => mesh.mesh.vertices().iter().map(|v| perp(transform.apply(*v))).fold(0.0, f64::max),
+            Shape::Sphere { center: c, radius } => perp(*c) + radius,
+            Shape::Cylinder { center: c, axis: ca, radius, .. } if (dot(unit(*ca), a).abs() - 1.0).abs() < 1e-12 => perp(*c) + radius,
+            _ => {
+                let (lo, hi) = bounds_of(s)?;
+                let mut m = 0.0f64;
+                for corner in 0..8 {
+                    let p = [0, 1, 2].map(|k| if corner >> k & 1 == 0 { lo[k] } else { hi[k] });
+                    m = m.max(perp(p));
+                }
+                m
+            }
+        };
+        r = r.max(rs);
+    }
+    Some(r)
+}
+
+/// Swept box of a body turning about the axis.
+fn spin_envelope(shapes: &[Shape], lo: [f64; 3], hi: [f64; 3], center: [f64; 3], axis: [f64; 3]) -> [[f64; 3]; 2] {
+    rotation_envelope_r(lo, hi, center, axis, shapes_radius(shapes, center, axis))
+}
+
+fn grow(env: [[f64; 3]; 2], lo: [f64; 3], hi: [f64; 3]) -> [[f64; 3]; 2] {
+    [
+        [env[0][0].min(lo[0]), env[0][1].min(lo[1]), env[0][2].min(lo[2])],
+        [env[1][0].max(hi[0]), env[1][1].max(hi[1]), env[1][2].max(hi[2])],
+    ]
+}
+
+/// Physical motion (case units, seconds) and its full-speed angular velocity, rpm, axis,
+/// centre, translation speed.
+struct MotionInfo {
+    motion: Motion,
+    omega: f64,
+    axis: Option<[f64; 3]>,
+    center: Option<[f64; 3]>,
+    /// Largest translation speed, m/s.
+    speed: f64,
+    /// Largest angular speed, rad/s.
+    max_omega: f64,
+}
+
+fn motion_info(m: &MotionSpec, ls: f64) -> Result<MotionInfo, String> {
+    let two_pi = 2.0 * std::f64::consts::PI;
+    Ok(match m {
+        MotionSpec::Fixed => MotionInfo {
+            motion: Motion::Fixed,
+            omega: 0.0,
+            axis: None,
+            center: None,
+            speed: 0.0,
+            max_omega: 0.0,
+        },
+        MotionSpec::Rotation {
+            rpm,
+            axis,
+            center,
+            velocity,
+            spin_up_s,
+            spin_up_revolutions,
+        } => {
+            if !rpm.is_finite() || !finite(axis) || !finite(center) || !finite(velocity) {
+                return Err("rotation values must be finite".into());
+            }
+            if norm(*axis) == 0.0 {
+                return Err("rotation axis must not be zero".into());
+            }
+            let omega = rpm * two_pi / 60.0;
+            let ramp = match (spin_up_s, spin_up_revolutions) {
+                (Some(s), _) => *s,
+                (None, Some(r)) if *rpm != 0.0 => r * 60.0 / rpm.abs(),
+                (None, None) if *rpm != 0.0 => 60.0 / rpm.abs(),
+                _ => 0.0,
+            };
+            if !(ramp.is_finite() && ramp >= 0.0) {
+                return Err("spin-up must be zero or positive".into());
+            }
+            MotionInfo {
+                motion: Motion::Steady {
+                    center: *center,
+                    axis: unit(*axis),
+                    omega,
+                    velocity: velocity.map(|v| v / ls),
+                    ramp,
+                },
+                omega,
+                axis: Some(unit(*axis)),
+                center: Some(*center),
+                speed: norm(*velocity),
+                max_omega: omega.abs(),
+            }
+        }
+        MotionSpec::Translation {
+            velocity,
+            ramp_s,
+            center,
+        } => {
+            if !finite(velocity) || !ramp_s.is_finite() || *ramp_s < 0.0 {
+                return Err("translation values must be finite, ramp zero or positive".into());
+            }
+            MotionInfo {
+                motion: Motion::Steady {
+                    center: center.unwrap_or([0.0; 3]),
+                    axis: z_axis(),
+                    omega: 0.0,
+                    velocity: velocity.map(|v| v / ls),
+                    ramp: *ramp_s,
+                },
+                omega: 0.0,
+                axis: None,
+                center: *center,
+                speed: norm(*velocity),
+                max_omega: 0.0,
+            }
+        }
+        MotionSpec::Schedule {
+            axis,
+            center,
+            samples,
+            rpm,
+        } => {
+            if norm(*axis) == 0.0 || !finite(axis) || !finite(center) {
+                return Err("schedule axis must be finite and not zero".into());
+            }
+            let motion = if !rpm.is_empty() {
+                let rates: Vec<(f64, f64)> =
+                    rpm.iter().map(|r| (r[0], r[1] * two_pi / 60.0)).collect();
+                Motion::from_rates(*center, unit(*axis), &rates)
+            } else {
+                Motion::Schedule {
+                    center: *center,
+                    axis: unit(*axis),
+                    samples: samples
+                        .iter()
+                        .map(|s| Sample {
+                            t: s.t_s,
+                            angle: s.angle_deg.to_radians(),
+                            displacement: s.displacement,
+                        })
+                        .collect(),
+                }
+            };
+            motion.validate().map_err(|e| e.message)?;
+            let (mut max_omega, mut speed, mut omega) = (0.0f64, 0.0f64, 0.0);
+            if let Motion::Schedule { samples, .. } = &motion {
+                for w in samples.windows(2) {
+                    let dt = w[1].t - w[0].t;
+                    let wv = (w[1].angle - w[0].angle) / dt;
+                    max_omega = max_omega.max(wv.abs());
+                    let d = [0, 1, 2].map(|a| w[1].displacement[a] - w[0].displacement[a]);
+                    speed = speed.max(norm(d) * ls / dt);
+                    omega = wv;
+                }
+            }
+            // Catmull-Rom tangents may overshoot the secant speeds a little.
+            MotionInfo {
+                motion,
+                omega,
+                axis: Some(unit(*axis)),
+                center: Some(*center),
+                speed: speed * 1.25,
+                max_omega: max_omega * 1.25,
+            }
+        }
+    })
+}
+
+/// The run's reference revolution time, s, from the named or first rotating body.
+fn revolution_s(bodies: &[BodyPlan], name: Option<&str>) -> Option<f64> {
+    bodies
+        .iter()
+        .filter(|b| name.is_none_or(|n| b.name == n))
+        .find(|b| b.omega != 0.0)
+        .map(|b| 2.0 * std::f64::consts::PI / b.omega.abs())
+}
+
+/// Bytes per cell, CPU uniform grid (two f64 population buffers, macroscopic, bookkeeping).
+pub const CPU_BYTES_PER_CELL: f64 = 336.0;
+/// Bytes per cell on the GPU (f32 populations, 172 moved per update plus boundary slots).
+pub const GPU_BYTES_PER_CELL: f64 = 180.0;
+/// Measured throughput used by [`estimate`] (docs/fluid/ENGINE.md, Performance): the CPU at
+/// 18 threads on the loaded machine of 2026-11-29, the GPU without and with moving mesh bodies
+/// (the host re-voxelization bounds the latter).
+pub const CPU_MLUPS: f64 = 20.0;
+pub const GPU_MLUPS: f64 = 1250.0;
+pub const GPU_MLUPS_MOVING: f64 = 150.0;
+
+fn gpu_built() -> bool {
+    cfg!(feature = "gpu")
+}
+
+fn resolve(case: &Case) -> Result<Plan, (Vec<Issue>, Vec<Issue>)> {
+    let mut errs: Vec<Issue> = vec![];
+    let mut warns: Vec<Issue> = vec![];
+    let ls = case.units.metres();
+    let d = &case.domain;
+
+    // Fluid.
+    let fluid = match &case.fluid {
+        FluidSpec::Name(n) | FluidSpec::Preset { preset: n, .. } => {
+            let t = match &case.fluid {
+                FluidSpec::Preset { temperature_c, .. } => temperature_c.unwrap_or(20.0),
+                _ => 20.0,
+            };
+            match n.as_str() {
+                "air" => Some(FluidProps::air(t)),
+                "water" => Some(FluidProps::water(t)),
+                _ => {
+                    errs.push(
+                        Issue::new("bad_fluid", format!("unknown fluid {n} (air, water or {{rho, nu}})"))
+                            .at("fluid"),
+                    );
+                    None
+                }
+            }
+        }
+        FluidSpec::Custom {
+            rho,
+            nu,
+            c,
+            cp,
+            k,
+            temperature_c,
+        } => {
+            if !(*rho > 0.0 && *nu > 0.0 && rho.is_finite() && nu.is_finite()) {
+                errs.push(Issue::new("bad_fluid", "fluid rho and nu must be positive").at("fluid"));
+                None
+            } else {
+                let cp = cp.unwrap_or(1005.0);
+                Some(FluidProps {
+                    rho: *rho,
+                    nu: *nu,
+                    c: c.unwrap_or(343.0),
+                    cp,
+                    k: k.unwrap_or(rho * cp * nu / 0.71),
+                    temperature_c: temperature_c.unwrap_or(20.0),
+                })
+            }
+        }
+    };
+
+    // Domain.
+    let size = d.size;
+    let origin = d.origin.unwrap_or([-0.5 * size[0], -0.5 * size[1], -0.5 * size[2]]);
+    if !finite(&size) || size.iter().any(|s| *s <= 0.0) || !finite(&origin) {
+        errs.push(Issue::new("bad_domain", "domain size must be positive and finite").at("domain.size"));
+        return Err((errs, warns));
+    }
+    let faces = d.faces.resolved();
+    let mut periodic = [false; 3];
+    for a in 0..3 {
+        let (lo, hi) = (&faces[2 * a], &faces[2 * a + 1]);
+        let (pl, ph) = (*lo == FaceSpec::Periodic, *hi == FaceSpec::Periodic);
+        if pl != ph {
+            errs.push(
+                Issue::new(
+                    "bad_face",
+                    format!("axis {}: both faces must be periodic or neither", ["x", "y", "z"][a]),
+                )
+                .at("domain.faces"),
+            );
+        }
+        periodic[a] = pl && ph;
+    }
+    for (i, f) in faces.iter().enumerate() {
+        let v = match f {
+            FaceSpec::Inlet { velocity, .. } | FaceSpec::Wall { velocity } => *velocity,
+            FaceSpec::Outlet { pressure } => [*pressure, 0.0, 0.0],
+            _ => [0.0; 3],
+        };
+        if !finite(&v) {
+            errs.push(Issue::new("bad_face", "face values must be finite").at(format!("domain.faces[{i}]")));
+        }
+        if let FaceSpec::Inlet { velocity, .. } = f {
+            let n = [0.0, 0.0, 0.0];
+            let mut inward = n;
+            inward[i / 2] = if i % 2 == 0 { 1.0 } else { -1.0 };
+            if dot(*velocity, inward) <= 0.0 {
+                warns.push(
+                    Issue::new("inlet_outflow", "this inlet's velocity does not point into the domain")
+                        .at(format!("domain.faces[{i}]")),
+                );
+            }
+        }
+    }
+    if !finite(&d.initial_velocity) {
+        errs.push(Issue::new("bad_domain", "initial velocity must be finite").at("domain.initial_velocity"));
+    }
+
+    // Bodies.
+    let mut bodies: Vec<BodyPlan> = vec![];
+    let mut max_body_speed = 0.0f64;
+    let mut names = std::collections::HashSet::new();
+    for (bi, b) in case.bodies.iter().enumerate() {
+        let path = format!("bodies[{bi}]");
+        if !names.insert(b.name.clone()) {
+            errs.push(Issue::new("duplicate_body", format!("two bodies are named {}", b.name)).at(&path));
+        }
+        let shapes = b.geometry.shapes();
+        if shapes.is_empty() {
+            errs.push(Issue::new("bad_geometry", "a body needs at least one shape").at(&path));
+            continue;
+        }
+        let mi = match motion_info(&b.motion, ls) {
+            Ok(m) => m,
+            Err(e) => {
+                errs.push(Issue::new("bad_motion", e).at(format!("{path}.motion")));
+                continue;
+            }
+        };
+        let bounds = union_bounds(&shapes);
+        if b.inside_out && !matches!(b.motion, MotionSpec::Fixed) {
+            errs.push(
+                Issue::new("not_available", "an inside-out body (a duct, a pipe) must be fixed")
+                    .at(format!("{path}.motion")),
+            );
+        }
+        let bc = bounds.map(|(lo, hi)| [0, 1, 2].map(|a| 0.5 * (lo[a] + hi[a])));
+        let center = mi
+            .center
+            .or(b.outputs.torque_about)
+            .or(bc)
+            .unwrap_or([0.0; 3]);
+        let center = if matches!(b.motion, MotionSpec::Fixed | MotionSpec::Translation { .. }) {
+            b.outputs.torque_about.or(mi.center).or(bc).unwrap_or([0.0; 3])
+        } else {
+            center
+        };
+        // Rebuild steady translations about the resolved centre (torque reference).
+        let motion = match (&b.motion, mi.motion.clone()) {
+            (
+                MotionSpec::Translation { .. },
+                Motion::Steady {
+                    axis,
+                    omega,
+                    velocity,
+                    ramp,
+                    ..
+                },
+            ) => Motion::Steady {
+                center,
+                axis,
+                omega,
+                velocity,
+                ramp,
+            },
+            (_, m) => m,
+        };
+        // Envelope over the run (needs the duration; refined below for translations).
+        let mut speed = mi.speed;
+        if let Some((lo, hi)) = bounds
+            && mi.max_omega > 0.0
+        {
+            let r = shapes_radius(&shapes, center, mi.axis.unwrap_or(z_axis())).unwrap_or(0.0).max(0.0) * ls;
+            let _ = (lo, hi);
+            speed += mi.max_omega * r;
+        }
+        max_body_speed = max_body_speed.max(speed);
+        if let Some(r) = &b.outputs.rotor
+            && !(r.diameter > 0.0 && r.diameter.is_finite())
+        {
+            errs.push(Issue::new("bad_outputs", "rotor diameter must be positive").at(format!("{path}.outputs.rotor")));
+        }
+        if let Some(r) = &b.outputs.reference
+            && !(r.area > 0.0 && r.area.is_finite())
+        {
+            errs.push(Issue::new("bad_outputs", "reference area must be positive").at(format!("{path}.outputs.reference")));
+        }
+        if b.temperature_c.is_some() && !matches!(b.motion, MotionSpec::Fixed) {
+            errs.push(
+                Issue::new("not_available", "only fixed bodies can be held at a temperature")
+                    .at(format!("{path}.temperature_c")),
+            );
+        }
+        bodies.push(BodyPlan {
+            name: b.name.clone(),
+            shapes,
+            inside_out: b.inside_out,
+            motion,
+            fixed: matches!(b.motion, MotionSpec::Fixed),
+            bounds,
+            envelope: None,
+            axis: mi.axis,
+            center,
+            omega: mi.omega,
+            thrust_dir: b.outputs.thrust_direction.map(unit).or(mi.axis),
+            rotor: b.outputs.rotor,
+            reference: b.outputs.reference,
+            loads: b.outputs.loads,
+            temperature_c: b.temperature_c,
+            static_solid: false,
+        });
+    }
+
+    // Velocity scale.
+    let mut u_inlet = 0.0f64;
+    let mut free_stream = d.initial_velocity;
+    for f in &faces {
+        match f {
+            FaceSpec::Inlet { velocity, .. } => {
+                u_inlet = u_inlet.max(norm(*velocity));
+                if norm(free_stream) == 0.0 {
+                    free_stream = *velocity;
+                }
+            }
+            FaceSpec::Wall { velocity } => u_inlet = u_inlet.max(norm(*velocity)),
+            _ => {}
+        }
+    }
+    let u_ref = u_inlet.max(norm(d.initial_velocity)).max(max_body_speed);
+    let Some(fluid) = fluid else {
+        return Err((errs, warns));
+    };
+    if u_ref <= 0.0 || !u_ref.is_finite() {
+        errs.push(Issue::new(
+            "no_velocity_scale",
+            "nothing moves: give an inlet, an initial velocity, a moving wall or a moving body",
+        ));
+        return Err((errs, warns));
+    }
+    let mach = case.run.mach;
+    if !(mach > 0.0 && mach.is_finite()) {
+        errs.push(Issue::new("bad_run", "run.mach must be positive").at("run.mach"));
+        return Err((errs, warns));
+    }
+    if mach > 0.3 {
+        errs.push(
+            Issue::new(
+                "mach_too_high",
+                format!("lattice Mach {mach} is above 0.3: the lattice Boltzmann method is weakly compressible (use 0.05 to 0.15)"),
+            )
+            .at("run.mach"),
+        );
+    }
+    let phys_mach = u_ref / fluid.c;
+    if phys_mach >= 0.9 {
+        errs.push(Issue::new(
+            "supersonic",
+            format!("the fastest speed, {u_ref:.1} m/s, is Mach {phys_mach:.2} in this fluid: transonic and supersonic flow are out of scope"),
+        ));
+    } else if phys_mach > 0.3 {
+        warns.push(Issue::new(
+            "compressibility",
+            format!("the fastest speed (a blade tip, an inlet), {u_ref:.1} m/s, is Mach {phys_mach:.2}: above 0.3 the real flow is compressible and the results lose accuracy"),
+        ));
+    }
+
+    // Cells.
+    let ref_boxes: Option<Vec<[[f64; 3]; 2]>> = match &case.refinement {
+        None => None,
+        Some(RefinementSpec::Boxes { boxes }) => {
+            if boxes.is_empty() || boxes.iter().any(|b| !finite(&b[0]) || !finite(&b[1]) || (0..3).any(|a| b[0][a] >= b[1][a])) {
+                errs.push(Issue::new("bad_refinement", "each refinement box needs min < max").at("refinement.boxes"));
+            }
+            Some(boxes.clone())
+        }
+        Some(RefinementSpec::Auto { levels, margin_cells }) => {
+            if *levels == 0 || *levels > 6 || margin_cells.is_nan() || *margin_cells < 0.0 {
+                errs.push(Issue::new("bad_refinement", "auto refinement takes 1 to 6 levels and a margin of zero or more cells").at("refinement"));
+            }
+            // Boxes are built once the finest cell is known.
+            Some(vec![])
+        }
+    };
+    let env_all = {
+        let mut e: Option<[[f64; 3]; 2]> = None;
+        for b in &bodies {
+            if b.inside_out {
+                continue;
+            }
+            if let Some((lo, hi)) = b.bounds {
+                let be = match b.axis {
+                    Some(ax) if b.omega != 0.0 || matches!(b.motion, Motion::Schedule { .. }) => {
+                        spin_envelope(&b.shapes, lo, hi, b.center, ax)
+                    }
+                    _ => [lo, hi],
+                };
+                e = Some(match e {
+                    None => be,
+                    Some(x) => grow(x, be[0], be[1]),
+                });
+            }
+        }
+        e
+    };
+    let auto_levels = match &case.refinement {
+        Some(RefinementSpec::Auto { levels, margin_cells }) => Some((*levels, *margin_cells)),
+        _ => None,
+    };
+    if auto_levels.is_some() && env_all.is_none() {
+        errs.push(Issue::new("bad_refinement", "auto refinement needs at least one bounded body").at("refinement"));
+    }
+    let build_boxes = |finest: f64| -> Vec<[[f64; 3]; 2]> {
+        match (auto_levels, env_all, &ref_boxes) {
+            (Some((levels, margin)), Some(e), _) => {
+                crate::multigrid::boxes_around(e[0], e[1], finest, levels, margin)
+            }
+            (_, _, Some(b)) => b.clone(),
+            _ => vec![],
+        }
+    };
+    let plan_cells = |finest: f64| -> Result<(Vec<usize>, Option<crate::multigrid::RefinementPlan>), EngineError> {
+        if ref_boxes.is_some() {
+            let boxes = build_boxes(finest);
+            let p = crate::multigrid::RefinementPlan::new(size, origin, finest, &boxes, periodic)?;
+            Ok((p.cells(), Some(p)))
+        } else {
+            let dims = [0, 1, 2].map(|a| ((size[a] / finest).round() as usize).max(1));
+            Ok((vec![dims[0] * dims[1] * dims[2]], None))
+        }
+    };
+    let finest = match (d.cell, d.target_cells) {
+        (Some(c), None) if c > 0.0 && c.is_finite() => c,
+        (None, Some(t)) if t >= 8.0 && t.is_finite() => {
+            let vol = size[0] * size[1] * size[2];
+            let mut c = (vol / t).cbrt();
+            for _ in 0..6 {
+                match plan_cells(c) {
+                    Ok((cells, _)) => {
+                        let tot: usize = cells.iter().sum();
+                        c *= (tot as f64 / t).cbrt();
+                    }
+                    Err(_) => break,
+                }
+            }
+            c
+        }
+        _ => {
+            errs.push(Issue::new("bad_domain", "give domain.cell (positive) or domain.target_cells (at least 8), not both").at("domain"));
+            return Err((errs, warns));
+        }
+    };
+    let (level_cells, refinement) = match plan_cells(finest) {
+        Ok(x) => x,
+        Err(e) => {
+            errs.push(Issue::new("bad_refinement", e.message).at("refinement"));
+            return Err((errs, warns));
+        }
+    };
+    let h0 = refinement.as_ref().map_or(finest, |p| p.dx0);
+    let dims = refinement
+        .as_ref()
+        .map_or([0, 1, 2].map(|a| ((size[a] / finest).round() as usize).max(1)), |p| p.base_dims);
+    let total: usize = level_cells.iter().sum();
+    let max_cells = case.run.max_cells.unwrap_or(50e6);
+    let bytes = total as f64 * CPU_BYTES_PER_CELL;
+    if total as f64 > max_cells {
+        errs.push(Issue::new(
+            "cell_budget",
+            format!(
+                "{total} cells is more than the budget of {max_cells:.0} (about {:.1} GB on the CPU, {:.1} GB on the GPU): use a coarser cell, a smaller domain or refinement",
+                bytes / 1e9,
+                total as f64 * GPU_BYTES_PER_CELL / 1e9
+            ),
+        ).at("domain"));
+    }
+    let max_mem = case.run.max_memory_gb.unwrap_or(24.0) * 1e9;
+    if bytes > max_mem {
+        errs.push(Issue::new(
+            "memory_budget",
+            format!("the case needs about {:.1} GB, more than the {:.1} GB allowed", bytes / 1e9, max_mem / 1e9),
+        ).at("domain"));
+    }
+    for a in 0..3 {
+        if dims[a] < 3 && !periodic[a] {
+            warns.push(Issue::new(
+                "thin_axis",
+                format!("only {} cells along {}: make it periodic for a 2D run", dims[a], ["x", "y", "z"][a]),
+            ).at("domain"));
+        }
+    }
+
+    let units = match Units::from_mach(h0 * ls, u_ref, fluid.rho, mach.min(0.3)) {
+        Ok(u) => u,
+        Err(e) => {
+            errs.push(Issue::new("bad_units", e.message));
+            return Err((errs, warns));
+        }
+    };
+    let tau = units.tau(fluid.nu);
+    let smagorinsky = match case.run.les {
+        LesSpec::Default | LesSpec::Mode(LesMode::Auto) => (tau < 0.55).then_some(0.14),
+        LesSpec::Mode(LesMode::On) => Some(0.14),
+        LesSpec::Mode(LesMode::Off) => None,
+        LesSpec::Constant(c) if c >= 0.0 && c.is_finite() => (c > 0.0).then_some(c),
+        LesSpec::Constant(_) => {
+            errs.push(Issue::new("bad_run", "les constant must be zero or positive").at("run.les"));
+            None
+        }
+    };
+    if smagorinsky.is_none() && tau < 0.505 {
+        warns.push(Issue::new(
+            "under_resolved",
+            format!("relaxation time {tau:.5} is very close to 1/2 without LES: the run may diverge (turn les on, or use finer cells)"),
+        ).at("run.les"));
+    }
+    if tau - 0.5 < 1e-6 {
+        warns.push(Issue::new(
+            "under_resolved",
+            format!("relaxation time {tau:.8}: the molecular viscosity is far below what the grid resolves, results rest on the LES model"),
+        ));
+    }
+
+    // Duration.
+    let dt = units.dt;
+    let rev = case
+        .run
+        .duration
+        .as_ref()
+        .and_then(|d| d.body.clone())
+        .map(|n| revolution_s(&bodies, Some(&n)))
+        .unwrap_or_else(|| revolution_s(&bodies, None));
+    let stream = norm(free_stream);
+    let flow_len = if stream > 0.0 {
+        let dir = unit(free_stream);
+        (0..3).map(|a| (dir[a] * size[a]).abs()).sum::<f64>() * ls
+    } else {
+        0.0
+    };
+    let duration_s = match &case.run.duration {
+        Some(du) => {
+            let given = [du.seconds.is_some(), du.revolutions.is_some(), du.steps.is_some(), du.flow_throughs.is_some()]
+                .iter()
+                .filter(|x| **x)
+                .count();
+            if given != 1 {
+                errs.push(Issue::new("bad_duration", "give exactly one of seconds, revolutions, steps, flow_throughs").at("run.duration"));
+                None
+            } else if let Some(s) = du.seconds {
+                Some(s)
+            } else if let Some(n) = du.steps {
+                Some(n as f64 * dt)
+            } else if let Some(r) = du.revolutions {
+                match rev {
+                    Some(t) => Some(r * t),
+                    None => {
+                        errs.push(Issue::new("bad_duration", "revolutions need a rotating body").at("run.duration"));
+                        None
+                    }
+                }
+            } else if let Some(f) = du.flow_throughs {
+                if stream > 0.0 {
+                    Some(f * flow_len / stream)
+                } else {
+                    errs.push(Issue::new("bad_duration", "flow_throughs need an inlet or an initial velocity").at("run.duration"));
+                    None
+                }
+            } else {
+                None
+            }
+        }
+        None => match (rev, stream > 0.0) {
+            (Some(t), _) => Some(3.0 * t),
+            (None, true) => Some(2.0 * flow_len / stream),
+            (None, false) => {
+                errs.push(Issue::new("no_duration", "give run.duration (seconds, steps, revolutions or flow_throughs)").at("run"));
+                None
+            }
+        },
+    };
+    let Some(duration_s) = duration_s else {
+        return Err((errs, warns));
+    };
+    if !(duration_s > 0.0 && duration_s.is_finite()) {
+        errs.push(Issue::new("bad_duration", "the duration must be positive").at("run.duration"));
+        return Err((errs, warns));
+    }
+    let steps = (duration_s / dt).round().max(1.0) as u64;
+
+    // Envelopes and placement checks.
+    let t_end = steps as f64 * dt;
+    for (bi, b) in bodies.iter_mut().enumerate() {
+        if b.inside_out {
+            continue;
+        }
+        let Some((lo, hi)) = b.bounds else { continue };
+        let mut env = match b.axis {
+            Some(ax) if b.omega != 0.0 || matches!(b.motion, Motion::Schedule { .. }) => spin_envelope(&b.shapes, lo, hi, b.center, ax),
+            _ => [lo, hi],
+        };
+        // Translation: sweep the envelope at the start and the end (and schedule samples).
+        let mut ts = vec![0.0, t_end];
+        if let Motion::Schedule { samples, .. } = &b.motion {
+            ts.extend(samples.iter().map(|s| s.t.clamp(0.0, t_end)));
+        }
+        let base = env;
+        for t in ts {
+            let s = b.motion.state(t);
+            let d = [0, 1, 2].map(|a| s.position[a] - s.reference[a]);
+            env = grow(env, [0, 1, 2].map(|a| base[0][a] + d[a]), [0, 1, 2].map(|a| base[1][a] + d[a]));
+        }
+        b.envelope = Some(env);
+        let mut outside = false;
+        let mut crosses = false;
+        for a in 0..3 {
+            if periodic[a] {
+                continue;
+            }
+            let (dlo, dhi) = (origin[a], origin[a] + size[a]);
+            if env[1][a] <= dlo || env[0][a] >= dhi {
+                outside = true;
+            } else if env[0][a] < dlo + finest || env[1][a] > dhi - finest {
+                crosses = true;
+            }
+        }
+        if outside {
+            errs.push(Issue::new("body_outside_domain", format!("{} is outside the domain", b.name)).at(format!("bodies[{bi}]")));
+        } else if crosses {
+            errs.push(Issue::new(
+                "body_crosses_domain",
+                format!("{} (swept box {:?} to {:?}) reaches the domain faces: enlarge the domain or move the body", b.name, env[0], env[1]),
+            ).at(format!("bodies[{bi}]")));
+        }
+    }
+    // Static solids: fixed bodies whose loads are not needed separately.
+    let thermal_on = case.thermal.is_some();
+    let fixed_with_loads = bodies.iter().filter(|b| b.fixed && b.loads && !b.inside_out).count();
+    for b in &mut bodies {
+        b.static_solid = b.fixed && (b.inside_out || !b.loads || thermal_on || fixed_with_loads <= 1);
+    }
+    if thermal_on && bodies.iter().any(|b| !b.fixed) {
+        errs.push(Issue::new("not_available", "thermal runs take fixed bodies only (the temperature solver does not know moving bodies)").at("thermal"));
+    }
+    if thermal_on && refinement.is_some() {
+        errs.push(Issue::new("not_available", "thermal runs on a refined grid are not available yet").at("thermal"));
+    }
+    if refinement.is_some() && bodies.iter().any(|b| b.inside_out) {
+        errs.push(Issue::new("not_available", "inside-out bodies on a refined grid are not available yet (refine with boxes inside the duct instead of a body)").at("refinement"));
+    }
+
+    // Backend.
+    let gpu_supported = refinement.is_none() && !thermal_on;
+    let backend = match case.run.backend {
+        BackendSpec::Cpu => {
+            if refinement.is_some() { BackendChoice::CpuRefined } else { BackendChoice::Cpu }
+        }
+        BackendSpec::Gpu | BackendSpec::Auto => {
+            let explicit = case.run.backend == BackendSpec::Gpu;
+            if !gpu_built() {
+                if explicit {
+                    warns.push(Issue::new("gpu_unavailable", "this build has no GPU backend: running on the CPU").at("run.backend"));
+                }
+                if refinement.is_some() { BackendChoice::CpuRefined } else { BackendChoice::Cpu }
+            } else if !gpu_supported {
+                if explicit {
+                    warns.push(Issue::new(
+                        "gpu_unsupported",
+                        "the GPU backend has no grid refinement and no temperature yet: running on the CPU",
+                    ).at("run.backend"));
+                }
+                if refinement.is_some() { BackendChoice::CpuRefined } else { BackendChoice::Cpu }
+            } else {
+                BackendChoice::Gpu
+            }
+        }
+    };
+
+    // Averaging, recording.
+    let avg_start = match case.run.averaging {
+        None => steps / 2,
+        Some(a) => {
+            let given = [a.last_fraction.is_some(), a.from_s.is_some(), a.last_revolutions.is_some()].iter().filter(|x| **x).count();
+            if given != 1 {
+                errs.push(Issue::new("bad_averaging", "give exactly one of last_fraction, from_s, last_revolutions").at("run.averaging"));
+                steps / 2
+            } else if let Some(f) = a.last_fraction {
+                if !(f > 0.0 && f <= 1.0) {
+                    errs.push(Issue::new("bad_averaging", "last_fraction must be in (0, 1]").at("run.averaging"));
+                }
+                ((1.0 - f.clamp(0.0, 1.0)) * steps as f64).round() as u64
+            } else if let Some(s) = a.from_s {
+                (s / dt).round().max(0.0) as u64
+            } else {
+                let r = a.last_revolutions.unwrap_or(0.0);
+                match rev {
+                    Some(t) => steps.saturating_sub((r * t / dt).round() as u64),
+                    None => {
+                        errs.push(Issue::new("bad_averaging", "last_revolutions needs a rotating body").at("run.averaging"));
+                        steps / 2
+                    }
+                }
+            }
+        }
+    }
+    .min(steps.saturating_sub(1));
+    let record_every = case.run.record_every.unwrap_or((steps / 2000).max(1)).max(1);
+    let progress_every = case.run.progress_every.unwrap_or((steps / 200).clamp(1, 500)).max(1);
+    let convergence = case.run.convergence.map(|c| (c.tolerance, c.check_every.unwrap_or(100).max(1)));
+    if let Some((tol, _)) = convergence
+        && (tol.is_nan() || tol <= 0.0)
+    {
+        errs.push(Issue::new("bad_run", "convergence tolerance must be positive").at("run.convergence"));
+    }
+    let has_inlet = faces.iter().any(|f| matches!(f, FaceSpec::Inlet { .. }));
+    let ramp = if has_inlet && norm(d.initial_velocity) == 0.0 {
+        let r = case.run.inlet_ramp_s.unwrap_or_else(|| {
+            let ft = if stream > 0.0 { flow_len / stream } else { duration_s };
+            ft.min(0.25 * duration_s)
+        });
+        (r / dt).round().max(0.0) as u64
+    } else {
+        0
+    };
+    let sponge = case.run.sponge_cells.unwrap_or((dims.iter().copied().max().unwrap_or(8) / 8).min(24));
+
+    // Lattice config (level 0).
+    let lat_faces: Vec<Face> = faces
+        .iter()
+        .map(|f| match f {
+            FaceSpec::Inlet { velocity, profile } => Face::Velocity {
+                velocity: velocity.map(|v| units.velocity_to_lattice(v)),
+                profile: *profile,
+            },
+            FaceSpec::Outlet { pressure } => Face::Pressure { density: units.pressure_to_lattice(*pressure) },
+            FaceSpec::FarField => Face::Pressure { density: 1.0 },
+            FaceSpec::Slip => Face::Slip,
+            FaceSpec::Wall { velocity } => Face::Wall { velocity: velocity.map(|v| units.velocity_to_lattice(v)) },
+            FaceSpec::Periodic => Face::Periodic,
+        })
+        .collect();
+    let cfg = Config {
+        dims,
+        tau,
+        collision: case.run.collision,
+        smagorinsky,
+        body_force: [0.0; 3],
+        faces: [lat_faces[0], lat_faces[1], lat_faces[2], lat_faces[3], lat_faces[4], lat_faces[5]],
+    };
+
+    // Probes.
+    let inside = |p: [f64; 3]| (0..3).all(|a| p[a] >= origin[a] - 1e-9 && p[a] <= origin[a] + size[a] + 1e-9);
+    for (pi, p) in case.probes.iter().enumerate() {
+        let path = format!("probes[{pi}]");
+        match p {
+            ProbeSpec::Point { position, .. } => {
+                if !inside(*position) {
+                    errs.push(Issue::new("probe_outside_domain", "the probe point is outside the domain").at(path));
+                }
+            }
+            ProbeSpec::Line { from, to, points, .. } => {
+                if !inside(*from) || !inside(*to) {
+                    errs.push(Issue::new("probe_outside_domain", "the probe line leaves the domain").at(&path));
+                }
+                if *points < 2 {
+                    errs.push(Issue::new("bad_probe", "a line takes at least 2 points").at(path));
+                }
+            }
+            ProbeSpec::Plane { axis, at, spacing, .. } => {
+                let a = axis.index();
+                if *at < origin[a] || *at > origin[a] + size[a] {
+                    errs.push(Issue::new("probe_outside_domain", "the plane is outside the domain").at(&path));
+                }
+                if let Some(s) = spacing
+                    && (s.is_nan() || *s <= 0.0)
+                {
+                    errs.push(Issue::new("bad_probe", "plane spacing must be positive").at(path));
+                }
+            }
+        }
+    }
+
+    // Acoustics.
+    let acoustics = case.acoustics.as_ref().map(|a| {
+        let mut surfaces = vec![];
+        for (si, s) in a.surfaces.iter().enumerate() {
+            let path = format!("acoustics.surfaces[{si}]");
+            match s {
+                SurfaceSpec::PermeableBox { name, center, half, panels } => {
+                    let n = panels.unwrap_or([0, 1, 2].map(|k| ((2.0 * half[k] / finest).round() as usize).clamp(2, 24)));
+                    let lo = [0, 1, 2].map(|k| center[k] - half[k]);
+                    let hi = [0, 1, 2].map(|k| center[k] + half[k]);
+                    if !inside(lo) || !inside(hi) || half.iter().any(|h| *h <= 0.0) {
+                        errs.push(Issue::new("surface_outside_domain", "the permeable box must lie inside the domain").at(&path));
+                    }
+                    let p = ac::permeable_box(center.map(|v| v * ls), half.map(|v| v * ls), n);
+                    surfaces.push((name.clone().unwrap_or(format!("surface {si}")), p, None));
+                }
+                SurfaceSpec::PermeableCylinder { name, center, axis, radius, length, n_theta, n_axial, n_rings } => {
+                    if !(*radius > 0.0 && *length > 0.0) || norm(*axis) == 0.0 {
+                        errs.push(Issue::new("bad_surface", "cylinder radius, length and axis must be positive").at(&path));
+                        continue;
+                    }
+                    let env = rotation_envelope(
+                        [0, 1, 2].map(|k| center[k] - 0.5 * length * unit(*axis)[k]),
+                        [0, 1, 2].map(|k| center[k] + 0.5 * length * unit(*axis)[k]),
+                        *center,
+                        *axis,
+                    );
+                    let env = [[0, 1, 2].map(|k| env[0][k].min(center[k] - radius)), [0, 1, 2].map(|k| env[1][k].max(center[k] + radius))];
+                    let ax = unit(*axis);
+                    let lo = [0, 1, 2].map(|k| center[k] - (radius * (1.0 - ax[k] * ax[k]).max(0.0).sqrt() + 0.5 * length * ax[k].abs()));
+                    let hi = [0, 1, 2].map(|k| center[k] + (radius * (1.0 - ax[k] * ax[k]).max(0.0).sqrt() + 0.5 * length * ax[k].abs()));
+                    let _ = env;
+                    if !inside(lo) || !inside(hi) {
+                        errs.push(Issue::new("surface_outside_domain", "the permeable cylinder must lie inside the domain").at(&path));
+                    }
+                    let nt = n_theta.unwrap_or(((2.0 * std::f64::consts::PI * radius / finest).round() as usize).clamp(12, 96));
+                    let na = n_axial.unwrap_or(((length / finest).round() as usize).clamp(2, 32));
+                    let nr = n_rings.unwrap_or(((radius / finest).round() as usize).clamp(2, 16));
+                    let p = ac::permeable_cylinder(center.map(|v| v * ls), *axis, radius * ls, length * ls, nt, na, nr);
+                    surfaces.push((name.clone().unwrap_or(format!("surface {si}")), p, None));
+                }
+                SurfaceSpec::Solid { body, max_panels } => match bodies.iter().position(|b| &b.name == body) {
+                    None => errs.push(Issue::new("unknown_body", format!("no body named {body}")).at(&path)),
+                    Some(bi) => {
+                        let p = solid_panels(&bodies[bi].shapes, finest, max_panels.unwrap_or(20_000));
+                        let p: Vec<ac::Panel> = p
+                            .into_iter()
+                            .map(|q| ac::Panel { centroid: q.centroid.map(|v| v * ls), normal: q.normal, area: q.area * ls * ls })
+                            .collect();
+                        if p.is_empty() {
+                            errs.push(Issue::new("bad_surface", "the body has no surface panels").at(&path));
+                        }
+                        surfaces.push((format!("{body} wall"), p, Some(bi)));
+                    }
+                },
+            }
+        }
+        if a.observers.is_empty() {
+            errs.push(Issue::new("no_observers", "acoustics needs at least one observer").at("acoustics.observers"));
+        }
+        if a.surfaces.is_empty() {
+            errs.push(Issue::new("no_surfaces", "acoustics needs at least one surface").at("acoustics.surfaces"));
+        }
+        let observers = a
+            .observers
+            .iter()
+            .enumerate()
+            .map(|(i, o)| (o.name.clone().unwrap_or(format!("observer {i}")), o.position.map(|v| v * ls), o.frame))
+            .collect();
+        let start = a.start_s.map_or(avg_start, |s| (s / dt).round().max(0.0) as u64).min(steps.saturating_sub(1));
+        let rotor = match &a.rotor {
+            Some(n) => {
+                let b = bodies.iter().find(|b| &b.name == n);
+                if b.is_none() {
+                    errs.push(Issue::new("unknown_body", format!("no body named {n}")).at("acoustics.rotor"));
+                }
+                b
+            }
+            None => bodies.iter().find(|b| b.rotor.is_some_and(|r| r.blades.is_some()) && b.omega != 0.0),
+        };
+        let bpf = rotor.and_then(|b| {
+            let blades = b.rotor.and_then(|r| r.blades).unwrap_or(1) as f64;
+            (b.omega != 0.0).then(|| blades * b.omega.abs() / (2.0 * std::f64::consts::PI))
+        });
+        let harmonics = a.harmonics.unwrap_or(5).max(1);
+        let n_rec = steps.saturating_sub(start).max(1);
+        let mut every = a.sample_every.unwrap_or_else(|| n_rec.div_ceil(4096).max(1)).max(1);
+        if let Some(f) = bpf {
+            let fmax = f * harmonics as f64;
+            let limit = (1.0 / (4.0 * fmax * dt)).floor().max(1.0) as u64;
+            if a.sample_every.is_none() {
+                every = every.min(limit);
+            } else if every > limit {
+                warns.push(Issue::new("acoustic_aliasing", format!("sampling every {every} steps is under 4 samples per period of harmonic {harmonics} of the blade-passing frequency")).at("acoustics.sample_every"));
+            }
+        }
+        if n_rec / every < 64 {
+            warns.push(Issue::new("short_acoustic_record", format!("only {} acoustic samples: lengthen the run or sample more often", n_rec / every)).at("acoustics"));
+        }
+        AcPlan { surfaces, observers, every, start, bpf, harmonics, psycho: a.psychoacoustics, signals: a.signals }
+    });
+
+    // Thermal.
+    let thermal = case.thermal.map(|t| t.inlet_c.unwrap_or(fluid.temperature_c));
+    if thermal.is_some() {
+        let pe = u_ref * h0 * ls / fluid.alpha();
+        if pe > 10.0 {
+            warns.push(Issue::new(
+                "thermal_peclet",
+                format!("the cell Peclet number u dx / alpha is {pe:.0} (above 10): the temperature field may oscillate and overshoot; use finer cells or a lower speed"),
+            ).at("thermal"));
+        }
+    }
+    if thermal.is_some() && !bodies.iter().any(|b| b.temperature_c.is_some()) {
+        warns.push(Issue::new("thermal_no_source", "thermal is on but no body has a temperature").at("thermal"));
+    }
+
+    if !errs.is_empty() {
+        return Err((errs, warns));
+    }
+    Ok(Plan {
+        case: case.clone(),
+        ls,
+        fluid,
+        origin,
+        size,
+        h0,
+        finest,
+        units,
+        u_ref,
+        cfg,
+        faces,
+        periodic,
+        refinement,
+        level_cells,
+        bodies,
+        steps,
+        avg_start,
+        record_every,
+        progress_every,
+        ramp,
+        sponge,
+        convergence,
+        backend,
+        acoustics,
+        thermal,
+        free_stream,
+        warnings: warns,
+        smagorinsky,
+    })
+}
+
+impl Plan {
+    fn summary(&self) -> Value {
+        let levels = self.level_cells.len();
+        json!({
+            "fluid": self.fluid,
+            "cells": self.level_cells.iter().sum::<usize>(),
+            "cells_per_level": self.level_cells,
+            "grid": self.cfg.dims,
+            "periodic": self.periodic,
+            "levels": levels,
+            "cell": self.finest,
+            "coarsest_cell": self.h0,
+            "dt_s": self.units.dt,
+            "finest_dt_s": self.units.dt / (1u64 << (levels - 1)) as f64,
+            "steps": self.steps,
+            "duration_s": self.steps as f64 * self.units.dt,
+            "averaging_from_step": self.avg_start,
+            "reference_speed_ms": self.u_ref,
+            "lattice_mach": self.case.run.mach,
+            "physical_mach": self.u_ref / self.fluid.c,
+            "tau": self.cfg.tau,
+            "smagorinsky": self.smagorinsky,
+            "collision": self.cfg.collision,
+            "backend": self.backend.name(),
+            "static_bodies": self.bodies.iter().filter(|b| b.static_solid).map(|b| b.name.clone()).collect::<Vec<_>>(),
+            "acoustic_sample_every": self.acoustics.as_ref().map(|a| a.every),
+            "blade_passing_hz": self.acoustics.as_ref().and_then(|a| a.bpf),
+        })
+    }
+
+    /// Cell updates of the whole run (level `l` runs `2^l` steps per level 0 step).
+    fn updates(&self) -> f64 {
+        let per: f64 = self.level_cells.iter().enumerate().map(|(l, c)| *c as f64 * (1u64 << l) as f64).sum();
+        per * self.steps as f64
+    }
+}
+
+// ------------------------------------------------------------------------------------------
+// Estimate.
+
+/// Size and cost of a case before running it.
+#[derive(Clone, Debug, Serialize)]
+pub struct Estimate {
+    pub cells: usize,
+    pub cells_per_level: Vec<usize>,
+    pub grid: [usize; 3],
+    pub cell: f64,
+    pub steps: u64,
+    pub dt_s: f64,
+    pub duration_s: f64,
+    /// Cell updates over the run (finer levels counted `2^l` times).
+    pub updates: f64,
+    pub memory_cpu_gb: f64,
+    pub memory_gpu_gb: f64,
+    /// At [`CPU_MLUPS`] and [`GPU_MLUPS`] (or the given rates).
+    pub wall_cpu_s: f64,
+    pub wall_gpu_s: Option<f64>,
+    pub mlups_cpu: f64,
+    pub mlups_gpu: f64,
+    pub backend: &'static str,
+    pub warnings: Vec<Issue>,
+}
+
+/// Estimates a case; `mlups` overrides the throughputs `(cpu, gpu)`.
+pub fn estimate(case: &Case, mlups: Option<(f64, f64)>) -> Result<Estimate, EngineError> {
+    let p = resolve(case).map_err(|(e, _)| first_error(e))?;
+    let moving = p.bodies.iter().any(|b| !b.static_solid);
+    let (cpu, gpu) = mlups.unwrap_or((CPU_MLUPS, if moving { GPU_MLUPS_MOVING } else { GPU_MLUPS }));
+    let updates = p.updates();
+    let cells: usize = p.level_cells.iter().sum();
+    let gpu_ok = p.refinement.is_none() && p.thermal.is_none();
+    Ok(Estimate {
+        cells,
+        cells_per_level: p.level_cells.clone(),
+        grid: p.cfg.dims,
+        cell: p.finest,
+        steps: p.steps,
+        dt_s: p.units.dt,
+        duration_s: p.steps as f64 * p.units.dt,
+        updates,
+        memory_cpu_gb: cells as f64 * CPU_BYTES_PER_CELL / 1e9,
+        memory_gpu_gb: cells as f64 * GPU_BYTES_PER_CELL / 1e9,
+        wall_cpu_s: updates / (cpu * 1e6),
+        wall_gpu_s: gpu_ok.then(|| updates / (gpu * 1e6)),
+        mlups_cpu: cpu,
+        mlups_gpu: gpu,
+        backend: p.backend.name(),
+        warnings: p.warnings.clone(),
+    })
+}
+
+// ------------------------------------------------------------------------------------------
+// Geometry helpers.
+
+/// Solid outside a union of shapes (fluid inside them).
+struct InsideOut(Vec<Shape>);
+
+impl InsideOut {
+    fn contains(&self, p: [f64; 3]) -> bool {
+        !self.0.iter().any(|s| s.contains(p))
+    }
+    /// From a point inside the union, the first crossing of its boundary along `d`.
+    fn exit_hit(&self, p: [f64; 3], d: [f64; 3]) -> Option<f64> {
+        self.0
+            .iter()
+            .filter(|s| s.contains(p))
+            .filter_map(|s| match s {
+                Shape::Box { min, max } => {
+                    let mut t1 = f64::INFINITY;
+                    for a in 0..3 {
+                        if d[a] != 0.0 {
+                            let (u, v) = ((min[a] - p[a]) / d[a], (max[a] - p[a]) / d[a]);
+                            t1 = t1.min(u.max(v));
+                        }
+                    }
+                    t1.is_finite().then_some(t1.max(0.0))
+                }
+                _ => s.ray_hit(p, d),
+            })
+            .max_by(f64::total_cmp)
+    }
+}
+
+/// Mesh panel clustering: cell and dominant normal direction; area-weighted sums.
+type ClusterKey = (i64, i64, i64, u8);
+type ClusterSum = ([f64; 3], [f64; 3], f64);
+
+/// A flat panel in case units.
+struct RawPanel {
+    centroid: [f64; 3],
+    normal: [f64; 3],
+    area: f64,
+}
+
+/// Wall panels of a body: boxes and cylinders as closed panel sets, spheres as latitude and
+/// longitude panels, meshes clustered per cell and per dominant normal direction (so a thin
+/// blade's two faces stay apart) when they have more triangles than `max`.
+fn solid_panels(shapes: &[Shape], h: f64, max: usize) -> Vec<RawPanel> {
+    let mut out = vec![];
+    let from_ac = |v: Vec<ac::Panel>, out: &mut Vec<RawPanel>| {
+        for p in v {
+            out.push(RawPanel { centroid: p.centroid, normal: p.normal, area: p.area });
+        }
+    };
+    for s in shapes {
+        match s {
+            Shape::Box { min, max } => {
+                let c = [0, 1, 2].map(|a| 0.5 * (min[a] + max[a]));
+                let half = [0, 1, 2].map(|a| 0.5 * (max[a] - min[a]));
+                let n = [0, 1, 2].map(|a| ((2.0 * half[a] / h).round() as usize).clamp(1, 32));
+                from_ac(ac::permeable_box(c, half, n), &mut out);
+            }
+            Shape::Cylinder { center, axis, radius, length } => {
+                let l = length.unwrap_or(4.0 * radius);
+                let nt = ((2.0 * std::f64::consts::PI * radius / h).round() as usize).clamp(12, 128);
+                let na = ((l / h).round() as usize).clamp(1, 64);
+                let nr = ((radius / h).round() as usize).clamp(1, 16);
+                from_ac(ac::permeable_cylinder(*center, *axis, *radius, l, nt, na, nr), &mut out);
+            }
+            Shape::Sphere { center, radius } => {
+                let nlat = ((std::f64::consts::PI * radius / h).round() as usize).clamp(6, 64);
+                let nlon = 2 * nlat;
+                for i in 0..nlat {
+                    let (t0, t1) = (std::f64::consts::PI * i as f64 / nlat as f64, std::f64::consts::PI * (i + 1) as f64 / nlat as f64);
+                    let tm = 0.5 * (t0 + t1);
+                    for j in 0..nlon {
+                        let pm = 2.0 * std::f64::consts::PI * (j as f64 + 0.5) / nlon as f64;
+                        let n = [tm.sin() * pm.cos(), tm.sin() * pm.sin(), tm.cos()];
+                        let area = radius * radius * (t0.cos() - t1.cos()) * 2.0 * std::f64::consts::PI / nlon as f64;
+                        out.push(RawPanel { centroid: [0, 1, 2].map(|a| center[a] + radius * n[a]), normal: n, area });
+                    }
+                }
+            }
+            Shape::Mesh { mesh, transform } => {
+                let m = &mesh.mesh;
+                let v: Vec<[f64; 3]> = m.vertices().iter().map(|p| transform.apply(*p)).collect();
+                let tris = m.triangles();
+                let mut raw: Vec<([f64; 3], [f64; 3], f64)> = Vec::with_capacity(tris.len());
+                for t in tris {
+                    let (a, b, c) = (v[t[0] as usize], v[t[1] as usize], v[t[2] as usize]);
+                    let e1 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+                    let e2 = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+                    let cr = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
+                    let area = 0.5 * norm(cr);
+                    if area <= 0.0 {
+                        continue;
+                    }
+                    // Triangles are stored outward (the mesh flips inward input at load).
+                    let n = unit(cr);
+                    raw.push(([0, 1, 2].map(|k| (a[k] + b[k] + c[k]) / 3.0), n, area));
+                }
+                if raw.len() <= max {
+                    out.extend(raw.into_iter().map(|(c, n, a)| RawPanel { centroid: c, normal: n, area: a }));
+                } else {
+                    // Cluster: key = (cell, dominant normal axis and sign).
+                    let mut map: std::collections::BTreeMap<ClusterKey, ClusterSum> = Default::default();
+                    for (c, n, a) in raw {
+                        let mut ax = 0;
+                        for k in 1..3 {
+                            if n[k].abs() > n[ax].abs() {
+                                ax = k;
+                            }
+                        }
+                        let dir = (2 * ax + usize::from(n[ax] < 0.0)) as u8;
+                        let key = ((c[0] / h).floor() as i64, (c[1] / h).floor() as i64, (c[2] / h).floor() as i64, dir);
+                        let e = map.entry(key).or_insert(([0.0; 3], [0.0; 3], 0.0));
+                        for k in 0..3 {
+                            e.0[k] += c[k] * a;
+                            e.1[k] += n[k] * a;
+                        }
+                        e.2 += a;
+                    }
+                    for (_, (cw, nw, a)) in map {
+                        let vn = norm(nw);
+                        if vn <= 0.0 {
+                            continue;
+                        }
+                        out.push(RawPanel { centroid: cw.map(|x| x / a), normal: nw.map(|x| x / vn), area: vn });
+                    }
+                }
+            }
+        }
+    }
+    out
+}
+
+/// Physical motion (case units, s) seen from a uniform lattice of edge `h` and corner
+/// `origin` with time step `dt`.
+fn lattice_motion(m: &Motion, h: f64, origin: [f64; 3], dt: f64) -> Motion {
+    let map = move |p: [f64; 3]| [0, 1, 2].map(|a| (p[a] - origin[a]) / h - 0.5);
+    match m {
+        Motion::Fixed => Motion::Fixed,
+        Motion::Steady { center, axis, omega, velocity, ramp } => Motion::Steady {
+            center: map(*center),
+            axis: *axis,
+            omega: omega * dt,
+            velocity: velocity.map(|v| v * dt / h),
+            ramp: ramp / dt,
+        },
+        Motion::Schedule { center, axis, samples } => Motion::Schedule {
+            center: map(*center),
+            axis: *axis,
+            samples: samples
+                .iter()
+                .map(|s| Sample { t: s.t / dt, angle: s.angle, displacement: s.displacement.map(|v| v / h) })
+                .collect(),
+        },
+        Motion::Function(f) => {
+            let f = f.clone();
+            Motion::function(move |t| {
+                let s = (f.0)(t * dt);
+                crate::motion::RigidState {
+                    rotation: s.rotation,
+                    reference: map(s.reference),
+                    position: map(s.position),
+                    omega: s.omega.map(|w| w * dt),
+                    velocity: s.velocity.map(|v| v * dt / h),
+                }
+            })
+        }
+    }
+}
+
+/// The motion a body runs with: a fixed body moves on the solver's body path with zero speed
+/// about its torque reference point.
+fn run_motion(b: &BodyPlan) -> Motion {
+    if b.fixed {
+        Motion::Steady { center: b.center, axis: z_axis(), omega: 0.0, velocity: [0.0; 3], ramp: 0.0 }
+    } else {
+        b.motion.clone()
+    }
+}
+
+// ------------------------------------------------------------------------------------------
+// Backends.
+
+/// Loads of one step, lattice units of level 0.
+#[derive(Clone, Debug, Default)]
+struct StepLoads {
+    bodies: Vec<BodyLoad>,
+    static_force: [f64; 3],
+    static_torque: [f64; 3],
+}
+
+trait Backend {
+    /// Runs `n` steps (with `inlet` set before each when given) and returns the loads of each.
+    fn advance(&mut self, n: u64, inlet: &mut dyn FnMut(u64) -> Vec<(usize, Face)>) -> Result<Vec<StepLoads>, EngineError>;
+    fn steps(&self) -> u64;
+    /// Makes the field readable by `sample` (a GPU readback).
+    fn refresh(&mut self) -> Result<(), EngineError>;
+    /// `[rho, ux, uy, uz]` (lattice) at a point in case units.
+    fn sample(&self, p: [f64; 3]) -> [f64; 4];
+    fn solid_at(&self, p: [f64; 3]) -> bool;
+    fn relative_change(&mut self) -> Result<f64, EngineError>;
+    fn max_velocity(&self) -> f64;
+    /// Mean lattice density on a domain face plane (level 0).
+    fn face_density(&self, face: usize) -> f64;
+    /// Heat given to the fluid by the heated bodies in the last step, W.
+    fn heat_w(&self) -> Option<f64> {
+        None
+    }
+    fn thermal_summary(&self) -> Option<Value> {
+        None
+    }
+}
+
+/// Static solid mask and wall distance closure for a uniform grid.
+fn static_geometry(plan: &Plan) -> (Vec<bool>, Vec<Shape>, Vec<InsideOut>) {
+    let dims = plan.cfg.dims;
+    let (h, o) = (plan.h0, plan.origin);
+    let normal: Vec<Shape> = plan.bodies.iter().filter(|b| b.static_solid && !b.inside_out).flat_map(|b| b.shapes.clone()).collect();
+    let inv: Vec<InsideOut> = plan.bodies.iter().filter(|b| b.static_solid && b.inside_out).map(|b| InsideOut(b.shapes.clone())).collect();
+    let mut mask = voxelize(&normal, dims, h, o);
+    if !inv.is_empty() {
+        for k in 0..dims[2] {
+            for j in 0..dims[1] {
+                for i in 0..dims[0] {
+                    let p = [o[0] + (i as f64 + 0.5) * h, o[1] + (j as f64 + 0.5) * h, o[2] + (k as f64 + 0.5) * h];
+                    if inv.iter().any(|g| g.contains(p)) {
+                        mask[(k * dims[1] + j) * dims[0] + i] = true;
+                    }
+                }
+            }
+        }
+    }
+    (mask, normal, inv)
+}
+
+fn wall_distance_fn<'a>(normal: &'a [Shape], inv: &'a [InsideOut], h: f64, o: [f64; 3]) -> impl Fn([f64; 3], [f64; 3]) -> Option<f64> + 'a {
+    move |p, d| {
+        let pp = [o[0] + (p[0] + 0.5) * h, o[1] + (p[1] + 0.5) * h, o[2] + (p[2] + 0.5) * h];
+        let dd = [d[0] * h, d[1] * h, d[2] * h];
+        normal
+            .iter()
+            .filter_map(|s| s.ray_hit(pp, dd))
+            .chain(inv.iter().filter_map(|g| g.exit_hit(pp, dd)))
+            .filter(|t| *t <= 1.0 + 1e-9)
+            .min_by(f64::total_cmp)
+    }
+}
+
+fn cell_of(plan_origin: [f64; 3], h: f64, p: [f64; 3]) -> [f64; 3] {
+    [0, 1, 2].map(|a| (p[a] - plan_origin[a]) / h - 0.5)
+}
+
+fn lattice_body(b: &BodyPlan, plan: &Plan) -> Body {
+    let mut body = Body::shapes(b.shapes.clone(), lattice_motion(&run_motion(b), plan.h0, plan.origin, plan.units.dt)).on_grid(plan.h0, plan.origin);
+    if let Some((lo, hi)) = b.bounds {
+        body = body.with_bounds(lo, hi);
+    }
+    // Along a periodic axis the body spans, the solver sweeps a window that starts below the
+    // domain (in wrapped coordinates), where a finite geometry may be absent: sweep the whole
+    // grid instead (cheap, this is a thin or 2D case).
+    if let Some((lo, hi)) = b.bounds
+        && (0..3).any(|a| plan.periodic[a] && lo[a] <= plan.origin[a] && hi[a] >= plan.origin[a] + plan.size[a])
+    {
+        body.bounds = None;
+    }
+    body
+}
+
+struct CpuUniform {
+    s: Solver,
+    origin: [f64; 3],
+    h: f64,
+    nbodies: usize,
+    thermal: Option<(Thermal, Vec<bool>)>,
+    heat_units: f64,
+    /// Outlet and far-field faces (for the mean outlet temperature).
+    outlets: Vec<usize>,
+}
+
+impl CpuUniform {
+    fn new(plan: &Plan) -> Result<CpuUniform, EngineError> {
+        let mut s = Solver::new(plan.cfg.clone())?;
+        s.set_sponge(plan.sponge, 0.1);
+        let (mask, normal, inv) = static_geometry(plan);
+        s.set_solid_mask(&mask)?;
+        if !normal.is_empty() || !inv.is_empty() {
+            s.set_wall_distance(wall_distance_fn(&normal, &inv, plan.h0, plan.origin));
+        }
+        if let Some(b) = plan.bodies.iter().find(|b| b.static_solid && b.loads && !b.inside_out) {
+            s.torque_center = cell_of(plan.origin, plan.h0, b.center);
+        }
+        let u0 = plan.case.domain.initial_velocity.map(|v| plan.units.velocity_to_lattice(v));
+        s.init(|_, _, _| (1.0, u0));
+        let mut nbodies = 0;
+        for b in plan.bodies.iter().filter(|b| !b.static_solid) {
+            s.add_body(lattice_body(b, plan))?;
+            nbodies += 1;
+        }
+        let thermal = match plan.thermal {
+            None => None,
+            Some(t_in) => {
+                let tau_g = 4.0 * plan.units.viscosity_to_lattice(plan.fluid.alpha()) + 0.5;
+                let fixed_face = |f: &FaceSpec| match f {
+                    FaceSpec::Inlet { .. } => ThermalFace::Fixed { temperature: t_in },
+                    FaceSpec::Outlet { .. } | FaceSpec::FarField => ThermalFace::Outflow,
+                    FaceSpec::Periodic => ThermalFace::Periodic,
+                    _ => ThermalFace::Adiabatic,
+                };
+                let f = &plan.faces;
+                let mut th = Thermal::new(
+                    ThermalConfig {
+                        dims: plan.cfg.dims,
+                        tau: tau_g,
+                        faces: [fixed_face(&f[0]), fixed_face(&f[1]), fixed_face(&f[2]), fixed_face(&f[3]), fixed_face(&f[4]), fixed_face(&f[5])],
+                    },
+                    t_in,
+                )?;
+                // Per-cell temperature of the heated bodies; other solids adiabatic (NaN).
+                let dims = plan.cfg.dims;
+                let mut fixed = vec![f64::NAN; mask.len()];
+                for b in plan.bodies.iter().filter(|b| b.temperature_c.is_some()) {
+                    let m = if b.inside_out {
+                        let g = InsideOut(b.shapes.clone());
+                        let mut m = vec![false; mask.len()];
+                        for k in 0..dims[2] {
+                            for j in 0..dims[1] {
+                                for i in 0..dims[0] {
+                                    let p = [0, 1, 2].map(|a| plan.origin[a] + ([i, j, k][a] as f64 + 0.5) * plan.h0);
+                                    m[(k * dims[1] + j) * dims[0] + i] = g.contains(p);
+                                }
+                            }
+                        }
+                        m
+                    } else {
+                        voxelize(&b.shapes, dims, plan.h0, plan.origin)
+                    };
+                    for (i, v) in m.iter().enumerate() {
+                        if *v {
+                            fixed[i] = b.temperature_c.unwrap_or(t_in);
+                        }
+                    }
+                }
+                th.set_solids(&mask, &fixed)?;
+                Some((th, mask.clone()))
+            }
+        };
+        let h = plan.h0 * plan.ls;
+        let outlets = (0..6).filter(|&i| matches!(plan.faces[i], FaceSpec::Outlet { .. } | FaceSpec::FarField)).collect();
+        Ok(CpuUniform {
+            s,
+            origin: plan.origin,
+            h: plan.h0,
+            nbodies,
+            thermal,
+            heat_units: plan.fluid.rho * plan.fluid.cp * h * h * h / plan.units.dt,
+            outlets,
+        })
+    }
+}
+
+impl Backend for CpuUniform {
+    fn advance(&mut self, n: u64, inlet: &mut dyn FnMut(u64) -> Vec<(usize, Face)>) -> Result<Vec<StepLoads>, EngineError> {
+        let mut out = Vec::with_capacity(n as usize);
+        for _ in 0..n {
+            for (i, f) in inlet(self.s.steps()) {
+                self.s.set_face(i, f)?;
+            }
+            self.s.step();
+            if let Some((th, _)) = self.thermal.as_mut() {
+                th.step(Some(self.s.macroscopic()));
+            }
+            out.push(StepLoads {
+                bodies: (0..self.nbodies).map(|i| self.s.body_load(i)).collect(),
+                static_force: self.s.force(),
+                static_torque: self.s.torque(),
+            });
+        }
+        Ok(out)
+    }
+    fn steps(&self) -> u64 {
+        self.s.steps()
+    }
+    fn refresh(&mut self) -> Result<(), EngineError> {
+        Ok(())
+    }
+    fn sample(&self, p: [f64; 3]) -> [f64; 4] {
+        self.s.sample(cell_of(self.origin, self.h, p))
+    }
+    fn solid_at(&self, p: [f64; 3]) -> bool {
+        let c = cell_of(self.origin, self.h, p);
+        let d = self.s.dims();
+        let k = [0, 1, 2].map(|a| (c[a].round().max(0.0) as usize).min(d[a] - 1));
+        self.s.is_solid(k[0], k[1], k[2])
+    }
+    fn relative_change(&mut self) -> Result<f64, EngineError> {
+        Ok(self.s.relative_change())
+    }
+    fn max_velocity(&self) -> f64 {
+        self.s.max_velocity()
+    }
+    fn face_density(&self, face: usize) -> f64 {
+        let a = face / 2;
+        let idx = if face.is_multiple_of(2) { 0 } else { self.s.dims()[a] - 1 };
+        self.s.plane_mean_density(a, idx)
+    }
+    fn heat_w(&self) -> Option<f64> {
+        self.thermal.as_ref().map(|(th, _)| th.heat_from_solids() * self.heat_units)
+    }
+    fn thermal_summary(&self) -> Option<Value> {
+        let (th, solid) = self.thermal.as_ref()?;
+        let temps = th.temperature();
+        let tmax = temps.iter().zip(solid).filter(|(_, s)| !**s).map(|(t, _)| *t).fold(f64::MIN, f64::max);
+        let tmin = temps.iter().zip(solid).filter(|(_, s)| !**s).map(|(t, _)| *t).fold(f64::MAX, f64::min);
+        let d = self.s.dims();
+        let (mut sum, mut n) = (0.0, 0usize);
+        for &f in &self.outlets {
+            let a = f / 2;
+            let idx = if f % 2 == 0 { 0 } else { d[a] - 1 };
+            for z in 0..d[2] {
+                for y in 0..d[1] {
+                    for x in 0..d[0] {
+                        let c = [x, y, z];
+                        let i = (z * d[1] + y) * d[0] + x;
+                        if c[a] == idx && !solid[i] {
+                            sum += th.at(x, y, z);
+                            n += 1;
+                        }
+                    }
+                }
+            }
+        }
+        let outlet = if n > 0 { Some(sum / n as f64) } else { None };
+        Some(json!({"max_fluid_c": tmax, "min_fluid_c": tmin, "outlet_mean_c": outlet}))
+    }
+}
+
+struct CpuRefined {
+    hi: crate::multigrid::Hierarchy,
+    nbodies: usize,
+}
+
+impl CpuRefined {
+    fn new(plan: &Plan) -> Result<CpuRefined, EngineError> {
+        let rp = plan.refinement.as_ref().ok_or_else(|| EngineError::new("bad_refinement", "no refinement plan"))?;
+        let mut hi = crate::multigrid::Hierarchy::from_plan(rp, plan.cfg.clone(), plan.units.dt)?;
+        hi.set_sponge(plan.sponge, 0.1);
+        let u0 = plan.case.domain.initial_velocity.map(|v| plan.units.velocity_to_lattice(v));
+        hi.init(|_| (1.0, u0));
+        if let Some(b) = plan.bodies.iter().find(|b| b.static_solid && b.loads) {
+            hi.set_torque_center(b.center);
+        }
+        for b in plan.bodies.iter().filter(|b| b.static_solid) {
+            for s in &b.shapes {
+                hi.add_solid(s.clone(), bounds_of(s).map(|(a, c)| [a, c]), true)?;
+            }
+        }
+        let mut nbodies = 0;
+        for b in plan.bodies.iter().filter(|b| !b.static_solid) {
+            let mut body = Body::shapes(b.shapes.clone(), run_motion(b));
+            if let Some((lo, hi)) = b.bounds {
+                body = body.with_bounds(lo, hi);
+            }
+            hi.add_body(body, b.envelope)?;
+            nbodies += 1;
+        }
+        Ok(CpuRefined { hi, nbodies })
+    }
+}
+
+impl Backend for CpuRefined {
+    fn advance(&mut self, n: u64, inlet: &mut dyn FnMut(u64) -> Vec<(usize, Face)>) -> Result<Vec<StepLoads>, EngineError> {
+        let mut out = Vec::with_capacity(n as usize);
+        for _ in 0..n {
+            for (i, f) in inlet(self.hi.steps()) {
+                // The inlet lives on every level that touches the face; lattice velocities are
+                // the same on every level (acoustic scaling).
+                for l in 0..self.hi.levels() {
+                    let g = self.hi.geometry(l).clone();
+                    if !g.interface[i] {
+                        self.hi.level_mut(l).set_face(i, f)?;
+                    }
+                }
+            }
+            self.hi.step();
+            out.push(StepLoads {
+                bodies: (0..self.nbodies).map(|i| self.hi.body_load(i)).collect(),
+                static_force: self.hi.force(),
+                static_torque: self.hi.torque(),
+            });
+        }
+        Ok(out)
+    }
+    fn steps(&self) -> u64 {
+        self.hi.steps()
+    }
+    fn refresh(&mut self) -> Result<(), EngineError> {
+        Ok(())
+    }
+    fn sample(&self, p: [f64; 3]) -> [f64; 4] {
+        self.hi.sample(p).unwrap_or([1.0, 0.0, 0.0, 0.0])
+    }
+    fn solid_at(&self, p: [f64; 3]) -> bool {
+        self.hi.locate(p).is_some_and(|(l, i)| self.hi.level(l).is_solid_cell(i))
+    }
+    fn relative_change(&mut self) -> Result<f64, EngineError> {
+        Ok(self.hi.relative_change())
+    }
+    fn max_velocity(&self) -> f64 {
+        (0..self.hi.levels()).map(|l| self.hi.level(l).max_velocity()).fold(0.0, f64::max)
+    }
+    fn face_density(&self, face: usize) -> f64 {
+        let s = self.hi.level(0);
+        let a = face / 2;
+        let idx = if face.is_multiple_of(2) { 0 } else { s.dims()[a] - 1 };
+        s.plane_mean_density(a, idx)
+    }
+}
+
+#[cfg(feature = "gpu")]
+struct Gpu {
+    s: crate::gpu::GpuSolver,
+    origin: [f64; 3],
+    h: f64,
+    nbodies: usize,
+    mac: Vec<[f64; 4]>,
+    dims: [usize; 3],
+}
+
+#[cfg(feature = "gpu")]
+impl Gpu {
+    fn new(plan: &Plan) -> Result<Gpu, EngineError> {
+        use crate::gpu::{GpuSolver, MeshBody};
+        let mut s = GpuSolver::new(plan.cfg.clone())?;
+        s.set_sponge(plan.sponge, 0.1);
+        let (mask, normal, inv) = static_geometry(plan);
+        s.set_solid_mask(&mask)?;
+        if !normal.is_empty() || !inv.is_empty() {
+            s.set_wall_distance(wall_distance_fn(&normal, &inv, plan.h0, plan.origin));
+        }
+        if let Some(b) = plan.bodies.iter().find(|b| b.static_solid && b.loads && !b.inside_out) {
+            s.torque_center = cell_of(plan.origin, plan.h0, b.center);
+        }
+        let u0 = plan.case.domain.initial_velocity.map(|v| plan.units.velocity_to_lattice(v));
+        s.init(|_, _, _| (1.0, u0));
+        let mut nbodies = 0;
+        for b in plan.bodies.iter().filter(|b| !b.static_solid) {
+            let motion = lattice_motion(&run_motion(b), plan.h0, plan.origin, plan.units.dt);
+            match b.shapes.as_slice() {
+                [Shape::Mesh { mesh, transform }] => {
+                    s.add_mesh_body(&MeshBody { mesh: mesh.clone(), transform: *transform, motion, h: plan.h0, origin: plan.origin })?;
+                }
+                _ => {
+                    s.add_body(lattice_body(b, plan))?;
+                }
+            }
+            nbodies += 1;
+        }
+        let dims = plan.cfg.dims;
+        Ok(Gpu { s, origin: plan.origin, h: plan.h0, nbodies, mac: vec![], dims })
+    }
+
+    fn idx(&self, k: [usize; 3]) -> usize {
+        (k[2] * self.dims[1] + k[1]) * self.dims[0] + k[0]
+    }
+}
+
+#[cfg(feature = "gpu")]
+impl Backend for Gpu {
+    fn advance(&mut self, n: u64, inlet: &mut dyn FnMut(u64) -> Vec<(usize, Face)>) -> Result<Vec<StepLoads>, EngineError> {
+        let mut out = Vec::with_capacity(n as usize);
+        let mut left = n;
+        while left > 0 {
+            // During an inlet ramp, one step at a time; otherwise one batch.
+            let set = inlet(self.s.steps());
+            let k = if set.is_empty() { left } else { 1 };
+            for (i, f) in set {
+                self.s.set_face(i, f)?;
+            }
+            let loads = self.s.run_with_loads(k)?;
+            let (sf, st) = (self.s.force()?, self.s.torque()?);
+            for l in loads {
+                let mut b = l;
+                b.truncate(self.nbodies);
+                out.push(StepLoads { bodies: b, static_force: sf, static_torque: st });
+            }
+            left -= k;
+        }
+        Ok(out)
+    }
+    fn steps(&self) -> u64 {
+        self.s.steps()
+    }
+    fn refresh(&mut self) -> Result<(), EngineError> {
+        self.mac = self.s.macroscopic()?;
+        Ok(())
+    }
+    fn sample(&self, p: [f64; 3]) -> [f64; 4] {
+        if self.mac.is_empty() {
+            return [1.0, 0.0, 0.0, 0.0];
+        }
+        let c = cell_of(self.origin, self.h, p);
+        let d = self.dims;
+        let mut i0 = [0usize; 3];
+        let mut t = [0.0; 3];
+        for a in 0..3 {
+            let v = c[a].clamp(0.0, (d[a] - 1) as f64);
+            let fl = v.floor().min((d[a].max(2) - 2) as f64).max(0.0);
+            i0[a] = fl as usize;
+            t[a] = if d[a] == 1 { 0.0 } else { v - fl };
+        }
+        let mut out = [0.0; 4];
+        for corner in 0..8 {
+            let mut w = 1.0;
+            let mut k = [0usize; 3];
+            for a in 0..3 {
+                let hi = corner >> a & 1 == 1;
+                k[a] = if hi { (i0[a] + 1).min(d[a] - 1) } else { i0[a] };
+                w *= if hi { t[a] } else { 1.0 - t[a] };
+            }
+            if w == 0.0 {
+                continue;
+            }
+            let m = self.mac[self.idx(k)];
+            for q in 0..4 {
+                out[q] += w * m[q];
+            }
+        }
+        out
+    }
+    fn solid_at(&self, p: [f64; 3]) -> bool {
+        let c = cell_of(self.origin, self.h, p);
+        let k = [0, 1, 2].map(|a| (c[a].round().max(0.0) as usize).min(self.dims[a] - 1));
+        self.s.is_solid(k[0], k[1], k[2])
+    }
+    fn relative_change(&mut self) -> Result<f64, EngineError> {
+        self.s.relative_change()
+    }
+    fn max_velocity(&self) -> f64 {
+        self.mac.iter().map(|m| (m[1] * m[1] + m[2] * m[2] + m[3] * m[3]).sqrt()).fold(0.0, f64::max)
+    }
+    fn face_density(&self, face: usize) -> f64 {
+        if self.mac.is_empty() {
+            return 1.0;
+        }
+        let a = face / 2;
+        let idx = if face.is_multiple_of(2) { 0 } else { self.dims[a] - 1 };
+        let (mut s, mut n) = (0.0, 0usize);
+        for z in 0..self.dims[2] {
+            for y in 0..self.dims[1] {
+                for x in 0..self.dims[0] {
+                    if [x, y, z][a] == idx && !self.s.is_solid(x, y, z) {
+                        s += self.mac[self.idx([x, y, z])][0];
+                        n += 1;
+                    }
+                }
+            }
+        }
+        if n == 0 { 1.0 } else { s / n as f64 }
+    }
+}
+
+fn make_backend(plan: &Plan) -> Result<Box<dyn Backend>, EngineError> {
+    match plan.backend {
+        BackendChoice::Cpu => Ok(Box::new(CpuUniform::new(plan)?)),
+        BackendChoice::CpuRefined => Ok(Box::new(CpuRefined::new(plan)?)),
+        #[cfg(feature = "gpu")]
+        BackendChoice::Gpu => Ok(Box::new(Gpu::new(plan)?)),
+        #[cfg(not(feature = "gpu"))]
+        BackendChoice::Gpu => Err(EngineError::new("gpu_unavailable", "no GPU backend in this build")),
+    }
+}
+
+// ------------------------------------------------------------------------------------------
+// Results.
+
+/// Loads on one body at one instant, SI.
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+pub struct LoadSample {
+    pub force_n: [f64; 3],
+    pub torque_nm: [f64; 3],
+    /// Torque of the fluid about the body's own axis (negative when it resists the rotation).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub axis_torque_nm: Option<f64>,
+    /// Force along the thrust direction.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub thrust_n: Option<f64>,
+    /// Shaft power the motion delivers to the fluid, `-axis torque * omega`, W.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub power_w: Option<f64>,
+}
+
+/// One progress report.
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct Progress {
+    pub step: u64,
+    pub steps: u64,
+    pub time_s: f64,
+    pub fraction: f64,
+    /// Relative velocity change since the previous report.
+    pub residual: f64,
+    pub wall_s: f64,
+    pub eta_s: f64,
+    /// Current loads per reported body.
+    pub loads: Vec<(String, LoadSample)>,
+    pub phase: &'static str,
+}
+
+/// Mean and standard deviation over the averaging window.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize)]
+pub struct Stat {
+    pub mean: f64,
+    pub std: f64,
+}
+
+#[derive(Clone, Debug, Default)]
+struct Acc {
+    n: f64,
+    sum: Vec<f64>,
+    sq: Vec<f64>,
+}
+
+impl Acc {
+    fn add(&mut self, v: &[f64]) {
+        if self.sum.len() != v.len() {
+            self.sum = vec![0.0; v.len()];
+            self.sq = vec![0.0; v.len()];
+        }
+        for (i, x) in v.iter().enumerate() {
+            self.sum[i] += x;
+            self.sq[i] += x * x;
+        }
+        self.n += 1.0;
+    }
+    fn stat(&self, i: usize) -> Stat {
+        if self.n == 0.0 || i >= self.sum.len() {
+            return Stat::default();
+        }
+        let m = self.sum[i] / self.n;
+        Stat { mean: m, std: (self.sq[i] / self.n - m * m).max(0.0).sqrt() }
+    }
+}
+
+/// Everything a run returns.
+#[derive(Clone, Debug, Serialize)]
+pub struct CaseResult {
+    pub name: Option<String>,
+    pub summary: Value,
+    pub steps: u64,
+    pub time_s: f64,
+    pub converged: Option<bool>,
+    pub cancelled: bool,
+    pub residual: f64,
+    /// `t` (s) and per body the recorded loads.
+    pub series: Value,
+    /// Per body: means and spreads over the averaging window, coefficients.
+    pub bodies: Vec<Value>,
+    pub averaging: Value,
+    /// Mean gauge pressure on inlet, outlet and far-field faces, and the drop across them.
+    pub faces: Value,
+    pub probes: Vec<Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub acoustics: Option<Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub thermal: Option<Value>,
+    pub warnings: Vec<Issue>,
+    pub provenance: Value,
+}
+
+// ------------------------------------------------------------------------------------------
+// Base64 (standard alphabet, padded) for f32 arrays, little-endian.
+
+const AXES: [&str; 3] = ["x", "y", "z"];
+const FACE_NAMES: [&str; 6] = ["x_min", "x_max", "y_min", "y_max", "z_min", "z_max"];
+
+const B64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+/// Encodes bytes as standard base64.
+pub fn base64(bytes: &[u8]) -> String {
+    let mut s = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for c in bytes.chunks(3) {
+        let b = [c[0], *c.get(1).unwrap_or(&0), *c.get(2).unwrap_or(&0)];
+        let n = (b[0] as u32) << 16 | (b[1] as u32) << 8 | b[2] as u32;
+        s.push(B64[(n >> 18) as usize & 63] as char);
+        s.push(B64[(n >> 12) as usize & 63] as char);
+        s.push(if c.len() > 1 { B64[(n >> 6) as usize & 63] as char } else { '=' });
+        s.push(if c.len() > 2 { B64[n as usize & 63] as char } else { '=' });
+    }
+    s
+}
+
+/// Decodes standard base64 (padding optional); `None` on a bad character.
+pub fn base64_decode(s: &str) -> Option<Vec<u8>> {
+    let mut out = Vec::with_capacity(s.len() / 4 * 3);
+    let mut acc = 0u32;
+    let mut bits = 0;
+    for ch in s.bytes() {
+        if ch == b'=' {
+            break;
+        }
+        let v = B64.iter().position(|c| *c == ch)? as u32;
+        acc = acc << 6 | v;
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            out.push((acc >> bits) as u8);
+        }
+    }
+    Some(out)
+}
+
+/// f32 little-endian base64 of an array.
+pub fn f32_base64(v: impl IntoIterator<Item = f64>) -> String {
+    let mut b = vec![];
+    for x in v {
+        b.extend_from_slice(&(x as f32).to_le_bytes());
+    }
+    base64(&b)
+}
+
+/// Decodes [`f32_base64`].
+pub fn f32_from_base64(s: &str) -> Option<Vec<f32>> {
+    let b = base64_decode(s)?;
+    Some(b.as_chunks::<4>().0.iter().map(|c| f32::from_le_bytes(*c)).collect())
+}
+
+// ------------------------------------------------------------------------------------------
+// Run.
+
+/// Cancellation flag and progress callback of a run.
+pub struct RunControl<'a> {
+    pub cancel: Option<&'a AtomicBool>,
+    pub progress: Option<&'a mut dyn FnMut(&Progress)>,
+}
+
+impl RunControl<'_> {
+    pub fn none() -> RunControl<'static> {
+        RunControl { cancel: None, progress: None }
+    }
+}
+
+struct ProbeState {
+    spec: ProbeSpec,
+    every: u64,
+    t: Vec<f64>,
+    /// Per time: per point, the requested values.
+    data: Vec<Vec<f64>>,
+    points: Vec<[f64; 3]>,
+    slices: Vec<Value>,
+}
+
+/// Sampled flow at a point, SI: velocity m/s, gauge pressure Pa, density kg/m3.
+fn sample_si(b: &dyn Backend, plan: &Plan, p: [f64; 3]) -> ([f64; 3], f64, f64) {
+    let m = b.sample(p);
+    let u = [m[1], m[2], m[3]].map(|v| plan.units.velocity_to_physical(v));
+    let pr = plan.units.pressure_to_physical(m[0]);
+    (u, pr, plan.fluid.rho * m[0])
+}
+
+fn vorticity(b: &dyn Backend, plan: &Plan, p: [f64; 3], h: f64) -> f64 {
+    let mut g = [[0.0; 3]; 3];
+    for a in 0..3 {
+        if plan.cfg.dims[a] == 1 {
+            continue;
+        }
+        let mut q = p;
+        q[a] += h;
+        let up = sample_si(b, plan, q).0;
+        q[a] -= 2.0 * h;
+        let dn = sample_si(b, plan, q).0;
+        for c in 0..3 {
+            g[c][a] = (up[c] - dn[c]) / (2.0 * h * plan.ls);
+        }
+    }
+    let w = [g[2][1] - g[1][2], g[0][2] - g[2][0], g[1][0] - g[0][1]];
+    norm(w)
+}
+
+fn probe_values(b: &dyn Backend, plan: &Plan, p: [f64; 3], q: &[Quantity], out: &mut Vec<f64>) {
+    let (u, pr, _) = sample_si(b, plan, p);
+    for qq in q {
+        match qq {
+            Quantity::Velocity => out.extend_from_slice(&u),
+            Quantity::Pressure => out.push(pr),
+            Quantity::Vorticity => out.push(vorticity(b, plan, p, plan.finest)),
+        }
+    }
+}
+
+/// Slice points, point counts, in-plane axes, first point and spacing.
+type PlaneGrid = (Vec<[f64; 3]>, [usize; 2], [usize; 2], [f64; 3], f64);
+
+fn plane_grid(plan: &Plan, axis: Axis, at: f64, min: Option<[f64; 2]>, max: Option<[f64; 2]>, spacing: Option<f64>) -> PlaneGrid {
+    let a = axis.index();
+    let (u, v) = ((a + 1) % 3, (a + 2) % 3);
+    let (u, v) = (u.min(v), u.max(v));
+    let lo = min.unwrap_or([plan.origin[u], plan.origin[v]]);
+    let hi = max.unwrap_or([plan.origin[u] + plan.size[u], plan.origin[v] + plan.size[v]]);
+    let mut sp = spacing.unwrap_or(plan.finest);
+    let ext = (hi[0] - lo[0]).max(hi[1] - lo[1]);
+    if ext / sp > 512.0 {
+        sp = ext / 512.0;
+    }
+    let nu = (((hi[0] - lo[0]) / sp).floor() as usize).max(1);
+    let nv = (((hi[1] - lo[1]) / sp).floor() as usize).max(1);
+    let mut origin = [0.0; 3];
+    origin[a] = at;
+    origin[u] = lo[0] + 0.5 * sp;
+    origin[v] = lo[1] + 0.5 * sp;
+    let mut pts = Vec::with_capacity(nu * nv);
+    for j in 0..nv {
+        for i in 0..nu {
+            let mut p = origin;
+            p[u] += i as f64 * sp;
+            p[v] += j as f64 * sp;
+            pts.push(p);
+        }
+    }
+    (pts, [nu, nv], [u, v], origin, sp)
+}
+
+fn take_slice(b: &dyn Backend, plan: &Plan, ps: &ProbeState, t: f64) -> Value {
+    let ProbeSpec::Plane { axis, at, min, max, spacing, quantities, .. } = &ps.spec else { return Value::Null };
+    let (pts, n, axes, origin, sp) = plane_grid(plan, *axis, *at, *min, *max, *spacing);
+    let mut out = json!({
+        "t_s": t, "axis": axis, "at": at, "origin": origin, "spacing": sp, "dims": n,
+        "axes": [AXES[axes[0]], AXES[axes[1]]], "layout": "first axis fastest, f32 little-endian base64, NaN in solids",
+    });
+    let solid: Vec<bool> = pts.iter().map(|p| b.solid_at(*p)).collect();
+    for q in quantities {
+        match q {
+            Quantity::Velocity => {
+                let mut v = Vec::with_capacity(pts.len() * 3);
+                for (p, s) in pts.iter().zip(&solid) {
+                    if *s {
+                        v.extend_from_slice(&[f64::NAN; 3]);
+                    } else {
+                        v.extend_from_slice(&sample_si(b, plan, *p).0);
+                    }
+                }
+                out["velocity"] = json!(f32_base64(v));
+            }
+            Quantity::Pressure => {
+                out["pressure"] = json!(f32_base64(pts.iter().zip(&solid).map(|(p, s)| if *s { f64::NAN } else { sample_si(b, plan, *p).1 })));
+            }
+            Quantity::Vorticity => {
+                out["vorticity"] = json!(f32_base64(pts.iter().zip(&solid).map(|(p, s)| if *s { f64::NAN } else { vorticity(b, plan, *p, plan.finest) })));
+            }
+        }
+    }
+    out
+}
+
+struct AcRec {
+    surfaces: Vec<ac::Surface>,
+    t0: Option<f64>,
+}
+
+/// Loads of a body in SI from lattice loads, at time `t`.
+fn physical_load(plan: &Plan, b: &BodyPlan, f: [f64; 3], t: [f64; 3], time: f64) -> LoadSample {
+    let force = f.map(|v| plan.units.force_to_physical(v));
+    let torque = t.map(|v| plan.units.torque_to_physical(v));
+    let axis_torque = b.axis.map(|a| dot(torque, a));
+    let omega_now = if b.fixed { 0.0 } else { b.axis.map_or(0.0, |a| dot(b.motion.state(time).omega, a)) };
+    LoadSample {
+        force_n: force,
+        torque_nm: torque,
+        axis_torque_nm: axis_torque,
+        thrust_n: b.thrust_dir.map(|d| dot(force, d)),
+        power_w: axis_torque.filter(|_| b.omega != 0.0).map(|q| -q * omega_now),
+    }
+}
+
+/// Runs a case to the end (or the cancel flag), calling `progress` every `run.progress_every`
+/// steps. A cancelled run returns its results so far with `cancelled` true.
+pub fn run_case(case: &Case, ctl: RunControl<'_>) -> Result<CaseResult, EngineError> {
+    let plan = resolve(case).map_err(|(e, _)| first_error(e))?;
+    run_plan(&plan, ctl)
+}
+
+fn run_plan(plan: &Plan, mut ctl: RunControl<'_>) -> Result<CaseResult, EngineError> {
+    let start = Instant::now();
+    let mut warnings = plan.warnings.clone();
+    let (mut backend, used) = match make_backend(plan) {
+        Ok(b) => (b, plan.backend),
+        Err(e) if plan.backend == BackendChoice::Gpu && matches!(e.code, "no_gpu" | "gpu_failed" | "gpu_unavailable") => {
+            warnings.push(Issue::new("gpu_unavailable", format!("{}: running on the CPU", e.message)).at("run.backend"));
+            (Box::new(CpuUniform::new(plan)?) as Box<dyn Backend>, BackendChoice::Cpu)
+        }
+        Err(e) => return Err(e),
+    };
+    let dt = plan.units.dt;
+    let total = plan.steps;
+
+    // Which entries report loads: moving bodies in order, then the static group.
+    let moving: Vec<usize> = (0..plan.bodies.len()).filter(|&i| !plan.bodies[i].static_solid).collect();
+    let static_loaded: Vec<usize> = (0..plan.bodies.len()).filter(|&i| plan.bodies[i].static_solid && plan.bodies[i].loads && !plan.bodies[i].inside_out).collect();
+    let mut reported: Vec<usize> = moving.iter().copied().filter(|&i| plan.bodies[i].loads).collect();
+    if static_loaded.len() == 1 {
+        reported.push(static_loaded[0]);
+    } else if static_loaded.len() > 1 {
+        warnings.push(Issue::new("combined_static_loads", "several fixed bodies share the static solid path under thermal: their loads are reported together on the first"));
+        reported.push(static_loaded[0]);
+    }
+    reported.sort();
+    let load_of = |sl: &StepLoads, bi: usize| -> ([f64; 3], [f64; 3]) {
+        match moving.iter().position(|&m| m == bi) {
+            Some(k) => {
+                let l = sl.bodies.get(k).copied().unwrap_or_default();
+                (l.force, l.torque)
+            }
+            None => (sl.static_force, sl.static_torque),
+        }
+    };
+
+    // Inlet ramp.
+    let ramp = plan.ramp;
+    let inlet_faces: Vec<(usize, Face)> = plan.cfg.faces.iter().enumerate().filter(|(_, f)| matches!(f, Face::Velocity { .. })).map(|(i, f)| (i, *f)).collect();
+    let mut inlet = |step: u64| -> Vec<(usize, Face)> {
+        if ramp == 0 || step > ramp {
+            return vec![];
+        }
+        let a = (0.5 * std::f64::consts::PI * step as f64 / ramp as f64).sin().powi(2);
+        inlet_faces
+            .iter()
+            .filter_map(|&(i, f)| match f {
+                Face::Velocity { velocity, profile } => Some((i, Face::Velocity { velocity: velocity.map(|v| v * a), profile })),
+                _ => None,
+            })
+            .collect()
+    };
+
+    // Probes.
+    let mut probes: Vec<ProbeState> = plan
+        .case
+        .probes
+        .iter()
+        .map(|p| {
+            let (every, points) = match p {
+                ProbeSpec::Point { every, position, .. } => (every.unwrap_or(plan.record_every), vec![*position]),
+                ProbeSpec::Line { every, from, to, points, .. } => (
+                    every.unwrap_or(plan.record_every),
+                    (0..*points).map(|k| {
+                        let s = k as f64 / (*points - 1).max(1) as f64;
+                        [0, 1, 2].map(|a| from[a] + s * (to[a] - from[a]))
+                    }).collect(),
+                ),
+                ProbeSpec::Plane { every, .. } => (every.unwrap_or(0), vec![]),
+            };
+            ProbeState { spec: p.clone(), every, t: vec![], data: vec![], points, slices: vec![] }
+        })
+        .collect();
+
+    // Acoustics.
+    let mut ac_rec = plan.acoustics.as_ref().map(|a| AcRec {
+        surfaces: a
+            .surfaces
+            .iter()
+            .map(|(_, panels, body)| {
+                let kind = if body.is_some() { ac::Kind::Solid } else { ac::Kind::Permeable };
+                let motion = if body.is_some() { ac::Motion::Poses(vec![]) } else { ac::Motion::Fixed };
+                ac::Surface::new(panels.clone(), motion, kind, 0.0, a.every as f64 * dt)
+            })
+            .collect(),
+        t0: None,
+    });
+
+    // Accumulators.
+    let nrep = reported.len();
+    let mut series_t: Vec<f64> = vec![];
+    let mut series: Vec<Vec<LoadSample>> = vec![vec![]; nrep];
+    let mut win: Vec<Acc> = vec![Acc::default(); nrep];
+    let mut recent: Vec<Acc> = vec![Acc::default(); nrep];
+    let mut heat = Acc::default();
+    let mut last: Vec<LoadSample> = vec![LoadSample::default(); nrep];
+    let mut residual = f64::NAN;
+    let mut converged: Option<bool> = plan.convergence.map(|_| false);
+    let mut cancelled = false;
+    let check_every = plan.convergence.map_or(u64::MAX, |c| c.1);
+    let flat = |l: &LoadSample| -> Vec<f64> {
+        let mut v = vec![];
+        v.extend_from_slice(&l.force_n);
+        v.extend_from_slice(&l.torque_nm);
+        v.push(l.axis_torque_nm.unwrap_or(0.0));
+        v.push(l.thrust_n.unwrap_or(0.0));
+        v.push(l.power_w.unwrap_or(0.0));
+        v
+    };
+    backend.relative_change()?;
+
+    while backend.steps() < total {
+        let now = backend.steps();
+        // Next event.
+        let mut next = total;
+        let up = |e: u64| if e == 0 || e == u64::MAX { u64::MAX } else { (now / e + 1) * e };
+        next = next.min(up(plan.progress_every));
+        next = next.min(up(plan.record_every));
+        if check_every != u64::MAX {
+            next = next.min(up(check_every));
+        }
+        for p in &probes {
+            if p.every > 0 {
+                next = next.min(up(p.every));
+            }
+        }
+        if let Some(a) = &plan.acoustics {
+            if now < a.start {
+                next = next.min(a.start);
+            } else {
+                next = next.min(up(a.every));
+            }
+        }
+        if now < plan.avg_start {
+            next = next.min(plan.avg_start);
+        }
+        let n = next.saturating_sub(now).max(1);
+        let loads = backend.advance(n, &mut inlet)?;
+        for (k, sl) in loads.iter().enumerate() {
+            let step = now + k as u64 + 1;
+            let time = step as f64 * dt;
+            for (r, &bi) in reported.iter().enumerate() {
+                let (f, t) = load_of(sl, bi);
+                let l = physical_load(plan, &plan.bodies[bi], f, t, time);
+                let v = flat(&l);
+                if step > plan.avg_start {
+                    win[r].add(&v);
+                }
+                recent[r].add(&v);
+                last[r] = l;
+            }
+        }
+        let step = backend.steps();
+        let time = step as f64 * dt;
+        if let Some(w) = backend.heat_w()
+            && step > plan.avg_start
+        {
+            heat.add(&[w]);
+        }
+        let needs_field = step.is_multiple_of(plan.record_every)
+            || probes.iter().any(|p| p.every > 0 && step.is_multiple_of(p.every))
+            || plan.acoustics.as_ref().is_some_and(|a| step >= a.start && step.is_multiple_of(a.every));
+        if needs_field {
+            backend.refresh()?;
+        }
+        if step.is_multiple_of(plan.record_every) || step == total {
+            series_t.push(time);
+            for r in 0..nrep {
+                series[r].push(last[r].clone());
+            }
+        }
+        for p in probes.iter_mut() {
+            if p.every == 0 || !step.is_multiple_of(p.every) {
+                continue;
+            }
+            match &p.spec {
+                ProbeSpec::Plane { .. } => {
+                    let s = take_slice(backend.as_ref(), plan, p, time);
+                    p.slices.push(s);
+                }
+                ProbeSpec::Point { quantities, .. } | ProbeSpec::Line { quantities, .. } => {
+                    let mut row = vec![];
+                    for pt in &p.points {
+                        probe_values(backend.as_ref(), plan, *pt, quantities, &mut row);
+                    }
+                    p.t.push(time);
+                    p.data.push(row);
+                }
+            }
+        }
+        if let (Some(a), Some(rec)) = (&plan.acoustics, ac_rec.as_mut())
+            && step >= a.start
+            && step.is_multiple_of(a.every)
+        {
+            if rec.t0.is_none() {
+                rec.t0 = Some(time);
+                for s in rec.surfaces.iter_mut() {
+                    s.t0 = time;
+                }
+            }
+            let rho0 = plan.fluid.rho;
+            let c2 = plan.fluid.c * plan.fluid.c;
+            for (si, s) in rec.surfaces.iter_mut().enumerate() {
+                let body = a.surfaces[si].2;
+                let ls = plan.ls;
+                match body {
+                    None => {
+                        let bk = backend.as_ref();
+                        s.record_permeable(|y| {
+                            let (u, p, _) = sample_si(bk, plan, y.map(|v| v / ls));
+                            (rho0 + p / c2, u, p)
+                        });
+                    }
+                    Some(bi) => {
+                        let st = plan.bodies[bi].motion.state(time);
+                        // Pose in metres: x = R g + (p - R c).
+                        let rc = [0, 1, 2].map(|r| dot(st.rotation[r], st.reference));
+                        let tr = [0, 1, 2].map(|r| (st.position[r] - rc[r]) * ls);
+                        if let ac::Motion::Poses(ps) = &mut s.motion {
+                            ps.push(ac::Pose { rotation: st.rotation, translation: tr });
+                        }
+                        let bk = backend.as_ref();
+                        let off = plan.finest * 1.0;
+                        // Pressure one cell off the wall along the panel normal.
+                        let normals: Vec<[f64; 3]> = (0..s.panels.len()).map(|i| s.panel_at(i, s.steps()).1).collect();
+                        let k = std::cell::Cell::new(0usize);
+                        let mut ps = Vec::with_capacity(s.panels.len());
+                        for i in 0..s.panels.len() {
+                            let (y, _) = s.panel_at(i, s.steps());
+                            let q = [0, 1, 2].map(|c| y[c] / ls + off * normals[i][c]);
+                            ps.push(sample_si(bk, plan, q).1);
+                        }
+                        s.record_solid(|_| {
+                            let v = ps[k.get()];
+                            k.set(k.get() + 1);
+                            v
+                        });
+                    }
+                }
+            }
+        }
+        let mut report = step.is_multiple_of(plan.progress_every) || step == total;
+        let check = check_every != u64::MAX && step.is_multiple_of(check_every);
+        if report || check {
+            residual = backend.relative_change()?;
+            if !residual.is_finite() || backend.max_velocity() > 0.5 {
+                return Err(EngineError::new("diverged", format!("the run diverged after {step} steps (try finer cells, a lower run.mach, or les on)")));
+            }
+        }
+        if check && step > plan.ramp {
+            if let Some((tol, _)) = plan.convergence
+                && residual < tol
+            {
+                converged = Some(true);
+                report = true;
+            }
+            if converged != Some(true) {
+                for r in recent.iter_mut() {
+                    *r = Acc::default();
+                }
+            }
+        }
+        if ctl.cancel.is_some_and(|c| c.load(Ordering::Relaxed)) {
+            cancelled = true;
+            report = true;
+        }
+        if report && let Some(cb) = ctl.progress.as_mut() {
+            let wall = start.elapsed().as_secs_f64();
+            let frac = step as f64 / total as f64;
+            cb(&Progress {
+                step,
+                steps: total,
+                time_s: time,
+                fraction: frac,
+                residual,
+                wall_s: wall,
+                eta_s: if frac > 0.0 { wall * (1.0 - frac) / frac } else { 0.0 },
+                loads: reported.iter().zip(&last).map(|(&bi, l)| (plan.bodies[bi].name.clone(), l.clone())).collect(),
+                phase: if step <= plan.avg_start { "developing" } else { "averaging" },
+            });
+        }
+        if cancelled || converged == Some(true) {
+            break;
+        }
+    }
+    let end_step = backend.steps();
+    if series_t.last().is_none_or(|t| *t < end_step as f64 * dt - 0.5 * dt) {
+        series_t.push(end_step as f64 * dt);
+        for r in 0..nrep {
+            series[r].push(last[r].clone());
+        }
+    }
+    backend.refresh()?;
+    // Final slices for planes without `every`.
+    for p in probes.iter_mut() {
+        if matches!(p.spec, ProbeSpec::Plane { .. }) && p.every == 0 {
+            let s = take_slice(backend.as_ref(), plan, p, end_step as f64 * dt);
+            p.slices.push(s);
+        }
+    }
+
+    // Means.
+    let use_win = |r: usize| if win[r].n > 0.0 { &win[r] } else { &recent[r] };
+    let q = 0.5 * plan.fluid.rho;
+    let mut bodies_out = vec![];
+    for (r, &bi) in reported.iter().enumerate() {
+        let b = &plan.bodies[bi];
+        let a = use_win(r);
+        let st: Vec<Stat> = (0..9).map(|i| a.stat(i)).collect();
+        let mut o = json!({
+            "name": b.name,
+            "samples": a.n,
+            "force_n": [st[0].mean, st[1].mean, st[2].mean],
+            "force_std_n": [st[0].std, st[1].std, st[2].std],
+            "torque_nm": [st[3].mean, st[4].mean, st[5].mean],
+            "torque_std_nm": [st[3].std, st[4].std, st[5].std],
+            "torque_about": b.center,
+        });
+        if b.axis.is_some() {
+            o["axis"] = json!(b.axis);
+            o["axis_torque_nm"] = json!(st[6]);
+        }
+        if b.thrust_dir.is_some() {
+            o["thrust_n"] = json!(st[7]);
+            o["thrust_direction"] = json!(b.thrust_dir);
+        }
+        if b.omega != 0.0 {
+            o["power_w"] = json!(st[8]);
+            o["rpm"] = json!(b.omega * 60.0 / (2.0 * std::f64::consts::PI));
+            if let Some(rot) = &b.rotor {
+                let n = b.omega.abs() / (2.0 * std::f64::consts::PI);
+                let dm = rot.diameter * plan.ls;
+                let ct = st[7].mean / (plan.fluid.rho * n * n * dm.powi(4));
+                let cp = st[8].mean / (plan.fluid.rho * n.powi(3) * dm.powi(5));
+                let fm = if cp > 0.0 && ct > 0.0 { ct.powf(1.5) / (2f64.sqrt() * cp) } else { f64::NAN };
+                o["rotor"] = json!({
+                    "diameter": rot.diameter, "blades": rot.blades, "ct": ct, "cp": cp, "fm": fm,
+                    "tip_speed_ms": b.omega.abs() * 0.5 * dm, "tip_mach": b.omega.abs() * 0.5 * dm / plan.fluid.c,
+                    "advance_ratio": norm(plan.free_stream) / (n * dm),
+                });
+            }
+        }
+        if let Some(rf) = &b.reference {
+            let v = rf.velocity.unwrap_or(norm(plan.free_stream).max(1e-30));
+            let area = rf.area * plan.ls * plan.ls;
+            let dd = unit(rf.drag_direction.unwrap_or(if norm(plan.free_stream) > 0.0 { plan.free_stream } else { [1.0, 0.0, 0.0] }));
+            let mut ld = rf.lift_direction.unwrap_or([0.0, 0.0, 1.0]);
+            let k = dot(ld, dd);
+            ld = unit([0, 1, 2].map(|i| ld[i] - k * dd[i]));
+            let f = [st[0].mean, st[1].mean, st[2].mean];
+            let (drag, lift) = (dot(f, dd), dot(f, ld));
+            o["drag_n"] = json!(drag);
+            o["lift_n"] = json!(lift);
+            o["cd"] = json!(drag / (q * v * v * area));
+            o["cl"] = json!(lift / (q * v * v * area));
+            o["reynolds"] = json!(v * rf.length.unwrap_or((rf.area / std::f64::consts::PI).sqrt() * 2.0) * plan.ls / plan.fluid.nu);
+        }
+        bodies_out.push(o);
+    }
+    let series_json = json!({
+        "t_s": series_t,
+        "bodies": reported.iter().enumerate().map(|(r, &bi)| {
+            let s = &series[r];
+            let mut o = json!({
+                "name": plan.bodies[bi].name,
+                "force_n": s.iter().map(|l| l.force_n).collect::<Vec<_>>(),
+                "torque_nm": s.iter().map(|l| l.torque_nm).collect::<Vec<_>>(),
+            });
+            if plan.bodies[bi].axis.is_some() {
+                o["axis_torque_nm"] = json!(s.iter().map(|l| l.axis_torque_nm).collect::<Vec<_>>());
+            }
+            if plan.bodies[bi].thrust_dir.is_some() {
+                o["thrust_n"] = json!(s.iter().map(|l| l.thrust_n).collect::<Vec<_>>());
+            }
+            if plan.bodies[bi].omega != 0.0 {
+                o["power_w"] = json!(s.iter().map(|l| l.power_w).collect::<Vec<_>>());
+            }
+            o
+        }).collect::<Vec<_>>(),
+    });
+
+    // Faces.
+    let mut faces = vec![];
+    let mut p_in: Option<f64> = None;
+    let mut p_out: Option<f64> = None;
+    for (i, f) in plan.faces.iter().enumerate() {
+        let kind = match f {
+            FaceSpec::Inlet { .. } => "inlet",
+            FaceSpec::Outlet { .. } => "outlet",
+            FaceSpec::FarField => "far_field",
+            _ => continue,
+        };
+        let p = plan.units.pressure_to_physical(backend.face_density(i));
+        if kind == "inlet" && p_in.is_none() {
+            p_in = Some(p);
+        }
+        if kind == "outlet" && p_out.is_none() {
+            p_out = Some(p);
+        }
+        faces.push(json!({"face": FACE_NAMES[i], "type": kind, "mean_pressure_pa": p}));
+    }
+    let faces_json = json!({"faces": faces, "pressure_drop_pa": p_in.zip(p_out).map(|(a, b)| a - b)});
+
+    // Probes out.
+    let probes_out: Vec<Value> = probes
+        .iter()
+        .map(|p| match &p.spec {
+            ProbeSpec::Plane { name, .. } => json!({"name": name, "type": "plane", "slices": p.slices}),
+            ProbeSpec::Point { name, quantities, .. } | ProbeSpec::Line { name, quantities, .. } => {
+                let kind = if matches!(p.spec, ProbeSpec::Point { .. }) { "point" } else { "line" };
+                let width: usize = quantities.iter().map(|q| if *q == Quantity::Velocity { 3 } else { 1 }).sum();
+                let mut o = json!({"name": name, "type": kind, "t_s": p.t, "points": p.points, "quantities": quantities,
+                    "layout": "per time, per point, the quantities in order (velocity 3 values), f32 little-endian base64",
+                    "values_per_point": width});
+                o["data"] = json!(f32_base64(p.data.iter().flatten().copied()));
+                o
+            }
+        })
+        .collect();
+
+    // Acoustics out.
+    let acoustics = match (&plan.acoustics, ac_rec) {
+        (Some(a), Some(rec)) => Some(acoustics_results(plan, a, rec, &mut warnings)),
+        _ => None,
+    };
+    let thermal = plan.thermal.map(|t_in| {
+        let mut v = backend.thermal_summary().unwrap_or(json!({}));
+        v["inlet_c"] = json!(t_in);
+        v["heat_w"] = json!(heat.stat(0));
+        let p = &plan.case;
+        v["bodies_c"] = json!(p.bodies.iter().filter_map(|b| b.temperature_c.map(|t| json!({"name": b.name, "temperature_c": t}))).collect::<Vec<_>>());
+        v
+    });
+
+    let wall = start.elapsed().as_secs_f64();
+    Ok(CaseResult {
+        name: plan.case.name.clone(),
+        summary: plan.summary(),
+        steps: end_step,
+        time_s: end_step as f64 * dt,
+        converged,
+        cancelled,
+        residual,
+        series: series_json,
+        bodies: bodies_out,
+        averaging: json!({"from_step": plan.avg_start, "from_s": plan.avg_start as f64 * dt, "to_s": end_step as f64 * dt, "window_used": if reported.iter().enumerate().all(|(r, _)| win[r].n > 0.0) { "averaging" } else { "last_check" }}),
+        faces: faces_json,
+        probes: probes_out,
+        acoustics,
+        thermal,
+        warnings,
+        provenance: json!({
+            "engine": "viaform-fluid",
+            "version": env!("CARGO_PKG_VERSION"),
+            "case_hash": plan.case.hash(),
+            "backend": used.name(),
+            "gpu_built": gpu_built(),
+            "wall_s": wall,
+            "threads": rayon::current_num_threads(),
+            "mlups": plan.updates() * (end_step as f64 / total as f64) / wall.max(1e-9) / 1e6,
+        }),
+    })
+}
+
+fn acoustics_results(plan: &Plan, a: &AcPlan, rec: AcRec, warnings: &mut Vec<Issue>) -> Value {
+    let medium = ac::Medium {
+        rho0: plan.fluid.rho,
+        c0: plan.fluid.c,
+        p0: 0.0,
+        flight: plan.free_stream.map(|v| -v),
+    };
+    let observers: Vec<ac::Observer> = a
+        .observers
+        .iter()
+        .map(|(_, p, f)| match f {
+            ObserverFrame::Domain => ac::Observer::body(*p),
+            ObserverFrame::Medium => ac::Observer::medium(*p),
+        })
+        .collect();
+    let mut per_obs: Vec<Option<ac::Signal>> = vec![None; observers.len()];
+    let mut surfaces_out = vec![];
+    for (si, s) in rec.surfaces.iter().enumerate() {
+        surfaces_out.push(json!({"name": a.surfaces[si].0, "panels": s.panels.len(), "samples": s.steps(), "kind": if a.surfaces[si].2.is_some() { "solid" } else { "permeable" }}));
+        match ac::fwh(s, &medium, &observers, None) {
+            Ok(sig) => {
+                for (o, g) in sig.into_iter().enumerate() {
+                    per_obs[o] = Some(match per_obs[o].take() {
+                        None => g,
+                        Some(prev) => add_signals(prev, g),
+                    });
+                }
+            }
+            Err(e) => warnings.push(Issue::new("acoustics_failed", format!("{}: {e}", a.surfaces[si].0)).at("acoustics")),
+        }
+    }
+    let obs_out: Vec<Value> = a
+        .observers
+        .iter()
+        .zip(per_obs)
+        .map(|((name, pos, frame), sig)| {
+            let Some(sig) = sig else { return json!({"name": name, "error": "no signal"}) };
+            let p = sig.total();
+            let fs = sig.fs();
+            let nseg = p.len().clamp(16, 1 << 12);
+            let psd = ac::welch(&p, fs, nseg, 0.5);
+            let bands = ac::third_octaves(&psd, -20, 13, ac::BandFilter::Ideal);
+            let mut nb = psd.narrowband();
+            if nb.len() > 1024 {
+                let k = nb.len().div_ceil(1024);
+                nb = nb.into_iter().step_by(k).collect();
+            }
+            let mut o = json!({
+                "name": name, "position": pos.map(|v| v / plan.ls), "frame": frame,
+                "oaspl_db": ac::oaspl(&p),
+                "dba": ac::overall_dba(&bands),
+                "thickness_oaspl_db": ac::oaspl(&sig.thickness),
+                "loading_oaspl_db": ac::oaspl(&sig.loading),
+                "samples": p.len(), "fs_hz": fs, "t0_s": sig.t0,
+                "spectrum": {"f_hz": nb.iter().map(|x| x.0).collect::<Vec<_>>(), "level_db": nb.iter().map(|x| x.1).collect::<Vec<_>>(), "df_hz": psd.df},
+                "third_octaves": {"centre_hz": bands.iter().map(|b| b.nominal).collect::<Vec<_>>(), "level_db": bands.iter().map(|b| b.level).collect::<Vec<_>>()},
+            });
+            if let Some(bpf) = a.bpf {
+                let freqs: Vec<f64> = (1..=a.harmonics).map(|m| m as f64 * bpf).collect();
+                let t = ac::tones(&p, sig.t0, sig.dt, &freqs);
+                o["tones"] = json!(t.iter().enumerate().map(|(m, t)| json!({"harmonic": m + 1, "f_hz": t.f, "spl_db": t.spl, "amplitude_pa": t.amplitude, "phase_rad": t.phase})).collect::<Vec<_>>());
+                o["blade_passing_hz"] = json!(bpf);
+            }
+            if a.psycho && p.len() >= 64 {
+                let ps = ac::psychoacoustics(&p, fs, ac::SoundField::Free);
+                o["psychoacoustics"] = json!({
+                    "loudness_sone": ps.loudness.sone, "loudness_phon": ps.loudness.phon, "sharpness_acum": ps.sharpness,
+                    "tonality_tu": ps.tonality.value, "annoyance": ps.annoyance,
+                });
+            }
+            if a.signals {
+                o["signal"] = json!({"t0_s": sig.t0, "dt_s": sig.dt, "pressure_pa": f32_base64(p.iter().copied())});
+            }
+            o
+        })
+        .collect();
+    json!({"surfaces": surfaces_out, "observers": obs_out, "sample_every": a.every, "start_s": rec.t0, "medium": {"rho0": medium.rho0, "c0": medium.c0, "flight_ms": medium.flight},
+        "note": "density on permeable surfaces is rho0 + p'/c0^2 (the lattice's own sound speed differs from the fluid's)"})
+}
+
+/// Sum of two observer signals on their common time window (nearest sample alignment).
+fn add_signals(a: ac::Signal, b: ac::Signal) -> ac::Signal {
+    let t0 = a.t0.max(b.t0);
+    let t1 = (a.t0 + a.dt * a.thickness.len() as f64).min(b.t0 + b.dt * b.thickness.len() as f64);
+    let n = (((t1 - t0) / a.dt).floor().max(0.0)) as usize;
+    let at = |s: &ac::Signal, v: &[f64], t: f64| {
+        let x = (t - s.t0) / s.dt;
+        let i = (x.floor().max(0.0) as usize).min(v.len().saturating_sub(2));
+        let f = (x - i as f64).clamp(0.0, 1.0);
+        v.get(i).copied().unwrap_or(0.0) * (1.0 - f) + v.get(i + 1).copied().unwrap_or(0.0) * f
+    };
+    let mut th = Vec::with_capacity(n);
+    let mut lo = Vec::with_capacity(n);
+    for j in 0..n {
+        let t = t0 + j as f64 * a.dt;
+        th.push(at(&a, &a.thickness, t) + at(&b, &b.thickness, t));
+        lo.push(at(&a, &a.loading, t) + at(&b, &b.loading, t));
+    }
+    ac::Signal { t0, dt: a.dt, thickness: th, loading: lo }
+}
+
+// ------------------------------------------------------------------------------------------
+// Jobs.
+
+/// State of a [`Job`].
+#[derive(Default)]
+struct JobState {
+    history: Vec<Progress>,
+    result: Option<Result<CaseResult, EngineError>>,
+}
+
+/// A case running on its own thread: poll its progress, cancel it, take its result.
+pub struct Job {
+    cancel: Arc<AtomicBool>,
+    state: Arc<Mutex<JobState>>,
+    handle: Mutex<Option<std::thread::JoinHandle<()>>>,
+    pub case_hash: String,
+}
+
+impl Job {
+    /// Validates the case, then starts it. Errors of the case come back here at once.
+    pub fn start(case: Case) -> Result<Job, EngineError> {
+        let plan = resolve(&case).map_err(|(e, _)| first_error(e))?;
+        let cancel = Arc::new(AtomicBool::new(false));
+        let state = Arc::new(Mutex::new(JobState::default()));
+        let (c2, s2) = (cancel.clone(), state.clone());
+        let handle = std::thread::Builder::new()
+            .name("viaform-fluid-case".into())
+            .spawn(move || {
+                let s3 = s2.clone();
+                let mut cb = move |p: &Progress| {
+                    if let Ok(mut g) = s3.lock() {
+                        g.history.push(p.clone());
+                    }
+                };
+                let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    run_plan(&plan, RunControl { cancel: Some(&c2), progress: Some(&mut cb) })
+                }))
+                .unwrap_or_else(|_| Err(EngineError::new("panic", "the fluid engine stopped on this case")));
+                if let Ok(mut g) = s2.lock() {
+                    g.result = Some(r);
+                }
+            })
+            .map_err(|e| EngineError::new("thread", e.to_string()))?;
+        Ok(Job { cancel, state, handle: Mutex::new(Some(handle)), case_hash: case.hash() })
+    }
+
+    /// Asks the run to stop at its next progress report (results so far are kept).
+    pub fn cancel(&self) {
+        self.cancel.store(true, Ordering::Relaxed);
+    }
+
+    /// Whether the run has ended (finished, failed or cancelled).
+    pub fn done(&self) -> bool {
+        self.state.lock().map(|g| g.result.is_some()).unwrap_or(true)
+    }
+
+    /// `{state, progress, history}` with the reports from index `since` on.
+    pub fn poll(&self, since: usize) -> Value {
+        let g = match self.state.lock() {
+            Ok(g) => g,
+            Err(_) => return json!({"state": "failed"}),
+        };
+        let st = match &g.result {
+            None => {
+                if self.cancel.load(Ordering::Relaxed) { "cancelling" } else { "running" }
+            }
+            Some(Ok(r)) if r.cancelled => "cancelled",
+            Some(Ok(_)) => "done",
+            Some(Err(_)) => "failed",
+        };
+        let mut v = json!({
+            "state": st,
+            "progress": g.history.last(),
+            "history": g.history.get(since.min(g.history.len())..).unwrap_or(&[]),
+            "next": g.history.len(),
+        });
+        if let Some(Err(e)) = &g.result {
+            v["error"] = json!(e);
+        }
+        v
+    }
+
+    /// The result once done (`None` while running).
+    pub fn result(&self) -> Option<Result<CaseResult, EngineError>> {
+        self.state.lock().ok()?.result.clone()
+    }
+
+    /// Waits for the end and returns the result.
+    pub fn wait(&self) -> Result<CaseResult, EngineError> {
+        if let Ok(mut h) = self.handle.lock()
+            && let Some(h) = h.take()
+        {
+            let _ = h.join();
+        }
+        self.result().unwrap_or_else(|| Err(EngineError::new("job_lost", "the job ended without a result")))
+    }
+}
+
+impl Drop for Job {
+    fn drop(&mut self) {
+        self.cancel();
+    }
+}
+
+/// Mesh references a case holds (for the app to show what it loaded).
+pub fn meshes(case: &Case) -> Vec<(String, Option<String>, usize)> {
+    let mut out = vec![];
+    for b in &case.bodies {
+        for s in b.geometry.shapes() {
+            if let Shape::Mesh { mesh, .. } = s {
+                out.push((b.name.clone(), mesh.path.clone(), mesh.mesh.triangles().len()));
+            }
+        }
+    }
+    out
+}
+
+/// Bounding box of a geometry (case units), `None` when a shape is unbounded.
+pub fn geometry_bounds(g: &Geometry) -> Option<([f64; 3], [f64; 3])> {
+    union_bounds(&g.shapes())
+}

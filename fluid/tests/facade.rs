@@ -103,3 +103,29 @@ fn run_a_heated_block_in_water() {
         20 * 8 * 8
     );
 }
+
+#[test]
+fn case_ops() {
+    let t = call("templates", &json!({})).unwrap();
+    let names: Vec<&str> = t.as_array().unwrap().iter().map(|x| x["name"].as_str().unwrap()).collect();
+    assert_eq!(names, ["propeller_bench", "external_aero", "channel", "cooling"]);
+    assert_eq!(call("template", &json!({"name": "nope"})).unwrap_err().code, "unknown_template");
+    let c = call("template", &json!({"name": "external_aero", "params": {"cells_per_length": 8}})).unwrap();
+    let v = call("validate", &json!({"case": c})).unwrap();
+    assert_eq!(v["ok"], true, "{v}");
+    assert!(v["summary"]["steps"].as_u64().unwrap() > 0);
+    let e = call("estimate", &json!({"case": c, "mlups_cpu": 40})).unwrap();
+    assert_eq!(e["mlups_cpu"], 40.0);
+    assert!(e["memory_cpu_gb"].as_f64().unwrap() > 0.0);
+    // Errors come back as data from validate and as the first error from estimate.
+    let mut bad = c.clone();
+    bad["run"]["mach"] = json!(0.5);
+    let v = call("validate", &json!({"case": bad})).unwrap();
+    assert_eq!(v["ok"], false);
+    assert_eq!(v["errors"][0]["code"], "mach_too_high");
+    assert_eq!(call("estimate", &json!({"case": bad})).unwrap_err().code, "mach_too_high");
+    assert_eq!(call("validate", &json!({})).unwrap_err().code, "bad_params");
+    assert_eq!(call("validate", &json!({"case": {"domain": 3}})).unwrap_err().code, "bad_case");
+    assert_eq!(call("poll", &json!({"job": 999_999})).unwrap_err().code, "unknown_job");
+    assert!(call("jobs", &json!({})).unwrap().is_array());
+}

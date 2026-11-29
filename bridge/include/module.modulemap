@@ -15,6 +15,7 @@ module ViaFormFFI {
     header "viaform_render.h"
     header "viaform_pcb.h"
     header "viaform_pro.h"
+    header "viaform_fluid.h"
     link "viaform_ffi"
     export *
 }

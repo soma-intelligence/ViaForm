@@ -11,6 +11,7 @@
 #![allow(clippy::needless_range_loop)]
 
 pub mod acoustics;
+pub mod case;
 pub mod cases;
 pub mod facade;
 #[cfg(feature = "gpu")]

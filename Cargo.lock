@@ -2983,6 +2983,7 @@ dependencies = [
  "viaform-bom",
  "viaform-core",
  "viaform-drawing",
+ "viaform-fluid",
  "viaform-kin",
  "viaform-library",
  "viaform-make",

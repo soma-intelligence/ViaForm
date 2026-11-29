@@ -11,6 +11,7 @@ mod bom;
 mod compat;
 mod drawing;
 mod flow;
+mod fluid;
 mod generate;
 mod kin;
 mod library;

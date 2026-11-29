@@ -1,6 +1,12 @@
 //! JSON facade: `call(op, params)`, shared by the bridge, the node addon, the agent and the CLI.
 //!
-//! Ops: `version`, `presets`, `units`, `run`. Fields are documented in `docs/fluid/ENGINE.md`.
+//! Ops: `version`, `presets`, `units`, `run` (the legacy wind tunnel, documented in
+//! `docs/fluid/ENGINE.md`), and the general case API documented in `docs/fluid/CASE.md`:
+//! `validate`, `estimate`, `run` with a `case`, `start`, `poll`, `cancel`, `result`, `drop`,
+//! `jobs`, `templates`, `template`.
+
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, OnceLock};
 
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
@@ -10,7 +16,7 @@ use crate::geometry::{Shape, voxelize};
 use crate::solver::{Collision, Config, Face, Solver};
 use crate::thermal::{Thermal, ThermalConfig, ThermalFace};
 use crate::units::{Fluid, Units};
-use crate::{EngineError, porosity_from_design};
+use crate::{EngineError, case, porosity_from_design};
 
 fn arg<T: DeserializeOwned>(p: &Value, name: &str) -> Result<T, EngineError> {
     serde_json::from_value(p.get(name).cloned().unwrap_or(Value::Null))
@@ -37,12 +43,107 @@ pub fn call(op: &str, params: &Value) -> Result<Value, EngineError> {
                 json!({"dx_m": un.dx, "dt_s": un.dt, "u_lattice": un.velocity_to_lattice(u), "tau": un.tau(fluid.0.viscosity), "nu_lattice": un.viscosity_to_lattice(fluid.0.viscosity)}),
             )
         }
+        "run" if params.get("case").is_some() => {
+            let c = case_arg(params)?;
+            let r = case::run_case(&c, case::RunControl::none())?;
+            Ok(serde_json::to_value(r).unwrap_or(Value::Null))
+        }
         "run" => run(params),
+        "validate" => {
+            let c = case_arg(params)?;
+            Ok(serde_json::to_value(case::validate(&c)).unwrap_or(Value::Null))
+        }
+        "estimate" => {
+            let c = case_arg(params)?;
+            let cpu = arg::<Option<f64>>(params, "mlups_cpu")?;
+            let gpu = arg::<Option<f64>>(params, "mlups_gpu")?;
+            let mlups = match (cpu, gpu) {
+                (None, None) => None,
+                (a, b) => Some((a.unwrap_or(case::CPU_MLUPS), b.unwrap_or(case::GPU_MLUPS))),
+            };
+            Ok(serde_json::to_value(case::estimate(&c, mlups)?).unwrap_or(Value::Null))
+        }
+        "start" => {
+            let c = case_arg(params)?;
+            let summary = case::validate(&c).summary;
+            let job = case::Job::start(c)?;
+            let hash = job.case_hash.clone();
+            let mut reg = jobs().lock().map_err(|_| EngineError::new("jobs", "job registry poisoned"))?;
+            reg.1 += 1;
+            let id = reg.1;
+            reg.0.insert(id, std::sync::Arc::new(job));
+            Ok(json!({"job": id, "case_hash": hash, "summary": summary}))
+        }
+        "poll" => {
+            let job = job_arg(params)?;
+            let since = arg::<Option<usize>>(params, "since")?.unwrap_or(0);
+            Ok(job.poll(since))
+        }
+        "cancel" => {
+            job_arg(params)?.cancel();
+            Ok(json!({"cancelling": true}))
+        }
+        "result" => {
+            let job = job_arg(params)?;
+            match job.result() {
+                None => Ok(json!({"state": "running"})),
+                Some(Ok(r)) => Ok(json!({"state": if r.cancelled { "cancelled" } else { "done" }, "result": r})),
+                Some(Err(e)) => Err(e),
+            }
+        }
+        "drop" => {
+            let id = arg::<u64>(params, "job")?;
+            let job = jobs().lock().map_err(|_| EngineError::new("jobs", "job registry poisoned"))?.0.remove(&id);
+            match job {
+                Some(j) => {
+                    j.cancel();
+                    Ok(json!({"dropped": id}))
+                }
+                None => Err(EngineError::new("unknown_job", format!("no job {id}"))),
+            }
+        }
+        "jobs" => {
+            let reg = jobs().lock().map_err(|_| EngineError::new("jobs", "job registry poisoned"))?;
+            let mut ids: Vec<u64> = reg.0.keys().copied().collect();
+            ids.sort();
+            Ok(json!(ids.iter().map(|i| json!({"job": i, "done": reg.0[i].done(), "case_hash": reg.0[i].case_hash})).collect::<Vec<_>>()))
+        }
+        "templates" => Ok(crate::cases::templates()),
+        "template" => {
+            let name = arg::<String>(params, "name")?;
+            let p = params.get("params").cloned().unwrap_or(json!({}));
+            crate::cases::template(&name, &p)
+        }
         other => Err(EngineError::new(
             "unknown_op",
             format!("unknown op {other}"),
         )),
     }
+}
+
+fn case_arg(p: &Value) -> Result<case::Case, EngineError> {
+    match p.get("case") {
+        Some(v) => case::Case::from_json(v),
+        None => Err(EngineError::new("bad_params", "case: missing")),
+    }
+}
+
+type Registry = (HashMap<u64, Arc<case::Job>>, u64);
+
+fn jobs() -> &'static Mutex<Registry> {
+    static JOBS: OnceLock<Mutex<Registry>> = OnceLock::new();
+    JOBS.get_or_init(|| Mutex::new((HashMap::new(), 0)))
+}
+
+fn job_arg(p: &Value) -> Result<Arc<case::Job>, EngineError> {
+    let id = arg::<u64>(p, "job")?;
+    jobs()
+        .lock()
+        .map_err(|_| EngineError::new("jobs", "job registry poisoned"))?
+        .0
+        .get(&id)
+        .cloned()
+        .ok_or_else(|| EngineError::new("unknown_job", format!("no job {id}")))
 }
 
 #[derive(Deserialize)]

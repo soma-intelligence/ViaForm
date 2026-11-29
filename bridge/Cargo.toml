@@ -24,6 +24,8 @@ solidcraft-engine.workspace = true
 solidcraft-gpu.workspace = true
 viaform-pcb.workspace = true
 viaform-pro = { path = "../pro" }
+# Fluid cases (docs/fluid/CASE.md); the GPU backend runs what it supports, the CPU the rest.
+viaform-fluid = { workspace = true, features = ["gpu"] }
 serde_json.workspace = true
 
 [features]
