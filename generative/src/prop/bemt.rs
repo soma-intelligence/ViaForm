@@ -46,10 +46,18 @@
 //!
 //! Rotational augmentation (Snel, Houwink and Bosschers 1994): cl3d = cl + 3 (c/r)^2 (cl_2pi -
 //! cl), cl_2pi = 2 pi (alpha - alpha0), on r/R < 0.8. alpha0 is the 2D zero lift angle at the
-//! station's nominal Re. Guards so the root stays physical (Snel's fit covers c/r up to about
-//! 0.5): the factor 3 (c/r)^2 is capped at 1 (lift never above the potential flow line), the
-//! correction acts for alpha - alpha0 in (0, 45 deg) with full weight to 25 deg and a cosine
-//! fade to 0 at 45 deg, and only when cl_2pi > cl. Drag is not corrected.
+//! station's nominal Re. Guards so the root stays physical:
+//! - the factor 3 (c/r)^2 is capped at 0.5 (c/r about 0.41). Snel's fit was made on wind
+//!   turbine blades with c/r below about 0.5, and hub stations of a small prop reach c/r near 1,
+//!   where the raw factor would pull cl to the inviscid line 2 pi alpha;
+//! - cl3d is clamped to at most 1.6 times the 2D cl_max of that airfoil blend at that Re (the
+//!   largest cl over the polar table's alpha grid at the clamped Re). Measured rotating root
+//!   sections reach about 1.5 to 2 times the 2D cl_max (NREL Phase VI, Ronsten 1992 rotating
+//!   blade pressure data, as summarised by Breton, Coton and Moe 2008); 1.6 is the conservative
+//!   end, so the optimiser cannot harvest lift from wide high twist roots. The clamp never
+//!   lowers the 2D cl;
+//! - the correction acts for alpha - alpha0 in (0, 45 deg) with full weight to 25 deg and a
+//!   cosine fade to 0 at 45 deg, and only when cl_2pi > cl. Drag is not corrected.
 //!
 //! Reynolds number: Re = rho W c / mu with W = Omega r / cos(phi) inside the residual (swirl
 //! left out so Re is a function of phi alone, as CCBlade evaluates Re without induction). The
@@ -198,8 +206,24 @@ fn buhl(kt: f64, f: f64) -> f64 {
     if g3.abs() < 1e-6 { 1.0 - 1.0 / (2.0 * g2.sqrt().max(1e-12)) } else { (g1 - g2.sqrt()) / g3 }
 }
 
+/// Cap of the Snel factor 3 (c/r)^2.
+const SNEL_FACTOR_MAX: f64 = 0.5;
+/// Largest 3D lift over the 2D cl_max.
+const SNEL_CLMAX_RATIO: f64 = 1.6;
+
+/// 2D cl_max of the station's airfoil blend at `re` (clamped by the lookup): the largest cl
+/// over the table's alpha grid.
+fn cl_max_2d(polars: &PolarSet, airfoil: (usize, usize, f64), re: f64) -> f64 {
+    let (a, b, w) = airfoil;
+    polars
+        .alpha_grid_deg()
+        .iter()
+        .map(|d| polars.eval_blend(a, b, w, re, d.to_radians()).cl)
+        .fold(f64::NEG_INFINITY, f64::max)
+}
+
 /// Snel 3D lift with the guards of the module doc.
-fn snel(c: &Ctx, st: &Station, cl: f64, alpha: f64, alpha0: f64) -> f64 {
+fn snel(c: &Ctx, st: &Station, polars: &PolarSet, re: f64, cl: f64, alpha: f64, alpha0: f64) -> f64 {
     if !c.rot3d || st.r / c.radius >= 0.8 {
         return cl;
     }
@@ -209,9 +233,13 @@ fn snel(c: &Ctx, st: &Station, cl: f64, alpha: f64, alpha0: f64) -> f64 {
         return cl;
     }
     let fade = if da <= full { 1.0 } else { 0.5 * (1.0 + (PI * (da - full) / (zero - full)).cos()) };
-    let factor = (3.0 * (st.chord / st.r).powi(2)).min(1.0);
+    let factor = (3.0 * (st.chord / st.r).powi(2)).min(SNEL_FACTOR_MAX);
     let gap = 2.0 * PI * da - cl;
-    if gap <= 0.0 { cl } else { cl + factor * fade * gap }
+    if gap <= 0.0 {
+        return cl;
+    }
+    let cap = SNEL_CLMAX_RATIO * cl_max_2d(polars, st.airfoil, re);
+    (cl + factor * fade * gap).min(cap.max(cl))
 }
 
 /// 2D zero lift angle at the station's nominal Re (rho Omega r c / mu), by Brent on
@@ -252,7 +280,7 @@ fn evaluate(c: &Ctx, st: &Station, polars: &PolarSet, alpha0: f64, phi: f64) -> 
     let re = c.rho * (omr / cp.max(1e-3)) * st.chord / c.mu;
     let (w0, w1, w) = st.airfoil;
     let co = polars.eval_blend(w0, w1, w, re, alpha);
-    let cl = snel(c, st, co.cl, alpha, alpha0);
+    let cl = snel(c, st, polars, re, co.cl, alpha, alpha0);
     let cn = cl * cp - co.cd * sp;
     let ct = cl * sp + co.cd * cp;
     let f = prandtl(c, st.r, sp);
@@ -555,6 +583,25 @@ mod tests {
         eprintln!("ideal rotor: T {:.4} N, P {:.3} W, FM {:.5}", p.thrust, p.power, p.fm);
         assert!(p.fm > 0.97, "FM {}", p.fm);
         assert!(p.fm < 1.0);
+    }
+
+    #[test]
+    fn snel_root_lift_is_bounded() {
+        let pol = polars();
+        let rotor = gemfan_51466(&pol).unwrap();
+        let air = Air::sea_level();
+        let o = BemtOptions::default();
+        let st = rotor.stations(o.stations);
+        let p = solve(&rotor, &pol, 30_000.0, 0.0, &air, &o);
+        let mut worst: f64 = 0.0;
+        for (s, l) in st.iter().zip(&p.loads) {
+            if s.r / rotor.blade.radius < 0.8 {
+                let cap = 1.6 * cl_max_2d(&pol, s.airfoil, l.re);
+                worst = worst.max(l.cl / cap);
+                assert!(l.cl <= cap + 1e-9, "r {}: cl {} > 1.6 cl_max {}", s.r, l.cl, cap / 1.6);
+            }
+        }
+        eprintln!("51466 at 30k rpm: largest inboard cl / (1.6 cl_max_2d) = {worst:.4}");
     }
 
     #[test]
