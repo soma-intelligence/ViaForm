@@ -9,6 +9,7 @@ pub mod blade;
 pub mod loft;
 pub mod motor;
 pub mod optimize;
+pub mod plot;
 pub mod polar;
 pub mod structure;
 pub mod validate;
