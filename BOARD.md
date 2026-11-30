@@ -35,7 +35,7 @@
 - VF-48 P2 Cadre drone5 par optimisation topologique, rattaché au support `since:2026-11-29`
   Reste : bloc plein sain au voxel 2,5 (modes vers 430 Hz, déplacements de l'ordre du µm). Au voxel 4 mm (12 itérations) et au voxel 3,12, le cadre se détache du support au seuillage (environ 0,3 g de reste). Essais faits : maintien 3-2-1 sur les bosses (insuffisant), puis plaque de plancher pleine sous le stack reliant les 4 bosses, support au centre (garde 6,2 g, le reste du cadre se détache encore). Cause probable : avec l'inertia relief, les charges s'équilibrent sans passer par le cadre. Relire le résultat de l'optimisation voxel 3,12 (30 itérations, lancée) et le champ de densité brut à la dernière itération. Dire si le détachement vient de la grille grossière ou apparaît aussi au maillage réel. Long run sur le Mac seulement après un check grossier. Rien commité.
 - VF-49 P1 Module fluide généraliste : corps mobiles, maillage, raffinement, acoustique, GPU, app `since:2026-11-29`
-  Reste : Moteur complet commité (maillage, corps mobiles, GPU, raffinement GPU a898f92, voxelisation GPU des corps mobiles committée en 8769897, bench non lancé, acoustique FW-H + psychoacoustique, façade cas JSON 5c6d0dd, espace Fluide Mac/iPad f3f17d0, lanceur fluid/examples/case.rs). Calcul réel prop5 contre 51466 lancé à 0,3 mm (10 tours, GPU), sorties dans docs/fluid/runs/prop5_0p3mm : pales de 2,6 cellules d'épaisseur, sous le minimum du moteur, chiffres provisoires. Cible raffinement prop5 de 3,5 h à 0,7 h non vérifiée. Test Poiseuille et clippy de a898f92 non confirmés. Ensuite : passe de convergence à 0,19 mm (4 cellules dans l'épaisseur), comparaison avec BEMT et UIUC.
+  Reste : Calcul 0,3 mm fait (10 tours) : poussée non stationnaire (fenêtre trop tôt), bruit FW-H faussé par le sillage traversant le capot aval. Corrigé dans le module (cylindre ouvert, test de stationnarité, surfaces séparées). Diagnostic FW-H 0,5 mm en cours, puis relance 0,3 mm 14 tours, puis 0,19 mm.
 
 ## Blocked
 
@@ -64,6 +64,7 @@
 
 ## Done
 - VF-46 P2 Hélice 5 pouces générative silencieuse (prop5) `since:2026-11-28` `done:2026-11-29`
+  Reste : provenance des lignes de sensibilité batterie (README seulement, exemple temporaire supprimé, pas dans results.json) : à régénérer par un exemple committé ou à présenter comme hors dépôt ; re-review verdict Needs fixes. CFD au pas maximal (dérive 0,23 % pour 0,2 % visé). Marge de résonance 0,1002 fragile, documentée dans le README. Historique : ebb0e57 contient environ 9 Mo de STL et 3MF, non réécrit.
 - VF-42 P0 Gestionnaire de fichiers et graphe de compatibilité `since:2026-11-27` `done:2026-11-28` `ba5bd4b`
   Réponse : Décide toi-même : prends l'option la plus prudente et réversible, explique ton choix dans le commit.
   Reste : voir la mise en page Mac et les deux dialogues Save As (garder ou remplacer l'historique) dans une vraie fenêtre, push ou PR sur ton oui. Mineurs round 4 committés (91ccdb9, 4a4ff60) : Save As demande, comptes Accept dans compat.items, cache des mesures CAD par révision, scripts/check-ffi-libs.sh. M9 (réécrire l'historique) laissé de côté.
@@ -72,7 +73,7 @@
 - VF-15 P3 Icône d'application Mac, iPad et Electron `done:2026-11-27`
   Reste : Electron removed 2026-11-27 : l'icône Mac et iPad existe (AppIcons.xcassets), l'icône Electron n'a plus d'objet.
 - VF-8 P1 Pousser fusion-layout et ouvrir la PR vers main `done:2026-11-27`
-  Reste : Electron removed 2026-11-27 : la fusion avec la branche Electron de main est abandonnée. Le push de fusion-layout et la PR vers main restent à décider par Quentin.
+  Reste : Electron removed 2026-11-27 : la fusion avec la branche Electron de main est abandonnée. Push de fusion-layout fait le 2026-11-29 (f5cdc56..851eb08). La PR vers main reste à décider par Quentin.
 - VF-7 P1 Mises à jour automatiques macOS signées `done:2026-11-27`
   Reste : Electron removed 2026-11-27 : les mises à jour signées passaient par electron-updater et release.yml, retirés avec l'app Electron. Une mise à jour signée de l'app Mac native serait une nouvelle carte.
 - VF-41 P2 Retraits sûrs de l'audit minimal `since:2026-11-27` `done:2026-11-27`
