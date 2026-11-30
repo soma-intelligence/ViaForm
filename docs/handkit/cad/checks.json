@@ -1,52 +1,52 @@
 {
   "ball_contact": {
     "ball_centre_hand_mm": [
-      -15.0,
-      -55.6,
+      -12.5,
+      -55.69,
       65.0
     ],
     "ball_diameter_mm": 67.0,
     "digits": [
       {
-        "abd_deg": 20.0,
-        "curl_pip_deg": 52.63,
+        "abd_deg": 12.33,
+        "curl_pip_deg": 51.53,
         "digit": "index",
-        "mcp_deg": 68.42,
+        "mcp_deg": 66.99,
         "tip_pad_gap_mm": 0.0
       },
       {
         "abd_deg": 0.0,
-        "curl_pip_deg": 50.26,
+        "curl_pip_deg": 69.48,
         "digit": "middle",
-        "mcp_deg": 50.26,
+        "mcp_deg": 34.74,
         "tip_pad_gap_mm": 0.0
       },
       {
         "abd_deg": 0.0,
-        "curl_pip_deg": 62.99,
+        "curl_pip_deg": 53.18,
         "digit": "ring",
-        "mcp_deg": 31.5,
+        "mcp_deg": 39.88,
         "tip_pad_gap_mm": 0.0
       },
       {
         "abd_deg": 1.67,
-        "curl_pip_deg": 37.0,
+        "curl_pip_deg": 54.34,
         "digit": "little",
-        "mcp_deg": 48.1,
+        "mcp_deg": 40.76,
         "tip_pad_gap_mm": 0.0
       },
       {
-        "cmc_abd_deg": 5.83,
-        "cmc_flex_deg": -12.39,
+        "cmc_abd_deg": -1.25,
+        "cmc_flex_deg": -12.12,
         "digit": "thumb",
-        "ip_deg": 40.0,
+        "ip_deg": 60.0,
         "mcp_deg": 45.0,
         "tip_pad_gap_mm": 0.0
       }
     ],
     "heel_lip_pass": true,
-    "heel_lip_rise_mm": 10.4,
-    "pad_compression_mm": 1.72,
+    "heel_lip_rise_mm": 10.37,
+    "pad_compression_mm": 1.94,
     "pass": true,
     "rigid_inside_ball_mm": 0.0,
     "rigid_inside_part": "",
@@ -54,13 +54,13 @@
     "scope": "handkit",
     "seat_first_contact": [
       {
-        "ball_centre_y_mm": -39.29,
+        "ball_centre_y_mm": -39.28,
         "ball_diameter_mm": 40.0,
         "contact_points_per_quadrant": [
-          6,
-          5,
+          13,
+          3,
           10,
-          7
+          6
         ],
         "quadrants_in_contact": 4
       },
@@ -68,32 +68,32 @@
         "ball_centre_y_mm": -53.56,
         "ball_diameter_mm": 67.0,
         "contact_points_per_quadrant": [
-          44,
+          46,
           38,
-          19,
-          39
+          26,
+          35
         ],
         "quadrants_in_contact": 4
       },
       {
-        "ball_centre_y_mm": -71.4,
+        "ball_centre_y_mm": -71.51,
         "ball_diameter_mm": 100.0,
         "contact_points_per_quadrant": [
           0,
           0,
-          8,
-          13
+          6,
+          10
         ],
         "quadrants_in_contact": 2
       }
     ],
     "seat_mesh": {
-      "cone_max_error_mm": 0.5,
+      "cone_max_error_mm": 0.48,
       "cone_pass": true,
       "cone_points_missing": 0,
       "cone_worst_at_xz_mm": [
-        -19.0,
-        55.0
+        -17.0,
+        53.0
       ],
       "features": [
         {
@@ -120,7 +120,7 @@
           "feature": "heel_lip",
           "json_top_y_mm": -30.5,
           "pass": true,
-          "stl_lowest_along_span_y_mm": -30.49,
+          "stl_lowest_along_span_y_mm": -30.47,
           "stl_top_y_mm": -30.5,
           "x_span_mm": [
             -30.0,
@@ -174,24 +174,24 @@
     },
     "seat_ring_pass": true,
     "wrap_pose_deg": {
-      "index_abd": 20.0,
-      "index_mcp": 68.41816495824605,
-      "index_pip": 52.62935766018927,
+      "index_abd": 12.333333333333334,
+      "index_mcp": 66.988883709535,
+      "index_pip": 51.529910545796156,
       "little_abd": 1.666666666666667,
-      "little_mcp": 48.09604098647833,
-      "little_pip": 36.99695460498333,
+      "little_mcp": 40.75560035998933,
+      "little_pip": 54.340800479985774,
       "middle_abd": 0.0,
-      "middle_mcp": 50.25750054046512,
-      "middle_pip": 50.25750054046512,
+      "middle_mcp": 34.74018990062177,
+      "middle_pip": 69.48037980124354,
       "ring_abd": 0.0,
-      "ring_mcp": 31.495137233287096,
-      "ring_pip": 62.99027446657419,
-      "thumb_cmc_abd": 5.833333333333329,
-      "thumb_cmc_flex": -12.386814957484603,
-      "thumb_ip": 40.0,
+      "ring_mcp": 39.88406485179439,
+      "ring_pip": 53.178753135725856,
+      "thumb_cmc_abd": -1.25,
+      "thumb_cmc_flex": -12.121097072958946,
+      "thumb_ip": 60.0,
       "thumb_mcp": 45.0
     },
-    "wrap_to_seat_xz_mm": 17.03
+    "wrap_to_seat_xz_mm": 18.74
   },
   "counts": {
     "fit_coupon_extra": 1,
@@ -551,24 +551,24 @@
       },
       {
         "fits_256_bed": true,
-        "overhang_over_45deg_mm2": 2647.57,
+        "overhang_over_45deg_mm2": 3564.88,
         "part": "palm",
         "print_note": "palmar face down (hidden under the pad): the dorsal face prints without support; MCP rocking bores and the CMC bore drilled 3.1 at the waist",
         "print_size_mm": [
-          81.36,
-          69.39,
-          31.64
+          81.29,
+          88.18,
+          31.68
         ]
       },
       {
         "fits_256_bed": true,
-        "overhang_over_45deg_mm2": 3211.85,
+        "overhang_over_45deg_mm2": 3198.55,
         "part": "palm_pad",
         "print_note": "Bambu TPU 95A (the A1 0.4 mm profile has no 85A preset; Bambu TPU 90A @BBL A1 is the softer option, or a foaming TPU such as varioShore for more damping), inner face down, 12 % gyroid, 2 walls: the soft gyroid cushion is the damper; the conical ball seat and the heel lip print face up, no support",
         "print_size_mm": [
-          85.31,
+          85.3,
           61.42,
-          27.52
+          27.51
         ]
       },
       {
@@ -584,13 +584,13 @@
       },
       {
         "fits_256_bed": true,
-        "overhang_over_45deg_mm2": 9631.42,
+        "overhang_over_45deg_mm2": 9675.94,
         "part": "forearm_frame_elbow",
         "print_note": "standing, elbow end (race ring) down; row D cradle (TAB) open to the side; the spigot socket prints as a straight wall",
         "print_size_mm": [
           88.27,
-          77.41,
-          67.45
+          77.43,
+          67.46
         ]
       },
       {
@@ -639,11 +639,11 @@
       },
       {
         "fits_256_bed": true,
-        "overhang_over_45deg_mm2": 5231.98,
+        "overhang_over_45deg_mm2": 5202.81,
         "part": "elbow_cap",
         "print_note": "open end down (the plate pocket on the bed), lip up; support only inside: under the race groove and under the PRO spider, pulled out through the open end",
         "print_size_mm": [
-          84.33,
+          84.34,
           85.1,
           147.39
         ]
@@ -986,7 +986,7 @@
         "bodies": 1,
         "manifold": true,
         "part": "palm",
-        "triangles": 115936
+        "triangles": 177130
       },
       {
         "bad_edges": 0,
@@ -994,7 +994,7 @@
         "bodies": 1,
         "manifold": true,
         "part": "palm_pad",
-        "triangles": 77348
+        "triangles": 78554
       },
       {
         "bad_edges": 0,
@@ -1010,7 +1010,7 @@
         "bodies": 1,
         "manifold": true,
         "part": "forearm_frame_elbow",
-        "triangles": 262846
+        "triangles": 263798
       },
       {
         "bad_edges": 0,
@@ -1050,7 +1050,7 @@
         "bodies": 1,
         "manifold": true,
         "part": "elbow_cap",
-        "triangles": 623366
+        "triangles": 607416
       },
       {
         "bad_edges": 0,
@@ -1543,12 +1543,12 @@
       },
       {
         "at_pose": "thumb_cmc_abd_min",
-        "max_depth_mm": 1.24,
+        "max_depth_mm": 1.17,
         "pair": "thenar_pad / palm_pad"
       },
       {
-        "at_pose": "thumb_cmc_abd_max",
-        "max_depth_mm": 0.95,
+        "at_pose": "thumb_cmc_flex_max",
+        "max_depth_mm": 0.96,
         "pair": "thumb_metacarpal / palm_pad"
       }
     ],
@@ -1891,19 +1891,29 @@
         "pair": "ring_tip_pad / thumb_tip_pad"
       },
       {
-        "at_pose": "random_04",
-        "max_depth_mm": 2.27,
+        "at_pose": "random_32",
+        "max_depth_mm": 3.29,
         "pair": "thenar_pad / palm"
       },
       {
         "at_pose": "random_30",
-        "max_depth_mm": 4.84,
+        "max_depth_mm": 4.72,
         "pair": "thumb_metacarpal / palm"
       },
       {
+        "at_pose": "random_02",
+        "max_depth_mm": 2.1,
+        "pair": "thumb_proximal / palm"
+      },
+      {
         "at_pose": "random_31",
-        "max_depth_mm": 1.85,
+        "max_depth_mm": 1.93,
         "pair": "thumb_proximal / palm_pad"
+      },
+      {
+        "at_pose": "random_04",
+        "max_depth_mm": 0.55,
+        "pair": "thumb_proximal_pad / palm"
       }
     ],
     "random_failures": [],

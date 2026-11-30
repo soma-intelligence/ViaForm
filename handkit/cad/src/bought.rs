@@ -318,6 +318,14 @@ pub fn bought(h: &Hand) -> Vec<Bought> {
             v.push(Bought { name: format!("insert_m3_flange_{}", i + 1), link: "radius".into(), kind: Kind::Insert, shape: cylinder(c0, add(c0, scale(d, FLANGE_INSERT_L)), 2.0), res: 0.2, mass_g: 0.4, source: "M3 x 4 brass heat-set insert".into(), count: 1, spec: "M3 heat-set insert (frame joint flange, distal boss)".into(), axis: Some(d), length_mm: Some(FLANGE_INSERT_L), order: 5 });
         }
     }
+    // Heat-set insert of the TAB unit lock (see parts::unit_lock).
+    if let Some(fe) = h.parts.iter().find(|p| p.name == "forearm_frame_elbow") {
+        for f in fe.fasteners.iter().filter(|f| f.kind.contains("unit lock, in a heat-set insert")) {
+            let d = unit(f.dir);
+            let c1 = sub(f.at, scale(d, 0.3));
+            v.push(Bought { name: "insert_m3_lock_tab".into(), link: "radius".into(), kind: Kind::Insert, shape: cylinder(c1, add(c1, scale(d, crate::parts::LOCK_INSERT_L)), 2.0), res: 0.2, mass_g: 0.5, source: "M3 x 5.7 brass heat-set insert".into(), count: 1, spec: "M3 heat-set insert (TAB unit lock set screw, cradle boss)".into(), axis: Some(d), length_mm: Some(crate::parts::LOCK_INSERT_L), order: 5 });
+        }
+    }
     // Screws, from the printed parts' fastener lists.
     for p in &h.parts {
         let multi = p.places.len() > 1 && p.fasteners.len() == p.places.len();

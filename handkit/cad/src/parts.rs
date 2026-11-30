@@ -842,13 +842,25 @@ fn palm_parts(m: &Model, homes: &BTreeMap<String, Pose>, tendons: &[Tendon], pro
     let (pr, _sr) = (press_r(), slip_r());
     let outer_h = palm_outer_hand();
     let po = homes["palm"];
-    let mut outer = to_link(homes, "palm", &outer_h);
-    // Each MCP head and the trapezium become tongues: lateral material near the pin goes.
+    let outer0 = to_link(homes, "palm", &outer_h);
+    // Each MCP head becomes a tongue: lateral material near the pin goes, and what lies past
+    // the pin plane outside the pin disc. Each finger trims its own lane only (FEA VF-4 on
+    // a92a2dc6, palm 0.11 at the little MCP with "no bore found": applied one after the
+    // other over the whole palm, the index's trim cut every head distal of its pin plane and
+    // the neighbours' lateral bands cut the rest, so no MCP pin ran in a palm bore). Lanes
+    // end halfway to the next knuckle; the index and little lanes run out over the edge.
+    let mut trims = Vec::new();
     for (fi, d) in FINGERS.iter().enumerate() {
         let kn = rel(m, "palm", &format!("{}_knuckle", d.name), &zero());
-        outer = tongue_end(&outer.at(kn.inverse()), [0.0; 3], spec_mcp(d.w_pip + 1.5), 1.0).at(kn);
-        let _ = fi;
+        let half = |o: usize| 0.5 * norm(sub(rel(m, "palm", &format!("{}_knuckle", FINGERS[o].name), &zero()).t, kn.t));
+        // Knuckle frame x is radial (+) as the hand frame's.
+        let x_hi = if fi == 0 { 40.0 } else { half(fi - 1) };
+        let x_lo = if fi + 1 == FINGERS.len() { -40.0 } else { -half(fi + 1) };
+        let o_k = outer0.at(kn.inverse());
+        let kept = tongue_end(&o_k, [0.0; 3], spec_mcp(d.w_pip + 1.5), 1.0);
+        trims.push(o_k.minus(&kept).and(&bx([x_lo, -40.0, -30.0], [x_hi, 40.0, 40.0])).at(kn));
     }
+    let outer = outer0.minus(&union(trims));
     // The trapezium's round end sits in a slot of the palm (the palm is the fork of the
     // abduction pin now).
     // Children sweeps: proximal phalanx forks over abduction x flexion.
@@ -887,6 +899,14 @@ fn palm_parts(m: &Model, homes: &BTreeMap<String, Pose>, tendons: &[Tendon], pro
     let cut_pad = union(cuts.iter().enumerate().filter(|(i, _)| *i != mc_cut_i).map(|(_, c)| c.clone()).collect());
     let cut_all = union(cuts);
     let mut core = outer.minus(&cut_all);
+    // MCP neck behind each head: the finger sweeps leave a thin sheet about 8.5 mm behind the
+    // pin across the index, middle and ring heads (the head came out as a separate body); a
+    // core of the neck, inside the fork's slot and behind the cheeks' reach, is put back.
+    for d in FINGERS.iter().filter(|d| d.name != "little") {
+        let kn = rel(m, "palm", &format!("{}_knuckle", d.name), &zero());
+        let h = 0.5 * spec_mcp(d.w_pip + 1.5).t;
+        core = core.union(&bx([-(h - 0.6), -4.5, -12.0], [h - 0.6, 4.5, -5.0]).at(kn).and(&outer));
+    }
     // TAB adductor redirect: a rib round its channel from the palm entry to the pin and a
     // 4.4 mm boss round the pin, clear of every sweep, at most 1.2 mm proud of the skin; then a
     // 2.4 mm pocket for the strand round the pin and the 3 mm pin bore (press fit).
@@ -1378,7 +1398,13 @@ fn wrist_and_forearm(m: &Model, homes: &BTreeMap<String, Pose>, tendons: &[Tendo
             capsule(add(mid, scale(side, -r_env)), add(add(mid, scale(side, -r_env - 12.0)), scale(dir, 18.0)), 1.6),
         ])
         .and(&env_in);
-        let boss = cylinder(add(mid, scale(dir, r_env)), add(mid, scale(dir, r_env + 4.0)), 3.2).and(&env_in);
+        let (lv, ins) = unit_lock(u);
+        let boss = if ins {
+            // Insert boss run out to the liner, which carries it (see unit_lock).
+            cylinder(add(mid, scale(lv, r_env)), add(mid, scale(lv, r_env + 14.0)), LOCK_BOSS_R).and(&env_in)
+        } else {
+            cylinder(add(mid, scale(dir, r_env)), add(mid, scale(dir, r_env + 4.0)), 3.2).and(&env_in)
+        };
         mounts.push(cradle.union(&ribs).union(&boss));
     }
     // Race ring and hub (couples to the PRO output on the axis).
@@ -1559,7 +1585,14 @@ fn wrist_and_forearm(m: &Model, homes: &BTreeMap<String, Pose>, tendons: &[Tendo
     for u in us.iter().filter(|u| u.link == "radius") {
         let dir = unit([u.base[0], u.base[1], 0.0]);
         let mid = add(u.base, scale(u.axis, 0.5 * (a.motor_l + a.stage_l)));
-        frame = frame.minus(&cylinder(add(mid, scale(dir, r_env - 1.0)), add(mid, scale(dir, r_env + 5.0)), 1.7));
+        let (lv, ins) = unit_lock(u);
+        frame = frame.minus(&if ins {
+            // Insert hole, open through the liner (under the sleeve) to press the insert and
+            // reach the set screw.
+            cylinder(add(mid, scale(lv, r_env - 1.0)), add(mid, scale(lv, r_env + 24.0)), LOCK_INSERT_HOLE_R)
+        } else {
+            cylinder(add(mid, scale(dir, r_env - 1.0)), add(mid, scale(dir, r_env + 5.0)), 1.7)
+        });
     }
     // Without the stop lug: the lug and its fillet get the fine sweep below, which stops at
     // STOP_SEAT_DEG (the coarse one runs to -62 and would cut the boss face past the seat).
@@ -1681,6 +1714,11 @@ fn wrist_and_forearm(m: &Model, homes: &BTreeMap<String, Pose>, tendons: &[Tendo
         for u in us.iter().filter(|u| u.link == "radius" && u.base[2] < zs) {
             let dir = unit([u.base[0], u.base[1], 0.0]);
             let mid = add(u.base, scale(u.axis, 0.5 * (a.motor_l + a.stage_l)));
+            let (lv, ins) = unit_lock(u);
+            if ins {
+                fe.fasteners.push(Fastener { kind: "ISO 4026 M3x6 set screw (unit lock, in a heat-set insert in the cradle boss, onto the stage housing; no head under the sleeve)".into(), at: homes["radius"].inverse().point(add(mid, scale(lv, a.envelope_r() + LOCK_INSERT_R0 + LOCK_INSERT_L - 0.3))), dir: homes["radius"].inverse().vector(scale(lv, -1.0)), length_mm: 6.0, into: format!("unit_{}", u.name) });
+                continue;
+            }
             fe.fasteners.push(Fastener { kind: "ISO 4026 M3x6 set screw (unit lock, radial in the cradle boss onto the stage housing; no head under the sleeve)".into(), at: homes["radius"].inverse().point(add(mid, scale(dir, a.envelope_r() + 2.0))), dir: homes["radius"].inverse().vector(scale(dir, -1.0)), length_mm: 6.0, into: format!("unit_{}", u.name) });
         }
         let hub_top = add(PRO_A, scale(pro_axis(), RACE_Z - SEAM_Z + 6.5));
@@ -1867,6 +1905,12 @@ fn wrist_and_forearm(m: &Model, homes: &BTreeMap<String, Pose>, tendons: &[Tendo
     // Inside the lip: clear the sleeve neck and the frame's race ring (running gap).
     let frame_race_clear = cylinder([0.0, 0.0, -4.6], [0.0, 0.0, 14.0], RACE_R + 1.0).at(race_place);
     cap = cap.minus(&frame_race_clear).minus(&cylinder([0.0, 0.0, 0.4], [0.0, 0.0, CAP_LIP_Z - SEAM_Z + 2.0], NECK_R + 0.4).at(pro_frame()));
+    // Lip filled inward to the neck's running gap, from under the race to the lip plane (FEA
+    // VF-4 on a92a2dc6, 1 m drop SF 0.15: the lip was the 2.6 mm shell wall alone, with a
+    // 1 mm slot between it and the race ring, and the M6 bore at its root). The outside is
+    // unchanged.
+    let lip_fill = tube([0.0, 0.0, -7.0], [0.0, 0.0, CAP_LIP_Z - SEAM_Z], NECK_R + 0.4, NECK_R + 8.0).at(pro_frame()).and(&cap_outer);
+    cap = cap.union(&lip_fill.minus(&frame_race_clear));
     // PRO cradle: mount disc at the unit base, ring round the motor.
     let pro = us.iter().find(|u| u.name == "PRO").unwrap();
     let cradle = cylinder(sub(pro.base, scale(pro.axis, 2.6)), pro.base, r_env + 1.6).union(&tube(pro.base, add(pro.base, scale(pro.axis, 10.0)), r_env + 0.3, r_env + 2.2));
@@ -2151,4 +2195,25 @@ pub fn round_cord_edges(part: &Shape, bends: &[(String, String, Bend)], clip: Op
         }
     }
     (cur, union(adds), notes)
+}
+/// Heat-set insert of the TAB unit lock (FEA VF-4 on a92a2dc6: the set screw took 2.2 mm of
+/// PETG thread in a 2.3 mm boss). M3 x 5.7 brass insert from LOCK_INSERT_R0 past the unit
+/// envelope, in a boss of OD 7.6 run out to the liner.
+pub const LOCK_INSERT_R0: f64 = 0.6;
+pub const LOCK_INSERT_L: f64 = 5.7;
+pub const LOCK_INSERT_HOLE_R: f64 = 2.0;
+pub const LOCK_BOSS_R: f64 = 3.8;
+
+/// Direction of a unit's lock screw (radial, from the unit axis) and whether it sits in a
+/// heat-set insert. The TAB unit (row D, alone on the elbow piece) has only 2.3 mm to the liner
+/// straight out; turned 45 deg about its axis it has 7 mm, room for the insert.
+pub fn unit_lock(u: &Unit) -> (V3, bool) {
+    let dir = unit([u.base[0], u.base[1], 0.0]);
+    if u.name == "TAB" {
+        let side = unit(cross(u.axis, dir));
+        let th = 45f64.to_radians();
+        (unit(add(scale(dir, th.cos()), scale(side, th.sin()))), true)
+    } else {
+        (dir, false)
+    }
 }

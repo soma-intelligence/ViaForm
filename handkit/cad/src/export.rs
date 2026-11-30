@@ -678,6 +678,11 @@ pub fn all(h: &Hand, meshes: &BTreeMap<String, TriMesh>, bought: &[(Bought, TriM
             }
         }
     }
+    if let Some(fe) = h.parts.iter().find(|p| p.name == "forearm_frame_elbow") {
+        for (i, _) in fe.fasteners.iter().enumerate().filter(|(_, f)| f.kind.contains("unit lock, in a heat-set insert")) {
+            fits.push(json!({"a": format!("screw_forearm_frame_elbow_{}", i + 1), "b": "insert_m3_lock_tab", "why": "set screw in its insert"}));
+        }
+    }
     fits.push(json!({"a": "nut_quarter20_pem", "b": "end_plate_al", "why": "self-clinching nut pressed in the plate"}));
     fits.push(json!({"a": "bearing_race_balls", "b": "elbow_cap", "why": "race balls in their groove"}));
     fits.push(json!({"a": "bearing_race_balls", "b": "forearm_frame_elbow", "why": "race balls in their groove"}));

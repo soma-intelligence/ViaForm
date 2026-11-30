@@ -2877,6 +2877,42 @@
    [
     "tendon_",
     ""
+   ],
+   [
+    "insert_m3_lock_tab",
+    "forearm_frame_elbow"
+   ],
+   [
+    "insert_m3_lock_tab",
+    "forearm_frame"
+   ],
+   [
+    "insert_m3_lock_tab",
+    "forearm_sleeve_elbow"
+   ],
+   [
+    "insert_m3_lock_tab",
+    "forearm_sleeve"
+   ],
+   [
+    "insert_m3_lock_tab",
+    "wrist_skin"
+   ],
+   [
+    "insert_m3_lock_tab",
+    "spool_single"
+   ],
+   [
+    "insert_m3_lock_tab",
+    "spool_loop"
+   ],
+   [
+    "insert_m3_lock_tab",
+    "spool_wrist"
+   ],
+   [
+    "screw_forearm_frame_elbow_1",
+    "insert_m3_lock_tab"
    ]
   ],
   "allow_overlap_note": "generated from assembly.json intended_fits (handkit/cad export.rs): press fits, screws in their holes and inserts, pins in their bores, pads on their cores, the soft wrist skin, the race balls, the unit leads in one bundle, tendons drawn straight between their sites"

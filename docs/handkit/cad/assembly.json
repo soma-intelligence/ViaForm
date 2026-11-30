@@ -193,6 +193,11 @@
     },
     {
       "group": "bought",
+      "item": "insert_m3_lock_tab",
+      "order": 5
+    },
+    {
+      "group": "bought",
       "item": "insert_m3_sleeve_1",
       "order": 5
     },
@@ -4061,14 +4066,35 @@
     {
       "assembly_order_hint": 5,
       "axis_link": [
-        -0.0,
-        -1.0,
-        -0.0
+        0.7071067811865475,
+        -0.7071067811865476,
+        0.0
       ],
       "com_link_mm": [
-        0.00035532967150944786,
-        34.49984194107981,
-        26.050283833463837
+        -13.752938405500421,
+        33.25325244611657,
+        26.050984815183103
+      ],
+      "count": 1,
+      "kind": "insert",
+      "length_mm": 5.7,
+      "link": "radius",
+      "mass_g": 0.5,
+      "mass_source": "M3 x 5.7 brass heat-set insert",
+      "name": "insert_m3_lock_tab",
+      "spec": "M3 heat-set insert (TAB unit lock set screw, cradle boss)"
+    },
+    {
+      "assembly_order_hint": 5,
+      "axis_link": [
+        0.7071067811865475,
+        -0.7071067811865476,
+        0.0
+      ],
+      "com_link_mm": [
+        -13.434973205882349,
+        32.934571380683025,
+        26.050648721511152
       ],
       "count": 1,
       "kind": "screw",
@@ -4077,7 +4103,7 @@
       "mass_g": 0.6799999999999999,
       "mass_source": "ISO steel screw, catalogue mass",
       "name": "screw_forearm_frame_elbow_1",
-      "spec": "ISO 4026 M3x6 set screw (unit lock, radial in the cradle boss onto the stage housing; no head under the sleeve)"
+      "spec": "ISO 4026 M3x6 set screw (unit lock, in a heat-set insert in the cradle boss, onto the stage housing; no head under the sleeve)"
     },
     {
       "assembly_order_hint": 5,
@@ -6070,20 +6096,38 @@
     {
       "assembly_order_hint": 5,
       "centre_link_mm": [
-        0.0,
-        34.5,
-        26.055
+        -13.738,
+        33.26,
+        26.047
       ],
       "insertion_direction_link": [
-        -0.0,
-        -1.0,
-        -0.0
+        0.7071067811865475,
+        -0.7071067811865476,
+        0.0
+      ],
+      "kind": "insert",
+      "length_mm": 5.7,
+      "link": "radius",
+      "name": "insert_m3_lock_tab",
+      "spec": "M3 heat-set insert (TAB unit lock set screw, cradle boss)"
+    },
+    {
+      "assembly_order_hint": 5,
+      "centre_link_mm": [
+        -13.431,
+        32.939,
+        26.05
+      ],
+      "insertion_direction_link": [
+        0.7071067811865475,
+        -0.7071067811865476,
+        0.0
       ],
       "kind": "screw",
       "length_mm": 6.0,
       "link": "radius",
       "name": "screw_forearm_frame_elbow_1",
-      "spec": "ISO 4026 M3x6 set screw (unit lock, radial in the cradle boss onto the stage housing; no head under the sleeve)"
+      "spec": "ISO 4026 M3x6 set screw (unit lock, in a heat-set insert in the cradle boss, onto the stage housing; no head under the sleeve)"
     },
     {
       "assembly_order_hint": 5,
@@ -9521,6 +9565,46 @@
       "why": "heat-set insert in its boss"
     },
     {
+      "a": "insert_m3_lock_tab",
+      "b": "forearm_frame_elbow",
+      "why": "heat-set insert in its boss"
+    },
+    {
+      "a": "insert_m3_lock_tab",
+      "b": "forearm_frame",
+      "why": "heat-set insert in its boss"
+    },
+    {
+      "a": "insert_m3_lock_tab",
+      "b": "forearm_sleeve_elbow",
+      "why": "heat-set insert in its boss"
+    },
+    {
+      "a": "insert_m3_lock_tab",
+      "b": "forearm_sleeve",
+      "why": "heat-set insert in its boss"
+    },
+    {
+      "a": "insert_m3_lock_tab",
+      "b": "wrist_skin",
+      "why": "heat-set insert in its boss"
+    },
+    {
+      "a": "insert_m3_lock_tab",
+      "b": "spool_single",
+      "why": "heat-set insert in its boss"
+    },
+    {
+      "a": "insert_m3_lock_tab",
+      "b": "spool_loop",
+      "why": "heat-set insert in its boss"
+    },
+    {
+      "a": "insert_m3_lock_tab",
+      "b": "spool_wrist",
+      "why": "heat-set insert in its boss"
+    },
+    {
       "a": "spool_single",
       "b": "actuator_*",
       "why": "spool on its unit's output"
@@ -9619,6 +9703,11 @@
       "a": "screw_forearm_frame_elbow_6",
       "b": "insert_m3_flange_4",
       "why": "screw in its insert"
+    },
+    {
+      "a": "screw_forearm_frame_elbow_1",
+      "b": "insert_m3_lock_tab",
+      "why": "set screw in its insert"
     },
     {
       "a": "nut_quarter20_pem",
@@ -10983,9 +11072,9 @@
   "links": [
     {
       "com_m": [
-        -0.0007135297552334906,
-        0.000014397066354913785,
-        -0.3502165657020289
+        -0.0007335758249924146,
+        0.000014651500259696023,
+        -0.3500761603382037
       ],
       "frame_at_home_hand_m": {
         "origin": [
@@ -11012,14 +11101,14 @@
         ]
       },
       "inertia_about_com_kg_m2": {
-        "ixx": 0.0018201813999233734,
-        "ixy": 3.374901736870456e-7,
-        "ixz": 0.000029075952281863914,
-        "iyy": 0.0018143752871210455,
-        "iyz": 4.308058379657986e-7,
-        "izz": 0.0005011102270307628
+        "ixx": 0.001818077916854663,
+        "ixy": 3.2754790163995367e-7,
+        "ixz": 0.000029654934042536744,
+        "iyy": 0.0018126140350147387,
+        "iyz": 4.059685066101055e-7,
+        "izz": 0.0004960652178281422
       },
-      "mass_kg": 0.6314055289961851,
+      "mass_kg": 0.6276089942530092,
       "name": "elbow",
       "parent": null,
       "parts": [
@@ -11070,9 +11159,9 @@
     },
     {
       "com_m": [
-        -0.0003841264484320297,
-        0.001450230415450116,
-        0.11832141812339403
+        -0.00039926286758494236,
+        0.0014658951513540192,
+        0.11827309179364155
       ],
       "frame_at_home_hand_m": {
         "origin": [
@@ -11099,14 +11188,14 @@
         ]
       },
       "inertia_about_com_kg_m2": {
-        "ixx": 0.005651014738781643,
-        "ixy": 5.155554259297663e-7,
-        "ixz": 0.00003272437694019478,
-        "iyy": 0.005846689116609402,
-        "iyz": 0.00013945958986457223,
-        "izz": 0.0009573058470990457
+        "ixx": 0.005656525070622549,
+        "ixy": 1.054156301246155e-6,
+        "ixz": 0.00003116054456116389,
+        "iyy": 0.005851902699116493,
+        "iyz": 0.00014107673025219212,
+        "izz": 0.000958049865816183
       },
-      "mass_kg": 1.119308454308438,
+      "mass_kg": 1.1198951962733545,
       "name": "radius",
       "parent": "elbow",
       "parts": [
@@ -11186,6 +11275,7 @@
         "insert_m3_flange_2",
         "insert_m3_flange_3",
         "insert_m3_flange_4",
+        "insert_m3_lock_tab",
         "screw_forearm_frame_elbow_1",
         "screw_forearm_frame_elbow_2",
         "screw_forearm_frame_elbow_3",
@@ -11267,9 +11357,9 @@
     },
     {
       "com_m": [
-        -0.011061008160493843,
-        -0.006031103607257737,
-        0.035674091207154146
+        -0.010634089157326485,
+        -0.0051934823897499234,
+        0.03867135997992266
       ],
       "frame_at_home_hand_m": {
         "origin": [
@@ -11296,14 +11386,14 @@
         ]
       },
       "inertia_about_com_kg_m2": {
-        "ixx": 0.00002080478385419618,
-        "ixy": -1.9388240262214653e-6,
-        "ixz": 6.564171669378674e-7,
-        "iyy": 0.00003356817033797272,
-        "iyz": 3.47673314806543e-7,
-        "izz": 0.000023521946378238617
+        "ixx": 0.000026581151153224728,
+        "ixy": -2.1298877499121804e-6,
+        "ixz": -1.2247609981905037e-7,
+        "iyy": 0.00004140648705940394,
+        "iyz": -6.490604001160554e-7,
+        "izz": 0.00002673247285866278
       },
-      "mass_kg": 0.054786929444277405,
+      "mass_kg": 0.06317153571795166,
       "name": "palm",
       "parent": "carpus",
       "parts": [
@@ -13935,15 +14025,15 @@
         1.0,
         0.0,
         0.0,
-        -135.5391532643312,
+        -135.49467111743778,
         0.0,
         6.123233995736766e-17,
         -1.0,
-        12.164292856483796,
+        12.178627506262899,
         0.0,
         1.0,
         6.123233995736766e-17,
-        -95.3072789357946
+        -85.91035364637517
       ],
       "link": "palm",
       "link_to_hand": [
@@ -13969,15 +14059,15 @@
         1.0,
         0.0,
         0.0,
-        -135.65460271460697,
+        -135.6510056685134,
         0.0,
         6.123233995736766e-17,
         1.0,
-        -30.506167263365533,
+        -30.498998751005054,
         0.0,
         -1.0,
         6.123233995736766e-17,
-        174.72666788848318
+        174.72678637470372
       ],
       "link": "palm",
       "link_to_hand": [
@@ -14041,11 +14131,11 @@
         0.0,
         1.0,
         0.0,
-        -127.93246305192805,
+        -127.9406834159372,
         0.0,
         0.0,
         1.0,
-        -282.43744857932666
+        -282.44002717969295
       ],
       "link": "radius",
       "link_to_hand": [
@@ -14207,15 +14297,15 @@
         1.0,
         0.0,
         0.0,
-        -127.82392090871703,
+        -127.82649591939978,
         0.0,
         1.0,
         0.0,
-        -127.4562298904218,
+        -127.4546767464794,
         0.0,
         0.0,
         1.0,
-        -414.00240392648544
+        -414.00494643406245
       ],
       "link": "elbow",
       "link_to_hand": [
@@ -15669,15 +15759,15 @@
         1.0,
         0.0,
         0.0,
-        -135.5391532643312,
+        -135.49467111743778,
         0.0,
         -0.17364817766693028,
         -0.984807753012208,
-        28.529425220570808,
+        26.911783142630007,
         0.0,
         0.984807753012208,
         -0.17364817766693028,
-        -91.74703992733235
+        -82.49038586202398
       ],
       "link": "palm",
       "link_to_hand": [
@@ -15703,15 +15793,15 @@
         1.0,
         0.0,
         0.0,
-        -135.65460271460697,
+        -135.6510056685134,
         0.0,
         0.1736481776669304,
         0.984807753012208,
-        -60.38367750429965,
+        -60.37663847266575,
         0.0,
         -0.984807753012208,
         0.1736481776669304,
-        166.77483684168146
+        166.77619832693807
       ],
       "link": "palm",
       "link_to_hand": [
@@ -15775,11 +15865,11 @@
         0.0,
         1.0,
         0.0,
-        -127.93246305192805,
+        -127.9406834159372,
         0.0,
         0.0,
         1.0,
-        -282.43744857932666
+        -282.44002717969295
       ],
       "link": "radius",
       "link_to_hand": [
@@ -15941,15 +16031,15 @@
         1.0,
         0.0,
         0.0,
-        -127.82392090871703,
+        -127.82649591939978,
         0.0,
         1.0,
         0.0,
-        -127.4562298904218,
+        -127.4546767464794,
         0.0,
         0.0,
         1.0,
-        -414.00240392648544
+        -414.00494643406245
       ],
       "link": "elbow",
       "link_to_hand": [
@@ -18830,9 +18920,9 @@
       "assembled": true,
       "assembly_order_hint": 20,
       "com_link_mm": [
-        -10.085005258213574,
-        0.7540563741888635,
-        33.03395437141222
+        -9.555514830324292,
+        0.6382529887058895,
+        38.983254699791594
       ],
       "copies": 1,
       "files": {
@@ -18842,17 +18932,17 @@
       "flexible": false,
       "group": "palm",
       "inertia_about_com_kg_m2": [
-        7.046322036295691e-6,
-        0.00001256645011514844,
-        7.552258935112886e-6,
-        -3.59870807037812e-7,
-        1.1034592524323924e-6,
-        1.2619488301494666e-7
+        0.00001291712237146311,
+        0.000020748975493946276,
+        0.0000104374974119866,
+        -3.9535213117424516e-7,
+        4.890801497241062e-7,
+        2.4899202763405853e-7
       ],
       "link": "palm",
       "look": "Shell",
-      "mass_g": 27.26101662849864,
-      "mass_g_solid": 59.50835222161255,
+      "mass_g": 35.66424032725694,
+      "mass_g_solid": 74.31304163914241,
       "material": "PETG",
       "name": "palm",
       "places_in_link": [
@@ -18883,9 +18973,9 @@
       ],
       "print_note": "palmar face down (hidden under the pad): the dorsal face prints without support; MCP rocking bores and the CMC bore drilled 3.1 at the waist",
       "print_size_mm": [
-        81.36409685236404,
-        69.38544211900476,
-        31.638471612924455
+        81.28899847496501,
+        88.17922270724968,
+        31.675803975351066
       ],
       "print_to_bed": [
         [
@@ -18904,15 +18994,15 @@
           0.0
         ]
       ],
-      "volume_mm3": 46856.97025323822
+      "volume_mm3": 58514.20601507276
     },
     {
       "assembled": true,
       "assembly_order_hint": 60,
       "com_link_mm": [
-        -15.383766016116432,
-        -16.080461436412975,
-        38.67438610006007
+        -15.392932263900898,
+        -16.08793493995547,
+        38.64673343068245
       ],
       "copies": 1,
       "files": {
@@ -18922,17 +19012,17 @@
       "flexible": false,
       "group": "palm",
       "inertia_about_com_kg_m2": [
-        5.729942528477389e-6,
-        0.000012753800599364965,
-        7.863024309520674e-6,
-        -3.201209397501011e-7,
-        -1.9497188449444052e-6,
-        -3.8370980623733733e-7
+        5.717879358330207e-6,
+        0.000012735582546023728,
+        7.855278202611307e-6,
+        -3.188679648132728e-7,
+        -1.944921715612036e-6,
+        -3.8033052409257156e-7
       ],
       "link": "palm",
       "look": "Pad",
-      "mass_g": 21.488051551863848,
-      "mass_g_solid": 40.940827516827376,
+      "mass_g": 21.469434126779802,
+      "mass_g_solid": 40.88916020151474,
       "material": "TPU 95A",
       "name": "palm_pad",
       "places_in_link": [
@@ -18963,9 +19053,9 @@
       ],
       "print_note": "Bambu TPU 95A (the A1 0.4 mm profile has no 85A preset; Bambu TPU 90A @BBL A1 is the softer option, or a foaming TPU such as varioShore for more damping), inner face down, 12 % gyroid, 2 walls: the soft gyroid cushion is the damper; the conical ball seat and the heel lip print face up, no support",
       "print_size_mm": [
-        85.30912542921396,
-        61.42189015877623,
-        27.518363075826546
+        85.30193133702687,
+        61.4221271312173,
+        27.511194563466066
       ],
       "print_to_bed": [
         [
@@ -18984,7 +19074,7 @@
           0.0
         ]
       ],
-      "volume_mm3": 33835.3946420061
+      "volume_mm3": 33792.694381417146
     },
     {
       "assembled": true,
@@ -19070,9 +19160,9 @@
       "assembled": true,
       "assembly_order_hint": 4,
       "com_link_mm": [
-        -0.21896894968230363,
-        1.7821043779790695,
-        21.910709159088857
+        -0.23414416218164255,
+        1.8175801116640122,
+        21.915710556972787
       ],
       "copies": 1,
       "files": {
@@ -19082,17 +19172,17 @@
       "flexible": false,
       "group": "forearm",
       "inertia_about_com_kg_m2": [
-        0.00006934375089367045,
-        0.00007842635338055786,
-        0.00008405395757781257,
-        -1.2291729731813192e-7,
-        -9.207751309198682e-7,
-        -1.814223118177352e-6
+        0.0000694270938782629,
+        0.0000784454678923265,
+        0.00008415302599393658,
+        -8.591473023215553e-8,
+        -9.1659045055042e-7,
+        -1.8259817262729618e-6
       ],
       "link": "radius",
       "look": "Mech",
-      "mass_g": 75.37182584278963,
-      "mass_g_solid": 75.37182584278963,
+      "mass_g": 75.4585678077062,
+      "mass_g_solid": 75.4585678077062,
       "material": "PETG",
       "name": "forearm_frame_elbow",
       "places_in_link": [
@@ -19124,8 +19214,8 @@
       "print_note": "standing, elbow end (race ring) down; row D cradle (TAB) open to the side; the spigot socket prints as a straight wall",
       "print_size_mm": [
         88.26570932383365,
-        77.41101967301918,
-        67.45430555505146
+        77.4276406214822,
+        67.45688415541775
       ],
       "print_to_bed": [
         [
@@ -19144,7 +19234,7 @@
           1.0
         ]
       ],
-      "volume_mm3": 59347.89436440128
+      "volume_mm3": 59416.195124178106
     },
     {
       "assembled": true,
@@ -19470,9 +19560,9 @@
       "assembled": true,
       "assembly_order_hint": 1,
       "com_link_mm": [
-        0.2509000510905967,
-        0.1367034538047285,
-        -333.82374573308334
+        0.18985162535548747,
+        0.1409744706017342,
+        -332.79466719147825
       ],
       "copies": 1,
       "files": {
@@ -19482,17 +19572,17 @@
       "flexible": false,
       "group": "forearm",
       "inertia_about_com_kg_m2": [
-        0.00039380184785156233,
-        0.0003814610529195588,
-        0.00020999739713974095,
-        3.36435945222414e-7,
-        -2.4751321338493477e-6,
-        1.728320146762506e-8
+        0.0003876466292565862,
+        0.00037566860735034125,
+        0.00020497273304569583,
+        3.255218590922094e-7,
+        -1.964795092657147e-6,
+        1.407275604937624e-8
       ],
       "link": "elbow",
       "look": "Shell",
-      "mass_g": 149.9035359582853,
-      "mass_g_solid": 153.76488237024174,
+      "mass_g": 146.10700121510936,
+      "mass_g_solid": 156.53846383611202,
       "material": "PETG",
       "name": "elbow_cap",
       "places_in_link": [
@@ -19523,9 +19613,9 @@
       ],
       "print_note": "open end down (the plate pocket on the bed), lip up; support only inside: under the race groove and under the PRO spider, pulled out through the open end",
       "print_size_mm": [
-        84.33280277811409,
-        85.10400466313726,
-        147.38879905691408
+        84.3379527994796,
+        85.10089837525244,
+        147.3913061159691
       ],
       "print_to_bed": [
         [
@@ -19544,7 +19634,7 @@
           1.0
         ]
       ],
-      "volume_mm3": 121074.71052774938
+      "volume_mm3": 123258.63294182048
     },
     {
       "assembled": true,
@@ -20039,8 +20129,8 @@
       "file": "plates/plate_petg_01.3mf",
       "material": "PETG",
       "objects": [
-        "forearm_frame_elbow",
         "palm",
+        "forearm_frame_elbow",
         "carpus",
         "spool_single_01",
         "spool_single_02",
