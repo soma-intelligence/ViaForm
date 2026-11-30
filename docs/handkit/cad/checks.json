@@ -496,11 +496,11 @@
       },
       {
         "fits_256_bed": true,
-        "overhang_over_45deg_mm2": 626.36,
+        "overhang_over_45deg_mm2": 608.62,
         "part": "thumb_proximal",
         "print_note": "on its side: MCP pin vertical, IP pin 7 deg off (drill it)",
         "print_size_mm": [
-          19.46,
+          17.78,
           50.7,
           20.79
         ]
@@ -540,13 +540,13 @@
       },
       {
         "fits_256_bed": true,
-        "overhang_over_45deg_mm2": 60.18,
+        "overhang_over_45deg_mm2": 87.86,
         "part": "thumb_proximal_pad",
         "print_note": "open (dorsal) side down, 20 % gyroid; snaps over the phalanx",
         "print_size_mm": [
           20.26,
-          15.21,
-          8.89
+          15.2,
+          8.91
         ]
       },
       {
@@ -946,7 +946,7 @@
         "bodies": 1,
         "manifold": true,
         "part": "thumb_proximal",
-        "triangles": 59506
+        "triangles": 58276
       },
       {
         "bad_edges": 0,
@@ -978,7 +978,7 @@
         "bodies": 1,
         "manifold": true,
         "part": "thumb_proximal_pad",
-        "triangles": 13338
+        "triangles": 18360
       },
       {
         "bad_edges": 0,
@@ -1518,7 +1518,7 @@
       },
       {
         "at_pose": "index_mcp_max",
-        "max_depth_mm": 3.28,
+        "max_depth_mm": 3.16,
         "pair": "index_middle / thumb_proximal"
       },
       {
@@ -1616,8 +1616,8 @@
         "pair": "index_proximal / thumb_proximal"
       },
       {
-        "at_pose": "random_45",
-        "max_depth_mm": 4.35,
+        "at_pose": "random_46",
+        "max_depth_mm": 4.38,
         "pair": "index_proximal / thumb_proximal_pad"
       },
       {
@@ -1692,7 +1692,7 @@
       },
       {
         "at_pose": "random_14",
-        "max_depth_mm": 2.98,
+        "max_depth_mm": 2.88,
         "pair": "middle_distal / thumb_proximal"
       },
       {
@@ -1712,7 +1712,7 @@
       },
       {
         "at_pose": "random_41",
-        "max_depth_mm": 3.37,
+        "max_depth_mm": 3.33,
         "pair": "middle_middle / thumb_proximal"
       },
       {
@@ -1746,8 +1746,8 @@
         "pair": "middle_proximal / thumb_distal"
       },
       {
-        "at_pose": "random_09",
-        "max_depth_mm": 4.31,
+        "at_pose": "random_04",
+        "max_depth_mm": 4.3,
         "pair": "middle_proximal / thumb_proximal"
       },
       {
@@ -1817,12 +1817,12 @@
       },
       {
         "at_pose": "random_29",
-        "max_depth_mm": 2.3,
+        "max_depth_mm": 2.36,
         "pair": "ring_middle / thumb_proximal"
       },
       {
         "at_pose": "random_29",
-        "max_depth_mm": 2.07,
+        "max_depth_mm": 2.33,
         "pair": "ring_middle / thumb_proximal_pad"
       },
       {
@@ -1857,7 +1857,7 @@
       },
       {
         "at_pose": "random_19",
-        "max_depth_mm": 2.61,
+        "max_depth_mm": 2.98,
         "pair": "ring_proximal / thumb_proximal"
       },
       {
@@ -2122,10 +2122,10 @@
         "unit": "EDC"
       },
       {
-        "excursion_mm": 29.46,
-        "full_stroke_ms_no_load": 9.38,
-        "length_max_mm": 239.07,
-        "length_min_mm": 209.6,
+        "excursion_mm": 29.72,
+        "full_stroke_ms_no_load": 9.46,
+        "length_max_mm": 239.93,
+        "length_min_mm": 210.21,
         "moment_arms_home": [
           {
             "joint": "wrist_flex",
@@ -2145,15 +2145,15 @@
           },
           {
             "joint": "thumb_ip",
-            "moment_arm_mm": 5.46
+            "moment_arm_mm": 5.45
           }
         ],
-        "path_inside_parts_mm": 3.85,
-        "path_inside_where": "thumb_proximal at power_grasp [11.34, -93.11, 61.46]",
+        "path_inside_parts_mm": 3.83,
+        "path_inside_where": "thumb_proximal at power_grasp [11.4, -93.19, 61.35]",
         "peak_pull_n": 90.94,
         "pull_ok": true,
         "spool_ok": true,
-        "spool_turns": 0.55,
+        "spool_turns": 0.56,
         "tendon": "fpl",
         "unit": "FPL"
       },

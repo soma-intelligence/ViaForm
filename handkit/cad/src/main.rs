@@ -104,9 +104,31 @@ fn main() {
         }
         return;
     }
+    if std::env::var("HK_TLEN").is_ok() {
+        // Debug: every tendon's length (mm) at home, power grasp, the catch pre-shape and
+        // every joint at its flexion limit (the tendons.json poses), and the FPL over the
+        // thumb MCP and IP ranges, without an export.
+        let m = &hand.model;
+        let zero = model::zero;
+        let catch_open = { let mut q = zero(); q.insert("thumb_cmc_abd".into(), model::CMC_ABD[0]); q.insert("thumb_cmc_flex".into(), model::CMC_FLEX[0]); q };
+        let flex_max = { let mut q = zero(); for j in &m.joints { if j.coupled.is_none() && j.passive.is_none() { q.insert(j.name.clone(), j.limits[1]); } } q };
+        let named = [("home", zero()), ("power_grasp", model::power_grasp()), ("catch_open", catch_open), ("flex_max", flex_max)];
+        for t in &hand.tendons {
+            let v: Vec<String> = named.iter().map(|(n, q)| format!("{n} {:.3}", t.length(m, q))).collect();
+            eprintln!("{:<18} {}", t.name, v.join("  "));
+        }
+        let fpl = hand.tendons.iter().find(|t| t.name == "fpl").unwrap();
+        for j in ["thumb_mcp", "thumb_ip"] {
+            let lim = m.joints.iter().find(|x| x.name == j).unwrap().limits;
+            let v: Vec<String> = (0..=8).map(|k| { let a = lim[0] + (lim[1] - lim[0]) * k as f64 / 8.0; let mut q = zero(); q.insert(j.into(), a); format!("{a:.0}:{:.2}", fpl.length(m, &q)) }).collect();
+            eprintln!("fpl over {j}: {}", v.join(" "));
+        }
+        return;
+    }
     if let Ok(q) = std::env::var("HK_SDFTOP") {
-        // Debug: "part;x0,x1,dx;z0,z1,dz;y0,y1" prints the palmar-most inside y (link frame)
-        // on an x-z grid (scan from y0 toward y1 in 0.5 mm steps), "-" where none.
+        // Debug: "part;x0,x1,dx;z0,z1,dz;y0,y1[;dy]" prints the palmar-most inside y (link
+        // frame) on an x-z grid (scan from y0 toward y1 in dy steps, 0.5 mm by default), "-"
+        // where none.
         let v: Vec<&str> = q.split(';').collect();
         let tr = |s: &str| -> Vec<f64> { s.split(',').map(|x| x.trim().parse().unwrap()).collect() };
         let (xs, zs, ys) = (tr(v[1]), tr(v[2]), tr(v[3]));
@@ -118,8 +140,9 @@ fn main() {
             while x <= xs[1] + 1e-9 {
                 let mut y = ys[0];
                 let mut hit = None;
-                while y <= ys[1] { if d.shape.d([x, y, z]) < 0.0 { hit = Some(y); break; } y += 0.5; }
-                line += &match hit { Some(y) => format!(" {:>6.1}", y), None => "      -".into() };
+                let dy = v.get(4).and_then(|s| s.parse::<f64>().ok()).unwrap_or(0.5);
+                while y <= ys[1] { if d.shape.d([x, y, z]) < 0.0 { hit = Some(y); break; } y += dy; }
+                line += &match hit { Some(y) => format!(" {:>6.2}", y), None => "      -".into() };
                 x += xs[2];
             }
             eprintln!("{line}");

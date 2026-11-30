@@ -533,8 +533,12 @@ pub fn build() -> Hand {
         // Cord edges (FEA VF-4): the mc_in, pp_in and pp_out bends get seats of R CORD_EDGE_R
         // (the EPL pp_out roof was thinner than the 0.4 mm opening and printed as nothing).
         let clip_mc = mc_env.offset(1.8).minus(&sw_mc_trap).minus(&sw_mc_tp);
+        // Palmar side (sim item 21): the FPL seats stood 1.7 mm proud of the pad face and met
+        // the ball first. The FPL now runs TP_FPL_Y deep (layout.rs) and a palmar seat stops at
+        // y TP_SEAT_Y, 0.5 mm inside the pad face (y -7.9), so the ball meets the TPU first.
         // No seat round the IP head: the distal turns there (ROM thumb_ip_max met a seat).
         let clip_tp = tp_raw.offset(1.8).minus(&sw_tp_mc).minus(&sw_tp_td).minus(&sphere([0.0, 0.0, THUMB.pp], 11.0));
+        let clip_tp = clip_tp.and(&half_space([0.0, TP_SEAT_Y, 0.0], [0.0, -1.0, 0.0]));
         let (mc_r, seat_mc, _) = round_cord_edges(&mc, &bends(&m, &tendons, "thumb_metacarpal", Pose::ID), Some(&clip_mc), 1.0);
         let (tp_r, seat_tp, _) = round_cord_edges(&tpx, &bends(&m, &tendons, "thumb_proximal", Pose::ID), Some(&clip_tp), 1.0);
         mc = mc_r.minus(&channels(&tendons, "thumb_metacarpal", PTFE_R)).minus(&pin_hole([0.0; 3], -wp, wp, pr)).minus(&pin_hole([0.0, 0.0, THUMB.mc], -wp, wp, sr));
@@ -2002,6 +2006,9 @@ pub fn fit_coupon() -> PartDef {
 /// The cord edge radius each bend gets (FEA 2026-11-29: about half the bend sites read the
 /// cord's own 1 mm, the edge was sharp where the cord turns; the requests ask R 3 to 6).
 pub const CORD_EDGE_R: f64 = 6.0;
+/// Thumb proximal palmar seats (sim item 21): the palmar-most y of a cord seat in the link
+/// frame, 0.5 mm inside the thumb_proximal_pad face (y -7.9).
+pub const TP_SEAT_Y: f64 = -7.4;
 
 /// A bend of a tendon at a plain site, in the frame the part is built in: the site, the unit
 /// legs, the half angle between them.

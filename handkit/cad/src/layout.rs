@@ -467,7 +467,9 @@ pub fn tendons(m: &Model, a: &Actuator) -> Vec<Tendon> {
         r = r.wrap_local("CMC_palmar", "thumb_metacarpal", [0.0; 3], x, 7.0, [0.0, -1.0, 0.0]);
         r = r.site_local("mc_in", "thumb_metacarpal", [0.0, -6.5, 9.0]).site_local("mc_out", "thumb_metacarpal", [0.0, -6.5, THUMB.mc - 8.5]);
         r = r.wrap_local("MCP_palmar", "thumb_proximal", [0.0; 3], x, 7.5, [0.0, -1.0, 0.0]);
-        r = r.site_local("pp_in", "thumb_proximal", [0.0, -6.5, 7.0]).site_local("pp_out", "thumb_proximal", [0.0, -6.5, THUMB.pp - 7.5]);
+        // TP_FPL_Y deep in the proximal phalanx (sim item 21): the R 6 seats then stay 0.5 mm
+        // inside the pad face; the MCP and IP moment arms stay those of the wraps.
+        r = r.site_local("pp_in", "thumb_proximal", [0.0, TP_FPL_Y, 7.0]).site_local("pp_out", "thumb_proximal", [0.0, TP_FPL_Y, THUMB.pp - 7.5]);
         r = r.wrap_local("IP_palmar", "thumb_distal", [0.0; 3], thumb_ip_axis(), 5.5, [0.0, -1.0, 0.0]);
         r = r.site_local("insertion", "thumb_distal", [0.0, -4.5, 6.0]);
         out.push(Tendon { name: "fpl".into(), unit: Some("FPL".into()), role: "flexor: flexes thumb IP and MCP".into(), branches: vec![Branch { elems: r.done(), divisor: 1.0 }], sea_k: Some(SEA_K_N_PER_MM), note: "through the radial side of the carpal tunnel and the thenar channel".into() });
@@ -617,6 +619,9 @@ pub const LEAD_R: f64 = 2.0;
 /// Depth of the leads' run under their motor base (between the base and the spool screw
 /// heads of the row below, 0.5 mm clear of each).
 pub const LEAD_GAP_DROP: f64 = 2.5;
+/// FPL depth in the thumb proximal phalanx (link frame y, sim item 21): the liner (PTFE_R
+/// 1.15) plus the 0.8 mm roof the FEA reads stays inside parts::TP_SEAT_Y with 0.25 mm spare.
+pub const TP_FPL_Y: f64 = -5.2;
 pub const LEAD_CORNER_R: f64 = 33.5;
 /// 24 since the race shrank 4 mm (VF-4, 2026-11-29): the loop passes the race plate opening.
 pub const LEAD_LOOP_R: f64 = 24.0;
