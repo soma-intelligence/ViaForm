@@ -182,17 +182,23 @@ fn restrict_band(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocatio
     var j = vec3<f32>(0.0);
     var sa = vec3<f32>(0.0);
     var sb = vec3<f32>(0.0);
+    // The first `CU.z` entries are the cell's own children: their plain mean is the strain
+    // rate (`restrict` in `multigrid.rs`).
+    let own = cstart[r] + CU.z;
+    let ws = 1.0 / f32(CU.z);
     for (var k = cstart[r]; k < cstart[r + 1u]; k++) {
         let e = cw[k];
         let w = bitcast<f32>(e.y);
         let o = 3u * e.x;
         let a = mom_a[o];
-        let b = mom_a[o + 1u];
-        let c = mom_a[o + 2u];
         d += w * a.x;
         j += w * (1.0 + a.x) * a.yzw;
-        sa += w * b.xyz;
-        sb += w * vec3<f32>(b.w, c.x, c.y);
+        if k < own {
+            let b = mom_a[o + 1u];
+            let c = mom_a[o + 2u];
+            sa += ws * b.xyz;
+            sb += ws * vec3<f32>(b.w, c.x, c.y);
+        }
     }
     // The strain rate doubles in parent lattice units.
     rebuild(clist[r], d, j / (1.0 + d), 2.0 * sa, 2.0 * sb);

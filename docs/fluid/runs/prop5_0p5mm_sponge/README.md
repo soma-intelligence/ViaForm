@@ -61,3 +61,6 @@ The same swings are in the old-box runs before their collapse (0.3 mm: 2.0 N at 
 16-revolution run sees only about 4.5 D of wake), the wake crossing the nested level interfaces
 around the rotor, and the blades at 1.5 cells thick. Next: 32 or more revolutions, and a run
 with wider refinement boxes down the wake.
+
+Settled on 2026-11-30 in `prop5_0p5mm_restriction`: the swings came from the restriction of the
+strain rate in the refinement coupling, not from the wake or the blades.

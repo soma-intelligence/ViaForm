@@ -28,8 +28,9 @@
 //! - Overlap: the coarse cells at depth 0 are computed by the coarse solver and also covered by
 //!   the fine ghost and the first fine cell.
 //! - Restriction band (coarse depth 1 and 2): after each coarse step these coarse cells are
-//!   rebuilt from their fine children (a cubic through the 4 fine cells around the coarse
-//!   centre along each refined axis), so the coarse cells outside the block
+//!   rebuilt from their fine children (density and momentum from a cubic through the 4 fine
+//!   cells around the coarse centre along each refined axis, strain rate from the plain mean
+//!   of the cell's own children), so the coarse cells outside the block
 //!   stream in values that carry the fine solution. Two cells deep, so that the coarse
 //!   interpolation stencil (which reaches depth 1, whose pull reads depth 2) only sees valid
 //!   coarse data.
@@ -381,8 +382,12 @@ pub(crate) struct Coupling {
     pub(crate) children: Vec<usize>,
     /// Per restricted cell, the range of its weights in `rweights`.
     pub(crate) rstarts: Vec<usize>,
-    /// `(index into children, weight)`.
+    /// `(index into children, weight)`: the cubic of density and momentum. The first `rown`
+    /// entries of each range are the restricted cell's own children, whose plain mean is the
+    /// strain rate (see `restrict`).
     pub(crate) rweights: Vec<(u32, f64)>,
+    /// Own children per restricted cell, `2^d` for `d` refined axes.
+    pub(crate) rown: usize,
     /// Parent moments at the two time levels of the current parent step.
     prev: Option<Vec<Mom>>,
     next: Vec<Mom>,
@@ -454,6 +459,16 @@ pub(crate) fn build_coupling(
     // to a domain face and wrapped on a periodic axis. A plain mean of the children would miss
     // the centre value by `u'' dx^2 / 32` per axis, which for a channel profile shows up as a
     // pressure jump at the interface and a global loss of flow rate.
+    //
+    // The strain rate (the non-equilibrium) is the plain mean of the cell's own children, not
+    // the cubic: at tau near 1/2 the fine level carries grid-scale fluctuations of S, and the
+    // cubic's negative end weights pass them to the coarse cell amplified instead of filtering
+    // them (Lagrava et al. 2012 filter the non-equilibrium for the same reason). Where a
+    // turbulent wake left a fine block, the cubic of S put spurious momentum and energy into
+    // the coarse band: a forced jet through two interfaces at tau 0.5005 gained 20 % more
+    // momentum than its impulse (`gpu_hierarchy_forced_jet_conserves_momentum`), and the
+    // prop5 hover bench grew a recirculating ring that made its thrust swing by a factor of 4
+    // (VF-49, docs/fluid/runs/prop5_0p5mm_restriction).
     let child_periodic = [
         periodic[0] && !c.interface[0] && !c.interface[1],
         periodic[1] && !c.interface[2] && !c.interface[3],
@@ -461,6 +476,7 @@ pub(crate) fn build_coupling(
     ];
     let mut restrict = Vec::new();
     let mut rraw: Vec<Vec<(usize, f64)>> = Vec::new();
+    let rown = 1usize << refined.iter().filter(|r| **r).count();
     for p2 in b.lo[2]..b.hi[2] {
         for p1 in b.lo[1]..b.hi[1] {
             for p0 in b.lo[0]..b.hi[0] {
@@ -509,6 +525,13 @@ pub(crate) fn build_coupling(
                         }
                     }
                 }
+                // The cell's own children first (the strain rate's support).
+                let own = |cell: usize| {
+                    let k = coords(c.dims, cell);
+                    (0..3).all(|a| !refined[a] || k[a] / 2 == pk[a] - b.lo[a])
+                };
+                w.sort_by_key(|e| !own(e.0));
+                debug_assert_eq!(w.iter().filter(|e| own(e.0)).count(), rown);
                 rraw.push(w);
             }
         }
@@ -536,6 +559,7 @@ pub(crate) fn build_coupling(
         children,
         rstarts,
         rweights,
+        rown,
         prev: None,
         next: vec![[0.0; 10]; n],
     }
@@ -692,14 +716,17 @@ fn restrict(parent: &mut Solver, c: &Coupling, cm: &[Mom]) {
                 let mut rho = 0.0;
                 let mut j = [0.0; 3];
                 let mut s = [0.0; 6];
-                for &(k, w) in &c.rweights[c.rstarts[r]..c.rstarts[r + 1]] {
+                let ws = 1.0 / c.rown as f64;
+                for (e, &(k, w)) in c.rweights[c.rstarts[r]..c.rstarts[r + 1]].iter().enumerate() {
                     let m = &cm[k as usize];
                     rho += w * m[0];
                     for a in 0..3 {
                         j[a] += w * m[0] * m[1 + a];
                     }
-                    for a in 0..6 {
-                        s[a] += w * m[4 + a];
+                    if e < c.rown {
+                        for a in 0..6 {
+                            s[a] += ws * m[4 + a];
+                        }
                     }
                 }
                 // Interpolated density, momentum and strain rate; the strain rate doubles in

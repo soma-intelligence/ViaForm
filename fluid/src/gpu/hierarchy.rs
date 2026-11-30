@@ -483,7 +483,7 @@ impl GpuHierarchy {
                 u_mid: count_uniform(ctx, ng, WG, 0, 0.5f32.to_bits()),
                 u_next: count_uniform(ctx, ng, WG, 0, 1.0f32.to_bits()),
                 u_child: count_uniform(ctx, nc, WG, 0, 0),
-                u_restrict: count_uniform(ctx, nr, WG, 0, 0),
+                u_restrict: count_uniform(ctx, nr, WG, host.rown as u32, 0),
                 host,
                 nxt: 0,
                 primed: false,

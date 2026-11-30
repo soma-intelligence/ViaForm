@@ -1881,3 +1881,60 @@ fn gpu_device_voxelizer_matches_cpu_on_poses() {
     assert_eq!(links, 0, "prop5: links");
     assert!(worst < 1e-3, "prop5: wall distance {worst}");
 }
+
+/// A forced disk (actuator disk) on the finest of three levels in a periodic box, relaxation
+/// time near 1/2 with the Smagorinsky model: once its turbulent jet crosses the level interfaces
+/// the hierarchy's momentum must still grow by exactly the applied impulse. With the strain rate
+/// of the restriction band taken from the cubic through 4 children per axis (negative weights),
+/// the jet gained 20 % more momentum than the force gave it by step 5000 (75 % in the last
+/// 500 steps), the same on the CPU; the hover bench's thrust swings came from that.
+#[test]
+fn gpu_hierarchy_forced_jet_conserves_momentum() {
+    let (steps, tau2, g) = (5000u64, 0.5005, 2.5e-4);
+    let tau0 = 0.5 + (tau2 - 0.5) / 4.0;
+    let cfg = Config { collision: Collision::Regularized, smagorinsky: Some(0.14), ..Config::periodic([128, 128, 80], tau0) };
+    let blocks = [Block::new([36, 36, 28], [92, 92, 52]), Block::new([8, 8, 16], [104, 104, 32])];
+    let mut h = GpuHierarchy::new(ctx(), cfg, Frame::LATTICE, &blocks).unwrap();
+    // Disk of radius 20 (level 0 cells) at the centre of the finest block, pushing along -z.
+    let c = [64.0, 64.0, 40.0];
+    let mut total = 0.0;
+    for l in 0..h.levels() {
+        let geo = h.geometry(l).clone();
+        let owned = h.owned(l).to_vec();
+        let d = geo.dims;
+        let field: Vec<[f64; 3]> = (0..d[0] * d[1] * d[2])
+            .map(|i| {
+                let p = geo.to_physical([(i % d[0]) as f64, ((i / d[0]) % d[1]) as f64, (i / (d[0] * d[1])) as f64]);
+                let rr = ((p[0] - c[0]).powi(2) + (p[1] - c[1]).powi(2)).sqrt() / 20.0;
+                let zz = (p[2] - c[2]) / 0.5;
+                let f = -g * (-(rr.powi(8))).exp() * (-(zz * zz)).exp();
+                if owned[i] {
+                    total += f * geo.dx.powi(3);
+                }
+                // A force density halves in lattice units per level (acoustic scaling).
+                [0.0, 0.0, f * geo.dx]
+            })
+            .collect();
+        h.level_mut(l).set_force_field(field);
+    }
+    h.init(|_| (1.0, [0.0; 3]));
+    let p0 = h.momentum().unwrap();
+    let m0 = h.mass().unwrap();
+    let chunk = steps / 10;
+    let mut prev = p0;
+    let mut worst: f64 = 0.0;
+    for k in 1..=10u64 {
+        h.run(chunk).unwrap();
+        let p = h.momentum().unwrap();
+        let ratio = (p[2] - prev[2]) / (total * chunk as f64);
+        println!(
+            "step {}: momentum gained over the last {chunk} steps / impulse {ratio:.4}, since the start {:.4}, mass change {:+.2e}",
+            k * chunk,
+            (p[2] - p0[2]) / (total * (k * chunk) as f64),
+            h.mass().unwrap() / m0 - 1.0
+        );
+        worst = worst.max((ratio - 1.0).abs());
+        prev = p;
+    }
+    assert!(worst < 0.01, "momentum gained against the applied impulse, worst chunk off by {worst:.4}");
+}
