@@ -145,6 +145,16 @@ struct MovingLink {
     body: u32,
 }
 
+/// Damping per step of the bounced non-equilibrium in a partially saturated cell, times `B`
+/// (VF-49). The bounce-back of the non-equilibrium has no dissipation: between two fully
+/// covered cells (`B = 1`) the non-equilibrium goes back and forth forever and an `O(u^2)`
+/// source of a rotating body piles up in it (stress `1e-3` after 1000 steps against `1e-4` in
+/// the fluid); the divergence of that stress at the edge of the covered layer, through the
+/// second-order streaming term, drives the fluid out of the body. 0.02 bounds it at the fluid
+/// level and is small against the fluid's `1 / tau`, so the wall stays where it was (Taylor-
+/// Couette torque within 0.1 % of the undamped operator at 1000 steps, 0.5 % with 0.1).
+const PSM_DAMP: f64 = 0.02;
+
 /// No PSM cell at this index.
 const NO_PSM: u32 = u32::MAX;
 
@@ -671,20 +681,25 @@ impl<'a> Pass<'a> {
                     // collision weighted by 1 - B plus the solid collision weighted by B,
                     // f = (1 - B) f_fluid + B f_s, with the solid state the bounce-back of the
                     // non-equilibrium around the body velocity,
-                    // f_s,i = f_eq,i(rho, u_s) + f_opp(i) - f_eq,opp(i)(rho, u).
+                    // f_s,i = f_eq,i(rho, u_s) + k (f_opp(i) - f_eq,opp(i)(rho, u)),
+                    // k = 1 - PSM_DAMP B.
                     let p = &self.psm[self.psm_index[cell] as usize];
                     let mut ef = [0.0; Q];
                     let mut es = [0.0; Q];
                     equilibrium(rho, u, &mut ef);
                     equilibrium(rho, p.u, &mut es);
                     let b = p.b;
+                    // Bounced non-equilibrium, damped by PSM_DAMP B per step (see there).
+                    let keep = 1.0 - PSM_DAMP * b;
                     let mut dm = [0.0; 3];
                     for q in 0..Q {
                         // Deep inside the body the cell is set to the equilibrium at the body
-                        // velocity (same mass and momentum as the solid operator with B = 1):
-                        // the bounce-back of the non-equilibrium never relaxes, and there the
-                        // trapped fluid drifts in density for tens of thousands of steps.
-                        let fs = if p.deep { es[q] } else { es[q] + pre[OPP[q]] - ef[OPP[q]] };
+                        // velocity (same mass and momentum as the solid operator with B = 1).
+                        let fs = if p.deep {
+                            es[q]
+                        } else {
+                            es[q] + keep * (pre[OPP[q]] - ef[OPP[q]])
+                        };
                         // Momentum the solid term gives the fluid: B (f_s - f_pre).
                         let d = b * (fs - pre[q]);
                         for a in 0..3 {

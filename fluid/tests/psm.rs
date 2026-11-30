@@ -53,9 +53,9 @@ fn taylor_couette(r2: f64, uw: f64, tau: f64, wall: WallModel) -> (f64, u64) {
         .with_bounds([c - r1, c - r1, 0.0], [c + r1, c + r1, 0.0])
         .with_wall(wall);
     s.add_body(body).unwrap();
-    // A fixed run, about 5 viscous times of the gap at R2 = 32: bounce-back is steady by then.
-    // PSM keeps a slow drift (the fluid inside the body loses mass to the gap on a time scale
-    // of about 5e4 steps at R2 = 16, see ENGINE.md), so it never reaches a 1e-10 criterion.
+    // A fixed run, about 5 viscous times of the gap at R2 = 32: bounce-back is steady by then,
+    // and so is PSM since VF-49 (before it the fluid inside the body drained to the gap on a
+    // time scale of about 5e4 steps at R2 = 16, see ENGINE.md).
     let steps = 12_000;
     s.run(steps);
     let nu = s.viscosity();
@@ -295,9 +295,10 @@ fn psm_spinning_faceted_cylinder_is_silent() {
         gaps.push(g[1]);
     }
     assert!(bb_flips > 0.05, "the faceted body should flip cells under bounce-back");
-    // The target was 30 dB; Lines reaches 29.6 dB in the band (23 dB on the trend-removed
-    // rms, which keeps the slow facet-passing modulation). Guard the level reached.
-    assert!(gaps[0] >= 27.0, "PSM (lines) only {:.1} dB quieter than bounce-back in the band", gaps[0]);
+    // Target 30 dB. Lines reaches 34.1 dB in the band since VF-49 (29.6 dB before, while the
+    // interior drained; 25 dB on the trend-removed rms, which keeps the slow facet-passing
+    // modulation).
+    assert!(gaps[0] >= 30.0, "PSM (lines) only {:.1} dB quieter than bounce-back in the band", gaps[0]);
 }
 
 /// Flat plate (length 24, thickness 2.5 cells) turning about z through its centre at a tip
@@ -566,4 +567,50 @@ fn psm_case_api_taylor_couette() {
     let tq = r.bodies[0]["axis_torque_nm"]["mean"].as_f64().unwrap();
     println!("case API Taylor-Couette with PSM: torque {tq:.4e} N m, analytic {analytic:.4e}, ratio {:.4}, {} steps", tq / analytic, r.steps);
     assert!((tq / analytic - 1.0).abs() < 0.12, "ratio {}", tq / analytic);
+}
+
+/// VF-49: the fluid inside a rotating PSM body keeps its mass. Cylinder of radius 8 turning at
+/// a wall speed of 0.02 (300-step ramp) in a periodic 40 x 40 box at rest, tau 0.8, 2D, 20000
+/// steps after the first 1000. Before the fix the fully covered cells of the surface band
+/// bounced their non-equilibrium back and forth without dissipation, the stress grew linearly
+/// and pushed the fluid out (mean interior density -1e-2 over 20000 steps at a wall speed of
+/// 0.01).
+#[test]
+fn psm_rotating_body_keeps_its_interior_mass() {
+    let n = 40;
+    let c = [19.5, 19.5, 0.0];
+    let (r, uw) = (8.0, 0.02);
+    let mut s = Solver::new(Config::periodic([n, n, 1], 0.8)).unwrap();
+    let body = Body::new(cylinder(c, r), Motion::rotation(c, Z, uw / r).with_ramp(300.0))
+        .with_bounds([c[0] - r, c[1] - r, 0.0], [c[0] + r, c[1] + r, 0.0])
+        .with_wall(WallModel::Psm)
+        .with_psm_samples(2);
+    s.add_body(body).unwrap();
+    s.step();
+    let inside: Vec<usize> = (0..n * n).filter(|&i| s.psm_fraction(i) >= 1.0).collect();
+    assert!(inside.len() > 100, "{} covered cells", inside.len());
+    let mean_inside = |s: &Solver| {
+        inside
+            .iter()
+            .map(|&i| s.cell_populations(i).iter().sum::<f64>())
+            .sum::<f64>()
+            / inside.len() as f64
+    };
+    let total = |s: &Solver| (0..n * n).map(|i| s.cell_populations(i).iter().sum::<f64>()).sum::<f64>();
+    // Reference after the spin-up (the centrifugal and acoustic adjustment of the start).
+    s.run(999);
+    let (m0, t0) = (mean_inside(&s), total(&s));
+    let mut worst: f64 = 0.0;
+    for k in 1..=20 {
+        s.run(1000);
+        let m = mean_inside(&s);
+        worst = worst.max((m - m0).abs());
+        if k % 5 == 0 {
+            println!("rotating PSM cylinder, step {}: mean density inside {m:.7} (start {m0:.7})", s.steps());
+        }
+    }
+    let t1 = total(&s);
+    println!("interior mean density, worst deviation over 20000 steps {worst:.3e}; total mass change {:.3e}", t1 - t0);
+    assert!((t1 - t0).abs() < 1e-9 * t0, "total mass {t0} -> {t1}");
+    assert!(worst < 1e-4, "interior mean density moved by {worst:.3e}");
 }

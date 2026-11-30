@@ -629,21 +629,26 @@ Collision. With `B = eps (tau - 1/2) / ((1 - eps) + (tau - 1/2))` (Noble and Tor
 second weighting, `tau` the molecular relaxation time) and `f*` the post-streaming
 populations of the cell,
 
-`f_i = (1 - B) f_i^fluid + B f_i^s`, `f_i^s = f_eq,i(rho, u_s) + f*_opp(i) - f_eq,opp(i)(rho, u)`,
+`f_i = (1 - B) f_i^fluid + B f_i^s`, `f_i^s = f_eq,i(rho, u_s) + k (f*_opp(i) - f_eq,opp(i)(rho, u))`,
+`k = 1 - 0.02 B`,
 
 where `f^fluid` is the cell's normal collision (BGK or regularized, LES, Guo forcing) and
-`rho`, `u` are the fluid density and velocity of the cell. `Body::with_psm_weighting`
+`rho`, `u` are the fluid density and velocity of the cell. The factor `k` (`PSM_DAMP` = 0.02
+in `solver.rs`, VF-49) gives the bounced non-equilibrium a weak dissipation; without it the
+interior of a rotating body drains, see "Interior drift (fixed)" below. `Body::with_psm_weighting`
 selects `PsmWeighting::Tau` (this `B`, default) or `PsmWeighting::Linear` (`B = eps`, Noble
 and Torczynski's first weighting, smoother in `eps` but with a viscosity-dependent effective
 wall position). This is the paper's own solid
 operator, `Omega^s_i = f*_opp(i) - f_eq,opp(i)(rho, u) + f_eq,i(rho, u_s) - f*_i` (the
 bounce-back of the non-equilibrium part around the solid velocity), written as
-`f* + Omega^s`. Chosen over the superposition variant `Omega^s_i = f_eq,i(rho, u_s) - f*_i +
+`f* + Omega^s` (with `k = 1`). Chosen over the superposition variant `Omega^s_i = f_eq,i(rho, u_s) - f*_i +
 (1 - 1/tau)(f*_i - f_eq,i(rho, u))` (Holdych 2003) because it is the operator the B weighting
 was derived for, it reduces to a bounce-back of the non-equilibrium in a fully covered cell
 (no-slip at `u_s` without relaxing the stress), and it is the one the DEM-LBM literature
 validated for moving bodies (Strack and Cook 2007; Owen, Leonardi and Feng 2011;
-Galindo-Torres 2013); Kruger et al. (2017) present both. Both conserve mass exactly.
+Galindo-Torres 2013); Kruger et al. (2017) present both. Both conserve mass exactly, and so
+does the damped form (the non-equilibrium carries no mass and, with `u = j / rho`, no
+momentum, so `k` changes neither).
 
 Loads. The momentum the solid term gives the fluid in a cell is `B sum_i c_i (f_i^s - f*_i)`;
 its opposite is the cell's force on the body, torque `(x - p) x F`, summed over all cells of
@@ -667,23 +672,26 @@ multigrid hierarchy (CPU) takes PSM bodies through `Solver::add_body` on their l
 interface check only sees solid cells, so a PSM body relies on its envelope to stay clear of
 the level interfaces.
 
-Validation (2026-11-29, `cargo test --release -p viaform-fluid --test psm`, CPU, 2D lattices,
-all against interpolated bounce-back on the same case; the machine was shared, so no timings):
+Validation (2026-11-30, after the VF-49 damping, `cargo test --release -p viaform-fluid --test
+psm`, CPU, 2D lattices, all against interpolated bounce-back on the same case; the machine was
+shared, so no timings; the 2026-11-29 numbers without the damping are in brackets):
 
 | check | target | bounce-back | PSM (Lines, Tau, default) | other PSM variants |
 |---|---|---|---|---|
-| Taylor-Couette torque / analytic, R2 = 16 / 32, tau 0.8, 12000 steps | within 2 % | +0.30 % / +0.05 % | -1.95 % / -0.65 % | case API (mm units, R1 = 8, R2 = 16 cells, 4157 steps): -1.3 % |
-| spinning 24-sided prism r = 10, tip 0.04, tau 0.6: probe pressure rms, band 0.05 to 0.5 per step | 30 dB under bounce-back | 2.65e-6 (0.24 cells flipping per step) | 8.83e-8, 29.6 dB under | Points: 11.8 dB |
-| same, rms about a quadratic trend / second difference | | 5.75e-6 / 4.36e-7 | 23.4 dB / 27.1 dB under | Points: 11.2 / 7.3 dB |
-| rotating plate 24 x 2.5, tip 0.04, tau 0.6: axis torque step jitter (std of step differences over mean) | 10x lower | 13.58 % | 1.73 %, 7.9x (second differences 17.4x) | Points 2.9x; Linear 17.2x |
-| same at tau 0.52 + Smagorinsky 0.14 | | 37.84 % | 7.42 %, 5.1x (second differences 9.7x) | Points 2.0x; Linear 17.2x |
-| plate mean axis torque against bounce-back, tau 0.6 / 0.52 | | | -4.0 % / -1.7 % | Linear +5.4 % / +14.7 % |
-| Galilean: cylinder D = 10 moving at U through rest against fixed in a stream at -U, impulse over 2750 steps, tau 0.65 | a few % | (motion.rs tests) | -0.039 %, worst 250-step window 0.25 % | fixed PSM against fixed bounce-back drag -0.54 % |
-| momentum balance: impulse on the body against the fluid's momentum change | exact | | residual 1.4e-12 | bitwise identical on 1, 3, 7 threads |
+| Taylor-Couette torque / analytic, R2 = 16 / 32, tau 0.8, 12000 steps | within 2 % | +0.30 % / +0.05 % | -1.82 % / -0.55 % (-1.95 % / -0.65 %), now steady | case API (mm units, R1 = 8, R2 = 16 cells, 4157 steps): -0.84 % (-1.3 %) |
+| spinning 24-sided prism r = 10, tip 0.04, tau 0.6: probe pressure rms, band 0.05 to 0.5 per step | 30 dB under bounce-back | 2.65e-6 (0.24 cells flipping per step) | 5.20e-8, 34.1 dB under (8.83e-8, 29.6 dB) | Points: 12.8 dB (11.8 dB) |
+| same, rms about a quadratic trend / second difference | | 5.75e-6 / 4.36e-7 | 25.2 dB / 29.6 dB under (23.4 / 27.1 dB) | Points: 11.2 / 7.6 dB (11.2 / 7.3 dB) |
+| rotating plate 24 x 2.5, tip 0.04, tau 0.6: axis torque step jitter (std of step differences over mean) | 10x lower | 13.58 % | 1.73 %, 7.9x, second differences 17.5x (unchanged: 7.9x, 17.4x) | Points 2.9x; Linear 17.2x |
+| same at tau 0.52 + Smagorinsky 0.14 | | 37.84 % | 7.39 %, 5.1x, second differences 9.7x (unchanged) | Points 2.0x; Linear 17.3x |
+| plate mean axis torque against bounce-back, tau 0.6 / 0.52 | | | -4.0 % / -1.7 % (unchanged) | Linear +5.4 % / +14.7 % |
+| Galilean: cylinder D = 10 moving at U through rest against fixed in a stream at -U, impulse over 2750 steps, tau 0.65 | a few % | (motion.rs tests) | -0.023 %, worst 250-step window 0.13 % (-0.039 %, 0.25 %) | fixed PSM against fixed bounce-back drag -0.56 % (-0.54 %) |
+| momentum balance: impulse on the body against the fluid's momentum change | exact | | residual 2.6e-12 | bitwise identical on 1, 3, 7 threads |
+| interior mass: cylinder r = 8, wall speed 0.02, tau 0.8, periodic 40 x 40, mean density of the covered cells over 20000 steps after the first 1000 | within 1e-4 | | 1.1e-6 (4.5e-2) | |
 
-Two of the four targets are missed by a small margin with the default and are guarded at the
-level reached (silence at 27 dB, plate jitter at 5x and 3x): the silence gap is 29.6 dB
-instead of 30, the plate jitter 7.9x instead of 10x. What remains on the plate is not step
+One of the four targets is missed by a small margin with the default and is guarded at the
+level reached (plate jitter at 5x and 3x): the plate jitter is 7.9x instead of 10x. The
+silence target is met since VF-49 (34.1 dB; it was 29.6 dB while the interior drained,
+now guarded at the 30 dB target). What remains on the plate is not step
 noise: the step differences have a lag-1 autocorrelation of +0.68, the second differences
 fall 17x, and 8 sub-samples per axis change little (1.59 %): it is a smooth modulation of
 the load at the cell-passing frequency, the residual lattice anisotropy of a diffuse wall.
@@ -693,15 +701,34 @@ shift of the mean torque, so it stays an option, not the default.
 
 Limits and open problems:
 
-- Interior drift. The fluid inside a rotating PSM body slowly loses mass to the outside
-  (Taylor-Couette R2 = 16: mean density inside 0.9992 at 1000 steps, 0.9884 at 21000; the
-  same without the outer wall, 0.9927 at 11000 steps), total mass is conserved. The torque
-  follows on a time scale of about 5e4 steps (R2 = 16, ratio 0.984 at 1000 steps, 0.980 at
-  21000, 0.977 at 51000, relative change still 1.7e-4 per 5000 steps), so a PSM case never
-  reaches a 1e-10 steady criterion; the regularized and BGK collisions behave the same, and
-  setting the deep interior to equilibrium does not stop it. The superposition operator does
-  not drift but gives a torque 9 % low (0.907 at R2 = 16). Not understood yet; for the test a
-  fixed run of 12000 steps is used.
+- Interior drift (fixed, VF-49, 2026-11-30). With the paper's operator (`k = 1`) the fluid
+  inside a rotating PSM body drained to the outside (Taylor-Couette R2 = 16: mean density
+  inside 0.9992 at 1000 steps, 0.9884 at 21000; the torque ratio 0.984 at 1000 steps, 0.977
+  at 51000, never steady), whatever the collision (BGK or regularized). Cause, measured per
+  solid-fraction class: the bounce-back of the non-equilibrium has no dissipation, so in the
+  fully covered cells of the surface band (`eps = 1`, `B = 1`) the non-equilibrium goes back
+  and forth along every link between two such cells and is never relaxed. The `O(u^2)`
+  source of the rotation piles up there linearly (rms of the non-equilibrium stress 1.5e-3 at
+  1000 steps, 4.3e-3 at 3000, against 1.4e-4 in the fluid and 0 in the deep interior), and
+  through the second-order streaming term (`rho(t + 1) = rho - div j + 1/2 div div Pi`) the
+  divergence of that stress at the edge of the covered layer drives the fluid out of the
+  body; the density step across the band followed the stress (1.25e-3, 3.26e-3, 6.03e-3 at
+  1000, 3000, 6000 steps). It is second order in the wall speed (twice the speed, 4x the
+  loss), independent of the direction and absent at rest; `eps` does not change in time in
+  this case, the operator conserves mass in every cell, and the total mass was conserved:
+  the leak is a flux. Relaxing only the trace (isotropic part) of the bounced stress left the
+  drain unchanged (the shear part also piles up and drives it). Removing the stress where `B =
+  1` (equilibrium in every covered cell) stopped the drain but moved the wall (torque 0.973
+  instead of 0.983 at R2 = 16) and, on a moving faceted body where cells cross `eps = 1` every
+  step, cost 11 dB of silence (18.9 dB under bounce-back); relaxing all of it by `1 / tau`
+  (the superposition operator's 9 % loss again, 0.900) or by `B^p / tau` (0.947 to 0.965) moved
+  the wall more. The fix keeps the operator and only damps the bounced non-equilibrium by
+  `0.02 B` per step: the stress saturates at the fluid level (1.5e-4), the interior holds
+  (0.999805 at 1000 steps, 0.999798 at 6000, the rest of the change being the outer Bouzidi
+  wall's own mass error), the torque is steady (relative change 1e-6 over 5000 steps) and
+  within 0.1 % of the undamped value at 1000 steps; 0.1 also holds the mass but costs 0.5 %
+  of torque. A PSM case now reaches a steady state, though the Taylor-Couette test still uses
+  a fixed run of 12000 steps.
 - Thin bodies. A partially saturated wall is a diffuse, slightly permeable wall about one cell
   thick: the plate above is 2.5 cells thick and its PSM torque is 4 % under bounce-back at
   tau 0.6. A part 2 to 3 cells thick (a propeller blade at 0.3 mm) has no interior with `eps =
