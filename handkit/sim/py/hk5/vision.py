@@ -123,7 +123,8 @@ class BallEKF:
 
 
 class BallFit:
-    """Batch ballistic fit (perception study, 2026-11-29; HK5_EST=fit): every measurement so
+    """Batch ballistic fit (perception study, 2026-11-29; the default estimator, HK5_EST=ekf
+    for BallEKF): every measurement so
     far fitted at once by Gauss-Newton (MAP) on launch state p0, v0 at the first sample, the
     drag factor (log) and a Magnus term c x v, a = g - kd |v| v + c x v. Weak priors on kd (a
     30 g ball of the seen size, sigma x3.3) and c (0.2 1/s per axis, tuned on 200 training throws). Same interface as BallEKF

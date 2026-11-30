@@ -1,7 +1,8 @@
 """Human-like catch controller (the "human synergy" layer) over the 12 muscle units.
 
 Phases, as in a human one-handed catch (hk5.human):
-  1. track: the camera sees the ball (latency, noise), the EKF predicts its path;
+  1. track: the camera sees the ball (latency, noise), the estimator (BallFit, or the EKF
+     with HK5_EST=ekf) predicts its path;
   2. intercept: the wrist (WFX, WDV) and pronation (PRO) move the cup onto the predicted path
      with the palm facing the ball, re-planned on every new estimate until `freeze` before
      contact (prospective control);
@@ -25,9 +26,17 @@ from .params import DEG, FINGERS, RUNS, UNITS
 from .plant import CTRL_DT, NU, U, Cmd
 from .vision import BallEKF, BallFit, Camera
 
-# Perception study (2026-11-29): plan freeze before the predicted contact, rolling freeze.
+# Trajectory estimator (perception study, 2026-11-29): the batch ballistic fit BallFit is the
+# default since 2026-11-29; HK5_EST=ekf returns the earlier BallEKF (and, unless HK5_ROLL is
+# set, its fixed freeze), the reference of every result before that date.
+EST = os.environ.get("HK5_EST", "fit")
+if EST not in ("fit", "ekf"):
+    raise ValueError(f"HK5_EST={EST!r}: expected fit or ekf")
+# Plan freeze before the predicted contact; rolling freeze (ROLL=1: t_c follows the newest
+# estimate after the freeze, pose kept; ROLL=2: plus one bounded pose step). Default 1 with
+# BallFit, 0 with the EKF.
 FREEZE_S = float(os.environ.get("HK5_FREEZE_S", "0.06"))
-ROLL = int(os.environ.get("HK5_ROLL", "0"))
+ROLL = int(os.environ.get("HK5_ROLL", "1" if EST == "fit" else "0"))
 ROLL_STEP = float(os.environ.get("HK5_ROLL_STEP", "0.05"))
 
 # name: (lo, hi, start value: the best oracle grid of 2026-11-27 after the friction fix)
@@ -183,7 +192,7 @@ class Controller:
         self.rng = rng
         self.cam = Camera(throw, rng)
         self.D_est = throw.D * (1 + throw.d_est_err)
-        self.ekf = (BallFit if os.environ.get("HK5_EST") == "fit" else BallEKF)(self.D_est, throw.noise)
+        self.ekf = (BallFit if EST == "fit" else BallEKF)(self.D_est, throw.noise)
         self.plan = None
         self.t_c = None
         self.fired = None
