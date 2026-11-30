@@ -1251,7 +1251,7 @@ pub fn wrist_skin_outer_hand() -> Shape {
     // Dorsal hood (VF-4 renders: the carpus's dorsal rod, its ears and the extension stop lug
     // stood out of the skin at home): a rounded box over them, blended into the section, so
     // the soft skin covers them like the extensor retinaculum.
-    let hood = rbox(WRIST_HOOD_C, WRIST_HOOD_H, 6.0);
+    let hood = rbox(WRIST_HOOD_C, WRIST_HOOD_H, 10.0);
     Shape::new(Aabb::new([-40.0, -26.0, -24.0], [40.0, 28.0, 20.0]), move |p| {
         let s = section(p[2].min(-1.0));
         // Grows into the palm base past z 0.
@@ -1264,15 +1264,16 @@ pub fn wrist_skin_outer_hand() -> Shape {
         let d = superellipse(p[0] - s.x0 + 2.0 * g, p[1] - s.y0, a, b, n);
         // Creases: three shallow grooves.
         let crease = [-6.0, 1.0, 8.0].iter().map(|z0| 0.5 * (-((p[2] - z0) / 0.9).powi(2)).exp()).sum::<f64>();
-        let d = smin(d, hood.d(p), 4.0);
+        // Wide blend (k 9) and 10 mm edges: a 6 mm box read as a block in the renders.
+        let d = smin(d, hood.d(p), 9.0);
         (d + crease).max((-22.0 - p[2]).max(p[2] - 16.0))
     })
 }
 /// The wrist skin's dorsal hood (hand frame): it holds the carpus's dorsal rod ends and ears
 /// (x +-13.6, y 21.5, z +-3.6) and the extension stop lug (x -22.9 to -12.3, y 21.1, z 6.4 to
 /// 10) about 0.5 mm inside the 1.6 mm skin at home.
-pub const WRIST_HOOD_C: V3 = [-4.5, 13.5, 3.4];
-pub const WRIST_HOOD_H: V3 = [22.5, 12.0, 10.2];
+pub const WRIST_HOOD_C: V3 = [-4.5, 13.0, 3.4];
+pub const WRIST_HOOD_H: V3 = [24.0, 12.5, 10.4];
 
 fn wrist_and_forearm(m: &Model, homes: &BTreeMap<String, Pose>, tendons: &[Tendon], a: &Actuator) -> Vec<PartDef> {
     let pr = press_r();
@@ -1862,7 +1863,9 @@ fn wrist_and_forearm(m: &Model, homes: &BTreeMap<String, Pose>, tendons: &[Tendo
         .minus(&cylinder([0.0, 0.0, 0.4], [0.0, 0.0, CAP_LIP_Z - SEAM_Z + 2.0], NECK_R + 0.4).at(pro_frame()))
         .minus(&cap_groove.at(race_place));
     cap = cap.smooth_union(&plug_boss, 1.5).minus(&frame_race_clear).minus(&cap_groove.at(race_place));
-    cap = cap.minus(&cylinder(load.point([RACE_R - 1.0, 0.0, 0.0]), load.point([RACE_R + 8.0, 0.0, 0.0]), 4.0));
+    // The bore opens through the skin (VF-4 renders: a 0.5 mm skin over it showed as a dent,
+    // and the M6 set screw needs the opening anyway).
+    cap = cap.minus(&cylinder(load.point([RACE_R - 1.0, 0.0, 0.0]), load.point([RACE_R + 14.0, 0.0, 0.0]), 4.0));
     let mut cp = PartDef::new("elbow_cap", "elbow", "PETG", Look::Shell, cap, 0.4);
     cp.print = Pose::ID;
     cp.print_note = "open end down (the plate pocket on the bed), lip up; support only inside: under the race groove and under the PRO spider, pulled out through the open end".into();

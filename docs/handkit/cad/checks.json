@@ -628,24 +628,24 @@
       },
       {
         "fits_256_bed": true,
-        "overhang_over_45deg_mm2": 207.38,
+        "overhang_over_45deg_mm2": 86.8,
         "part": "wrist_skin",
         "print_note": "standing, 2 walls, no infill: a soft sleeve with three creases; bends with the wrist",
         "print_size_mm": [
           67.75,
-          47.57,
+          47.88,
           38.0
         ]
       },
       {
         "fits_256_bed": true,
-        "overhang_over_45deg_mm2": 5074.45,
+        "overhang_over_45deg_mm2": 5075.19,
         "part": "elbow_cap",
         "print_note": "open end down (the plate pocket on the bed), lip up; support only inside: under the race groove and under the PRO spider, pulled out through the open end",
         "print_size_mm": [
-          84.23,
+          84.15,
           85.05,
-          147.28
+          147.27
         ]
       },
       {
@@ -1042,7 +1042,7 @@
         "bodies": 1,
         "manifold": true,
         "part": "wrist_skin",
-        "triangles": 25498
+        "triangles": 27586
       },
       {
         "bad_edges": 0,
@@ -1050,7 +1050,7 @@
         "bodies": 1,
         "manifold": true,
         "part": "elbow_cap",
-        "triangles": 620084
+        "triangles": 620642
       },
       {
         "bad_edges": 0,
