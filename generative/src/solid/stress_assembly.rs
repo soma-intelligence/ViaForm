@@ -272,6 +272,18 @@ fn surface_points(mesh: &super::Mesh, m: &M34, spacing: f64, lo: [f64; 3], hi: [
     out
 }
 
+/// A link's frame at home from `links[]` (`frame_at_home_hand_m`: origin in m, rotation rows),
+/// for a link no part file sits on.
+fn link_frame_of_links(a: &Value, link: &str) -> Option<M34> {
+    let l = a["links"].as_array()?.iter().find(|l| l["name"].as_str() == Some(link))?;
+    let f = &l["frame_at_home_hand_m"];
+    let o = arr3(&f["origin"])?;
+    let r = f["rotation"].as_array()?;
+    let row = |i: usize| r.get(i).and_then(arr3);
+    let (r0, r1, r2) = (row(0)?, row(1)?, row(2)?);
+    Some([r0[0], r0[1], r0[2], o[0] * 1000.0, r1[0], r1[1], r1[2], o[1] * 1000.0, r2[0], r2[1], r2[2], o[2] * 1000.0])
+}
+
 fn unit3(v: [f64; 3]) -> Option<[f64; 3]> {
     let n = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
     (n > 1e-9).then(|| v.map(|x| x / n))
@@ -512,8 +524,24 @@ pub fn jobs(assembly: &Path, params: &AssemblyParams) -> Result<Vec<PartJob>, St
                 let (parent, child) = (j["parent"].as_str().unwrap_or_default(), j["child"].as_str().unwrap_or_default());
                 let role = if child == link { "support" } else if parent == link { "load" } else { continue };
                 let (Some(o), Some(ax)) = (arr3(&j["origin_hand_at_home_m"]), arr3(&j["axis_hand_at_home"])) else { continue };
-                let c = apply(&h2b, o.map(|x| x * 1000.0));
-                let axis = rotate(&h2b, ax);
+                let mut jname = j["name"].as_str().unwrap_or_default().to_string();
+                // A joint carried by a pin elsewhere (`carried_by`: an abduction that rocks the
+                // MCP pin in its bore, with no pin of its own) loads the part through that bought
+                // pin: its middle, axis and length, placed by the pin's own link at home.
+                let carrier = j["carried_by"]["pin"].as_str().and_then(|pn| {
+                    let b = bought.iter().find(|b| b["name"].as_str() == Some(pn) && b["kind"].as_str() == Some("pin"))?;
+                    let bl = b["link"].as_str()?;
+                    let l2h = link_frame(bl, "home").or_else(|| link_frame_of_links(&a, bl))?;
+                    let (pc, pa) = (arr3(&b["com_link_mm"])?, arr3(&b["axis_link"])?);
+                    Some((pn.to_string(), apply(&l2h, pc), rotate(&l2h, pa), b["length_mm"].as_f64().unwrap_or(6.0)))
+                });
+                let (c, axis) = match &carrier {
+                    Some((pn, pc, pa, _)) => {
+                        jname = format!("{jname} via {pn}");
+                        (apply(&h2b, *pc), rotate(&h2b, *pa))
+                    }
+                    None => (apply(&h2b, o.map(|x| x * 1000.0)), rotate(&h2b, ax)),
+                };
                 if let Some((lo, hi)) = bbox {
                     // Distance from the box to the axis line, sampled along it.
                     let close = (-40..=40).any(|k| {
@@ -524,10 +552,11 @@ pub fn jobs(assembly: &Path, params: &AssemblyParams) -> Result<Vec<PartJob>, St
                         continue;
                     }
                 }
-                let jname = j["name"].as_str().unwrap_or_default().to_string();
                 // A pin runs through the whole part: its seat spans the part's extent along the
-                // axis (the wall filter keeps only the material round it: fork prongs, drums).
+                // axis (the wall filter keeps only the material round it: fork prongs, drums); a
+                // carrying pin keeps its own length.
                 let (center, length) = match bbox {
+                    _ if carrier.is_some() => (c, carrier.as_ref().map(|x| x.3)),
                     Some((lo, hi)) => {
                         let a = super::grid::unit(axis);
                         let proj: Vec<f64> = (0..8).map(|i| (0..3).map(|k| (if (i >> k) & 1 == 1 { hi[k] } else { lo[k] } - c[k]) * a[k]).sum::<f64>()).collect();
@@ -540,12 +569,24 @@ pub fn jobs(assembly: &Path, params: &AssemblyParams) -> Result<Vec<PartJob>, St
                 // A joint whose axis runs along the part (a pronation bearing down a forearm) is
                 // not a pin through it: the part turns on a bearing at one end. It is left out,
                 // so the part hangs at that end (rule 1b, the end away from its load pins).
-                if let (Some((lo, hi)), Some(len)) = (bbox, length) {
+                if let (Some((lo, hi)), Some(len), None) = (bbox, length, &carrier) {
                     let a = super::grid::unit(axis);
                     let across = (0..3).map(|k| (hi[k] - lo[k]) * (1.0 - a[k] * a[k]).max(0.0).sqrt()).fold(0.0, f64::max);
                     if len > 2.0 * across && bbox.is_some() {
                         continue;
                     }
+                }
+                // Two joints on one pin (an abduction carried by the MCP pin of the same part)
+                // are one seat: the first one keeps it.
+                let a = super::grid::unit(axis);
+                let same = input.pins.iter().any(|q| {
+                    let d = [center[0] - q.center[0], center[1] - q.center[1], center[2] - q.center[2]];
+                    let s = d[0] * a[0] + d[1] * a[1] + d[2] * a[2];
+                    let qa = super::grid::unit(q.axis);
+                    (qa[0] * a[0] + qa[1] * a[1] + qa[2] * a[2]).abs() > 0.999 && (d[0] * d[0] + d[1] * d[1] + d[2] * d[2] - s * s).max(0.0).sqrt() < 0.6
+                });
+                if same {
+                    continue;
                 }
                 input.pins.push(Pin {
                     name: jname,
@@ -562,8 +603,8 @@ pub fn jobs(assembly: &Path, params: &AssemblyParams) -> Result<Vec<PartJob>, St
             input.params.detect_bores = input.pins.is_empty() && !soft;
             for r in &rules {
                 for t in &r.torques {
-                    if input.pins.iter().any(|p| p.name == t.joint) {
-                        input.params.torques.push(PinTorque { pin: t.joint.clone(), moment: t.moment, name: t.name.clone() });
+                    if let Some(p) = input.pins.iter().find(|p| p.name == t.joint || p.name.starts_with(&format!("{} via ", t.joint))) {
+                        input.params.torques.push(PinTorque { pin: p.name.clone(), moment: t.moment, name: t.name.clone() });
                     }
                 }
             }

@@ -235,3 +235,98 @@ fn a_screw_preload_is_reacted_on_the_clamped_face() {
         println!("{name}: SF {:.2}, max von Mises {:.1} MPa", c.safety_factor, c.max_von_mises);
     }
 }
+
+/// A joint carried by a pin elsewhere (`carried_by` in assembly.json: a finger abduction that
+/// rocks the MCP pin in its bore, with no abduction pin of its own) loads the part through that
+/// pin: on its bore, along the pin's axis, over the pin's length, not on a pin along the
+/// joint's own axis (which would bear on whatever material the axis happens to cross).
+#[test]
+fn a_joint_carried_by_another_pin_loads_that_pin_bore() {
+    let dir = std::env::temp_dir().join(format!("vf-carried-{}", std::process::id()));
+    std::fs::create_dir_all(dir.join("parts")).unwrap();
+    // The palm: a block with its MCP rocking bore along z at (10, 10).
+    let m = voxelize::block_with_hole([0.0; 3], [20.0, 20.0, 6.0], 10.0, 10.0, 1.6, 32);
+    std::fs::write(dir.join("parts/palm.stl"), viaform_generative::solid::export::stl(&m, "palm")).unwrap();
+    let id = [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0];
+    let phal = [1.0, 0.0, 0.0, 10.0, 0.0, 1.0, 0.0, 10.0, 0.0, 0.0, 1.0, 3.0];
+    let a = serde_json::json!({
+        "parts": [{"name": "palm", "link": "palm", "material": "PETG", "files": {"stl": "parts/palm.stl"}}],
+        "occurrences": [
+            {"part": "palm", "link": "palm", "pose": "home", "bed_file_to_hand": id, "link_to_hand": id},
+            {"part": "phalanx", "link": "phalanx", "pose": "home", "bed_file_to_hand": phal, "link_to_hand": phal}
+        ],
+        "bought": [{"name": "pin_mcp", "kind": "pin", "link": "phalanx", "com_link_mm": [0.0, 0.0, 0.0], "axis_link": [0.0, 0.0, 1.0], "length_mm": 8.0, "spec": "rocking MCP pin"}],
+        "joints": [
+            {"name": "wrist", "parent": "carpus", "child": "palm", "origin_hand_at_home_m": [0.002, 0.003, 0.003], "axis_hand_at_home": [0.0, 0.0, 1.0]},
+            {"name": "abd", "parent": "palm", "child": "knuckle", "origin_hand_at_home_m": [0.010, 0.010, 0.003], "axis_hand_at_home": [1.0, 0.0, 0.0],
+             "carried_by": {"pin": "pin_mcp", "seat": "palm rocking bore"}},
+            {"name": "mcp", "parent": "knuckle", "child": "phalanx", "origin_hand_at_home_m": [0.010, 0.010, 0.003], "axis_hand_at_home": [0.0, 0.0, 1.0]}
+        ]
+    });
+    std::fs::write(dir.join("assembly.json"), a.to_string()).unwrap();
+    let jobs = viaform_generative::solid::stress_assembly::jobs(&dir.join("assembly.json"), &Default::default()).unwrap();
+    let _ = std::fs::remove_dir_all(&dir);
+    let j = jobs.iter().find(|j| j.name == "palm").unwrap();
+    let names: Vec<&str> = j.input.pins.iter().map(|p| p.name.as_str()).collect();
+    let p = j.input.pins.iter().find(|p| p.name.starts_with("abd")).unwrap_or_else(|| panic!("no abd pin in {names:?}"));
+    assert!(p.name.contains("pin_mcp"), "{}", p.name);
+    assert!(p.axis[2].abs() > 0.999, "the load goes along the carrying pin (z), not the joint axis: {:?}", p.axis);
+    assert!((p.center[0] - 10.0).abs() < 1e-6 && (p.center[1] - 10.0).abs() < 1e-6, "{:?}", p.center);
+    assert_eq!(p.length, Some(8.0));
+    assert_eq!(p.role, "load");
+    // And the case bears on the bore found there.
+    let mesh = m;
+    let vox = voxelize::voxelize(&mesh, 0.4).unwrap();
+    let bores = voxelize::find_bores(&vox.grid, &vox.solid, 0.24, 8.0);
+    let inf = stress_auto::infer(&mesh, &vox, &bores, &j.input).unwrap();
+    let rule = inf.inferred.iter().find(|i| i.case.starts_with("abd") && i.kind == "load").unwrap();
+    assert!(rule.rule.contains("snapped to the bore"), "{rule:?}");
+}
+
+/// Where a screw's head bears. A part the screw passes beside (a notch round the other part's
+/// boss, a pocket round a bought plate) has material near the hole on a small share of its
+/// turn: that is no seat, and the head is not on this part. The seat is the first face where
+/// the material rings the hole on most of the turn; the head bears on it only when it is at
+/// the head end (within a quarter of the screw).
+#[test]
+fn a_screw_head_bears_only_on_a_ring_round_the_hole() {
+    let r_hole = 1.6;
+    let ring = |p: [f64; 3], r_in: f64, r_out: f64| {
+        let r = (p[0] * p[0] + p[1] * p[1]).sqrt();
+        r >= r_in && r <= r_out
+    };
+    // Tapped boss (s 9 to 13) under a notch wall that comes to 2.0 mm of the axis on one side
+    // only (s 0.5 to 9): the screw's head is on the part beyond the notch.
+    let notch = shape([-10.0, -10.0, 0.0], [10.0, 10.0, 13.0], 0.25, |p| {
+        (p[2] >= 9.0 && p[2] <= 13.0 && ring(p, 1.25, 6.0)) || (p[2] >= 0.5 && p[2] <= 9.0 && p[0] <= -2.0 && p[0] >= -8.0 && p[1].abs() <= 6.0)
+    });
+    // A boss whose top face sits 2 mm under the head end, ringing the hole to s 8.5 (the
+    // screw goes on into the next part): head here, clamped face at the far end.
+    let boss = shape([-10.0, -10.0, 0.0], [10.0, 10.0, 9.0], 0.25, |p| p[2] >= 2.0 && p[2] <= 8.5 && ring(p, r_hole, 3.6));
+    let fz = Fastener { name: "m3".into(), base: [0.0, 0.0, 0.0], axis: [0.0, 0.0, 1.0], length: 12.0, radius: r_hole, preload: Some(300.0), insert: false };
+    let tube = |t: &Target| match t {
+        Target::Region { region: Region::Tube { base, length, .. } } => (base[2], base[2] + length),
+        t => panic!("not a tube: {t:?}"),
+    };
+    for (name, mesh, len, head) in [("notch", &notch, 12.0, false), ("boss", &boss, 10.0, true)] {
+        let vox = voxelize::voxelize(mesh, 0.4).unwrap();
+        let bores = voxelize::find_bores(&vox.grid, &vox.solid, 0.24, 8.0);
+        let input = AutoInput { fasteners: vec![Fastener { length: len, ..fz.clone() }], params: AutoParams { press_force: 0.0, secondary_holds: false, ..AutoParams::default() }, ..AutoInput::default() };
+        let inf = stress_auto::infer(mesh, &vox, &bores, &input).unwrap();
+        let c = inf.cases.iter().find(|c| c.name == "m3 preload").unwrap_or_else(|| panic!("{name}: no preload case: {:?}", inf.inferred));
+        let what = &inf.inferred.iter().find(|i| i.case == "m3 preload").unwrap().what;
+        let Load::Force { target, force } = &c.loads[0] else { panic!("{name}: not a force") };
+        let (l0, l1) = tube(target);
+        let (h0, h1) = tube(&c.fixtures[0].target);
+        println!("{name}: load z {l0:.1}..{l1:.1} force {:.0}, hold z {h0:.1}..{h1:.1}: {what}", force[2]);
+        if head {
+            assert!(what.contains("bolt-head footprint"), "{name}: {what}");
+            assert!(force[2] > 0.0 && (0.5 * (l0 + l1) - 2.0).abs() < 1.0, "{name}: head on the boss top at z 2: {l0}..{l1}");
+            assert!((0.5 * (h0 + h1) - 8.5).abs() < 1.0, "{name}: clamped face at z 8.5: {h0}..{h1}");
+        } else {
+            assert!(what.contains("thread"), "{name}: the notch is no seat for the head: {what}");
+            assert!(force[2] < 0.0 && l0 > 9.0, "{name}: thread in the boss, pulled toward the head: {l0}..{l1}");
+            assert!((0.5 * (h0 + h1) - 9.0).abs() < 1.0, "{name}: clamped face is the boss top at z 9: {h0}..{h1}");
+        }
+    }
+}

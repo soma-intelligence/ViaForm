@@ -844,19 +844,32 @@ fn preload_case(vox: &Voxels, bores: &[Bore], fz: &Fastener, default_preload: f6
     };
     let at = |s: f64| -> [f64; 3] { std::array::from_fn(|k| fz.base[k] + a[k] * s) };
     let rho = r + h.max(0.6);
-    let ring = |s: f64| (0..16).any(|k| {
+    // The share of the turn round the hole that is material, at `s` along the screw.
+    let ring = |s: f64| (0..16).filter(|&k| {
         let t = k as f64 * std::f64::consts::TAU / 16.0;
         let c = at(s);
         solid_at(vox, std::array::from_fn(|i| c[i] + rho * (t.cos() * e1[i] + t.sin() * e2[i])))
-    });
+    }).count() as f64 / 16.0;
     let step = 0.5 * h;
     let n = ((len + 2.0) / step).ceil() as usize;
-    let solid: Vec<f64> = (0..=n).map(|i| -1.0 + i as f64 * step).filter(|&s| ring(s)).collect();
-    let (Some(&s0), Some(&s1)) = (solid.first(), solid.last()) else {
+    let rows: Vec<(f64, f64)> = (0..=n).map(|i| -1.0 + i as f64 * step).map(|s| (s, ring(s))).collect();
+    // A seat: the material rings the hole on most of its turn. Material on a small share only
+    // (a notch round the other part's boss, a pocket round a bought plate) is beside the screw,
+    // not under its head nor round its thread.
+    let seat: Vec<f64> = rows.iter().filter(|x| x.1 >= 0.5).map(|x| x.0).collect();
+    let beside: Vec<&(f64, f64)> = rows.iter().filter(|x| x.1 > 0.0 && x.1 < 0.5).collect();
+    let (Some(&s0), Some(&s1)) = (seat.first(), seat.last()) else {
+        if let Some(m) = beside.iter().map(|x| x.1).reduce(f64::max) {
+            return Err(format!("{name}: material beside the hole on {:.0} % of its turn at most along the screw ({} along {}, {len:.1} mm), no ring round it: the screw passes this part (a notch or a pocket round another part)", 100.0 * m, fmt3(fz.base), fmt3(a)));
+        }
         return Err(format!("{name}: no material round the hole along the screw ({} along {}, {len:.1} mm): not this part's", fmt3(fz.base), fmt3(a)));
     };
-    let head_here = !fz.insert && s0 <= 1.0 + h;
+    // The head bears on the first seat when it is at the head end: within a voxel and a mm, or
+    // a quarter of the screw (the screw's centre and length from the CAD place its head end
+    // to within a head height).
+    let head_here = !fz.insert && s0 <= (1.0 + h).max(0.25 * len);
     let tip_inside = fz.insert || s1 >= len - h;
+    let open_before: Vec<f64> = beside.iter().filter(|x| x.0 < s0).map(|x| x.0).collect();
     // A face of the part across the screw at `s`: the surface in a band of three voxels.
     let face = |s: f64, inner: f64, outer: f64| Target::Region { region: Region::Tube { base: at(s - 1.5 * h), axis: a, inner: inner.max(0.0), outer, length: 3.0 * h } };
     let thread = |from: f64, to: f64| {
@@ -877,7 +890,11 @@ fn preload_case(vox: &Voxels, bores: &[Bore], fz: &Fastener, default_preload: f6
         }
         (false, false) => (face(s1, r + 0.5 * h, clamp), scale(a, -1.0), face(s0, r + 0.5 * h, clamp), "a middle member: the far face pushed back, the face toward the head held"),
     };
-    let what = format!("{f:.0} N preload, hole at {} along {} ({len:.1} mm, wall radius {r:.2} mm, part from {s0:.1} to {s1:.1} mm along it): {how}", fmt3(fz.base), fmt3(a));
+    let side = match (open_before.first(), open_before.last()) {
+        (Some(a0), Some(a1)) => format!("; material beside the hole, not round it, from {a0:.1} to {a1:.1} mm (no seat there)"),
+        _ => String::new(),
+    };
+    let what = format!("{f:.0} N preload, hole at {} along {} ({len:.1} mm, wall radius {r:.2} mm, ring round the hole from {s0:.1} to {s1:.1} mm along it{side}): {how}", fmt3(fz.base), fmt3(a));
     let case = Case {
         name: name.to_string(),
         note: "screw preload".into(),
