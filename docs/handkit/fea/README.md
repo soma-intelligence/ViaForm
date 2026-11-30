@@ -36,14 +36,37 @@ Exit code 0 when every part keeps SF 2, 1 when some part is under it or has an i
 forearm frame and the frame joint are the long ones). Add `--part NAME` to run one; the frame
 joint runs with `--part joint_forearm_frame_on_forearm_frame_elbow`.
 
+## Run of 2026-11-29 on the CAD CANDIDATE 7e0462dd (after the dc53ed5a requests)
+
+Input: `assembly.json` sha256
+`7e0462dd4bfbd33219c7a5ce5f567e490d26bbf871b505aea738e25b9731b727` (commit 0d7dbb0), parts read
+from a copy of that export. The CAD changed on the dc53ed5a requests (see `cad_requests.md`, "The
+six requests"): cord edge seats on the proximal phalanges and the thumb, elbow cap boss rings,
+a 5 mm frame lane plate, a lane clip at `fdp_little_lane_bend`, OD 12.7 tapped flange bosses,
+`carried_by` on the finger abduction joints. Tendon routes and rest lengths are unchanged.
+Binary at commit 29982f2 (same load model as dc53ed5a). The parts ran on 3fbbd979, an export
+identical to 7e0462dd except for the middle phalanges and the palm; those five ran again on
+7e0462dd (their STLs equal dc53ed5a's and so do their figures). Every other STL and its
+assembly entry is byte-identical between the two exports, and the solver gives identical
+figures on identical input (checked on five parts across two exports).
+`candidate/results.json` is rebuilt from the per-part reports.
+
+Result: 41 of 44 entries under SF 2 in some case (dc53ed5a: 41), 26 in a primary case (26).
+8 cases are ill posed (11): the four fdp_little cases on the frame and the joint now find the
+lane clip. Gains: thumb_proximal primary 0.53 to 0.65, little_proximal 0.41 to 0.43,
+elbow_cap drop 0.33 to 0.36. The weakest stiff entries: palm 0.03 (little_abd across, see
+request 3), frame joint 0.13 and forearm_frame 0.14 (lane ends), middle_distal 0.22 and
+little_distal 0.27 (tennis ball). The frame's lane-end cases move by a factor of two with a
+one-voxel shift of its grid (opp_opponens 0.24 on c5098ade, 0.14 here, same lane plate): walls
+of 1.0 to 1.8 mm at a 0.77 mm voxel; read them as unresolved, not as a regression.
+
 ## Run of 2026-11-29 on the CAD CANDIDATE dc53ed5a (contact at every site)
 
 Input: `assembly.json` sha256
 `dc53ed5ab964f8cd6560f723a9dcac007271654643e695c511865135b5590613` (commit 57254c1, the
 forearm reshaped on 13 stations, separate frame liner, elbow race 33.5 mm), parts read from a
-copy of that export. The CAD was not changed. `results.json`, `candidate/*`,
-`candidate/table.md`, `candidate/requests.md` (every case under SF 2 with a sized change) and
-`cad_requests.md` (the requests in order, the TPU pads on their own line) are this run. Binary
+copy of that export. The CAD was not changed. Its `results.json`, `candidate/*` and the two
+request files are superseded by the 7e0462dd run above. Binary
 at commit 29982f2; `candidate/results.json` is rebuilt from the per-part reports (two
 invocations).
 

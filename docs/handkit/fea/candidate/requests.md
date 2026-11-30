@@ -2,7 +2,7 @@
 
 From ViaForm's own stress tests (`viaform-fea --auto --json`, see README.md in this folder), run
 on the CAD CANDIDATE `docs/handkit/cad/assembly.json` sha256
-`dc53ed5ab964f8cd6560f723a9dcac007271654643e695c511865135b5590613` (parts read from a copy of that export). Target: SF 2 on every case (SPEC 4T).
+`7e0462dd4bfbd33219c7a5ce5f567e490d26bbf871b505aea738e25b9731b727` (parts read from a copy of that export). Target: SF 2 on every case (SPEC 4T).
 Load model VF-4: every tendon site loads its contact on the real surface (a cord bending at a
 site is a pressure over the arc of a drum tangent to both legs and touching the surface; a
 tendon end is its knot on a patch of the cord width), drums and bought pins as before, no
@@ -38,47 +38,49 @@ says a wall alone does not reach SF 2. Locations are in the part's print frame (
 - thumb_cmc_abd bearing across: ILL POSED, not judged (rigid rotation).
 - little_abd bearing along: ILL POSED, not judged (a load has no place on the part (bearing load 1 finds no wall facing it)).
 
-### joint_forearm_frame_on_forearm_frame_elbow (PETG), min SF 0.20
+### joint_forearm_frame_on_forearm_frame_elbow (PETG), min SF 0.13
 
-- tendon fdp_ring 131 N (home) [primary]: SF 0.20, in-layer, 224 MPa at (110, 144, 162) at fdp_ring_lane_end, local wall 1.43 mm. Change: round the edge the cord turns on at fdp_ring_lane_end to R 6.0 mm (now sharp: R 1.0, the cord radius); wall 1.4 to 5.0 mm under it; or a steel eyelet or sleeve at the site.
-- tendon opp_opponens 139 N (power_grasp) [primary]: SF 0.22, in-layer, 202 MPa at (110, 144, 162) at opp_opponens_lane_2, local wall 1.43 mm. Change: wall 1.4 to 4.5 mm at the critical point, or a rib along the load; or a steel eyelet or sleeve at opp_opponens_lane_2.
-- tendon fpl 131 N (home) [primary]: SF 0.26, interlayer, 94 MPa at (148, 111, 160) at fpl_lane_2, local wall 1.77 mm. Change: round the edge the cord turns on at fpl_lane_2 to R 6.0 mm (now sharp: R 1.0, the cord radius); wall 1.8 to 5.0 mm under it; or a steel eyelet or sleeve at the site; the load opens the layers: turn the part on the bed so it runs along them.
-- tendon fdp_index 131 N (home) [primary]: SF 0.37, in-layer, 80 MPa at (156, 105, 107) at fdp_index_lane_1, local wall 3.00 mm. Change: round the edge the cord turns on at fdp_index_lane_1 to R 5.5 mm (now sharp: R 1.0, the cord radius); wall 3.0 mm: a wall alone does not reach SF 2 here (it would take 7.0 mm) under it; or a steel eyelet or sleeve at the site.
-- tendon opp_reposition 139 N (power_grasp) [primary]: SF 0.40, interlayer, 84 MPa at (109, 144, 161) at opp_reposition_idler, local wall 1.74 mm. Change: wall round the bore 1.7 mm: a wall alone does not reach SF 2 here (it would take 9.0 mm); or a pressed bronze or steel bushing; the load opens the layers: turn the part on the bed so it runs along them.
-- tendon epl 139 N (power_grasp) [primary]: SF 0.46, interlayer, 67 MPa at (148, 147, 100) at epl_idler, local wall 4.51 mm. Change: wall round the bore 4.5 mm: a wall alone does not reach SF 2 here (it would take 20.0 mm); or a pressed bronze or steel bushing; the load opens the layers: turn the part on the bed so it runs along them.
-- tendon tab_adductor 139 N (home) [primary]: SF 0.49, in-layer, 82 MPa at (106, 151, 3) at tab_adductor_lane_3, local wall 2.58 mm. Change: wall 2.6 to 5.5 mm at the critical point, or a rib along the load; or a steel eyelet or sleeve at tab_adductor_lane_3.
-- tendon edc 139 N (home) [primary]: SF 0.49, in-layer, 52 MPa at (98, 154, 54) at edc_lane_0, local wall 4.28 mm. Change: round the edge the cord turns on at edc_lane_0 to R 4.5 mm (now sharp: R 1.0, the cord radius); wall 4.3 mm: a wall alone does not reach SF 2 here (it would take 9.0 mm) under it; or a steel eyelet or sleeve at the site.
-- screw_forearm_frame_elbow_2 preload [primary]: SF 0.58, in-layer, 15 MPa at (127, 127, -48) at screw_forearm_frame_elbow_2, local wall n/a mm. Change: or a brass heat-set insert M3 x 5.7 (boss OD 7.5 mm or more) with a washer under the head; or 87 N of preload (from 300) in the torque spec.
-- tendon wfx_extensor 129 N (home) [primary]: SF 0.62, interlayer, 64 MPa at (147, 112, 164) at wfx_extensor_lane_end, local wall 2.16 mm. Change: wall 2.2 to 4.0 mm at the critical point, or a rib along the load; the load opens the layers: turn the part on the bed so it runs along them.
-- tendon wfx_flexor 129 N (home) [primary]: SF 0.74, in-layer, 61 MPa at (144, 98, 55) at wfx_flexor_idler, local wall 0.97 mm. Change: wall round the bore 1.0 to 3.0 mm; or a pressed bronze or steel bushing.
-- tendon tab_abductor 139 N (power_grasp) [primary]: SF 0.82, in-layer, 41 MPa at (150, 151, 3) at tab_abductor_lane_3, local wall 2.55 mm. Change: wall 2.6 to 4.0 mm at the critical point, or a rib along the load.
-- tendon fdp_middle 131 N (home) [primary]: SF 0.85, interlayer, 47 MPa at (109, 110, 104) at fdp_middle_idler, local wall 3.97 mm. Change: wall round the bore 4.0 mm: a wall alone does not reach SF 2 here (it would take 9.5 mm); or a pressed bronze or steel bushing; the load opens the layers: turn the part on the bed so it runs along them.
-- tendon wdv_ulnar 129 N (power_grasp) [primary]: SF 0.95, interlayer, 45 MPa at (145, 144, 40) at wdv_ulnar_idler, local wall 2.10 mm. Change: wall round the bore 2.1 to 4.5 mm; or a pressed bronze or steel bushing; the load opens the layers: turn the part on the bed so it runs along them.
-- tendon wdv_radial 129 N (power_grasp) [primary]: SF 1.18, interlayer, 33 MPa at (145, 144, 40) at wdv_radial_idler, local wall 2.10 mm. Change: wall round the bore 2.1 to 4.0 mm; or a pressed bronze or steel bushing; the load opens the layers: turn the part on the bed so it runs along them.
-- insert_m3_sleeve_1 preload [primary]: SF 1.31, in-layer, 13 MPa at (129, 161, -48) at insert_m3_sleeve_1, local wall n/a mm. Change: or a brass heat-set insert M3 x 5.7 (boss OD 7.5 mm or more) with a washer under the head; or 197 N of preload (from 300) in the torque spec.
-- tendon fdp_little 131 N (home): ILL POSED, not judged (a load has no place on the part (load 3 finds no surface of the part within reach of (103.6, 109.3, 116.0) mm)).
-- tendon fdp_little 131 N (power_grasp): ILL POSED, not judged (a load has no place on the part (load 3 finds no surface of the part within reach of (103.6, 109.3, 116.0) mm)).
+- tendon fdp_ring 131 N (home) [primary]: SF 0.13, in-layer, 347 MPa at (109, 144, 161) at fdp_ring_lane_end, local wall 1.55 mm. Change: round the edge the cord turns on at fdp_ring_lane_end to R 6.0 mm (now sharp: R 1.0, the cord radius); wall 1.5 mm: a wall alone does not reach SF 2 here (it would take 6.5 mm) under it; or a steel eyelet or sleeve at the site.
+- tendon opp_opponens 139 N (power_grasp) [primary]: SF 0.19, in-layer, 238 MPa at (109, 144, 161) at opp_opponens_lane_2, local wall 1.55 mm. Change: wall 1.5 to 5.5 mm at the critical point, or a rib along the load; or a steel eyelet or sleeve at opp_opponens_lane_2.
+- tendon fpl 131 N (home) [primary]: SF 0.21, interlayer, 117 MPa at (148, 111, 160) at fpl_lane_2, local wall 2.09 mm. Change: round the edge the cord turns on at fpl_lane_2 to R 6.0 mm (now sharp: R 1.0, the cord radius); wall 2.1 mm: a wall alone does not reach SF 2 here (it would take 6.5 mm) under it; or a steel eyelet or sleeve at the site; the load opens the layers: turn the part on the bed so it runs along them.
+- tendon opp_reposition 139 N (power_grasp) [primary]: SF 0.26, in-layer, 176 MPa at (109, 144, 161) at opp_reposition_idler, local wall 1.55 mm. Change: wall round the bore 1.5 mm: a wall alone does not reach SF 2 here (it would take 12.5 mm); or a pressed bronze or steel bushing.
+- tendon fdp_index 131 N (home) [primary]: SF 0.34, in-layer, 83 MPa at (154, 104, 107) at fdp_index_lane_1, local wall 4.27 mm. Change: round the edge the cord turns on at fdp_index_lane_1 to R 6.0 mm (now sharp: R 1.0, the cord radius); wall 4.3 mm: a wall alone does not reach SF 2 here (it would take 10.5 mm) under it; or a steel eyelet or sleeve at the site.
+- tendon tab_adductor 139 N (power_grasp) [primary]: SF 0.40, in-layer, 112 MPa at (109, 144, 162) at tab_adductor_lane_end, local wall 1.43 mm. Change: wall 1.4 to 3.5 mm at the critical point, or a rib along the load; or a steel eyelet or sleeve at tab_adductor_lane_end.
+- tendon wfx_extensor 129 N (home) [primary]: SF 0.42, interlayer, 53 MPa at (147, 112, 164) at wfx_extensor_lane_end, local wall 2.18 mm. Change: wall 2.2 to 5.0 mm at the critical point, or a rib along the load; or a steel eyelet or sleeve at wfx_extensor_lane_end; the load opens the layers: turn the part on the bed so it runs along them.
+- tendon fdp_little 131 N (home) [primary]: SF 0.51, in-layer, 85 MPa at (104, 112, 165) at fdp_little_lane_end, local wall 2.98 mm. Change: round the edge the cord turns on at fdp_little_lane_end to R 4.0 mm (now sharp: R 1.0, the cord radius); wall 3.0 to 6.0 mm under it.
+- tendon wfx_flexor 129 N (home) [primary]: SF 0.55, in-layer, 82 MPa at (145, 98, 56) at wfx_flexor_idler, local wall 1.08 mm. Change: wall round the bore 1.1 to 4.0 mm; or a pressed bronze or steel bushing.
+- screw_forearm_frame_elbow_2 preload [primary]: SF 0.55, in-layer, 16 MPa at (128, 128, -47) at screw_forearm_frame_elbow_2, local wall n/a mm. Change: or a brass heat-set insert M3 x 5.7 (boss OD 7.5 mm or more) with a washer under the head; or 83 N of preload (from 300) in the torque spec.
+- tendon epl 139 N (home) [primary]: SF 0.56, interlayer, 69 MPa at (143, 146, 162) at epl_lane_end, local wall 2.13 mm. Change: wall 2.1 to 4.5 mm at the critical point, or a rib along the load; the load opens the layers: turn the part on the bed so it runs along them.
+- tendon edc 139 N (home) [primary]: SF 0.58, in-layer, 49 MPa at (98, 154, 55) at edc_lane_0, local wall 3.80 mm. Change: round the edge the cord turns on at edc_lane_0 to R 3.5 mm (now sharp: R 1.0, the cord radius); wall 3.8 to 7.5 mm under it.
+- tendon fdp_middle 131 N (home) [primary]: SF 0.83, interlayer, 50 MPa at (110, 111, 103) at fdp_middle_idler, local wall 1.98 mm. Change: wall round the bore 2.0 to 5.0 mm; or a pressed bronze or steel bushing; the load opens the layers: turn the part on the bed so it runs along them.
+- tendon wdv_ulnar 129 N (power_grasp) [primary]: SF 0.93, interlayer, 47 MPa at (143, 146, 165) at wdv_ulnar_lane_end, local wall 0.95 mm. Change: wall 0.9 to 1.5 mm at the critical point, or a rib along the load; the load opens the layers: turn the part on the bed so it runs along them.
+- tendon tab_abductor 139 N (home) [primary]: SF 1.03, interlayer, 36 MPa at (150, 150, -4) at tab_abductor_idler, local wall 2.89 mm. Change: wall round the bore 2.9 to 6.0 mm; or a pressed bronze or steel bushing; the load opens the layers: turn the part on the bed so it runs along them.
+- tendon wdv_radial 129 N (home) [primary]: SF 1.24, in-layer, 30 MPa at (159, 147, 55) at wdv_radial_idler, local wall 3.59 mm. Change: wall round the bore 3.6 to 6.0 mm; or a pressed bronze or steel bushing.
+- insert_m3_sleeve_1 preload [primary]: SF 1.43, in-layer, 12 MPa at (129, 161, -47) at insert_m3_sleeve_1, local wall n/a mm. Change: or a brass heat-set insert M3 x 5.7 (boss OD 7.5 mm or more) with a washer under the head; or 214 N of preload (from 300) in the torque spec.
+- screw_forearm_frame_elbow_6 preload [primary]: SF 1.86, in-layer, 22 MPa at (159, 104, 2) at screw_forearm_frame_elbow_6, local wall 0.41 mm. Change: the boss is open on 62 % of its turn (the hole or its counterbore, 7.6 mm across, breaks into a pocket or the outside; 0.2 mm of wall on the closed side): close it to a full ring of 2.5 mm wall (boss OD 12.6 mm) and rerun; or a brass heat-set insert M3 x 5.7 (boss OD 7.5 mm or more) with a washer under the head; or 280 N of preload (from 300) in the torque spec.
 
-### forearm_frame (PETG), min SF 0.21
+### forearm_frame (PETG), min SF 0.14
 
-- screw_forearm_frame_elbow_5 preload [primary]: SF 0.21, in-layer, 214 MPa at (98, 103, 1) at screw_forearm_frame_elbow_5, local wall 0.94 mm. Change: the boss is open on 67 % of its turn (the hole or its counterbore, 7.7 mm across, breaks into a pocket or the outside; 0.1 mm of wall on the closed side): close it to a full ring of 2.5 mm wall (boss OD 12.7 mm) and rerun; or a brass heat-set insert M3 x 5.7 (boss OD 7.5 mm or more) with a washer under the head; or 32 N of preload (from 300) in the torque spec.
-- tendon fpl 131 N (home) [primary]: SF 0.22, interlayer, 108 MPa at (148, 111, 160) at fpl_lane_2, local wall 0.46 mm. Change: round the edge the cord turns on at fpl_lane_2 to R 6.0 mm (now sharp: R 1.0, the cord radius); a sliver 0.5 mm thick at the critical point: fill it, 1.5 mm at least under it; or a steel eyelet or sleeve at the site; the load opens the layers: turn the part on the bed so it runs along them.
-- screw_forearm_frame_elbow_3 preload [primary]: SF 0.23, in-layer, 193 MPa at (162, 149, 1) at screw_forearm_frame_elbow_3, local wall 0.08 mm. Change: the boss is open on 71 % of its turn (the hole or its counterbore, 7.7 mm across, breaks into a pocket or the outside; 0.0 mm of wall on the closed side): close it to a full ring of 2.5 mm wall (boss OD 12.7 mm) and rerun; or a brass heat-set insert M3 x 5.7 (boss OD 7.5 mm or more) with a washer under the head; or 35 N of preload (from 300) in the torque spec.
-- tendon opp_opponens 139 N (home) [primary]: SF 0.24, in-layer, 188 MPa at (104, 140, 161) at opp_opponens_lane_2, local wall 1.65 mm. Change: wall 1.7 to 5.0 mm at the critical point, or a rib along the load; or a steel eyelet or sleeve at opp_opponens_lane_2.
-- tendon fdp_ring 131 N (home) [primary]: SF 0.24, interlayer, 170 MPa at (112, 148, 164) at fdp_ring_lane_end, local wall 0.38 mm. Change: a sliver 0.4 mm thick at the critical point: fill it, 1.5 mm at least at the critical point, or a rib along the load; or a steel eyelet or sleeve at fdp_ring_lane_end; the load opens the layers: turn the part on the bed so it runs along them.
-- tendon fdp_index 131 N (home) [primary]: SF 0.26, in-layer, 172 MPa at (148, 110, 164) at fdp_index_lane_end, local wall 1.82 mm. Change: round the edge the cord turns on at fdp_index_lane_end to R 6.0 mm (now sharp: R 1.0, the cord radius); wall 1.8 to 5.5 mm under it; or a steel eyelet or sleeve at the site.
-- screw_forearm_frame_elbow_4 preload [primary]: SF 0.30, in-layer, 152 MPa at (94, 148, 1) at screw_forearm_frame_elbow_4, local wall 2.00 mm. Change: the boss is open on 62 % of its turn (the hole or its counterbore, 7.7 mm across, breaks into a pocket or the outside; 0.1 mm of wall on the closed side): close it to a full ring of 2.5 mm wall (boss OD 12.7 mm) and rerun; or a brass heat-set insert M3 x 5.7 (boss OD 7.5 mm or more) with a washer under the head; or 45 N of preload (from 300) in the torque spec.
-- tendon wfx_flexor 129 N (home) [primary]: SF 0.41, interlayer, 93 MPa at (144, 100, 51) at wfx_flexor_idler, local wall 0.57 mm. Change: a sliver 0.6 mm thick at the critical point: fill it, 3.0 mm at least; or a pressed bronze or steel bushing; the load opens the layers: turn the part on the bed so it runs along them.
-- tendon epl 139 N (home) [primary]: SF 0.46, interlayer, 78 MPa at (143, 147, 166) at epl_lane_end, local wall 1.57 mm. Change: wall 1.6 to 3.5 mm at the critical point, or a rib along the load; or a steel eyelet or sleeve at epl_lane_end; the load opens the layers: turn the part on the bed so it runs along them.
-- tendon opp_reposition 139 N (power_grasp) [primary]: SF 0.49, interlayer, 66 MPa at (109, 144, 161) at opp_reposition_idler, local wall 1.68 mm. Change: wall round the bore 1.7 mm: a wall alone does not reach SF 2 here (it would take 7.0 mm); or a pressed bronze or steel bushing; the load opens the layers: turn the part on the bed so it runs along them.
-- tendon wdv_radial 129 N (home) [primary]: SF 0.61, interlayer, 57 MPa at (151, 144, 155) at wdv_radial_lane_end, local wall 1.77 mm. Change: wall 1.8 to 3.5 mm at the critical point, or a rib along the load; the load opens the layers: turn the part on the bed so it runs along them.
-- tendon wfx_extensor 129 N (power_grasp) [primary]: SF 0.64, in-layer, 71 MPa at (148, 110, 164) at wfx_extensor_lane_end, local wall 2.10 mm. Change: wall 2.1 to 4.0 mm at the critical point, or a rib along the load.
-- tendon tab_adductor 139 N (power_grasp) [primary]: SF 0.68, interlayer, 66 MPa at (111, 148, 166) at tab_adductor_lane_end, local wall 2.49 mm. Change: wall 2.5 to 4.5 mm at the critical point, or a rib along the load; the load opens the layers: turn the part on the bed so it runs along them.
-- tendon wdv_ulnar 129 N (power_grasp) [primary]: SF 0.76, interlayer, 52 MPa at (145, 144, 41) at wdv_ulnar_idler, local wall 3.77 mm. Change: wall round the bore 3.8 mm: a wall alone does not reach SF 2 here (it would take 10.0 mm); or a pressed bronze or steel bushing; the load opens the layers: turn the part on the bed so it runs along them.
-- tendon fdp_middle 131 N (home) [primary]: SF 0.87, interlayer, 50 MPa at (110, 110, 104) at fdp_middle_idler, local wall 1.73 mm. Change: wall round the bore 1.7 to 4.0 mm; or a pressed bronze or steel bushing; the load opens the layers: turn the part on the bed so it runs along them.
-- tendon edc 139 N (home) [primary]: SF 0.95, in-layer, 48 MPa at (111, 149, 40) at edc_idler, local wall 2.50 mm. Change: wall round the bore 2.5 to 5.5 mm; or a pressed bronze or steel bushing.
-- tendon fdp_little 131 N (home): ILL POSED, not judged (a load has no place on the part (load 3 finds no surface of the part within reach of (103.6, 109.3, 116.0) mm)).
-- tendon fdp_little 131 N (power_grasp): ILL POSED, not judged (a load has no place on the part (load 3 finds no surface of the part within reach of (103.6, 109.3, 116.0) mm)).
+- tendon opp_opponens 139 N (home) [primary]: SF 0.14, in-layer, 319 MPa at (110, 143, 161) at opp_opponens_lane_2, local wall 1.82 mm. Change: wall 1.8 mm: a wall alone does not reach SF 2 here (it would take 7.0 mm) at the critical point, or a rib along the load; or a steel eyelet or sleeve at opp_opponens_lane_2.
+- tendon fdp_ring 131 N (home) [primary]: SF 0.18, interlayer, 254 MPa at (112, 147, 163) at fdp_ring_lane_end, local wall 1.02 mm. Change: wall 1.0 to 3.5 mm at the critical point, or a rib along the load; or a steel eyelet or sleeve at fdp_ring_lane_end; the load opens the layers: turn the part on the bed so it runs along them.
+- tendon opp_reposition 139 N (home) [primary]: SF 0.21, interlayer, 199 MPa at (109, 144, 160) at opp_reposition_idler, local wall 1.53 mm. Change: wall round the bore 1.5 mm: a wall alone does not reach SF 2 here (it would take 15.0 mm); or a pressed bronze or steel bushing; the load opens the layers: turn the part on the bed so it runs along them.
+- screw_forearm_frame_elbow_5 preload [primary]: SF 0.22, in-layer, 206 MPa at (98, 103, 1) at screw_forearm_frame_elbow_5, local wall 0.94 mm. Change: the boss is open on 67 % of its turn (the hole or its counterbore, 7.7 mm across, breaks into a pocket or the outside; 0.1 mm of wall on the closed side): close it to a full ring of 2.5 mm wall (boss OD 12.7 mm) and rerun; or a brass heat-set insert M3 x 5.7 (boss OD 7.5 mm or more) with a washer under the head; or 33 N of preload (from 300) in the torque spec.
+- screw_forearm_frame_elbow_6 preload [primary]: SF 0.23, interlayer, 182 MPa at (156, 103, 0) at screw_forearm_frame_elbow_6, local wall 2.03 mm. Change: the boss is open on 62 % of its turn (the hole or its counterbore, 7.6 mm across, breaks into a pocket or the outside; 0.2 mm of wall on the closed side): close it to a full ring of 2.5 mm wall (boss OD 12.6 mm) and rerun; or a brass heat-set insert M3 x 5.7 (boss OD 7.5 mm or more) with a washer under the head; or 35 N of preload (from 300) in the torque spec; the load opens the layers: turn the part on the bed so it runs along them.
+- screw_forearm_frame_elbow_3 preload [primary]: SF 0.29, in-layer, 157 MPa at (162, 148, 1) at screw_forearm_frame_elbow_3, local wall 1.75 mm. Change: the boss is open on 71 % of its turn (the hole or its counterbore, 7.7 mm across, breaks into a pocket or the outside; 0.1 mm of wall on the closed side): close it to a full ring of 2.5 mm wall (boss OD 12.7 mm) and rerun; or a brass heat-set insert M3 x 5.7 (boss OD 7.5 mm or more) with a washer under the head; or 43 N of preload (from 300) in the torque spec.
+- screw_forearm_frame_elbow_4 preload [primary]: SF 0.29, in-layer, 156 MPa at (94, 148, 1) at screw_forearm_frame_elbow_4, local wall 1.57 mm. Change: the boss is open on 62 % of its turn (the hole or its counterbore, 7.7 mm across, breaks into a pocket or the outside; 0.1 mm of wall on the closed side): close it to a full ring of 2.5 mm wall (boss OD 12.7 mm) and rerun; or a brass heat-set insert M3 x 5.7 (boss OD 7.5 mm or more) with a washer under the head; or 43 N of preload (from 300) in the torque spec.
+- tendon fpl 131 N (home) [primary]: SF 0.29, interlayer, 92 MPa at (148, 111, 160) at fpl_lane_2, local wall 0.71 mm. Change: round the edge the cord turns on at fpl_lane_2 to R 6.0 mm (now sharp: R 1.0, the cord radius); wall 0.7 to 2.0 mm under it; or a steel eyelet or sleeve at the site; the load opens the layers: turn the part on the bed so it runs along them.
+- tendon fdp_index 131 N (home) [primary]: SF 0.35, in-layer, 130 MPa at (146, 110, 167) at fdp_index_lane_end, local wall 2.67 mm. Change: round the edge the cord turns on at fdp_index_lane_end to R 6.0 mm (now sharp: R 1.0, the cord radius); wall 2.7 to 6.5 mm under it; or a steel eyelet or sleeve at the site.
+- tendon wfx_extensor 129 N (power_grasp) [primary]: SF 0.50, interlayer, 76 MPa at (152, 112, 155) at wfx_extensor_lane_end, local wall 1.59 mm. Change: wall 1.6 to 3.5 mm at the critical point, or a rib along the load; or a steel eyelet or sleeve at wfx_extensor_lane_end; the load opens the layers: turn the part on the bed so it runs along them.
+- tendon epl 139 N (home) [primary]: SF 0.61, interlayer, 70 MPa at (143, 146, 160) at epl_lane_end, local wall 2.17 mm. Change: wall 2.2 to 4.0 mm at the critical point, or a rib along the load; the load opens the layers: turn the part on the bed so it runs along them.
+- tendon fdp_little 131 N (home) [primary]: SF 0.73, interlayer, 57 MPa at (110, 112, 41) at fdp_little_idler, local wall 3.85 mm. Change: wall round the bore 3.9 mm: a wall alone does not reach SF 2 here (it would take 11.0 mm); or a pressed bronze or steel bushing; the load opens the layers: turn the part on the bed so it runs along them.
+- tendon fdp_middle 131 N (home) [primary]: SF 0.76, interlayer, 44 MPa at (109, 110, 103) at fdp_middle_idler, local wall 3.59 mm. Change: wall round the bore 3.6 mm: a wall alone does not reach SF 2 here (it would take 9.5 mm); or a pressed bronze or steel bushing; the load opens the layers: turn the part on the bed so it runs along them.
+- tendon wdv_ulnar 129 N (home) [primary]: SF 0.79, interlayer, 56 MPa at (145, 144, 41) at wdv_ulnar_idler, local wall 3.81 mm. Change: wall round the bore 3.8 mm: a wall alone does not reach SF 2 here (it would take 10.0 mm); or a pressed bronze or steel bushing; the load opens the layers: turn the part on the bed so it runs along them.
+- tendon wfx_flexor 129 N (home) [primary]: SF 0.81, interlayer, 49 MPa at (144, 99, 51) at wfx_flexor_idler, local wall 1.97 mm. Change: wall round the bore 2.0 to 5.0 mm; or a pressed bronze or steel bushing; the load opens the layers: turn the part on the bed so it runs along them.
+- tendon tab_adductor 139 N (power_grasp) [primary]: SF 0.84, in-layer, 54 MPa at (108, 146, 165) at tab_adductor_lane_end, local wall 0.61 mm. Change: wall 0.6 to 1.5 mm at the critical point, or a rib along the load.
+- tendon wdv_radial 129 N (power_grasp) [primary]: SF 0.86, interlayer, 44 MPa at (152, 141, 165) at wdv_radial_lane_end, local wall 0.86 mm. Change: wall 0.9 to 1.5 mm at the critical point, or a rib along the load; the load opens the layers: turn the part on the bed so it runs along them.
+- tendon edc 139 N (home) [primary]: SF 0.93, in-layer, 48 MPa at (111, 149, 41) at edc_idler, local wall 2.27 mm. Change: wall round the bore 2.3 to 5.0 mm; or a pressed bronze or steel bushing.
+- wrist_flex bearing across [bending]: SF 1.01, interlayer, 44 MPa at (148, 145, 157), local wall 1.96 mm. Change: wall round the bore 2.0 to 4.0 mm; or a pressed bronze or steel bushing; the load opens the layers: turn the part on the bed so it runs along them.
+- wrist_flex bearing along: ILL POSED, not judged (a load has no place on the part (bearing load 1 finds no wall facing it)).
 
 ### middle_distal (PETG), min SF 0.22
 
@@ -124,11 +126,11 @@ says a wall alone does not reach SF 2. Locations are in the part's print frame (
 
 ### forearm_frame_elbow (PETG), min SF 0.32
 
-- tendon tab_adductor 139 N (home) [primary]: SF 0.32, in-layer, 142 MPa at (105, 151, 64) at tab_adductor_lane_3, local wall 5.16 mm. Change: wall 5.2 mm: a wall alone does not reach SF 2 here (it would take 13.0 mm) at the critical point, or a rib along the load; or a steel eyelet or sleeve at tab_adductor_lane_3.
-- screw_forearm_frame_elbow_2 preload [primary]: SF 0.53, in-layer, 39 MPa at (129, 131, 10) at screw_forearm_frame_elbow_2, local wall 1.66 mm. Change: the boss is open on 31 % of its turn (the hole or its counterbore, 11.2 mm across, breaks into a pocket or the outside; 2.0 mm of wall on the closed side): close it to a full ring of 2.5 mm wall (boss OD 16.2 mm) and rerun; or a brass heat-set insert M3 x 5.7 (boss OD 7.5 mm or more) with a washer under the head; or 80 N of preload (from 300) in the torque spec.
-- tendon tab_abductor 139 N (home) [primary]: SF 0.63, interlayer, 49 MPa at (144, 152, 62) at tab_abductor_idler, local wall 0.16 mm. Change: a sliver 0.2 mm thick at the critical point: fill it, 1.5 mm at least; or a pressed bronze or steel bushing; the load opens the layers: turn the part on the bed so it runs along them.
-- insert_m3_sleeve_2 preload [primary]: SF 1.18, interlayer, 18 MPa at (128, 94, 13) at insert_m3_sleeve_2, local wall 4.41 mm. Change: the boss is open on 79 % of its turn (the hole or its counterbore, 9.9 mm across, breaks into a pocket or the outside; 5.5 mm of wall on the closed side): close it to a full ring of 2.5 mm wall (boss OD 14.9 mm) and rerun; or a brass heat-set insert M3 x 5.7 (boss OD 7.5 mm or more) with a washer under the head; or 177 N of preload (from 300) in the torque spec; the load opens the layers: turn the part on the bed so it runs along them.
-- insert_m3_sleeve_1 preload [primary]: SF 1.54, in-layer, 29 MPa at (128, 161, 13) at insert_m3_sleeve_1, local wall 6.23 mm. Change: the boss is open on 79 % of its turn (the hole or its counterbore, 8.3 mm across, breaks into a pocket or the outside; 2.4 mm of wall on the closed side): close it to a full ring of 2.5 mm wall (boss OD 13.3 mm) and rerun; or a brass heat-set insert M3 x 5.7 (boss OD 7.5 mm or more) with a washer under the head; or 231 N of preload (from 300) in the torque spec.
+- tendon tab_adductor 139 N (home) [primary]: SF 0.32, in-layer, 142 MPa at (105, 151, 64) at tab_adductor_lane_3, local wall 5.13 mm. Change: wall 5.1 mm: a wall alone does not reach SF 2 here (it would take 13.0 mm) at the critical point, or a rib along the load; or a steel eyelet or sleeve at tab_adductor_lane_3.
+- screw_forearm_frame_elbow_2 preload [primary]: SF 0.53, in-layer, 40 MPa at (129, 131, 10) at screw_forearm_frame_elbow_2, local wall 1.66 mm. Change: the boss is open on 31 % of its turn (the hole or its counterbore, 11.2 mm across, breaks into a pocket or the outside; 2.0 mm of wall on the closed side): close it to a full ring of 2.5 mm wall (boss OD 16.2 mm) and rerun; or a brass heat-set insert M3 x 5.7 (boss OD 7.5 mm or more) with a washer under the head; or 80 N of preload (from 300) in the torque spec.
+- tendon tab_abductor 139 N (home) [primary]: SF 0.63, interlayer, 48 MPa at (144, 152, 62) at tab_abductor_idler, local wall 0.18 mm. Change: a sliver 0.2 mm thick at the critical point: fill it, 1.5 mm at least; or a pressed bronze or steel bushing; the load opens the layers: turn the part on the bed so it runs along them.
+- insert_m3_sleeve_2 preload [primary]: SF 1.29, interlayer, 17 MPa at (128, 94, 13) at insert_m3_sleeve_2, local wall 4.49 mm. Change: the boss is open on 79 % of its turn (the hole or its counterbore, 9.9 mm across, breaks into a pocket or the outside; 5.5 mm of wall on the closed side): close it to a full ring of 2.5 mm wall (boss OD 14.9 mm) and rerun; or a brass heat-set insert M3 x 5.7 (boss OD 7.5 mm or more) with a washer under the head; or 194 N of preload (from 300) in the torque spec; the load opens the layers: turn the part on the bed so it runs along them.
+- insert_m3_sleeve_1 preload [primary]: SF 1.49, in-layer, 30 MPa at (128, 161, 13) at insert_m3_sleeve_1, local wall 5.09 mm. Change: the boss is open on 79 % of its turn (the hole or its counterbore, 8.3 mm across, breaks into a pocket or the outside; 2.3 mm of wall on the closed side): close it to a full ring of 2.5 mm wall (boss OD 13.3 mm) and rerun; or a brass heat-set insert M3 x 5.7 (boss OD 7.5 mm or more) with a washer under the head; or 224 N of preload (from 300) in the torque spec.
 
 ### middle_middle (PETG), min SF 0.32
 
@@ -145,13 +147,13 @@ says a wall alone does not reach SF 2. Locations are in the part's print frame (
 - tendon epl 139 N (home) [primary]: SF 0.75, in-layer, 34 MPa at (133, 123, 11) at insertion, local wall 3.83 mm. Change: face under the knot 3.8 to 6.5 mm; or a crimp seat with a washer.
 - tendon epl 139 N (power_grasp) [primary]: SF 0.83, in-layer, 54 MPa at (134, 119, 14) at insertion, local wall 1.17 mm. Change: face under the knot 1.2 to 2.0 mm; or a crimp seat with a washer.
 
-### elbow_cap (PETG), min SF 0.33
+### elbow_cap (PETG), min SF 0.36
 
-- drop 1 m on the elbow cap [impact]: SF 0.33, in-layer, 105 MPa at (168, 123, 141), local wall 0.12 mm. Change: a sliver 0.1 mm thick at the critical point: fill it, 1.5 mm at least at the critical point, or a rib along the load.
-- screw_elbow_cap_4 preload [primary]: SF 0.70, in-layer, 64 MPa at (129, 163, 2) at screw_elbow_cap_4, local wall 2.88 mm. Change: the boss is open on 71 % of its turn (the hole or its counterbore, 3.9 mm across, breaks into a pocket or the outside; 2.5 mm of wall on the closed side): close it to a full ring of 2.5 mm wall (boss OD 8.9 mm) and rerun; or a brass heat-set insert M3 x 5.7 (boss OD 7.5 mm or more) with a washer under the head; or 105 N of preload (from 300) in the torque spec.
-- screw_elbow_cap_5 preload [primary]: SF 0.71, in-layer, 64 MPa at (128, 93, 2) at screw_elbow_cap_5, local wall 3.25 mm. Change: the boss is open on 71 % of its turn (the hole or its counterbore, 4.0 mm across, breaks into a pocket or the outside; 2.5 mm of wall on the closed side): close it to a full ring of 2.5 mm wall (boss OD 9.0 mm) and rerun; or a brass heat-set insert M3 x 5.7 (boss OD 7.5 mm or more) with a washer under the head; or 106 N of preload (from 300) in the torque spec.
-- screw_elbow_cap_3 preload [primary]: SF 0.75, in-layer, 60 MPa at (82, 128, 2) at screw_elbow_cap_3, local wall 2.89 mm. Change: the boss is open on 71 % of its turn (the hole or its counterbore, 4.0 mm across, breaks into a pocket or the outside; 2.5 mm of wall on the closed side): close it to a full ring of 2.5 mm wall (boss OD 9.0 mm) and rerun; or a brass heat-set insert M3 x 5.7 (boss OD 7.5 mm or more) with a washer under the head; or 112 N of preload (from 300) in the torque spec.
+- drop 1 m on the elbow cap [impact]: SF 0.36, in-layer, 99 MPa at (168, 123, 141), local wall 0.12 mm. Change: a sliver 0.1 mm thick at the critical point: fill it, 1.5 mm at least at the critical point, or a rib along the load.
+- screw_elbow_cap_3 preload [primary]: SF 0.65, in-layer, 69 MPa at (82, 128, 2) at screw_elbow_cap_3, local wall 5.48 mm. Change: the boss is open on 71 % of its turn (the hole or its counterbore, 4.0 mm across, breaks into a pocket or the outside; 2.5 mm of wall on the closed side): close it to a full ring of 2.5 mm wall (boss OD 9.0 mm) and rerun; or a brass heat-set insert M3 x 5.7 (boss OD 7.5 mm or more) with a washer under the head; or 98 N of preload (from 300) in the torque spec.
+- screw_elbow_cap_5 preload [primary]: SF 0.71, in-layer, 64 MPa at (128, 93, 2) at screw_elbow_cap_5, local wall 1.55 mm. Change: the boss is open on 71 % of its turn (the hole or its counterbore, 4.1 mm across, breaks into a pocket or the outside; 2.5 mm of wall on the closed side): close it to a full ring of 2.5 mm wall (boss OD 9.1 mm) and rerun; or a brass heat-set insert M3 x 5.7 (boss OD 7.5 mm or more) with a washer under the head; or 106 N of preload (from 300) in the torque spec.
 - screw_elbow_cap_2 preload [primary]: SF 0.79, in-layer, 57 MPa at (173, 127, 2) at screw_elbow_cap_2, local wall 2.77 mm. Change: the boss is open on 71 % of its turn (the hole or its counterbore, 4.0 mm across, breaks into a pocket or the outside; 2.5 mm of wall on the closed side): close it to a full ring of 2.5 mm wall (boss OD 9.0 mm) and rerun; or a brass heat-set insert M3 x 5.7 (boss OD 7.5 mm or more) with a washer under the head; or 118 N of preload (from 300) in the torque spec.
+- screw_elbow_cap_4 preload [primary]: SF 0.83, in-layer, 54 MPa at (128, 163, 2) at screw_elbow_cap_4, local wall 3.79 mm. Change: the boss is open on 71 % of its turn (the hole or its counterbore, 3.9 mm across, breaks into a pocket or the outside; 2.5 mm of wall on the closed side): close it to a full ring of 2.5 mm wall (boss OD 8.9 mm) and rerun; or a brass heat-set insert M3 x 5.7 (boss OD 7.5 mm or more) with a washer under the head; or 124 N of preload (from 300) in the torque spec.
 
 ### middle_proximal (PETG), min SF 0.38
 
@@ -162,11 +164,12 @@ says a wall alone does not reach SF 2. Locations are in the part's print frame (
 
 ### thumb_proximal (PETG), min SF 0.38
 
-- ball 150 g 9 m/s [impact]: SF 0.38, in-layer, 73 MPa at (128, 150, 10), local wall 4.66 mm. Change: wall 4.7 mm: a wall alone does not reach SF 2 here (it would take 11.0 mm) at the critical point, or a rib along the load.
-- tendon epl 139 N (power_grasp) [primary]: SF 0.53, in-layer, 53 MPa at (135, 114, 10) at pp_in, local wall 3.67 mm. Change: round the edge the cord turns on at pp_in to R 4.0 mm (now sharp: R 1.0, the cord radius); wall 3.7 to 7.5 mm under it.
-- tendon fpl 131 N (power_grasp) [primary]: SF 0.74, in-layer, 61 MPa at (122, 118, 9) at pp_in, local wall 5.79 mm. Change: round the edge the cord turns on at pp_in to R 3.0 mm (now sharp: R 1.0, the cord radius); wall 5.8 mm: a wall alone does not reach SF 2 here (it would take 10.0 mm) under it.
-- thumb_ip bearing across [bending]: SF 1.15, in-layer, 23 MPa at (122, 142, 10), local wall 6.66 mm. Change: wall round the bore 6.7 mm: a wall alone does not reach SF 2 here (it would take 12.0 mm); or a pressed bronze or steel bushing.
-- tendon epl 139 N (home): ILL POSED, not judged (a load has no place on the part (load 3 finds no surface of the part within reach of (133.8, 140.5, 10.4) mm)).
+- ball 150 g 9 m/s [impact]: SF 0.38, in-layer, 64 MPa at (129, 151, 9), local wall 4.64 mm. Change: wall 4.6 mm: a wall alone does not reach SF 2 here (it would take 11.0 mm) at the critical point, or a rib along the load.
+- tendon epl 139 N (power_grasp) [primary]: SF 0.65, in-layer, 60 MPa at (134, 115, 10) at pp_in, local wall 5.47 mm. Change: round the edge the cord turns on at pp_in to R 3.5 mm (now sharp: R 1.0, the cord radius); wall 5.5 mm: a wall alone does not reach SF 2 here (it would take 10.0 mm) under it.
+- tendon fpl 131 N (power_grasp) [primary]: SF 0.80, in-layer, 56 MPa at (124, 138, 10) at pp_out, local wall 4.45 mm. Change: wall 4.5 to 7.5 mm at the critical point, or a rib along the load.
+- thumb_ip bearing across [bending]: SF 1.04, in-layer, 31 MPa at (123, 142, 10), local wall 7.59 mm. Change: wall round the bore 7.6 mm: a wall alone does not reach SF 2 here (it would take 15.0 mm); or a pressed bronze or steel bushing.
+- tendon fpl 131 N (home) [primary]: SF 1.36, in-layer, 33 MPa at (121, 140, 12) at pp_out, local wall 1.65 mm. Change: wall 1.7 to 2.5 mm at the critical point, or a rib along the load.
+- tendon epl 139 N (home): ILL POSED, not judged (a load has no place on the part (load 3 finds no surface of the part within reach of (134.6, 140.5, 10.4) mm)).
 
 ### index_proximal (PETG), min SF 0.39
 
@@ -189,12 +192,12 @@ says a wall alone does not reach SF 2. Locations are in the part's print frame (
 - ball tennis 58 g 9 m/s [impact]: SF 1.28, in-layer, 25 MPa at (128, 147, 4), local wall 5.03 mm. Change: wall 5.0 to 6.5 mm at the critical point, or a rib along the load.
 - ring_dip bearing across: ILL POSED, not judged (rigid rotation).
 
-### little_proximal (PETG), min SF 0.41
+### little_proximal (PETG), min SF 0.43
 
-- tendon fdp_little 131 N (power_grasp) [primary]: SF 0.41, in-layer, 72 MPa at (126, 137, 9) at A2_out, local wall 10.98 mm. Change: wall 11.0 mm: a wall alone does not reach SF 2 here (it would take 24.5 mm) at the critical point, or a rib along the load; or a steel eyelet or sleeve at A2_out.
-- ball 150 g 9 m/s [impact]: SF 0.73, in-layer, 53 MPa at (129, 152, 11), local wall 3.54 mm. Change: wall 3.5 to 6.0 mm at the critical point, or a rib along the load.
-- tendon edc 35 N (power_grasp) [primary]: SF 1.18, interlayer, 36 MPa at (134, 117, 8) at ext_in, local wall 1.61 mm. Change: round the edge the cord turns on at ext_in to R 2.0 mm (now sharp: R 1.0, the cord radius); wall 1.6 to 2.5 mm under it; the load opens the layers: turn the part on the bed so it runs along them.
-- tendon fdp_little 131 N (home) [primary]: SF 1.61, in-layer, 28 MPa at (122, 141, 10) at A2_out, local wall 3.21 mm. Change: round the edge the cord turns on at A2_out to R 1.5 mm (now sharp: R 1.0, the cord radius); wall 3.2 to 4.0 mm under it.
+- tendon fdp_little 131 N (power_grasp) [primary]: SF 0.43, in-layer, 64 MPa at (126, 137, 9) at A2_out, local wall 10.50 mm. Change: wall 10.5 mm: a wall alone does not reach SF 2 here (it would take 23.0 mm) at the critical point, or a rib along the load; or a steel eyelet or sleeve at A2_out.
+- ball 150 g 9 m/s [impact]: SF 0.84, in-layer, 53 MPa at (128, 152, 6), local wall 3.65 mm. Change: wall 3.6 to 6.0 mm at the critical point, or a rib along the load.
+- tendon edc 35 N (home) [primary]: SF 1.19, in-layer, 38 MPa at (133, 118, 8) at ext_in, local wall 3.32 mm. Change: round the edge the cord turns on at ext_in to R 2.0 mm (now sharp: R 1.0, the cord radius); wall 3.3 to 4.5 mm under it.
+- tendon fdp_little 131 N (home) [primary]: SF 1.59, in-layer, 28 MPa at (121, 142, 8) at A2_out, local wall 4.42 mm. Change: round the edge the cord turns on at A2_out to R 1.5 mm (now sharp: R 1.0, the cord radius); wall 4.4 to 5.0 mm under it.
 
 ### little_middle (PETG), min SF 0.46
 
@@ -255,10 +258,6 @@ says a wall alone does not reach SF 2. Locations are in the part's print frame (
 - ball 150 g 9 m/s [impact]: SF 0.22, in-layer, 25 MPa at (141, 116, 2), local wall 2.95 mm. Change: TPU: impact strain screen, not a stiff-part SF (see the pads line).
 - press 20 N [bending]: SF 1.85, in-layer, 4 MPa at (140, 114, 0), local wall 3.79 mm. Change: TPU: impact strain screen, not a stiff-part SF (see the pads line).
 
-### thumb_proximal_pad (TPU 95A), min SF 0.28, TPU: strain screen (see cad_requests.md)
-
-- ball 150 g 9 m/s [impact]: SF 0.28, in-layer, 26 MPa at (137, 134, 1), local wall 6.08 mm. Change: TPU: impact strain screen, not a stiff-part SF (see the pads line).
-
 ### middle_proximal_pad (TPU 95A), min SF 0.29, TPU: strain screen (see cad_requests.md)
 
 - ball 150 g 9 m/s [impact]: SF 0.29, in-layer, 18 MPa at (121, 118, 1), local wall 3.42 mm. Change: TPU: impact strain screen, not a stiff-part SF (see the pads line).
@@ -266,6 +265,10 @@ says a wall alone does not reach SF 2. Locations are in the part's print frame (
 ### index_proximal_pad (TPU 95A), min SF 0.30, TPU: strain screen (see cad_requests.md)
 
 - ball 150 g 9 m/s [impact]: SF 0.30, in-layer, 17 MPa at (121, 119, 1), local wall 2.57 mm. Change: TPU: impact strain screen, not a stiff-part SF (see the pads line).
+
+### thumb_proximal_pad (TPU 95A), min SF 0.30, TPU: strain screen (see cad_requests.md)
+
+- ball 150 g 9 m/s [impact]: SF 0.30, in-layer, 16 MPa at (137, 122, 4), local wall 5.80 mm. Change: TPU: impact strain screen, not a stiff-part SF (see the pads line).
 
 ### little_proximal_pad (TPU 95A), min SF 0.45, TPU: strain screen (see cad_requests.md)
 
@@ -287,22 +290,22 @@ says a wall alone does not reach SF 2. Locations are in the part's print frame (
 
 - wrist_flex bearing along [primary]: SF 0.59, interlayer, 10 MPa at (101, 128, 23), local wall 24.22 mm. Change: TPU: impact strain screen, not a stiff-part SF (see the pads line).
 
-### index_middle_pad (TPU 95A), min SF 0.76, TPU: strain screen (see cad_requests.md)
+### index_middle_pad (TPU 95A), min SF 0.75, TPU: strain screen (see cad_requests.md)
 
-- ball tennis 58 g 9 m/s [impact]: SF 0.76, interlayer, 4 MPa at (136, 126, 3), local wall 5.49 mm. Change: TPU: impact strain screen, not a stiff-part SF (see the pads line).
+- ball tennis 58 g 9 m/s [impact]: SF 0.75, interlayer, 4 MPa at (136, 126, 3), local wall 5.49 mm. Change: TPU: impact strain screen, not a stiff-part SF (see the pads line).
 
-### ring_middle_pad (TPU 95A), min SF 0.85, TPU: strain screen (see cad_requests.md)
+### middle_middle_pad (TPU 95A), min SF 0.94, TPU: strain screen (see cad_requests.md)
 
-- ball tennis 58 g 9 m/s [impact]: SF 0.85, in-layer, 5 MPa at (135, 132, 4), local wall 6.59 mm. Change: TPU: impact strain screen, not a stiff-part SF (see the pads line).
+- ball tennis 58 g 9 m/s [impact]: SF 0.94, in-layer, 5 MPa at (136, 123, 4), local wall 7.37 mm. Change: TPU: impact strain screen, not a stiff-part SF (see the pads line).
 
 ### little_tip_pad (TPU 95A), min SF 0.98, TPU: strain screen (see cad_requests.md)
 
 - ball tennis 58 g 9 m/s [impact]: SF 0.98, in-layer, 5 MPa at (133, 129, 4), local wall 6.45 mm. Change: TPU: impact strain screen, not a stiff-part SF (see the pads line).
 - fall 1 m on the fingertips [impact]: SF 1.16, in-layer, 6 MPa at (133, 132, 2), local wall 4.35 mm. Change: TPU: impact strain screen, not a stiff-part SF (see the pads line).
 
-### middle_middle_pad (TPU 95A), min SF 0.98, TPU: strain screen (see cad_requests.md)
+### ring_middle_pad (TPU 95A), min SF 1.00, TPU: strain screen (see cad_requests.md)
 
-- ball tennis 58 g 9 m/s [impact]: SF 0.98, in-layer, 5 MPa at (136, 123, 4), local wall 7.37 mm. Change: TPU: impact strain screen, not a stiff-part SF (see the pads line).
+- ball tennis 58 g 9 m/s [impact]: SF 1.00, in-layer, 4 MPa at (135, 124, 4), local wall 6.28 mm. Change: TPU: impact strain screen, not a stiff-part SF (see the pads line).
 
 ### index_tip_pad (TPU 95A), min SF 1.01, TPU: strain screen (see cad_requests.md)
 

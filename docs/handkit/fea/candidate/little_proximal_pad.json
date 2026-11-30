@@ -23,7 +23,7 @@
     {
       "case": "all",
       "kind": "fixture",
-      "what": "surface within 0.6 mm of little_proximal held (12191 points sampled on it)",
+      "what": "surface within 0.6 mm of little_proximal held (12007 points sampled on it)",
       "rule": "rule 1c (no pin: the part is held where it rests on its link's stiffer parts)"
     },
     {
@@ -43,99 +43,99 @@
     {
       "name": "press 20 N",
       "note": "press",
-      "max_von_mises": 1.3766573790357746,
-      "max_von_mises_raw": 3.4294292229780807,
+      "max_von_mises": 1.3917912609619147,
+      "max_von_mises_raw": 3.41235961475337,
       "von_mises_at": [
         121.24012908935548,
         122.69969940185547,
         1.3499999999999999
       ],
-      "max_interlayer": 0.08617617550418616,
-      "utilisation": 0.17208217237947182,
-      "safety_factor": 5.811177219420626,
+      "max_interlayer": 0.08733679571007898,
+      "utilisation": 0.17397390762023934,
+      "safety_factor": 5.747988383308949,
       "mode": "in_layer",
       "critical_at": [
         121.24012908935548,
         122.69969940185547,
         1.3499999999999999
       ],
-      "max_displacement": 0.12787538735491472,
+      "max_displacement": 0.12773513918767368,
       "displacement_at": [
         120.19012908935547,
         122.84969940185547,
         0.8999999999999999
       ],
       "applied": [
-        2.4531407218069967,
-        -3.5304481428387255,
+        2.4901706532637706,
+        -3.5044277147467406,
         0.0
       ],
       "requested": [
-        11.41243727101516,
-        -16.424258751467114,
+        11.584706952140145,
+        -16.303207194691353,
         0.0
       ],
-      "iterations": 28,
-      "residual": 9.901942108903568e-7,
+      "iterations": 29,
+      "residual": 6.06276268847338e-7,
       "warnings": [
         "79 % of the load lands on held nodes and is carried straight to the fixture"
       ],
-      "rigid_share": 0.026098848446271528,
-      "rigid_rotation_deg": 0.005003902080497486,
+      "rigid_share": 0.026628112387671155,
+      "rigid_rotation_deg": 0.005048307128268613,
       "pivot_share": 0.0,
       "ill_posed": null
     },
     {
       "name": "ball 150 g 9 m/s",
       "note": "impact, quasi-static peak force 551 N",
-      "max_von_mises": 17.762748040192967,
-      "max_von_mises_raw": 29.27769678933043,
+      "max_von_mises": 17.78315105098434,
+      "max_von_mises_raw": 29.261324498495803,
       "von_mises_at": [
         120.94012908935547,
         124.19969940185547,
         0.75
       ],
-      "max_interlayer": 1.877519060677367,
-      "utilisation": 2.220343505024121,
-      "safety_factor": 0.4503807621375848,
+      "max_interlayer": 1.8817462939120484,
+      "utilisation": 2.2228938813730426,
+      "safety_factor": 0.4498640301183957,
       "mode": "in_layer",
       "critical_at": [
         120.94012908935547,
         124.19969940185547,
         0.75
       ],
-      "max_displacement": 1.8513315362560805,
+      "max_displacement": 1.855880269913578,
       "displacement_at": [
         121.69012908935547,
         124.64969940185547,
         2.1
       ],
       "applied": [
-        116.61488964917775,
-        -167.8268258031351,
+        118.37518058241342,
+        -166.5898933582918,
         0.0
       ],
       "requested": [
-        314.61208526629065,
-        -452.7753513156925,
+        319.36112548616904,
+        -449.4382654857727,
         0.0
       ],
       "iterations": 30,
-      "residual": 9.65172672915416e-7,
+      "residual": 9.734242149771394e-7,
       "warnings": [
         "63 % of the load lands on held nodes and is carried straight to the fixture"
       ],
-      "rigid_share": 0.16949726977605584,
-      "rigid_rotation_deg": 0.6530730479616172,
+      "rigid_share": 0.1697161301968605,
+      "rigid_rotation_deg": 0.6545499243043744,
       "pivot_share": 0.0,
       "ill_posed": null
     }
   ],
-  "min_safety_factor": 0.4503807621375848,
+  "min_safety_factor": 0.4498640301183957,
   "governing_case": "ball 150 g 9 m/s",
   "safety_target": 2.0,
   "passed": false,
-  "seconds": 0.128465459,
+  "seconds": 0.611974958,
   "warnings": [],
   "infill_fraction": 0.07687511690255003
 }

@@ -2050,7 +2050,7 @@
   "governing_case": "little_abd bearing across",
   "safety_target": 2.0,
   "passed": false,
-  "seconds": 45.8591255,
+  "seconds": 161.798587875,
   "warnings": [
     "3 ill-posed case(s), failed: thumb_cmc_abd bearing along, thumb_cmc_abd bearing across, little_abd bearing along"
   ],

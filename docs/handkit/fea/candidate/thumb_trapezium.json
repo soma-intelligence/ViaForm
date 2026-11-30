@@ -447,7 +447,7 @@
   "governing_case": "thumb_cmc_flex bearing across",
   "safety_target": 2.0,
   "passed": false,
-  "seconds": 1.8362475,
+  "seconds": 6.04872125,
   "warnings": [],
   "infill_fraction": 0.5210072118638059
 }

@@ -634,7 +634,7 @@
   "governing_case": "index_dip bearing across",
   "safety_target": 2.0,
   "passed": false,
-  "seconds": 5.927728917,
+  "seconds": 33.081549167,
   "warnings": [],
   "infill_fraction": 0.3395853172202259
 }

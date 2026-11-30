@@ -290,7 +290,7 @@
   "governing_case": "tendon opp_reposition 139 N (home)",
   "safety_target": 2.0,
   "passed": true,
-  "seconds": 0.961749833,
+  "seconds": 7.16453675,
   "warnings": [],
   "infill_fraction": 0.0
 }

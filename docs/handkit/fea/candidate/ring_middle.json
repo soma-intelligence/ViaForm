@@ -636,7 +636,7 @@
   "governing_case": "ring_dip bearing across",
   "safety_target": 2.0,
   "passed": false,
-  "seconds": 5.18561575,
+  "seconds": 20.426181709,
   "warnings": [
     "1 ill-posed case(s), failed: ring_dip bearing across"
   ],

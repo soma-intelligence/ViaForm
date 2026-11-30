@@ -810,7 +810,7 @@
   "governing_case": "tendon fpl 131 N (home)",
   "safety_target": 2.0,
   "passed": false,
-  "seconds": 5.857642,
+  "seconds": 19.451469667,
   "warnings": [],
   "infill_fraction": 0.637100593364348
 }

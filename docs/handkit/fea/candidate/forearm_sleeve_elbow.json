@@ -29,13 +29,13 @@
     {
       "case": "all",
       "kind": "fixture",
-      "what": "surface within 0.6 mm of forearm_frame_elbow held (2167858 points sampled on it)",
+      "what": "surface within 0.6 mm of forearm_frame_elbow held (2173360 points sampled on it)",
       "rule": "rule 1c (the part rests on another part of its link)"
     },
     {
       "case": "all",
       "kind": "fixture",
-      "what": "surface within 0.6 mm of forearm_frame held (608594 points sampled on it)",
+      "what": "surface within 0.6 mm of forearm_frame held (588553 points sampled on it)",
       "rule": "rule 1c (the part rests on another part of its link)"
     },
     {
@@ -53,7 +53,7 @@
     {
       "case": "press 20 N",
       "kind": "load",
-      "what": "20 N on a 2 mm patch at (174.6, 141.7, 65.1) toward (-0.9, -0.3, 0.0)",
+      "what": "20 N on a 2 mm patch at (174.6, 141.7, 65.1) toward (-1.0, -0.3, -0.0)",
       "rule": "rule 4 (farthest surface point from the support, across the part)"
     },
     {
@@ -206,7 +206,7 @@
   "governing_case": "screw_forearm_sleeve_elbow_2 preload",
   "safety_target": 2.0,
   "passed": false,
-  "seconds": 7.959184958,
+  "seconds": 30.8309345,
   "warnings": [
     "1 ill-posed case(s), failed: press 20 N"
   ],
