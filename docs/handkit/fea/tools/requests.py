@@ -118,7 +118,7 @@ for f in sorted(glob.glob(os.path.join(cand, '*.json'))):
         # keep falling with the voxel (a sharp corner or the cord's contact), unresolved.
         loose = [x for x in sub if x.get('converged') is False]
         low = min([min(x['safety_factor'], x.get('finer_safety_factor') or 1e9) for x in loose] or [None]) if loose else None
-        items.append({'case': c['name'], 'kind': k, 'sf': round(sf, 2), 'mode': c['mode'], 'mpa': round(c['max_von_mises'], 1), 'at': [round(x, 1) for x in p], 'site': site, 'wall_mm': round(t, 2) if t else None, 'change': change,
+        items.append({'case': c['name'], 'kind': k, 'sf': round(sf, 2), 'peak_sf': round(c['peak_safety_factor'], 2) if c.get('peak_safety_factor') and c.get('critical_distance') else None, 'mode': c['mode'], 'mpa': round(c['max_von_mises'], 1), 'at': [round(x, 1) for x in p], 'site': site, 'wall_mm': round(t, 2) if t else None, 'change': change,
                       'coarse_sf': round(c['coarse_safety_factor'], 2) if c.get('coarse_safety_factor') is not None else None, 'fine_voxel': round(fine['voxel'], 3) if fine else None,
                       'unresolved_sf': round(low, 2) if low is not None and low < sf else None})
     ill = [(c['name'], c['ill_posed']) for c in r['cases'] if c['ill_posed']]

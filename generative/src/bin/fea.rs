@@ -4,7 +4,7 @@
 //! viaform-fea <part.stl | assembly.json | study.json> [--auto] [--json] [--out DIR]
 //!             [--params FILE] [--part NAME]... [--except NAME]... [--material NAME] [--voxel MM]
 //!             [--target-elements N] [--build X,Y,Z] [--target SF] [--threads N] [--no-images]
-//!             [--case NAME]... [--refine | --no-refine] [--refine-check]
+//!             [--case NAME]... [--refine | --no-refine] [--refine-check] [--no-tcd]
 //! ```
 //!
 //! - `part.stl --auto`: one part, automatic load cases from its own bores and extent.
@@ -20,7 +20,8 @@
 //! NAME. `--refine`: thin walls under the target are solved again in a cube round the critical
 //! point at a finer voxel (a submodel, `Options::refine`; the assembly params may also turn it
 //! on); `--refine-check` also solves each cube at a second voxel (1.5 times finer, or coarser
-//! at the smallest voxel) and reports both.
+//! at the smallest voxel) and reports both. `--no-tcd`: judge the worst voxel instead of the
+//! critical distance (`Options::tcd`; the voxel peak is reported either way).
 //!
 //! Exit codes: 0 every part keeps the safety target; 1 some part is under it or has an ill-posed
 //! case (a case's `ill_posed` says why: held on one pin it turns about, or a solve that does not
@@ -54,15 +55,16 @@ struct Args {
     cases: Vec<String>,
     refine: Option<bool>,
     refine_check: bool,
+    no_tcd: bool,
 }
 
 fn usage(msg: &str) -> ! {
-    eprintln!("viaform-fea: {msg}\nusage: viaform-fea <part.stl | assembly.json | study.json> [--auto] [--json] [--out DIR] [--params FILE] [--part NAME]... [--except NAME]... [--material NAME] [--voxel MM] [--target-elements N] [--build X,Y,Z] [--target SF] [--threads N] [--no-images] [--case NAME]... [--refine | --no-refine] [--refine-check]");
+    eprintln!("viaform-fea: {msg}\nusage: viaform-fea <part.stl | assembly.json | study.json> [--auto] [--json] [--out DIR] [--params FILE] [--part NAME]... [--except NAME]... [--material NAME] [--voxel MM] [--target-elements N] [--build X,Y,Z] [--target SF] [--threads N] [--no-images] [--case NAME]... [--refine | --no-refine] [--refine-check] [--no-tcd]");
     std::process::exit(2);
 }
 
 fn parse() -> Args {
-    let mut a = Args { input: PathBuf::new(), auto: false, json: false, out: None, params: None, parts: Vec::new(), except: Vec::new(), material: None, voxel: None, target_elements: None, build: None, target: None, threads: 4, images: true, cases: Vec::new(), refine: None, refine_check: false };
+    let mut a = Args { input: PathBuf::new(), auto: false, json: false, out: None, params: None, parts: Vec::new(), except: Vec::new(), material: None, voxel: None, target_elements: None, build: None, target: None, threads: 4, images: true, cases: Vec::new(), refine: None, refine_check: false, no_tcd: false };
     let mut it = std::env::args().skip(1);
     let mut input = None;
     while let Some(x) = it.next() {
@@ -74,6 +76,7 @@ fn parse() -> Args {
             "--refine" => a.refine = Some(true),
             "--no-refine" => a.refine = Some(false),
             "--refine-check" => a.refine_check = true,
+            "--no-tcd" => a.no_tcd = true,
             "--case" => a.cases.push(val("--case")),
             "--out" => a.out = Some(PathBuf::from(val("--out"))),
             "--params" => a.params = Some(PathBuf::from(val("--params"))),
@@ -126,6 +129,9 @@ fn options(a: &Args, base: Option<Options>) -> Options {
     }
     if !a.cases.is_empty() {
         o.only_cases = a.cases.clone();
+    }
+    if a.no_tcd {
+        o.tcd = false;
     }
     o
 }
@@ -183,7 +189,7 @@ fn part_entry(name: &str, r: Result<StressResult, String>, out: Option<&Path>, i
             let cases: Vec<Value> = rep
                 .cases
                 .iter()
-                .map(|c| json!({"name": c.name, "max_von_mises_mpa": c.max_von_mises, "max_von_mises_raw_mpa": c.max_von_mises_raw, "max_interlayer": c.max_interlayer, "safety_factor": c.safety_factor, "mode": c.mode, "location_mm": c.critical_at, "von_mises_at_mm": c.von_mises_at, "max_displacement_mm": c.max_displacement, "displacement_at_mm": c.displacement_at, "rigid_share": c.rigid_share, "pivot_share": c.pivot_share, "ill_posed": c.ill_posed, "warnings": c.warnings, "coarse_safety_factor": c.coarse_safety_factor, "refine_note": c.refine_note, "submodels": c.submodels}))
+                .map(|c| json!({"name": c.name, "max_von_mises_mpa": c.max_von_mises, "max_von_mises_raw_mpa": c.max_von_mises_raw, "max_interlayer": c.max_interlayer, "safety_factor": c.safety_factor, "peak_safety_factor": c.peak_safety_factor, "peak_location_mm": c.peak_at, "critical_distance_mm": c.critical_distance, "mode": c.mode, "location_mm": c.critical_at, "von_mises_at_mm": c.von_mises_at, "max_displacement_mm": c.max_displacement, "displacement_at_mm": c.displacement_at, "rigid_share": c.rigid_share, "pivot_share": c.pivot_share, "ill_posed": c.ill_posed, "warnings": c.warnings, "coarse_safety_factor": c.coarse_safety_factor, "refine_note": c.refine_note, "submodels": c.submodels}))
                 .collect();
             let status = if rep.passed { "pass" } else { "fail" };
             (

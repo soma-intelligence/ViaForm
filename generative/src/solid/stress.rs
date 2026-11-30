@@ -58,6 +58,10 @@ pub struct PrintMaterial {
     /// Where the values come from.
     #[serde(default)]
     pub source: String,
+    /// Critical distance L of the theory of critical distances, mm (point method: the index
+    /// is read L / 2 under the surface at the hot spot); 0: the voxel peak is judged.
+    #[serde(default)]
+    pub critical_distance: f64,
 }
 
 impl PrintMaterial {
@@ -75,7 +79,8 @@ impl PrintMaterial {
                 yield_xy: 45.0,
                 yield_z: 27.0,
                 shear_z: 24.0,
-                source: "PETG filament data sheets (Prusament PETG: tensile yield 47 MPa, modulus about 2.0 GPa, printed XY); interlayer tensile 0.6 x in-layer and modulus 0.85 x after Ahn et al. 2002 (Rapid Prototyping J. 8(4)) and Kovan et al. 2017 (FDM z-strength 50 to 70 % of XY); interlayer shear assumed 0.9 x interlayer tensile.".into(),
+                source: "PETG filament data sheets (Prusament PETG: tensile yield 47 MPa, modulus about 2.0 GPa, printed XY); interlayer tensile 0.6 x in-layer and modulus 0.85 x after Ahn et al. 2002 (Rapid Prototyping J. 8(4)) and Kovan et al. 2017 (FDM z-strength 50 to 70 % of XY); interlayer shear assumed 0.9 x interlayer tensile. Critical distance (static TCD, Susmel and Taylor): L = (1 / pi) (K_Ic / sigma_0)^2 with sigma_0 the in-layer strength (45 MPa, sigma_0 = UTS for a linear-elastic printed polymer, Ahmed and Susmel 2018) and K_Ic 1.9 MPa m^0.5 (printed PETG 1.81 to 2.09 MPa m^0.5, Polymers 11 (2019) 1220): 0.57 mm.".into(),
+                critical_distance: 0.57,
             },
             PrintMaterial {
                 name: "PLA+".into(),
@@ -88,7 +93,8 @@ impl PrintMaterial {
                 yield_xy: 52.0,
                 yield_z: 30.0,
                 shear_z: 26.0,
-                source: "PLA+ filament data sheets (eSun PLA+: tensile 52 to 60 MPa, modulus 3.3 GPa printed); interlayer 0.58 x in-layer (Torre et al. 2020, PLA z-axis 40 to 60 % of XY; Ahn et al. 2002), shear assumed 0.85 x interlayer.".into(),
+                source: "PLA+ filament data sheets (eSun PLA+: tensile 52 to 60 MPa, modulus 3.3 GPa printed); interlayer 0.58 x in-layer (Torre et al. 2020, PLA z-axis 40 to 60 % of XY; Ahn et al. 2002), shear assumed 0.85 x interlayer. Critical distance L = (1 / pi) (K_Ic / sigma_0)^2 with K_Ic 3.7 MPa m^0.5 for printed PLA and sigma_0 52 MPa: 1.6 mm (Ahmed and Susmel 2018, Fatigue Fract Eng Mater Struct 41: 2071, who fit L = 4.6 mm on their PLA notches).".into(),
+                critical_distance: 1.6,
             },
             PrintMaterial {
                 name: "TPU 95A".into(),
@@ -102,6 +108,7 @@ impl PrintMaterial {
                 yield_z: 5.5,
                 shear_z: 5.0,
                 source: "TPU 95A data sheets (Ninjatek Cheetah / Prusament TPU: secant modulus about 26 MPa, tensile 30 to 40 MPa at break); design stress taken at 30 % strain (about 8 MPa), interlayer 0.7 x. Linear elasticity on an elastomer: a screening figure only.".into(),
+                critical_distance: 0.0,
             },
             PrintMaterial {
                 name: "TPU 85A".into(),
@@ -115,6 +122,7 @@ impl PrintMaterial {
                 yield_z: 2.8,
                 shear_z: 2.5,
                 source: "TPU 85A data sheets (Ninjatek NinjaFlex 85A: tensile modulus 12 MPa, tensile 26 MPa at 660 % elongation); design stress taken at 30 % strain (about 4 MPa), interlayer 0.7 x. Linear elasticity on an elastomer: a screening figure only.".into(),
+                critical_distance: 0.0,
             },
         ]
     }
@@ -150,6 +158,7 @@ impl PrintMaterial {
             yield_z: strength,
             shear_z: strength / 3f64.sqrt(),
             source: String::new(),
+            critical_distance: 0.0,
         }
     }
 
@@ -506,11 +515,20 @@ pub struct Options {
     pub refine: Option<Refine>,
     /// Only the cases whose name contains one of these (every case when empty).
     pub only_cases: Vec<String>,
+    /// Judge the index by the theory of critical distances (the material's
+    /// `critical_distance`) instead of the voxel peak; the peak is kept as
+    /// `peak_safety_factor`.
+    #[serde(default = "yes_tcd")]
+    pub tcd: bool,
+}
+
+fn yes_tcd() -> bool {
+    true
 }
 
 impl Default for Options {
     fn default() -> Self {
-        Self { voxel: None, target_elements: 250_000, min_voxel: 0.3, build: [0.0, 0.0, 1.0], safety_target: 2.0, exclude_layers: 1, tolerance: 1e-6, min_contact_mm2: 4.0, infill: None, pivot_share_limit: 0.8, refine: None, only_cases: Vec::new() }
+        Self { voxel: None, target_elements: 250_000, min_voxel: 0.3, build: [0.0, 0.0, 1.0], safety_target: 2.0, exclude_layers: 1, tolerance: 1e-6, min_contact_mm2: 4.0, infill: None, pivot_share_limit: 0.8, refine: None, only_cases: Vec::new(), tcd: true }
     }
 }
 
@@ -572,8 +590,11 @@ pub struct Submodel {
     pub wall_voxels: f64,
     /// The coarse figure there.
     pub coarse_safety_factor: f64,
-    /// The fine figures.
+    /// The fine figures (`safety_factor` by the critical distance when the material has one,
+    /// `peak_safety_factor` at the worst voxel).
     pub safety_factor: f64,
+    #[serde(default)]
+    pub peak_safety_factor: f64,
     pub mode: String,
     pub critical_at: [f64; 3],
     pub max_von_mises: f64,
@@ -674,8 +695,18 @@ pub struct CaseResult {
     pub max_interlayer: f64,
     /// Worst of von Mises over the in-layer yield and the interlayer index.
     pub utilisation: f64,
-    /// 1 / utilisation.
+    /// 1 / utilisation: the judged figure (the critical-distance figure when the material has
+    /// a critical distance, else the voxel peak).
     pub safety_factor: f64,
+    /// 1 / the voxel peak of the index (for information when the critical distance judges).
+    #[serde(default)]
+    pub peak_safety_factor: f64,
+    /// Where the voxel peak is.
+    #[serde(default)]
+    pub peak_at: [f64; 3],
+    /// The critical distance used, mm (0: the voxel peak judges).
+    #[serde(default)]
+    pub critical_distance: f64,
     /// "in_layer" or "interlayer": which index governs.
     pub mode: String,
     /// Where the governing index peaks.
@@ -976,6 +1007,166 @@ fn infill_factors(vox: &Voxels, infill: Option<Infill>, cut: bool) -> (Vec<f64>,
         }
     }
     (stiff, strong)
+}
+
+/// The theory of critical distances, point method (Taylor 2007; Susmel and Taylor): the
+/// index that judges a hot spot is the linear-elastic index L / 2 under the surface, along the
+/// inward normal, not the peak at the surface, so a sharp corner (whose voxel peak grows as the
+/// voxel shrinks) reads a value that no longer depends on the voxel once the voxel is finer
+/// than L / 2. Every judged element on the surface (a void among its 26 neighbours) is read at
+/// that depth (inward normal from the solid in its 5 x 5 x 5 neighbourhood, the index
+/// interpolated between the element centres, solid ones only); an element deeper than L / 2
+/// is read at its own centre. In a wall thinner than 4 L across the surface (along the
+/// geometric inward normal) the depth is an eighth of that wall, so a thin wall in plain bending keeps at least three quarters of its
+/// surface stress (the TCD is calibrated on bodies thicker than L; past that the relief it
+/// would give a smooth bent wall is capped at 4 / 3). A surface element
+/// whose element centre is already deeper than that point is read at its centre. Returns the
+/// worst index, where, and whether the interlayer index governs there.
+fn tcd_point(g: &Grid, young: &[f64], per: &[(f64, f64, f64)], judged: &(dyn Fn(usize) -> bool + Sync), l: f64) -> Option<(f64, [f64; 3], bool)> {
+    let n = g.n;
+    let h = g.h;
+    let solid_ijk = |i: i64, j: i64, k: i64| -> bool {
+        i >= 0 && j >= 0 && k >= 0 && (i as usize) < n[0] && (j as usize) < n[1] && (k as usize) < n[2] && young[g.element(i as usize, j as usize, k as usize)] > 0.0
+    };
+    let solid_at = |p: [f64; 3]| -> bool {
+        let q: [f64; 3] = std::array::from_fn(|a| ((p[a] - g.origin[a]) / h).floor());
+        solid_ijk(q[0] as i64, q[1] as i64, q[2] as i64)
+    };
+    let surface = |e: usize| -> bool {
+        let [i, j, k] = g.element_ijk(e).map(|x| x as i64);
+        (-1..=1).any(|a| (-1..=1).any(|b| (-1..=1).any(|c| !solid_ijk(i + a, j + b, k + c))))
+    };
+    // Interpolated (in-layer, interlayer) indices at p, over solid element centres.
+    let sample = |p: [f64; 3]| -> Option<(f64, f64)> {
+        let q: [f64; 3] = std::array::from_fn(|a| (p[a] - g.origin[a]) / h - 0.5);
+        let i0: [i64; 3] = std::array::from_fn(|a| q[a].floor() as i64);
+        let t: [f64; 3] = std::array::from_fn(|a| q[a] - i0[a] as f64);
+        let (mut w, mut a, mut b) = (0.0, 0.0, 0.0);
+        for c in 0..8 {
+            let o = [c & 1, (c >> 1) & 1, (c >> 2) & 1];
+            let (i, j, k) = (i0[0] + o[0] as i64, i0[1] + o[1] as i64, i0[2] + o[2] as i64);
+            if !solid_ijk(i, j, k) {
+                continue;
+            }
+            let wt: f64 = (0..3).map(|x| if o[x] == 1 { t[x] } else { 1.0 - t[x] }).product();
+            let e = g.element(i as usize, j as usize, k as usize);
+            w += wt;
+            a += wt * per[e].1;
+            b += wt * per[e].2;
+        }
+        (w > 1e-9).then(|| (a / w, b / w))
+    };
+    // Depth (steps of whole voxels, 26-connected) of every solid element under the surface.
+    let ne = g.elements();
+    let mut depth = vec![u32::MAX; ne];
+    let mut queue = std::collections::VecDeque::new();
+    for e in 0..ne {
+        if young[e] > 0.0 && surface(e) {
+            depth[e] = 0;
+            queue.push_back(e);
+        }
+    }
+    while let Some(e) = queue.pop_front() {
+        let [i, j, k] = g.element_ijk(e).map(|x| x as i64);
+        for a in -1..=1 {
+            for b in -1..=1 {
+                for c in -1..=1 {
+                    if solid_ijk(i + a, j + b, k + c) {
+                        let f = g.element((i + a) as usize, (j + b) as usize, (k + c) as usize);
+                        if depth[f] == u32::MAX {
+                            depth[f] = depth[e] + 1;
+                            queue.push_back(f);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    let half = 0.5 * l;
+    (0..ne)
+        .into_par_iter()
+        .filter(|&e| judged(e))
+        .filter_map(|e| {
+            let c = g.element_center(e);
+            let own = (per[e].1, per[e].2);
+            let read = if depth[e] > 0 {
+                // An interior element: judged at its centre only when it lies deeper than L / 2.
+                if (depth[e] as f64 + 0.5) * h < half {
+                    return None;
+                }
+                own
+            } else {
+                let [i, j, k] = g.element_ijk(e).map(|x| x as i64);
+                let mut nv = [0.0; 3];
+                for a in -2..=2i64 {
+                    for b in -2..=2i64 {
+                        for cc in -2..=2i64 {
+                            if solid_ijk(i + a, j + b, k + cc) {
+                                nv[0] += a as f64;
+                                nv[1] += b as f64;
+                                nv[2] += cc as f64;
+                            }
+                        }
+                    }
+                }
+                let len = (nv[0] * nv[0] + nv[1] * nv[1] + nv[2] * nv[2]).sqrt();
+                // The focus path: of the 26 lattice directions and the geometric normal, the
+                // one along which the index has fallen most at the critical distance (the
+                // notch bisector at a notch, through the wall in bending, the radius at a
+                // hole; along a notch's tip line the index does not fall, so that line is
+                // never taken).
+                let mut dirs: Vec<[f64; 3]> = Vec::with_capacity(27);
+                if len > 1e-9 {
+                    dirs.push(nv.map(|x| x / len));
+                }
+                for a in -1..=1i64 {
+                    for b in -1..=1i64 {
+                        for cc in -1..=1i64 {
+                            if (a, b, cc) != (0, 0, 0) {
+                                let v = [a as f64, b as f64, cc as f64];
+                                let m = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
+                                dirs.push(v.map(|x| x / m));
+                            }
+                        }
+                    }
+                }
+                let step = 0.25 * h;
+                // The wall along a path: from the element centre (half a voxel under the
+                // surface) to the first void (up to 4 L).
+                let wall_along = |nn: [f64; 3]| {
+                    let mut run = 0.0;
+                    while run < 4.0 * l + h && solid_at(std::array::from_fn(|a| c[a] + (run + step) * nn[a])) {
+                        run += step;
+                    }
+                    run + 0.5 * h + 0.5 * step
+                };
+                // The depth: L / 2, or an eighth of the wall across the surface (along the
+                // inward normal) when that wall is thinner than 4 L.
+                let walls: Vec<f64> = dirs.iter().map(|&nn| wall_along(nn)).collect();
+                let across = if len > 1e-9 { walls[0] } else { walls.iter().cloned().fold(f64::INFINITY, f64::min) };
+                let d0 = half.min(0.125 * across);
+                let mut best: Option<(f64, f64)> = None;
+                for (nn, wall) in dirs.iter().zip(&walls) {
+                    // An oblique path stays in the near half of the material it crosses.
+                    let d = d0.min(0.5 * wall);
+                    if d <= 0.5 * h {
+                        continue;
+                    }
+                    let p: [f64; 3] = std::array::from_fn(|a| c[a] + (d - 0.5 * h) * nn[a]);
+                    if !solid_at(p) {
+                        continue;
+                    }
+                    if let Some(v) = sample(p)
+                        && best.is_none_or(|b| v.0.max(v.1) < b.0.max(b.1))
+                    {
+                        best = Some(v);
+                    }
+                }
+                best.unwrap_or(own)
+            };
+            Some((read.0.max(read.1), c, read.1 > read.0))
+        })
+        .reduce_with(|x, y| if y.0 > x.0 { y } else { x })
 }
 
 struct Context<'a> {
@@ -1595,6 +1786,19 @@ impl<'a> Context<'a> {
         r.max_von_mises = best_vm.max(0.0);
         r.utilisation = best_ut.max(0.0);
         r.safety_factor = if r.utilisation > 1.0 / SF_CAP { 1.0 / r.utilisation } else { SF_CAP };
+        r.peak_safety_factor = r.safety_factor;
+        r.peak_at = r.critical_at;
+        let l = self.material.critical_distance;
+        if self.options.tcd && l > 0.0 && best_ut > 0.0 {
+            let judged = |e: usize| prep.young[e] > 0.0 && (!excluded[e] || all_excluded);
+            if let Some((ut, at, inter)) = tcd_point(g, &prep.young, &per, &judged, l) {
+                r.utilisation = ut;
+                r.safety_factor = if ut > 1.0 / SF_CAP { 1.0 / ut } else { SF_CAP };
+                r.critical_at = at;
+                r.mode = if inter { "interlayer".into() } else { "in_layer".into() };
+                r.critical_distance = l;
+            }
+        }
         let (dm, dv) = u.par_chunks(3).enumerate().map(|(v, p)| ((p[0] * p[0] + p[1] * p[1] + p[2] * p[2]).sqrt(), v)).reduce(|| (0.0, 0), |a, b| if b.0 > a.0 { b } else { a });
         r.max_displacement = dm;
         r.displacement_at = g.node_position(dv);
@@ -1765,17 +1969,37 @@ impl<'a> Context<'a> {
         // The case: the lowest of the fine figures and the coarse one outside the cubes.
         let rest = worst(&judged_boxes);
         let mut sf = SF_CAP;
+        let mut peak = SF_CAP;
+        let mut peak_at = sv.res.peak_at;
         let (mut at, mut mode, mut vm) = (sv.res.critical_at, sv.res.mode.clone(), 0.0f64);
         if let Some((e, ut)) = rest {
             let s = if ut > 1.0 / SF_CAP { 1.0 / ut } else { SF_CAP };
             sf = s;
+            peak = s;
             at = g.element_center(e);
+            peak_at = at;
             mode = if sv.per[e].2 > sv.per[e].1 { "interlayer".into() } else { "in_layer".into() };
+            // Outside the cubes, the part grid by the critical distance, as without cubes.
+            let l = self.material.critical_distance;
+            if self.options.tcd && l > 0.0 {
+                let judged = |e: usize| sv.judged[e] && outside(&judged_boxes, e);
+                if let Some((ut, p, inter)) = tcd_point(g, &prep.young, &sv.per, &judged, l) {
+                    sf = if ut > 1.0 / SF_CAP { 1.0 / ut } else { SF_CAP };
+                    at = p;
+                    mode = if inter { "interlayer".into() } else { "in_layer".into() };
+                }
+            }
         }
         let vm_rest = (0..g.elements()).filter(|&e| sv.judged[e] && outside(&judged_boxes, e)).map(|e| sv.per[e].0).fold(0.0, f64::max);
         vm = vm.max(vm_rest);
         for sm in subs.iter().filter(|s| s.converged != Some(false)) {
             vm = vm.max(sm.max_von_mises);
+            let sp = if sm.peak_safety_factor > 0.0 { sm.peak_safety_factor } else { sm.safety_factor };
+            if sp < peak {
+                // The cube's worst voxel lies near its judged point (its own TCD point).
+                peak = sp;
+                peak_at = sm.critical_at;
+            }
             if sm.safety_factor < sf {
                 sf = sm.safety_factor;
                 at = sm.critical_at;
@@ -1785,6 +2009,8 @@ impl<'a> Context<'a> {
         let r = &mut sv.res;
         r.coarse_safety_factor = Some(coarse);
         r.safety_factor = sf;
+        r.peak_safety_factor = peak.min(sf);
+        r.peak_at = peak_at;
         r.utilisation = 1.0 / sf;
         r.critical_at = at;
         r.mode = mode;
@@ -2187,6 +2413,7 @@ impl<'a> Context<'a> {
             judged_min: jmin,
             judged_max: jmax,
             safety_factor: sv.res.safety_factor,
+            peak_safety_factor: sv.res.peak_safety_factor,
             mode: sv.res.mode.clone(),
             critical_at: sv.res.critical_at,
             max_von_mises: sv.res.max_von_mises,

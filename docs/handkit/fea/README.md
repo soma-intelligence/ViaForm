@@ -83,6 +83,60 @@ moment: the part grid gives SF 2.69, the beam 1.33, the cube 1.28 at 0.12 mm and
 cube: no cube falls far under the beam (the band round the load). A torque on a lopsided target
 puts no net force on the part.
 
+## Critical distance (notch-insensitive judgement)
+
+The voxel peak at a sharp inside corner or the root of a notch grows without bound as the voxel
+shrinks (a singular elastic field), so a part's SF there says more about the voxel than about
+the part. Since 2026-11-30 every case is judged by the theory of critical distances, point
+method (Taylor 2007, The Theory of Critical Distances; Susmel and Taylor): the index that
+judges a hot spot is the linear-elastic index at L / 2 under the surface, with
+
+    L = (1 / pi) (K_Ic / sigma_0)^2
+
+and sigma_0 the in-layer strength (for a printed polymer that stays near linear to failure,
+sigma_0 = UTS, Ahmed and Susmel 2018, Fatigue Fract Eng Mater Struct 41(10) 2071-2098,
+doi 10.1111/ffe.12746).
+
+| Material | K_Ic MPa m^0.5 | sigma_0 MPa | L mm | Source |
+|---|---|---|---|---|
+| PETG | 1.9 | 45 | 0.57 | printed PETG 1.81 to 2.09 MPa m^0.5, Polymers 11 (2019) 1220 (PMC6680790) |
+| PLA+ | 3.7 | 52 | 1.6 | Ahmed and Susmel 2018 fit L = 4.6 mm on printed PLA (sigma_0 = UTS 42.9 MPa, so K_Ic 5.2); 3.7 keeps L shorter, closer to the peak, on the safe side |
+| TPU 95A | - | - | 0 | no TCD: the pads are a strain screen, judged at the voxel peak |
+
+How it is read (`tcd_point` in `generative/src/solid/stress.rs`): every judged element on the
+surface is read at depth d along the path into the body (an oblique path stops at half the
+material it crosses), among the 26 lattice directions and
+the geometric inward normal, where the index has fallen most (the notch bisector at a notch,
+through the wall in bending, the radius at a hole; along a notch's tip line the index does not
+fall, so that line is never taken). The index is interpolated between solid element centres.
+d = L / 2, or an eighth of the wall across the surface (along the geometric inward normal) when
+that wall is thinner than 4 L, so a
+thin wall in plain bending keeps at least three quarters of its surface stress: the TCD is
+calibrated on bodies thicker than L, and the relief it would give a smooth bent wall is capped
+at 4 / 3. An element deeper than L / 2 is read at its centre. The case SF is the lowest over
+all of these. In a refined case the cubes are judged the same way, and the part grid outside
+them too.
+
+Both figures are reported: `safety_factor` (judged, by critical distance) and
+`peak_safety_factor` with `peak_at` (the worst voxel, for information), plus
+`critical_distance` (L, mm; 0 when judged at the peak). `results.json` carries both per case
+and `min_primary_peak_safety_factor` per part, `candidate/table.md` has a "Worst voxel
+(primary)" column and each request line gives the worst voxel beside the judged SF.
+`viaform-fea --no-tcd` (or `options.tcd: false`) judges the peak as before.
+
+Tests (`generative/tests/stress_loads.rs`):
+
+- a 40 x 12 x 4 bar with a 60 deg V notch 4 mm deep pulled at 400 N (L = 1 mm) at voxels 0.25,
+  0.18 and 0.12 mm: the voxel peak SF falls with the voxel (1.02, 0.87, 0.76) and the TCD SF
+  does not (1.95, 1.91, 1.94, within 2 %);
+- a 60 x 40 x 1 plate with a 12 mm hole (d / w 0.3, Heywood Kt 2.34) pulled at 600 N, L 0.57 mm,
+  voxel 0.15 mm: the voxel peak reads 17 % under Kt sigma_net (a staircase circle), and the TCD
+  over the peak follows Kirsch's decay from h / 2 to L / 2 within 10 % (0.85 against 0.93; the
+  edge voxels of the staircase read a few per cent over the field one voxel in). The TCD
+  index is 22 % under Kirsch's decayed Kt sigma_net, the same under-read as the peak;
+- a 1.2 mm strip bent as a cantilever (L 0.57 mm, so the wall is under 4 L), voxel 0.1 mm: the
+  TCD over the peak is 0.80, the linear bending profile gives 0.82 (the point at t / 8).
+
 ## Run of 2026-11-30 on the CAD CANDIDATE a92a2dc6 (final, against 7e0462dd)
 
 Input: `assembly.json` sha256

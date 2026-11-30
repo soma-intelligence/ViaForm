@@ -27,7 +27,9 @@ for e in cli['parts']:
     cases = []
     for c in r['cases']:
         cases.append({'case': c['name'], 'kind': kind(c['name']), 'max_von_mises_mpa': round(c['max_von_mises'], 2), 'max_von_mises_raw_mpa': round(c['max_von_mises_raw'], 2),
-                      'interlayer_index': round(c['max_interlayer'], 3), 'safety_factor': round(c['safety_factor'], 3), 'mode': c['mode'],
+                      'interlayer_index': round(c['max_interlayer'], 3), 'safety_factor': round(c['safety_factor'], 3),
+                      'peak_safety_factor': round(c['peak_safety_factor'], 3) if c.get('peak_safety_factor') else None,
+                      'critical_distance_mm': c.get('critical_distance') or None, 'mode': c['mode'],
                       'location_mm': [round(x, 1) for x in c['critical_at']], 'max_displacement_mm': round(c['max_displacement'], 3),
                       'displacement_at_mm': [round(x, 1) for x in c['displacement_at']], 'rigid_share': round(c.get('rigid_share', 0), 3),
                       'pivot_share': round(c.get('pivot_share', 0), 3), 'ill_posed': c.get('ill_posed'),
@@ -35,6 +37,7 @@ for e in cli['parts']:
                       'refine_note': c.get('refine_note'),
                       'submodels': [{'voxel_mm': round(x['voxel'], 3), 'center_mm': [round(v, 1) for v in x['center']], 'half_mm': round(x['half'], 2), 'wall_mm': round(x['wall_mm'], 2), 'wall_voxels': round(x['wall_voxels'], 2),
                                      'coarse_safety_factor': round(x['coarse_safety_factor'], 3), 'safety_factor': round(x['safety_factor'], 3),
+                                     'peak_safety_factor': round(x['peak_safety_factor'], 3) if x.get('peak_safety_factor') else None,
                                      'finer_voxel_mm': round(x['finer_voxel'], 3) if x.get('finer_voxel') else None, 'finer_safety_factor': round(x['finer_safety_factor'], 3) if x.get('finer_safety_factor') else None,
                                      'converged': x.get('converged')} for x in c.get('submodels', [])]})
     judged = [c for c in cases if not c['ill_posed']]
@@ -44,6 +47,7 @@ for e in cli['parts']:
     parts.append({'name': name, 'status': e.get('status'), 'material': r['material'], 'min_safety_factor': round(r['min_safety_factor'], 3), 'governing_case': r['governing_case'],
                   'min_judged_safety_factor': gj['safety_factor'] if gj else None, 'governing_judged_case': gj['case'] if gj else None,
                   'min_primary_safety_factor': gp['safety_factor'] if gp else None, 'governing_primary_case': gp['case'] if gp else None,
+                  'min_primary_peak_safety_factor': min([c['peak_safety_factor'] or c['safety_factor'] for c in prim]) if prim else None,
                   'ill_posed_cases': [c['case'] for c in cases if c['ill_posed']], 'voxel_mm': r['voxel'], 'elements': r['elements'], 'fill': round(r['fill'], 3),
                   'seconds': round(r['seconds'], 1), 'cases': cases, 'images': ['candidate/%s.png' % name, 'candidate/%s_von_mises.png' % name], 'report': 'candidate/%s.json' % name})
 real = [p for p in parts if p['status'] != 'skipped']

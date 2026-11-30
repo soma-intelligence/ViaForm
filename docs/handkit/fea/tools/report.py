@@ -15,14 +15,14 @@ stiff = sorted([n for n, p in req.items() if 'TPU' not in p['material'] and p['i
 soft = sorted([n for n, p in req.items() if 'TPU' in p['material'] and p['items']], key=lambda n: req[n]['min_sf'])
 
 # table.md
-rows = ['| Part | Material | Min SF (all cases) | Governing case | Min SF (primary) | Voxel mm | Fill | Refined cases |', '|---|---|---|---|---|---|---|---|']
+rows = ['| Part | Material | Min SF (all cases) | Governing case | Min SF (primary) | Worst voxel (primary) | Voxel mm | Fill | Refined cases |', '|---|---|---|---|---|---|---|---|---|']
 real = [p for p in res['parts'] if p['status'] != 'skipped']
 for p in sorted(real, key=lambda p: p.get('min_judged_safety_factor') if p.get('min_judged_safety_factor') is not None else 1e9):
     nref = sum(1 for c in p.get('cases', []) if c.get('submodels'))
-    rows.append('| %s | %s | %s | %s | %s | %.2f | %.2f | %d |' % (p['name'], p['material'], f2(p.get('min_judged_safety_factor')), p.get('governing_judged_case') or '-', f2(p.get('min_primary_safety_factor')), p['voxel_mm'], p['fill'], nref))
+    rows.append('| %s | %s | %s | %s | %s | %s | %.2f | %.2f | %d |' % (p['name'], p['material'], f2(p.get('min_judged_safety_factor')), p.get('governing_judged_case') or '-', f2(p.get('min_primary_safety_factor')), f2(p.get('min_primary_peak_safety_factor')), p['voxel_mm'], p['fill'], nref))
 for p in res['parts']:
     if p['status'] == 'skipped':
-        rows.append('| %s | - | - | skipped: %s | - | - | - | - |' % (p['name'], p.get('reason')))
+        rows.append('| %s | - | - | skipped: %s | - | - | - | - | - |' % (p['name'], p.get('reason')))
 open(os.path.join(fea, 'candidate', 'table.md'), 'w').write('\n'.join(rows) + '\n')
 
 def lines(n, limit=None):
@@ -33,8 +33,9 @@ def lines(n, limit=None):
         fine = ' (thin wall solved again at %.2f mm voxels; part grid %s)' % (it['fine_voxel'], f2(it['coarse_sf'])) if it.get('fine_voxel') else ''
         if it.get('unresolved_sf') is not None:
             fine += ' (unresolved: finer voxels read down to SF %.2f and do not converge, a sharp corner or the contact; round the corner or spread the load)' % it['unresolved_sf']
-        out.append('- %s [%s]: SF %.2f%s, %s, %.0f MPa at %s%s, local wall %s mm. Change: %s.' % (
-            it['case'], it['kind'], it['sf'], fine, it['mode'].replace('_', '-'), it['mpa'], loc, site, f2(it['wall_mm']).replace('-', 'n/a'), '; '.join(it['change'])))
+        peak = ' (critical distance; worst voxel %.2f)' % it['peak_sf'] if it.get('peak_sf') is not None else ''
+        out.append('- %s [%s]: SF %.2f%s%s, %s, %.0f MPa at %s%s, local wall %s mm. Change: %s.' % (
+            it['case'], it['kind'], it['sf'], peak, fine, it['mode'].replace('_', '-'), it['mpa'], loc, site, f2(it['wall_mm']).replace('-', 'n/a'), '; '.join(it['change'])))
     for c, why in req[n]['ill']:
         out.append('- %s: ILL POSED, not judged (%s).' % (c, why.split(':')[0] if 'rigid rotation' in why else why.split(': it is not')[0]))
     return out
