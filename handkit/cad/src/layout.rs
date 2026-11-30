@@ -614,6 +614,9 @@ pub fn homes(m: &Model) -> BTreeMap<String, Pose> {
 /// side one bundle makes the pronation service loop (an arc at r LEAD_LOOP_R, 270 deg, over
 /// the fans) and drops to the driver bay roof.
 pub const LEAD_R: f64 = 2.0;
+/// Depth of the leads' run under their motor base (between the base and the spool screw
+/// heads of the row below, 0.5 mm clear of each).
+pub const LEAD_GAP_DROP: f64 = 2.5;
 pub const LEAD_CORNER_R: f64 = 33.5;
 /// 24 since the race shrank 4 mm (VF-4, 2026-11-29): the loop passes the race plate opening.
 pub const LEAD_LOOP_R: f64 = 24.0;
@@ -658,7 +661,10 @@ pub fn unit_leads(a: &Actuator) -> Vec<(&'static str, Vec<V3>)> {
             if row == 3 {
                 pts.push([u.base[0], u.base[1], LEAD_LOW_Z]);
             } else {
-                let zg = u.base[2] - 0.5 * STATION_GAP;
+                // 2.5 mm under the motor base, not mid gap (VF-4 viaform-report: at mid gap the
+                // 4 mm lead ran 1 mm into the M3 head on the spool of the unit below, whose top
+                // is 5 mm under this base).
+                let zg = u.base[2] - LEAD_GAP_DROP;
                 pts.push([u.base[0], u.base[1], zg]);
                 // The FPL lead runs 1 mm further in (the forearm tapers over its corner); the
                 // others keep the corner radius, clear of the wrist idler bearings.

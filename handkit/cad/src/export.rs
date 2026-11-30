@@ -81,6 +81,13 @@ pub fn light(m: &TriMesh, frac: f64, lo: usize, hi: usize) -> TriMesh {
     if m.f.len() <= target { m.clone() } else { crate::decimate::to_budget_quadric(m, 0.03, target) }
 }
 
+/// Light copy for the GLB (the photos and viaform-report's checks read it): the collapse error
+/// stays at most 0.12 mm, so the triangle budget is a target, not a limit.
+pub fn light_glb(m: &TriMesh, frac: f64, lo: usize, hi: usize) -> TriMesh {
+    let target = ((m.f.len() as f64 * frac) as usize).clamp(lo, hi);
+    if m.f.len() <= target { m.clone() } else { crate::decimate::to_budget_quadric_capped(m, 0.03, target, 0.12) }
+}
+
 /// Scene nodes at `angles`: printed parts, bought parts, and the tendons as thin tubes.
 pub fn scene<'a>(h: &Hand, meshes: &'a BTreeMap<String, TriMesh>, bought: &'a [(Bought, TriMesh)], tendon_meshes: &'a [(String, TriMesh)], angles: &Angles) -> Vec<Node<'a>> {
     let poses = h.model.poses(angles);
@@ -471,16 +478,16 @@ pub fn all(h: &Hand, meshes: &BTreeMap<String, TriMesh>, bought: &[(Bought, TriM
         .par_iter()
         .map(|(n, mm)| {
             let l = if skin_part(n) {
-                light(mm, 0.5, 4_000, 400_000)
+                light_glb(mm, 0.5, 4_000, 400_000)
             } else if frame_part(n) {
-                light(mm, 0.25, 4_000, 120_000)
+                light_glb(mm, 0.25, 4_000, 120_000)
             } else {
-                light(mm, 0.10, 4_000, 40_000)
+                light_glb(mm, 0.10, 4_000, 40_000)
             };
             (n.clone(), l)
         })
         .collect();
-    let light_bought: Vec<(Bought, TriMesh)> = bought.par_iter().map(|(b, mm)| (b.clone(), light(mm, 0.3, 200, 4_000))).collect();
+    let light_bought: Vec<(Bought, TriMesh)> = bought.par_iter().map(|(b, mm)| (b.clone(), light_glb(mm, 0.3, 200, 4_000))).collect();
     let mut glb_rows = Vec::new();
     for (name, a) in [("home", zero()), ("power_grasp", power_grasp())] {
         let tm = tendon_meshes(h, &a);
@@ -661,6 +668,27 @@ pub fn all(h: &Hand, meshes: &BTreeMap<String, TriMesh>, bought: &[(Bought, TriM
         if b.name.starts_with("lead_") { fits.push(json!({"a": b.name, "b": "lead_*", "why": "unit leads run bundled in one sleeve at the elbow loop"})); }
     }
     for p in h.parts.iter().filter(|p| p.name.starts_with("spool_")) { fits.push(json!({"a": p.name, "b": "actuator_*", "why": "spool on its unit's output"})); }
+    // VF-4: the rest of the contacts that are there by design, so viaform-report (which reads
+    // names, see docs/handkit/render/forearm-look/report.json) can tell them from real ones.
+    fits.push(json!({"a": "screw_spool_", "b": "actuator_*", "why": "spool screw in its unit's output"}));
+    if let Some(fe) = h.parts.iter().find(|p| p.name == "forearm_frame_elbow") {
+        for (i, _) in fe.fasteners.iter().enumerate().filter(|(_, f)| f.kind.contains("frame joint flange")) {
+            for (b, _) in bought.iter().filter(|(b, _)| b.name.starts_with("insert_m3_flange_")) {
+                fits.push(json!({"a": format!("screw_forearm_frame_elbow_{}", i + 1), "b": b.name, "why": "screw in its insert"}));
+            }
+        }
+    }
+    fits.push(json!({"a": "nut_quarter20_pem", "b": "end_plate_al", "why": "self-clinching nut pressed in the plate"}));
+    fits.push(json!({"a": "bearing_race_balls", "b": "elbow_cap", "why": "race balls in their groove"}));
+    fits.push(json!({"a": "bearing_race_balls", "b": "forearm_frame_elbow", "why": "race balls in their groove"}));
+    fits.push(json!({"a": "mcp_ligament", "b": "palm", "why": "ligament band on the palm"}));
+    for p in h.parts.iter().filter(|p| p.name.contains("pad")) {
+        for q in h.parts.iter().filter(|q| q.link == p.link && !q.name.contains("pad")) {
+            fits.push(json!({"a": p.name, "b": q.name, "why": "TPU pad on its core"}));
+        }
+    }
+    fits.push(json!({"a": "wrist_skin", "b": "*", "why": "soft TPU skin, snug over the wrist mechanism (at most 0.8 mm squeeze in the CAD fields)"}));
+    fits.push(json!({"a": "tendon_", "b": "*", "why": "Dyneema cord drawn straight between its sites: it runs in its PTFE channel, wraps and pins (checked by the tendon check, not as a body)"}));
     let asm = json!({
         "schema": "handkit-assembly/r5",
         "frame": "hand frame: +Z distal, +Y dorsal, +X radial for a LEFT hand (right-handed axes); a right hand is its mirror. Wrist crease at z = 0, elbow at z = -317 mm",

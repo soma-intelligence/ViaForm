@@ -1186,7 +1186,13 @@ pub fn cap_side_field(c: &CapSpec) -> Shape {
         let r_out = lerp(CAP_END_R, LIP_R, t);
         let r = (p[0] * p[0] + p[1] * p[1]).sqrt();
         let ole = 2.5 * (-((p[0] + 12.0) / 20.0).powi(2) - ((p[1] - r_out) / 12.0).powi(2) - ((z - ELBOW_Z) / 18.0).powi(2)).exp();
-        r - r_out - ole
+        // Flush seam (VF-4 renders: a 0.2 to 0.6 mm step and a groove at the lip): over its
+        // last 16 mm the cap takes the sleeve's own section (forearm_outer at that z), which
+        // is within 0.6 mm of round there, so the two skins meet without a step at home.
+        let w = smoothstep(CAP_LIP_Z - 16.0, CAP_LIP_Z - 4.0, z);
+        let sl = section(z);
+        let d_sl = superellipse(p[0] - sl.x0, p[1] - sl.y0, sl.a, sl.b, sl.n);
+        (1.0 - w) * (r - r_out - ole) + w * d_sl
     })
 }
 /// Outer radius of the cap's end face (VF-4: the cap tapers from the lip, LIP_R).
@@ -1213,6 +1219,16 @@ pub fn plate_screws(_c: &CapSpec) -> Vec<[f64; 2]> {
     let r = (CAP_END_R - 6.0) * std::f64::consts::FRAC_1_SQRT_2;
     vec![[r, r], [-r, r], [-r, -r], [r, -r]]
 }
+/// Lead channels through the driver bay (actuator.json `lead_channels`): four 12 mm channels
+/// at (+-35, +-12) do not fit the round cap (VF-4), so the axial space that stays free in
+/// every layer, mirrored or not, is used: two 10 mm channels on the dorsal and palmar axis for
+/// the ribbons (at most 5 stacked 6-way ribbons, 7.6 x 5 mm, 9.1 across) and four 6.6 mm
+/// channels in the corners for the phase and 12 V leads (at most 7 wires of 2.0 mm OD each,
+/// 6.0 mm hexagonal bundle). Centres (hand xy) and radii; they run from the spider to the
+/// bank layer.
+pub fn bay_lead_channels(_c: &CapSpec) -> Vec<([f64; 2], f64)> {
+    vec![([0.0, 32.3], 5.0), ([0.0, -32.3], 5.0), ([31.4, 12.7], 3.3), ([-31.4, 12.7], 3.3), ([-31.4, -12.7], 3.3), ([31.4, -12.7], 3.3)]
+}
 /// Outer radius of the plate screws' rings and their insert length.
 pub const PLATE_RING_R: f64 = 4.5;
 pub const PLATE_INSERT_L: f64 = 5.7;
@@ -1237,6 +1253,12 @@ pub const RACE_R: f64 = 33.5;
 pub const BALL_D: f64 = 5.0;
 pub const RACE_Z: f64 = -277.0;
 pub const N_BALLS: usize = 39;
+/// Ball loading plug: its axis PLUG_DZ under the race plane (load frame z), the M6 insert from
+/// PLUG_R0 (0.3 mm outside the ball groove) to PLUG_R1 (inside the skin), radius about the
+/// pronation axis.
+pub const PLUG_DZ: f64 = -0.6;
+pub const PLUG_R0: f64 = RACE_R + 0.5 * BALL_D + 0.1 + 0.3;
+pub const PLUG_R1: f64 = PLUG_R0 + 5.0;
 
 pub fn pro_frame() -> Pose {
     let z = pro_axis();
@@ -1487,9 +1509,17 @@ fn wrist_and_forearm(m: &Model, homes: &BTreeMap<String, Pose>, tendons: &[Tendo
         clear.push(cylinder(sub(idl.centre, scale(idl.axis, 1.7)), add(idl.centre, scale(idl.axis, 1.7)), IDLER_R + 0.9));
     }
     // The unit leads run through the bank (frame cut round them, 0.4 clear).
+    // Where a lead runs at a bank corner (r 30 and more) the cut is opened 3 mm outward, under
+    // the sleeve (VF-4 DFM: the 2.4 mm cut left 0.1 to 0.3 mm skins of liner over the leads).
+    let rad_out = |q: V3| { let r = (q[0] * q[0] + q[1] * q[1]).sqrt(); [q[0] * (r + 3.0) / r, q[1] * (r + 3.0) / r, q[2]] };
+    let rxy = |q: V3| (q[0] * q[0] + q[1] * q[1]).sqrt();
     for (_, pts) in unit_leads(a) {
         for w in pts.windows(2) {
             clear.push(capsule(w[0], w[1], LEAD_R + 0.4));
+            if rxy(w[0]) >= 30.0 && rxy(w[1]) >= 30.0 {
+                clear.push(capsule(rad_out(w[0]), rad_out(w[1]), LEAD_R + 0.4));
+                clear.push(capsule(scale(add(w[0], rad_out(w[0])), 0.5), scale(add(w[1], rad_out(w[1])), 0.5), LEAD_R + 0.4));
+            }
         }
     }
     let sz = sea_z(a);
@@ -1509,6 +1539,19 @@ fn wrist_and_forearm(m: &Model, homes: &BTreeMap<String, Pose>, tendons: &[Tendo
     // Clear the units, the windows, the carpus sweep and the tendons.
     let body_clear = union(bodies);
     frame = frame.minus(&body_clear);
+    // Where a unit body passes just under the liner's outside it left a film of 0.05 to 0.2 mm
+    // (VF-4 DFM on the faithful GLB): in the liner band the cut also runs 1.2 mm further out,
+    // so the film opens into the window instead.
+    let liner_band = {
+        let e = env_in.clone();
+        Shape::new(e.b, move |p| { let d = e.d(p); d.max(-1.7 - d) })
+    };
+    let films = union(us.iter().filter(|u| u.link == "radius").map(|u| {
+        let dir = unit([u.base[0], u.base[1], 0.0]);
+        let top = add(u.base, scale(u.axis, a.length()));
+        cylinder(add(sub(u.base, scale(u.axis, 0.8)), scale(dir, 1.2)), add(add(top, scale(u.axis, 0.5)), scale(dir, 1.2)), r_env + 0.3)
+    }).collect());
+    frame = frame.minus(&films.and(&liner_band));
     for u in us.iter().filter(|u| u.link == "radius") {
         let dir = unit([u.base[0], u.base[1], 0.0]);
         let mid = add(u.base, scale(u.axis, 0.5 * (a.motor_l + a.stage_l)));
@@ -1755,8 +1798,11 @@ fn wrist_and_forearm(m: &Model, homes: &BTreeMap<String, Pose>, tendons: &[Tendo
         // 1.0 mm over the sleeve's rebate (z under -14), 1.6 past the sleeve end.
         let t = 1.0 + 0.6 * smoothstep(-14.0, -10.0, p[2]);
         d.max(-t - d)
-    });
-    let mut wsk = PartDef::new("wrist_skin", "radius", "TPU 95A", Look::Shell, to_link(homes, "radius", &skin), 0.35);
+    })
+    // VF-4 renders: the 1 mm skin's square proximal end meshed at 0.35 as a torn, streaked
+    // rim. Its edges are rounded 0.4 and it meshes at 0.25.
+    .smooth_and(&half_space([0.0, 0.0, -21.8], [0.0, 0.0, -1.0]), 0.4);
+    let mut wsk = PartDef::new("wrist_skin", "radius", "TPU 95A", Look::Shell, to_link(homes, "radius", &skin), 0.25);
     wsk.flexible = true;
     wsk.print = homes["radius"];
     wsk.print_note = "standing, 2 walls, no infill: a soft sleeve with three creases; bends with the wrist".into();
@@ -1772,8 +1818,10 @@ fn wrist_and_forearm(m: &Model, homes: &BTreeMap<String, Pose>, tendons: &[Tendo
     let cs2 = cap_side.clone();
     let cap_outer = Shape::new(cs2.b, move |p| {
         let d = cs2.d(p);
-        let dz = (end_z - p[2]).max(dot(sub(p, PRO_A), cap_ax) - (CAP_LIP_Z - SEAM_Z));
-        -smin(-d, -dz, 3.0)
+        // End edge rounded 3; lip edge rounded 0.6, as the sleeve's end (VF-4: a 3 mm round
+        // there read as a groove at the seam).
+        let e = -smin(-d, -(end_z - p[2]), 3.0);
+        -smin(-e, -(dot(sub(p, PRO_A), cap_ax) - (CAP_LIP_Z - SEAM_Z)), 0.6)
     });
     let co = cap_outer.clone();
     let wall = cs.wall;
@@ -1865,7 +1913,11 @@ fn wrist_and_forearm(m: &Model, homes: &BTreeMap<String, Pose>, tendons: &[Tendo
     cap = cap.smooth_union(&plug_boss, 1.5).minus(&frame_race_clear).minus(&cap_groove.at(race_place));
     // The bore opens through the skin (VF-4 renders: a 0.5 mm skin over it showed as a dent,
     // and the M6 set screw needs the opening anyway).
-    cap = cap.minus(&cylinder(load.point([RACE_R - 1.0, 0.0, 0.0]), load.point([RACE_R + 14.0, 0.0, 0.0]), 4.0));
+    // VF-4 viaform-report: the M6 insert started 1.5 mm off the ball circle, inside the
+    // groove (the balls ran into its end), and its upper edge met the sleeve neck. The bore,
+    // the insert and the plug now sit PLUG_DZ under the race plane (the 5 mm balls still pass
+    // the 8 mm bore) and the insert starts past the groove.
+    cap = cap.minus(&cylinder(load.point([RACE_R - 1.0, 0.0, PLUG_DZ]), load.point([RACE_R + 14.0, 0.0, PLUG_DZ]), 4.0));
     let mut cp = PartDef::new("elbow_cap", "elbow", "PETG", Look::Shell, cap, 0.4);
     cp.print = Pose::ID;
     cp.print_note = "open end down (the plate pocket on the bed), lip up; support only inside: under the race groove and under the PRO spider, pulled out through the open end".into();
@@ -1875,7 +1927,7 @@ fn wrist_and_forearm(m: &Model, homes: &BTreeMap<String, Pose>, tendons: &[Tendo
     for xy in plate_screws(&cs) {
         cp.fasteners.push(Fastener { kind: "ISO 7380 M3x10 with a 3.2 x 12 x 1 washer (aluminium end plate, clamped at its notch, into an insert in the cap ring)".into(), at: [xy[0], xy[1], end_z - 1.0], dir: [0.0, 0.0, 1.0], length_mm: 10.0, into: "elbow_cap".into() });
     }
-    cp.fasteners.push(Fastener { kind: "ISO 4026 M6x6 set screw (ball loading plug, into an M6 insert)".into(), at: load.point([RACE_R + 8.0, 0.0, 0.0]), dir: load.vector([-1.0, 0.0, 0.0]), length_mm: 6.0, into: "elbow_cap".into() });
+    cp.fasteners.push(Fastener { kind: "ISO 4026 M6x5 set screw (ball loading plug, into an M6 insert; its tip stops 0.3 mm outside the ball groove)".into(), at: load.point([PLUG_R1, 0.0, PLUG_DZ]), dir: load.vector([-1.0, 0.0, 0.0]), length_mm: 5.0, into: "elbow_cap".into() });
     out.push(cp);
 
     // ---- spools: single (FDP, FPL, EDC, EPL), double (loops: WFX, WDV, OPP), PRO coupler

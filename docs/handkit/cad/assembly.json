@@ -738,6 +738,36 @@
     },
     {
       "group": "bought",
+      "item": "lead_bay_channel_1",
+      "order": 28
+    },
+    {
+      "group": "bought",
+      "item": "lead_bay_channel_2",
+      "order": 28
+    },
+    {
+      "group": "bought",
+      "item": "lead_bay_channel_3",
+      "order": 28
+    },
+    {
+      "group": "bought",
+      "item": "lead_bay_channel_4",
+      "order": 28
+    },
+    {
+      "group": "bought",
+      "item": "lead_bay_channel_5",
+      "order": 28
+    },
+    {
+      "group": "bought",
+      "item": "lead_bay_channel_6",
+      "order": 28
+    },
+    {
+      "group": "bought",
       "item": "nut_quarter20_pem",
       "order": 29
     },
@@ -1385,7 +1415,7 @@
       "mass_g": 0.44390704195223774,
       "mass_source": "ISO 8734 3 mm steel dowel, 7.85 g/cm3 by volume",
       "name": "pin_idler_fdp_index",
-      "spec": "3 x 8 mm, through both clevis cheeks"
+      "spec": "3 x 8.0 mm, through both clevis cheeks (cut from 3 x 8)"
     },
     {
       "assembly_order_hint": 7,
@@ -1427,7 +1457,7 @@
       "mass_g": 0.44390704195223774,
       "mass_source": "ISO 8734 3 mm steel dowel, 7.85 g/cm3 by volume",
       "name": "pin_idler_fdp_middle",
-      "spec": "3 x 8 mm, through both clevis cheeks"
+      "spec": "3 x 8.0 mm, through both clevis cheeks (cut from 3 x 8)"
     },
     {
       "assembly_order_hint": 7,
@@ -1469,7 +1499,7 @@
       "mass_g": 0.44390704195223774,
       "mass_source": "ISO 8734 3 mm steel dowel, 7.85 g/cm3 by volume",
       "name": "pin_idler_fdp_ring",
-      "spec": "3 x 8 mm, through both clevis cheeks"
+      "spec": "3 x 8.0 mm, through both clevis cheeks (cut from 3 x 8)"
     },
     {
       "assembly_order_hint": 7,
@@ -1511,7 +1541,7 @@
       "mass_g": 0.44390704195223774,
       "mass_source": "ISO 8734 3 mm steel dowel, 7.85 g/cm3 by volume",
       "name": "pin_idler_fdp_little",
-      "spec": "3 x 8 mm, through both clevis cheeks"
+      "spec": "3 x 8.0 mm, through both clevis cheeks (cut from 3 x 8)"
     },
     {
       "assembly_order_hint": 7,
@@ -1553,7 +1583,7 @@
       "mass_g": 0.44390704195223774,
       "mass_source": "ISO 8734 3 mm steel dowel, 7.85 g/cm3 by volume",
       "name": "pin_idler_fpl",
-      "spec": "3 x 8 mm, through both clevis cheeks"
+      "spec": "3 x 8.0 mm, through both clevis cheeks (cut from 3 x 8)"
     },
     {
       "assembly_order_hint": 7,
@@ -1584,18 +1614,18 @@
         0.0
       ],
       "com_link_mm": [
-        15.603460870381731,
-        -23.533000329154124,
-        105.5000928872815
+        15.603892075841145,
+        -22.284091799602894,
+        105.50068290162174
       ],
       "count": 1,
       "kind": "pin",
-      "length_mm": 8.0,
+      "length_mm": 5.5,
       "link": "radius",
-      "mass_g": 0.44390704195223774,
+      "mass_g": 0.30518609134216346,
       "mass_source": "ISO 8734 3 mm steel dowel, 7.85 g/cm3 by volume",
       "name": "pin_idler_wfx_flexor",
-      "spec": "3 x 8 mm, through both clevis cheeks"
+      "spec": "3 x 5.5 mm, through both clevis cheeks (cut from 3 x 8)"
     },
     {
       "assembly_order_hint": 7,
@@ -1637,7 +1667,7 @@
       "mass_g": 0.44390704195223774,
       "mass_source": "ISO 8734 3 mm steel dowel, 7.85 g/cm3 by volume",
       "name": "pin_idler_wfx_extensor",
-      "spec": "3 x 8 mm, through both clevis cheeks"
+      "spec": "3 x 8.0 mm, through both clevis cheeks (cut from 3 x 8)"
     },
     {
       "assembly_order_hint": 7,
@@ -1679,7 +1709,7 @@
       "mass_g": 0.44390704195223774,
       "mass_source": "ISO 8734 3 mm steel dowel, 7.85 g/cm3 by volume",
       "name": "pin_idler_wdv_radial",
-      "spec": "3 x 8 mm, through both clevis cheeks"
+      "spec": "3 x 8.0 mm, through both clevis cheeks (cut from 3 x 8)"
     },
     {
       "assembly_order_hint": 7,
@@ -1721,7 +1751,7 @@
       "mass_g": 0.44390704195223774,
       "mass_source": "ISO 8734 3 mm steel dowel, 7.85 g/cm3 by volume",
       "name": "pin_idler_wdv_ulnar",
-      "spec": "3 x 8 mm, through both clevis cheeks"
+      "spec": "3 x 8.0 mm, through both clevis cheeks (cut from 3 x 8)"
     },
     {
       "assembly_order_hint": 7,
@@ -1763,7 +1793,7 @@
       "mass_g": 0.44390704195223774,
       "mass_source": "ISO 8734 3 mm steel dowel, 7.85 g/cm3 by volume",
       "name": "pin_idler_edc",
-      "spec": "3 x 8 mm, through both clevis cheeks"
+      "spec": "3 x 8.0 mm, through both clevis cheeks (cut from 3 x 8)"
     },
     {
       "assembly_order_hint": 7,
@@ -1805,7 +1835,7 @@
       "mass_g": 0.44390704195223774,
       "mass_source": "ISO 8734 3 mm steel dowel, 7.85 g/cm3 by volume",
       "name": "pin_idler_epl",
-      "spec": "3 x 8 mm, through both clevis cheeks"
+      "spec": "3 x 8.0 mm, through both clevis cheeks (cut from 3 x 8)"
     },
     {
       "assembly_order_hint": 7,
@@ -1836,18 +1866,18 @@
         0.0
       ],
       "com_link_mm": [
-        -18.861786649487136,
-        13.967174398545067,
-        209.5006721399586
+        -18.862685464360602,
+        13.967060197791058,
+        209.50018287688516
       ],
       "count": 1,
       "kind": "pin",
-      "length_mm": 8.0,
+      "length_mm": 3.2,
       "link": "radius",
-      "mass_g": 0.44390704195223774,
+      "mass_g": 0.17756281678089508,
       "mass_source": "ISO 8734 3 mm steel dowel, 7.85 g/cm3 by volume",
       "name": "pin_idler_opp_opponens",
-      "spec": "3 x 8 mm, through both clevis cheeks"
+      "spec": "3 x 3.2 mm, through both clevis cheeks (cut from 3 x 8)"
     },
     {
       "assembly_order_hint": 7,
@@ -1889,7 +1919,7 @@
       "mass_g": 0.44390704195223774,
       "mass_source": "ISO 8734 3 mm steel dowel, 7.85 g/cm3 by volume",
       "name": "pin_idler_opp_reposition",
-      "spec": "3 x 8 mm, through both clevis cheeks"
+      "spec": "3 x 8.0 mm, through both clevis cheeks (cut from 3 x 8)"
     },
     {
       "assembly_order_hint": 7,
@@ -1920,18 +1950,18 @@
         0.0
       ],
       "com_link_mm": [
-        18.92811159060403,
-        20.953968332160404,
-        53.49994841025646
+        18.980967369550832,
+        20.868633234129288,
+        53.49930381551633
       ],
       "count": 1,
       "kind": "pin",
-      "length_mm": 8.0,
+      "length_mm": 7.8,
       "link": "radius",
-      "mass_g": 0.44390704195223774,
+      "mass_g": 0.4328093659034318,
       "mass_source": "ISO 8734 3 mm steel dowel, 7.85 g/cm3 by volume",
       "name": "pin_idler_tab_abductor",
-      "spec": "3 x 8 mm, through both clevis cheeks"
+      "spec": "3 x 7.8 mm, through both clevis cheeks (cut from 3 x 8)"
     },
     {
       "assembly_order_hint": 7,
@@ -1973,7 +2003,7 @@
       "mass_g": 0.44390704195223774,
       "mass_source": "ISO 8734 3 mm steel dowel, 7.85 g/cm3 by volume",
       "name": "pin_idler_tab_adductor",
-      "spec": "3 x 8 mm, through both clevis cheeks"
+      "spec": "3 x 8.0 mm, through both clevis cheeks (cut from 3 x 8)"
     },
     {
       "assembly_order_hint": 31,
@@ -2487,15 +2517,15 @@
         0.0
       ],
       "com_link_mm": [
-        0.00026835236407180257,
-        -0.00032562512975719887,
-        -0.00011528079233383237
+        0.0005508888857998009,
+        0.00047221119456068847,
+        -0.00009009672481176018
       ],
       "count": 1,
       "kind": "pin",
-      "length_mm": 24.0,
+      "length_mm": 23.0,
       "link": "thumb_metacarpal",
-      "mass_g": 1.3317211258567132,
+      "mass_g": 1.2762327456126834,
       "mass_source": "ISO 8734 3 mm steel dowel, 7.85 g/cm3 by volume",
       "name": "pin_thumb_cmc",
       "spec": "thumb CMC flexion pin (pressed in the metacarpal fork, running in the trapezium)"
@@ -3510,6 +3540,132 @@
       "spec": "bank / hub / fuse layer envelope, 27 mm (6 x 3300 uF, 1 ohm chopper, 12 x 10 A fuses, Pico 2 hub)"
     },
     {
+      "assembly_order_hint": 28,
+      "axis_link": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "com_link_mm": [
+        0.00047010611196540193,
+        32.30008134276146,
+        -346.45270220289046
+      ],
+      "count": 1,
+      "kind": "cable",
+      "length_mm": 58.89999999999998,
+      "link": "elbow",
+      "mass_g": 0.001,
+      "mass_source": "harness envelope (wiring mass in reserve_bank_hub_fuses)",
+      "name": "lead_bay_channel_1",
+      "spec": "driver bay lead channel, 10.0 mm, ribbons (RS-485 chain and encoder ribbons)"
+    },
+    {
+      "assembly_order_hint": 28,
+      "axis_link": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "com_link_mm": [
+        0.0001606348712454123,
+        -32.299750665922545,
+        -346.45266012800926
+      ],
+      "count": 1,
+      "kind": "cable",
+      "length_mm": 58.89999999999998,
+      "link": "elbow",
+      "mass_g": 0.001,
+      "mass_source": "harness envelope (wiring mass in reserve_bank_hub_fuses)",
+      "name": "lead_bay_channel_2",
+      "spec": "driver bay lead channel, 10.0 mm, ribbons (RS-485 chain and encoder ribbons)"
+    },
+    {
+      "assembly_order_hint": 28,
+      "axis_link": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "com_link_mm": [
+        31.399317681932192,
+        12.69947942424749,
+        -346.44944697713555
+      ],
+      "count": 1,
+      "kind": "cable",
+      "length_mm": 58.89999999999998,
+      "link": "elbow",
+      "mass_g": 0.001,
+      "mass_source": "harness envelope (wiring mass in reserve_bank_hub_fuses)",
+      "name": "lead_bay_channel_3",
+      "spec": "driver bay lead channel, 6.6 mm, phase leads and 12 V pairs"
+    },
+    {
+      "assembly_order_hint": 28,
+      "axis_link": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "com_link_mm": [
+        -31.40046903635724,
+        12.69934916189668,
+        -346.44727505716105
+      ],
+      "count": 1,
+      "kind": "cable",
+      "length_mm": 58.89999999999998,
+      "link": "elbow",
+      "mass_g": 0.001,
+      "mass_source": "harness envelope (wiring mass in reserve_bank_hub_fuses)",
+      "name": "lead_bay_channel_4",
+      "spec": "driver bay lead channel, 6.6 mm, phase leads and 12 V pairs"
+    },
+    {
+      "assembly_order_hint": 28,
+      "axis_link": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "com_link_mm": [
+        -31.3998912856279,
+        -12.700747442724277,
+        -346.4489647445282
+      ],
+      "count": 1,
+      "kind": "cable",
+      "length_mm": 58.89999999999998,
+      "link": "elbow",
+      "mass_g": 0.001,
+      "mass_source": "harness envelope (wiring mass in reserve_bank_hub_fuses)",
+      "name": "lead_bay_channel_5",
+      "spec": "driver bay lead channel, 6.6 mm, phase leads and 12 V pairs"
+    },
+    {
+      "assembly_order_hint": 28,
+      "axis_link": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "com_link_mm": [
+        31.400522837010097,
+        -12.700427658777667,
+        -346.44716322429315
+      ],
+      "count": 1,
+      "kind": "cable",
+      "length_mm": 58.89999999999998,
+      "link": "elbow",
+      "mass_g": 0.001,
+      "mass_source": "harness envelope (wiring mass in reserve_bank_hub_fuses)",
+      "name": "lead_bay_channel_6",
+      "spec": "driver bay lead channel, 6.6 mm, phase leads and 12 V pairs"
+    },
+    {
       "assembly_order_hint": 1,
       "axis_link": [
         0.0,
@@ -3555,171 +3711,171 @@
       "assembly_order_hint": 4,
       "axis_link": null,
       "com_link_mm": [
-        19.34604998502303,
-        23.943495420505215,
-        61.015001886624795
+        19.344605702593533,
+        23.977559471658672,
+        61.78819497416595
       ],
       "count": 1,
       "kind": "cable",
-      "length_mm": 152.06387200074755,
+      "length_mm": 153.56387200074755,
       "link": "radius",
-      "mass_g": 5.322235520026164,
+      "mass_g": 5.374735520026165,
       "mass_source": "3 x 18 AWG silicone phase lead (2.0 mm OD) + 6-way 1.27 mm ribbon, about 35 g/m together",
       "name": "lead_FDP2",
-      "spec": "unit FDP2 leads, motor base to the race opening, 152 mm (plus the shared service loop)"
+      "spec": "unit FDP2 leads, motor base to the race opening, 154 mm (plus the shared service loop)"
     },
     {
       "assembly_order_hint": 4,
       "axis_link": null,
       "com_link_mm": [
-        -16.980358241905044,
-        -25.67880457599828,
-        59.0496074658738
+        -17.002032773544286,
+        -25.69577047162188,
+        59.801677465958065
       ],
       "count": 1,
       "kind": "cable",
-      "length_mm": 146.18046463450204,
+      "length_mm": 147.68046463450204,
       "link": "radius",
-      "mass_g": 5.1163162622075715,
+      "mass_g": 5.168816262207572,
       "mass_source": "3 x 18 AWG silicone phase lead (2.0 mm OD) + 6-way 1.27 mm ribbon, about 35 g/m together",
       "name": "lead_FDP3",
-      "spec": "unit FDP3 leads, motor base to the race opening, 146 mm (plus the shared service loop)"
+      "spec": "unit FDP3 leads, motor base to the race opening, 148 mm (plus the shared service loop)"
     },
     {
       "assembly_order_hint": 4,
       "axis_link": null,
       "com_link_mm": [
-        -19.347661414807273,
-        23.942576284720197,
-        61.0377075025685
+        -19.346256479387822,
+        23.977481219186792,
+        61.80663544227589
       ],
       "count": 1,
       "kind": "cable",
-      "length_mm": 152.06387200074755,
+      "length_mm": 153.56387200074755,
       "link": "radius",
-      "mass_g": 5.322235520026164,
+      "mass_g": 5.374735520026165,
       "mass_source": "3 x 18 AWG silicone phase lead (2.0 mm OD) + 6-way 1.27 mm ribbon, about 35 g/m together",
       "name": "lead_FDP4",
-      "spec": "unit FDP4 leads, motor base to the race opening, 152 mm (plus the shared service loop)"
+      "spec": "unit FDP4 leads, motor base to the race opening, 154 mm (plus the shared service loop)"
     },
     {
       "assembly_order_hint": 4,
       "axis_link": null,
       "com_link_mm": [
-        -19.656846692687175,
-        22.128060734109884,
-        34.3372212521635
+        -19.649895033559556,
+        22.203828408222105,
+        35.117696973795894
       ],
       "count": 1,
       "kind": "cable",
-      "length_mm": 100.524500135066,
+      "length_mm": 102.024500135066,
       "link": "radius",
-      "mass_g": 3.51835750472731,
+      "mass_g": 3.5708575047273103,
       "mass_source": "3 x 18 AWG silicone phase lead (2.0 mm OD) + 6-way 1.27 mm ribbon, about 35 g/m together",
       "name": "lead_FDP5",
-      "spec": "unit FDP5 leads, motor base to the race opening, 101 mm (plus the shared service loop)"
+      "spec": "unit FDP5 leads, motor base to the race opening, 102 mm (plus the shared service loop)"
     },
     {
       "assembly_order_hint": 4,
       "axis_link": null,
       "com_link_mm": [
-        15.828196246176615,
-        25.003125135553343,
-        32.45157747091315
+        15.88145324072086,
+        25.040708616120956,
+        33.20598908278338
       ],
       "count": 1,
       "kind": "cable",
-      "length_mm": 93.29129274808164,
+      "length_mm": 94.79129274808164,
       "link": "radius",
-      "mass_g": 3.265195246182858,
+      "mass_g": 3.3176952461828577,
       "mass_source": "3 x 18 AWG silicone phase lead (2.0 mm OD) + 6-way 1.27 mm ribbon, about 35 g/m together",
       "name": "lead_EDC",
-      "spec": "unit EDC leads, motor base to the race opening, 93 mm (plus the shared service loop)"
+      "spec": "unit EDC leads, motor base to the race opening, 95 mm (plus the shared service loop)"
     },
     {
       "assembly_order_hint": 4,
       "axis_link": null,
       "com_link_mm": [
-        18.023035595297205,
-        -23.962208629016914,
-        87.3319964190576
+        18.027396782351296,
+        -23.982004660319014,
+        88.09660537548206
       ],
       "count": 1,
       "kind": "cable",
-      "length_mm": 201.77550884904207,
+      "length_mm": 203.27550884904207,
       "link": "radius",
-      "mass_g": 7.062142809716473,
+      "mass_g": 7.1146428097164724,
       "mass_source": "3 x 18 AWG silicone phase lead (2.0 mm OD) + 6-way 1.27 mm ribbon, about 35 g/m together",
       "name": "lead_FPL",
-      "spec": "unit FPL leads, motor base to the race opening, 202 mm (plus the shared service loop)"
+      "spec": "unit FPL leads, motor base to the race opening, 203 mm (plus the shared service loop)"
     },
     {
       "assembly_order_hint": 4,
       "axis_link": null,
       "com_link_mm": [
-        -17.026256834102643,
-        25.85681909960584,
-        58.73665130830063
+        -17.04889867458638,
+        25.873578156909108,
+        59.49406204235456
       ],
       "count": 1,
       "kind": "cable",
-      "length_mm": 145.32969449687556,
+      "length_mm": 146.82969449687556,
       "link": "radius",
-      "mass_g": 5.086539307390645,
+      "mass_g": 5.139039307390645,
       "mass_source": "3 x 18 AWG silicone phase lead (2.0 mm OD) + 6-way 1.27 mm ribbon, about 35 g/m together",
       "name": "lead_EPL",
-      "spec": "unit EPL leads, motor base to the race opening, 145 mm (plus the shared service loop)"
+      "spec": "unit EPL leads, motor base to the race opening, 147 mm (plus the shared service loop)"
     },
     {
       "assembly_order_hint": 4,
       "axis_link": null,
       "com_link_mm": [
-        -18.022459392748647,
-        -23.961807316134717,
-        87.36149916991668
+        -18.02689466981059,
+        -23.98146367118294,
+        88.11282850894843
       ],
       "count": 1,
       "kind": "cable",
-      "length_mm": 201.77550884904207,
+      "length_mm": 203.27550884904207,
       "link": "radius",
-      "mass_g": 7.062142809716473,
+      "mass_g": 7.1146428097164724,
       "mass_source": "3 x 18 AWG silicone phase lead (2.0 mm OD) + 6-way 1.27 mm ribbon, about 35 g/m together",
       "name": "lead_OPP",
-      "spec": "unit OPP leads, motor base to the race opening, 202 mm (plus the shared service loop)"
+      "spec": "unit OPP leads, motor base to the race opening, 203 mm (plus the shared service loop)"
     },
     {
       "assembly_order_hint": 4,
       "axis_link": null,
       "com_link_mm": [
-        15.774760389451481,
-        -24.74151188029671,
-        32.67750699860787
+        15.828550290687708,
+        -24.783750926830358,
+        33.44174462478582
       ],
       "count": 1,
       "kind": "cable",
-      "length_mm": 94.13432985029019,
+      "length_mm": 95.63432985029019,
       "link": "radius",
-      "mass_g": 3.294701544760157,
+      "mass_g": 3.3472015447601566,
       "mass_source": "3 x 18 AWG silicone phase lead (2.0 mm OD) + 6-way 1.27 mm ribbon, about 35 g/m together",
       "name": "lead_WFX",
-      "spec": "unit WFX leads, motor base to the race opening, 94 mm (plus the shared service loop)"
+      "spec": "unit WFX leads, motor base to the race opening, 96 mm (plus the shared service loop)"
     },
     {
       "assembly_order_hint": 4,
       "axis_link": null,
       "com_link_mm": [
-        19.65463800137598,
-        22.128188885467306,
-        34.322269256812014
+        19.647755772446587,
+        22.204017598937916,
+        35.10356720095711
       ],
       "count": 1,
       "kind": "cable",
-      "length_mm": 100.524500135066,
+      "length_mm": 102.024500135066,
       "link": "radius",
-      "mass_g": 3.51835750472731,
+      "mass_g": 3.5708575047273103,
       "mass_source": "3 x 18 AWG silicone phase lead (2.0 mm OD) + 6-way 1.27 mm ribbon, about 35 g/m together",
       "name": "lead_WDV",
-      "spec": "unit WDV leads, motor base to the race opening, 101 mm (plus the shared service loop)"
+      "spec": "unit WDV leads, motor base to the race opening, 102 mm (plus the shared service loop)"
     },
     {
       "assembly_order_hint": 4,
@@ -3763,18 +3919,18 @@
         -0.043753679527724715
       ],
       "com_link_mm": [
-        38.09406370531713,
-        -0.034352787884237033,
-        -275.33307515511024
+        39.020164193044565,
+        -0.03985300035092467,
+        -275.89452777444785
       ],
       "count": 1,
       "kind": "insert",
-      "length_mm": 6.0,
+      "length_mm": 5.0,
       "link": "elbow",
-      "mass_g": 2.0,
-      "mass_source": "M6 brass heat-set insert",
+      "mass_g": 1.6,
+      "mass_source": "M6 x 5 brass heat-set insert (short series)",
       "name": "insert_m6_loading",
-      "spec": "M6 insert for the ball loading plug"
+      "spec": "M6 insert for the ball loading plug, clear of the ball groove"
     },
     {
       "assembly_order_hint": 5,
@@ -4393,18 +4549,18 @@
         -0.043753679527724715
       ],
       "com_link_mm": [
-        38.595629524735436,
-        -0.032567417562002085,
-        -275.3130011542969
+        39.02108316648799,
+        -0.03911784759406791,
+        -275.89295600768855
       ],
       "count": 1,
       "kind": "screw",
-      "length_mm": 6.0,
+      "length_mm": 5.0,
       "link": "elbow",
       "mass_g": 1.2,
       "mass_source": "ISO steel screw, catalogue mass",
       "name": "screw_elbow_cap_6",
-      "spec": "ISO 4026 M6x6 set screw (ball loading plug, into an M6 insert)"
+      "spec": "ISO 4026 M6x5 set screw (ball loading plug, into an M6 insert; its tip stops 0.3 mm outside the ball groove)"
     },
     {
       "assembly_order_hint": 9,
@@ -4667,7 +4823,7 @@
       "length_mm": 8.0,
       "link": "radius",
       "name": "pin_idler_fdp_index",
-      "spec": "3 x 8 mm, through both clevis cheeks"
+      "spec": "3 x 8.0 mm, through both clevis cheeks (cut from 3 x 8)"
     },
     {
       "assembly_order_hint": 7,
@@ -4685,7 +4841,7 @@
       "length_mm": 8.0,
       "link": "radius",
       "name": "pin_idler_fdp_middle",
-      "spec": "3 x 8 mm, through both clevis cheeks"
+      "spec": "3 x 8.0 mm, through both clevis cheeks (cut from 3 x 8)"
     },
     {
       "assembly_order_hint": 7,
@@ -4703,7 +4859,7 @@
       "length_mm": 8.0,
       "link": "radius",
       "name": "pin_idler_fdp_ring",
-      "spec": "3 x 8 mm, through both clevis cheeks"
+      "spec": "3 x 8.0 mm, through both clevis cheeks (cut from 3 x 8)"
     },
     {
       "assembly_order_hint": 7,
@@ -4721,7 +4877,7 @@
       "length_mm": 8.0,
       "link": "radius",
       "name": "pin_idler_fdp_little",
-      "spec": "3 x 8 mm, through both clevis cheeks"
+      "spec": "3 x 8.0 mm, through both clevis cheeks (cut from 3 x 8)"
     },
     {
       "assembly_order_hint": 7,
@@ -4739,13 +4895,13 @@
       "length_mm": 8.0,
       "link": "radius",
       "name": "pin_idler_fpl",
-      "spec": "3 x 8 mm, through both clevis cheeks"
+      "spec": "3 x 8.0 mm, through both clevis cheeks (cut from 3 x 8)"
     },
     {
       "assembly_order_hint": 7,
       "centre_link_mm": [
-        15.601,
-        -23.533,
+        15.604,
+        -22.283,
         105.5
       ],
       "insertion_direction_link": [
@@ -4754,10 +4910,10 @@
         0.0
       ],
       "kind": "pin",
-      "length_mm": 8.0,
+      "length_mm": 5.5,
       "link": "radius",
       "name": "pin_idler_wfx_flexor",
-      "spec": "3 x 8 mm, through both clevis cheeks"
+      "spec": "3 x 5.5 mm, through both clevis cheeks (cut from 3 x 8)"
     },
     {
       "assembly_order_hint": 7,
@@ -4775,7 +4931,7 @@
       "length_mm": 8.0,
       "link": "radius",
       "name": "pin_idler_wfx_extensor",
-      "spec": "3 x 8 mm, through both clevis cheeks"
+      "spec": "3 x 8.0 mm, through both clevis cheeks (cut from 3 x 8)"
     },
     {
       "assembly_order_hint": 7,
@@ -4793,7 +4949,7 @@
       "length_mm": 8.0,
       "link": "radius",
       "name": "pin_idler_wdv_radial",
-      "spec": "3 x 8 mm, through both clevis cheeks"
+      "spec": "3 x 8.0 mm, through both clevis cheeks (cut from 3 x 8)"
     },
     {
       "assembly_order_hint": 7,
@@ -4811,7 +4967,7 @@
       "length_mm": 8.0,
       "link": "radius",
       "name": "pin_idler_wdv_ulnar",
-      "spec": "3 x 8 mm, through both clevis cheeks"
+      "spec": "3 x 8.0 mm, through both clevis cheeks (cut from 3 x 8)"
     },
     {
       "assembly_order_hint": 7,
@@ -4829,7 +4985,7 @@
       "length_mm": 8.0,
       "link": "radius",
       "name": "pin_idler_edc",
-      "spec": "3 x 8 mm, through both clevis cheeks"
+      "spec": "3 x 8.0 mm, through both clevis cheeks (cut from 3 x 8)"
     },
     {
       "assembly_order_hint": 7,
@@ -4847,13 +5003,13 @@
       "length_mm": 8.0,
       "link": "radius",
       "name": "pin_idler_epl",
-      "spec": "3 x 8 mm, through both clevis cheeks"
+      "spec": "3 x 8.0 mm, through both clevis cheeks (cut from 3 x 8)"
     },
     {
       "assembly_order_hint": 7,
       "centre_link_mm": [
-        -18.914,
-        14.009,
+        -18.9,
+        14.003,
         209.5
       ],
       "insertion_direction_link": [
@@ -4862,10 +5018,10 @@
         0.0
       ],
       "kind": "pin",
-      "length_mm": 8.0,
+      "length_mm": 3.2,
       "link": "radius",
       "name": "pin_idler_opp_opponens",
-      "spec": "3 x 8 mm, through both clevis cheeks"
+      "spec": "3 x 3.2 mm, through both clevis cheeks (cut from 3 x 8)"
     },
     {
       "assembly_order_hint": 7,
@@ -4883,14 +5039,14 @@
       "length_mm": 8.0,
       "link": "radius",
       "name": "pin_idler_opp_reposition",
-      "spec": "3 x 8 mm, through both clevis cheeks"
+      "spec": "3 x 8.0 mm, through both clevis cheeks (cut from 3 x 8)"
     },
     {
       "assembly_order_hint": 7,
       "centre_link_mm": [
-        18.923,
-        20.998,
-        53.499
+        19.007,
+        20.873,
+        53.504
       ],
       "insertion_direction_link": [
         0.514960112607564,
@@ -4898,10 +5054,10 @@
         0.0
       ],
       "kind": "pin",
-      "length_mm": 8.0,
+      "length_mm": 7.8,
       "link": "radius",
       "name": "pin_idler_tab_abductor",
-      "spec": "3 x 8 mm, through both clevis cheeks"
+      "spec": "3 x 7.8 mm, through both clevis cheeks (cut from 3 x 8)"
     },
     {
       "assembly_order_hint": 7,
@@ -4919,7 +5075,7 @@
       "length_mm": 8.0,
       "link": "radius",
       "name": "pin_idler_tab_adductor",
-      "spec": "3 x 8 mm, through both clevis cheeks"
+      "spec": "3 x 8.0 mm, through both clevis cheeks (cut from 3 x 8)"
     },
     {
       "assembly_order_hint": 31,
@@ -5356,9 +5512,9 @@
     {
       "assembly_order_hint": 40,
       "centre_link_mm": [
-        -0.0,
         0.0,
-        -0.006
+        0.006,
+        0.0
       ],
       "insertion_direction_link": [
         1.0,
@@ -5366,7 +5522,7 @@
         0.0
       ],
       "kind": "pin",
-      "length_mm": 24.0,
+      "length_mm": 23.0,
       "link": "thumb_metacarpal",
       "name": "pin_thumb_cmc",
       "spec": "thumb CMC flexion pin (pressed in the metacarpal fork, running in the trapezium)"
@@ -5788,9 +5944,9 @@
     {
       "assembly_order_hint": 4,
       "centre_link_mm": [
-        38.09,
-        -0.028,
-        -275.332
+        39.016,
+        -0.039,
+        -275.889
       ],
       "insertion_direction_link": [
         -0.999042349216381,
@@ -5798,10 +5954,10 @@
         -0.043753679527724715
       ],
       "kind": "insert",
-      "length_mm": 6.0,
+      "length_mm": 5.0,
       "link": "elbow",
       "name": "insert_m6_loading",
-      "spec": "M6 insert for the ball loading plug"
+      "spec": "M6 insert for the ball loading plug, clear of the ball groove"
     },
     {
       "assembly_order_hint": 5,
@@ -6328,9 +6484,9 @@
     {
       "assembly_order_hint": 2,
       "centre_link_mm": [
-        38.594,
-        -0.033,
-        -275.316
+        39.017,
+        -0.039,
+        -275.892
       ],
       "insertion_direction_link": [
         -0.999042349216381,
@@ -6338,10 +6494,10 @@
         -0.043753679527724715
       ],
       "kind": "screw",
-      "length_mm": 6.0,
+      "length_mm": 5.0,
       "link": "elbow",
       "name": "screw_elbow_cap_6",
-      "spec": "ISO 4026 M6x6 set screw (ball loading plug, into an M6 insert)"
+      "spec": "ISO 4026 M6x5 set screw (ball loading plug, into an M6 insert; its tip stops 0.3 mm outside the ball groove)"
     },
     {
       "assembly_order_hint": 9,
@@ -8980,6 +9136,36 @@
       "why": "screw in its insert"
     },
     {
+      "a": "lead_bay_channel_1",
+      "b": "lead_*",
+      "why": "unit leads run bundled in one sleeve at the elbow loop"
+    },
+    {
+      "a": "lead_bay_channel_2",
+      "b": "lead_*",
+      "why": "unit leads run bundled in one sleeve at the elbow loop"
+    },
+    {
+      "a": "lead_bay_channel_3",
+      "b": "lead_*",
+      "why": "unit leads run bundled in one sleeve at the elbow loop"
+    },
+    {
+      "a": "lead_bay_channel_4",
+      "b": "lead_*",
+      "why": "unit leads run bundled in one sleeve at the elbow loop"
+    },
+    {
+      "a": "lead_bay_channel_5",
+      "b": "lead_*",
+      "why": "unit leads run bundled in one sleeve at the elbow loop"
+    },
+    {
+      "a": "lead_bay_channel_6",
+      "b": "lead_*",
+      "why": "unit leads run bundled in one sleeve at the elbow loop"
+    },
+    {
       "a": "lead_FDP2",
       "b": "lead_*",
       "why": "unit leads run bundled in one sleeve at the elbow loop"
@@ -9348,6 +9534,201 @@
       "a": "spool_wrist",
       "b": "actuator_*",
       "why": "spool on its unit's output"
+    },
+    {
+      "a": "screw_spool_",
+      "b": "actuator_*",
+      "why": "spool screw in its unit's output"
+    },
+    {
+      "a": "screw_forearm_frame_elbow_3",
+      "b": "insert_m3_flange_1",
+      "why": "screw in its insert"
+    },
+    {
+      "a": "screw_forearm_frame_elbow_3",
+      "b": "insert_m3_flange_2",
+      "why": "screw in its insert"
+    },
+    {
+      "a": "screw_forearm_frame_elbow_3",
+      "b": "insert_m3_flange_3",
+      "why": "screw in its insert"
+    },
+    {
+      "a": "screw_forearm_frame_elbow_3",
+      "b": "insert_m3_flange_4",
+      "why": "screw in its insert"
+    },
+    {
+      "a": "screw_forearm_frame_elbow_4",
+      "b": "insert_m3_flange_1",
+      "why": "screw in its insert"
+    },
+    {
+      "a": "screw_forearm_frame_elbow_4",
+      "b": "insert_m3_flange_2",
+      "why": "screw in its insert"
+    },
+    {
+      "a": "screw_forearm_frame_elbow_4",
+      "b": "insert_m3_flange_3",
+      "why": "screw in its insert"
+    },
+    {
+      "a": "screw_forearm_frame_elbow_4",
+      "b": "insert_m3_flange_4",
+      "why": "screw in its insert"
+    },
+    {
+      "a": "screw_forearm_frame_elbow_5",
+      "b": "insert_m3_flange_1",
+      "why": "screw in its insert"
+    },
+    {
+      "a": "screw_forearm_frame_elbow_5",
+      "b": "insert_m3_flange_2",
+      "why": "screw in its insert"
+    },
+    {
+      "a": "screw_forearm_frame_elbow_5",
+      "b": "insert_m3_flange_3",
+      "why": "screw in its insert"
+    },
+    {
+      "a": "screw_forearm_frame_elbow_5",
+      "b": "insert_m3_flange_4",
+      "why": "screw in its insert"
+    },
+    {
+      "a": "screw_forearm_frame_elbow_6",
+      "b": "insert_m3_flange_1",
+      "why": "screw in its insert"
+    },
+    {
+      "a": "screw_forearm_frame_elbow_6",
+      "b": "insert_m3_flange_2",
+      "why": "screw in its insert"
+    },
+    {
+      "a": "screw_forearm_frame_elbow_6",
+      "b": "insert_m3_flange_3",
+      "why": "screw in its insert"
+    },
+    {
+      "a": "screw_forearm_frame_elbow_6",
+      "b": "insert_m3_flange_4",
+      "why": "screw in its insert"
+    },
+    {
+      "a": "nut_quarter20_pem",
+      "b": "end_plate_al",
+      "why": "self-clinching nut pressed in the plate"
+    },
+    {
+      "a": "bearing_race_balls",
+      "b": "elbow_cap",
+      "why": "race balls in their groove"
+    },
+    {
+      "a": "bearing_race_balls",
+      "b": "forearm_frame_elbow",
+      "why": "race balls in their groove"
+    },
+    {
+      "a": "mcp_ligament",
+      "b": "palm",
+      "why": "ligament band on the palm"
+    },
+    {
+      "a": "index_tip_pad",
+      "b": "index_distal",
+      "why": "TPU pad on its core"
+    },
+    {
+      "a": "index_proximal_pad",
+      "b": "index_proximal",
+      "why": "TPU pad on its core"
+    },
+    {
+      "a": "index_middle_pad",
+      "b": "index_middle",
+      "why": "TPU pad on its core"
+    },
+    {
+      "a": "middle_tip_pad",
+      "b": "middle_distal",
+      "why": "TPU pad on its core"
+    },
+    {
+      "a": "middle_proximal_pad",
+      "b": "middle_proximal",
+      "why": "TPU pad on its core"
+    },
+    {
+      "a": "middle_middle_pad",
+      "b": "middle_middle",
+      "why": "TPU pad on its core"
+    },
+    {
+      "a": "ring_tip_pad",
+      "b": "ring_distal",
+      "why": "TPU pad on its core"
+    },
+    {
+      "a": "ring_proximal_pad",
+      "b": "ring_proximal",
+      "why": "TPU pad on its core"
+    },
+    {
+      "a": "ring_middle_pad",
+      "b": "ring_middle",
+      "why": "TPU pad on its core"
+    },
+    {
+      "a": "little_tip_pad",
+      "b": "little_distal",
+      "why": "TPU pad on its core"
+    },
+    {
+      "a": "little_proximal_pad",
+      "b": "little_proximal",
+      "why": "TPU pad on its core"
+    },
+    {
+      "a": "little_middle_pad",
+      "b": "little_middle",
+      "why": "TPU pad on its core"
+    },
+    {
+      "a": "thumb_tip_pad",
+      "b": "thumb_distal",
+      "why": "TPU pad on its core"
+    },
+    {
+      "a": "thenar_pad",
+      "b": "thumb_metacarpal",
+      "why": "TPU pad on its core"
+    },
+    {
+      "a": "thumb_proximal_pad",
+      "b": "thumb_proximal",
+      "why": "TPU pad on its core"
+    },
+    {
+      "a": "palm_pad",
+      "b": "palm",
+      "why": "TPU pad on its core"
+    },
+    {
+      "a": "wrist_skin",
+      "b": "*",
+      "why": "soft TPU skin, snug over the wrist mechanism (at most 0.8 mm squeeze in the CAD fields)"
+    },
+    {
+      "a": "tendon_",
+      "b": "*",
+      "why": "Dyneema cord drawn straight between its sites: it runs in its PTFE channel, wraps and pins (checked by the tendon check, not as a body)"
     }
   ],
   "joints": [
@@ -10602,9 +10983,9 @@
   "links": [
     {
       "com_m": [
-        -0.0006935382997887416,
-        0.000015642547398081287,
-        -0.3502119482797805
+        -0.0007135297552334906,
+        0.000014397066354913785,
+        -0.3502165657020289
       ],
       "frame_at_home_hand_m": {
         "origin": [
@@ -10631,14 +11012,14 @@
         ]
       },
       "inertia_about_com_kg_m2": {
-        "ixx": 0.0018196163566208629,
-        "ixy": 3.29906471563943e-7,
-        "ixz": 0.000028076378923089338,
-        "iyy": 0.001814285596869528,
-        "iyz": 3.892716705814322e-7,
-        "izz": 0.000500596212617986
+        "ixx": 0.0018201813999233734,
+        "ixy": 3.374901736870456e-7,
+        "ixz": 0.000029075952281863914,
+        "iyy": 0.0018143752871210455,
+        "iyz": 4.308058379657986e-7,
+        "izz": 0.0005011102270307628
       },
-      "mass_kg": 0.6312381906013513,
+      "mass_kg": 0.6314055289961851,
       "name": "elbow",
       "parent": null,
       "parts": [
@@ -10669,6 +11050,12 @@
         "driver_stack_11",
         "driver_stack_12",
         "reserve_bank_hub_fuses",
+        "lead_bay_channel_1",
+        "lead_bay_channel_2",
+        "lead_bay_channel_3",
+        "lead_bay_channel_4",
+        "lead_bay_channel_5",
+        "lead_bay_channel_6",
         "fan_2507_palmar",
         "fan_2507_dorsal",
         "lead_bundle_elbow",
@@ -10683,9 +11070,9 @@
     },
     {
       "com_m": [
-        -0.00038303249020597054,
-        0.0014152935640382312,
-        0.11826297028634819
+        -0.0003841264484320297,
+        0.001450230415450116,
+        0.11832141812339403
       ],
       "frame_at_home_hand_m": {
         "origin": [
@@ -10712,14 +11099,14 @@
         ]
       },
       "inertia_about_com_kg_m2": {
-        "ixx": 0.005685487679975871,
-        "ixy": 6.910123858678693e-7,
-        "ixz": 0.00003349617489380942,
-        "iyy": 0.0058821268579739155,
-        "iyz": 0.00013891218899778106,
-        "izz": 0.0009711036127951198
+        "ixx": 0.005651014738781643,
+        "ixy": 5.155554259297663e-7,
+        "ixz": 0.00003272437694019478,
+        "iyy": 0.005846689116609402,
+        "iyz": 0.00013945958986457223,
+        "izz": 0.0009573058470990457
       },
-      "mass_kg": 1.1293115124915165,
+      "mass_kg": 1.119308454308438,
       "name": "radius",
       "parent": "elbow",
       "parts": [
@@ -11726,9 +12113,9 @@
     },
     {
       "com_m": [
-        0.0000699079944935982,
-        -0.001934307068564134,
-        0.021855496489079966
+        0.00007019811856559291,
+        -0.0019416065886059739,
+        0.021938779588459217
       ],
       "frame_at_home_hand_m": {
         "origin": [
@@ -11755,14 +12142,14 @@
         ]
       },
       "inertia_about_com_kg_m2": {
-        "ixx": 3.252478525097047e-6,
-        "ixy": -2.511773492941672e-9,
-        "ixz": 2.1717989134830426e-8,
-        "iyy": 3.463843714213113e-6,
-        "iyz": 1.236990356202787e-8,
-        "izz": 1.1122667210075314e-6
+        "ixx": 3.2256051468158256e-6,
+        "ixy": -2.512014364909982e-9,
+        "ixz": 2.18060903787579e-8,
+        "iyy": 3.4295421403636316e-6,
+        "iyz": 1.0037941588514916e-8,
+        "izz": 1.1043686863083078e-6
       },
-      "mass_kg": 0.01461744207941629,
+      "mass_kg": 0.01456195369917226,
       "name": "thumb_metacarpal",
       "parent": "thumb_cmc",
       "parts": [
@@ -13654,11 +14041,11 @@
         0.0,
         1.0,
         0.0,
-        -127.93800618526052,
+        -127.93246305192805,
         0.0,
         0.0,
         1.0,
-        -282.4408454688893
+        -282.43744857932666
       ],
       "link": "radius",
       "link_to_hand": [
@@ -13684,15 +14071,15 @@
         1.0,
         0.0,
         0.0,
-        -128.0026127715784,
+        -128.00454285212479,
         0.0,
         1.0,
         0.0,
-        -126.71188806147852,
+        -126.70148915337685,
         0.0,
         0.0,
         1.0,
-        -223.0142479664256
+        -223.02084251890128
       ],
       "link": "radius",
       "link_to_hand": [
@@ -13786,15 +14173,15 @@
         1.0,
         0.0,
         0.0,
-        -131.90844370337763,
+        -131.91305315426197,
         0.0,
         1.0,
         0.0,
-        -126.1305089166782,
+        -126.14007231564554,
         0.0,
         0.0,
         1.0,
-        -22.000762605825372
+        -21.775542965662424
       ],
       "link": "radius",
       "link_to_hand": [
@@ -13820,15 +14207,15 @@
         1.0,
         0.0,
         0.0,
-        -127.84694397576321,
+        -127.82392090871703,
         0.0,
         1.0,
         0.0,
-        -127.42757975073091,
+        -127.4562298904218,
         0.0,
         0.0,
         1.0,
-        -414.0059376770691
+        -414.00240392648544
       ],
       "link": "elbow",
       "link_to_hand": [
@@ -15388,11 +15775,11 @@
         0.0,
         1.0,
         0.0,
-        -127.93800618526052,
+        -127.93246305192805,
         0.0,
         0.0,
         1.0,
-        -282.4408454688893
+        -282.43744857932666
       ],
       "link": "radius",
       "link_to_hand": [
@@ -15418,15 +15805,15 @@
         1.0,
         0.0,
         0.0,
-        -128.0026127715784,
+        -128.00454285212479,
         0.0,
         1.0,
         0.0,
-        -126.71188806147852,
+        -126.70148915337685,
         0.0,
         0.0,
         1.0,
-        -223.0142479664256
+        -223.02084251890128
       ],
       "link": "radius",
       "link_to_hand": [
@@ -15520,15 +15907,15 @@
         1.0,
         0.0,
         0.0,
-        -131.90844370337763,
+        -131.91305315426197,
         0.0,
         1.0,
         0.0,
-        -126.1305089166782,
+        -126.14007231564554,
         0.0,
         0.0,
         1.0,
-        -22.000762605825372
+        -21.775542965662424
       ],
       "link": "radius",
       "link_to_hand": [
@@ -15554,15 +15941,15 @@
         1.0,
         0.0,
         0.0,
-        -127.84694397576321,
+        -127.82392090871703,
         0.0,
         1.0,
         0.0,
-        -127.42757975073091,
+        -127.4562298904218,
         0.0,
         0.0,
         1.0,
-        -414.0059376770691
+        -414.00240392648544
       ],
       "link": "elbow",
       "link_to_hand": [
@@ -18683,9 +19070,9 @@
       "assembled": true,
       "assembly_order_hint": 4,
       "com_link_mm": [
-        -0.23590885026924105,
-        1.7634797646565827,
-        22.042450217545916
+        -0.21896894968230363,
+        1.7821043779790695,
+        21.910709159088857
       ],
       "copies": 1,
       "files": {
@@ -18695,17 +19082,17 @@
       "flexible": false,
       "group": "forearm",
       "inertia_about_com_kg_m2": [
-        0.00007097660360713058,
-        0.0000791243317683329,
-        0.00008572810933287786,
-        -1.1983585771253386e-7,
-        -8.898802825689487e-7,
-        -1.7256843510385133e-6
+        0.00006934375089367045,
+        0.00007842635338055786,
+        0.00008405395757781257,
+        -1.2291729731813192e-7,
+        -9.207751309198682e-7,
+        -1.814223118177352e-6
       ],
       "link": "radius",
       "look": "Mech",
-      "mass_g": 76.55503244182277,
-      "mass_g_solid": 76.55503244182277,
+      "mass_g": 75.37182584278963,
+      "mass_g_solid": 75.37182584278963,
       "material": "PETG",
       "name": "forearm_frame_elbow",
       "places_in_link": [
@@ -18737,8 +19124,8 @@
       "print_note": "standing, elbow end (race ring) down; row D cradle (TAB) open to the side; the spigot socket prints as a straight wall",
       "print_size_mm": [
         88.26570932383365,
-        77.41892292766221,
-        67.46902973972641
+        77.41101967301918,
+        67.45430555505146
       ],
       "print_to_bed": [
         [
@@ -18757,15 +19144,15 @@
           1.0
         ]
       ],
-      "volume_mm3": 60279.55310379746
+      "volume_mm3": 59347.89436440128
     },
     {
       "assembled": true,
       "assembly_order_hint": 5,
       "com_link_mm": [
-        -0.8250633670897873,
-        1.3387077033200931,
-        146.80638687024538
+        -0.8911962512118212,
+        1.5893246551027511,
+        148.62796201744592
       ],
       "copies": 1,
       "files": {
@@ -18775,17 +19162,17 @@
       "flexible": false,
       "group": "forearm",
       "inertia_about_com_kg_m2": [
-        0.0006580490017300132,
-        0.0006883734399018819,
-        0.0001565427042783067,
-        -1.2735836211821717e-7,
-        0.000013523501759712432,
-        6.139213785539882e-6
+        0.0006311086458974428,
+        0.0006597209322084832,
+        0.00014418648951936128,
+        -1.9875016388349532e-7,
+        0.000012816366306823999,
+        7.155961984856007e-6
       ],
       "link": "radius",
       "look": "Mech",
-      "mass_g": 147.24461607600722,
-      "mass_g_solid": 147.24461607600722,
+      "mass_g": 138.49309260676102,
+      "mass_g_solid": 138.49309260676102,
       "material": "PETG",
       "name": "forearm_frame",
       "places_in_link": [
@@ -18816,9 +19203,9 @@
       ],
       "print_note": "standing, wrist end up, split face (spigot) down on the bed; unit windows open to the sides; drill the fork pin holes 2.9",
       "print_size_mm": [
-        88.35918939305677,
-        71.43039041582236,
-        220.11424797639538
+        88.35532923196402,
+        71.43827533627305,
+        220.12744047232272
       ],
       "print_to_bed": [
         [
@@ -18837,7 +19224,7 @@
           1.0
         ]
       ],
-      "volume_mm3": 115940.64257953325
+      "volume_mm3": 109049.67921792206
     },
     {
       "assembled": true,
@@ -19003,9 +19390,9 @@
       "assembled": true,
       "assembly_order_hint": 75,
       "com_link_mm": [
-        -2.6666384595272126,
-        1.3510532633715266,
-        271.7581234659789
+        -2.6712126916777423,
+        1.3587523714824783,
+        271.8704136395627
       ],
       "copies": 1,
       "files": {
@@ -19015,17 +19402,17 @@
       "flexible": true,
       "group": "wrist",
       "inertia_about_com_kg_m2": [
-        8.732427314129844e-6,
-        0.000012985037848827817,
-        0.00001335816871027462,
-        1.2898280064806454e-7,
-        2.2006662241720088e-7,
-        -2.3695761534047742e-7
+        8.638850172442982e-6,
+        0.00001286617014203797,
+        0.000013292355290201257,
+        1.290039781999193e-7,
+        2.172451012670886e-7,
+        -2.318961352962448e-7
       ],
       "link": "radius",
       "look": "Shell",
-      "mass_g": 34.376472242756506,
-      "mass_g_solid": 104.78998297427455,
+      "mass_g": 34.199306979787586,
+      "mass_g_solid": 104.20684591809619,
       "material": "TPU 95A",
       "name": "wrist_skin",
       "places_in_link": [
@@ -19056,9 +19443,9 @@
       ],
       "print_note": "standing, 2 walls, no infill: a soft sleeve with three creases; bends with the wrist",
       "print_size_mm": [
-        67.74795830335698,
-        47.87784189713281,
-        38.00488172075936
+        67.76442691616846,
+        47.89077243458573,
+        37.77551802810561
       ],
       "print_to_bed": [
         [
@@ -19077,15 +19464,15 @@
           1.0
         ]
       ],
-      "volume_mm3": 86603.29171427649
+      "volume_mm3": 86121.36026288942
     },
     {
       "assembled": true,
       "assembly_order_hint": 1,
       "com_link_mm": [
-        0.2484512502264872,
-        0.1424459778387392,
-        -333.95370533495736
+        0.2509000510905967,
+        0.1367034538047285,
+        -333.82374573308334
       ],
       "copies": 1,
       "files": {
@@ -19095,17 +19482,17 @@
       "flexible": false,
       "group": "forearm",
       "inertia_about_com_kg_m2": [
-        0.00039154173603374017,
-        0.0003792313698707439,
-        0.00020904037108797208,
-        3.295521072377347e-7,
-        -2.4316516485015412e-6,
-        -1.4102713127844395e-8
+        0.00039380184785156233,
+        0.0003814610529195588,
+        0.00020999739713974095,
+        3.36435945222414e-7,
+        -2.4751321338493477e-6,
+        1.728320146762506e-8
       ],
       "link": "elbow",
       "look": "Shell",
-      "mass_g": 149.3421975634518,
-      "mass_g_solid": 153.46213634763873,
+      "mass_g": 149.9035359582853,
+      "mass_g_solid": 153.76488237024174,
       "material": "PETG",
       "name": "elbow_cap",
       "places_in_link": [
@@ -19136,9 +19523,9 @@
       ],
       "print_note": "open end down (the plate pocket on the bed), lip up; support only inside: under the race groove and under the PRO spider, pulled out through the open end",
       "print_size_mm": [
-        84.14705747536881,
-        85.04670438375551,
-        147.27021476862143
+        84.33280277811409,
+        85.10400466313726,
+        147.38879905691408
       ],
       "print_to_bed": [
         [
@@ -19157,7 +19544,7 @@
           1.0
         ]
       ],
-      "volume_mm3": 120836.3278327864
+      "volume_mm3": 121074.71052774938
     },
     {
       "assembled": true,

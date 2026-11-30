@@ -338,9 +338,17 @@ pub fn to_budget(m: &TriMesh, max_err: f64, target: usize) -> TriMesh {
 /// Like [`to_budget`] without the clustering fallback: the result stays a closed manifold
 /// (for the STEP solids), possibly above `target`.
 pub fn to_budget_quadric(m: &TriMesh, max_err: f64, target: usize) -> TriMesh {
+    to_budget_quadric_capped(m, max_err, target, 64.0 * max_err)
+}
+
+/// Like [`to_budget_quadric`], but the collapse error never grows past `cap` (mm): the
+/// result may stay above `target`. VF-4: at 64 x 0.03 mm the GLB copies of the elbow cap
+/// bridged the fan pocket with long triangles and tore the thin skins' edges, which
+/// viaform-report then counted as interference and the photos showed as streaks.
+pub fn to_budget_quadric_capped(m: &TriMesh, max_err: f64, target: usize, cap: f64) -> TriMesh {
     let mut d = decimate(m, max_err, target);
     let mut e = max_err;
-    while d.f.len() > target && e < 64.0 * max_err {
+    while d.f.len() > target && 2.0 * e <= cap {
         e *= 2.0;
         d = decimate(&d, e, target);
     }

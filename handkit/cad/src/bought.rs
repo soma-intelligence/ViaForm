@@ -97,14 +97,42 @@ pub fn bought(h: &Hand) -> Vec<Bought> {
         let order = if u.link == "elbow" { 2 } else { 6 };
         v.push(Bought { name: format!("actuator_{}", u.name), link: u.link.into(), kind: Kind::Actuator, shape, res: 0.6, mass_g: a.unit_mass_g, source: a.source.clone(), count: 1, spec: format!("muscle unit {} ({}): {} mm motor x {} mm, {}:1 stage, {} mm spool radius", u.name, u.muscle, a.motor_d, a.motor_l, a.ratio, a.spool_r), axis: Some(tov(u.link, u.axis)), length_mm: Some(a.body_l()), order });
     }
-    // Idlers: MR63ZZ on a 3 mm dowel.
-    for idl in idlers(a) {
+    // Idlers: MR63ZZ on a 3 mm dowel. Each end of the dowel stops 0.6 mm short of another
+    // idler's wheel or dowel, a unit lead or a spool (VF-4 viaform-report: the OPP opponens and
+    // reposition idlers sit 5.4 mm apart on crossing axes, and the 8 mm dowels ran 1.3 mm into
+    // the other wheel and 0.4 mm into the OPP spool); at most 4 mm a side, at least 1.5 (just
+    // past the wheel: where the other wheel leaves no room the dowel is pressed in the far
+    // cheek only and carries the wheel overhung). The
+    // test keeps 0.6 mm (the meshes are within 0.3 of the fields).
+    let all_idl = idlers(a);
+    let wheels: Vec<Shape> = all_idl.iter().map(|i| tube(sub(i.centre, scale(i.axis, 1.25)), add(i.centre, scale(i.axis, 1.25)), 1.5, IDLER_R).union(&cylinder(sub(i.centre, scale(i.axis, 2.6)), add(i.centre, scale(i.axis, 2.6)), 1.5))).collect();
+    let leads_h = union(unit_leads(a).iter().flat_map(|(_, pts)| pts.windows(2).map(|w| capsule(w[0], w[1], LEAD_R)).collect::<Vec<_>>()).collect());
+    let spools_h = union(units(a).iter().filter(|u| u.link == "radius").map(|u| {
+        spool_shape(a, u.looped, u.spool_r(a)).at(Pose { t: add(u.base, scale(u.axis, a.body_l())), ..Pose::ID })
+    }).collect());
+    for (k, idl) in all_idl.iter().enumerate() {
+        let others = union(wheels.iter().enumerate().filter(|(j, _)| *j != k).map(|(_, w)| w.clone()).collect());
+        let u0 = unit(cross(idl.axis, if idl.axis[2].abs() < 0.9 { [0.0, 0.0, 1.0] } else { [1.0, 0.0, 0.0] }));
+        let u1 = cross(idl.axis, u0);
+        let ring = [[0.0; 3], u0, u1, scale(u0, -1.0), scale(u1, -1.0), scale(add(u0, u1), 0.7071), scale(sub(u0, u1), 0.7071), scale(add(u0, u1), -0.7071), scale(sub(u1, u0), 0.7071)];
+        let blocked = |q: V3| ring.iter().any(|r| {
+            let x = add(q, scale(*r, 1.5));
+            others.d(x) < 0.6 || leads_h.d(x) < 0.6 || spools_h.d(x) < 0.6
+        });
+        let end = |sgn: f64| -> f64 {
+            let mut t = 1.3;
+            while t < 4.0 && !blocked(add(idl.centre, scale(idl.axis, sgn * (t + 0.1)))) { t += 0.1; }
+            t.max(1.5)
+        };
+        let (t0, t1) = (end(-1.0), end(1.0));
+        let l = ((t0 + t1) * 10.0).floor() / 10.0;
+        let cc = add(idl.centre, scale(idl.axis, 0.5 * (t1 - t0)));
         let c = to("radius", idl.centre);
         let ax = tov("radius", idl.axis);
         let shape = tube(sub(c, scale(ax, 1.25)), add(c, scale(ax, 1.25)), 1.5, IDLER_R);
         let t = idl.name.trim_start_matches("idler_").to_string();
         v.push(Bought { name: format!("bearing_mr63_{t}"), link: "radius".into(), kind: Kind::Bearing, shape, res: 0.15, mass_g: 0.5, source: "MR63ZZ 3 x 6 x 2.5 mm, catalogue 0.5 g".into(), count: 1, spec: "MR63ZZ".into(), axis: Some(ax), length_mm: Some(2.5), order: 7 });
-        v.push(pin(&format!("idler_{t}"), "radius", c, ax, 8.0, "3 x 8 mm, through both clevis cheeks", 7));
+        v.push(pin(&format!("idler_{t}"), "radius", to("radius", cc), ax, l, &format!("3 x {l:.1} mm, through both clevis cheeks (cut from 3 x 8)"), 7));
     }
     // Finger pins.
     for d in FINGERS.iter() {
@@ -120,7 +148,9 @@ pub fn bought(h: &Hand) -> Vec<Bought> {
     }
     // Thumb pins.
     let tw = THUMB.w_pip;
-    v.push(pin("thumb_cmc", "thumb_metacarpal", [0.0; 3], [1.0, 0.0, 0.0], (tw + 2.0).round(), "thumb CMC flexion pin (pressed in the metacarpal fork, running in the trapezium)", 40));
+    // 1 mm under the fork width + 2 (VF-4 viaform-report: its end stood 0.2 mm into the palm
+    // pad at home).
+    v.push(pin("thumb_cmc", "thumb_metacarpal", [0.0; 3], [1.0, 0.0, 0.0], (tw + 2.0).round() - 1.0, "thumb CMC flexion pin (pressed in the metacarpal fork, running in the trapezium)", 40));
     let ab = rel(&h.model, "palm", "thumb_cmc", &zero());
     v.push(pin("thumb_cmc_abd", "palm", ab.t, ab.vector([0.0, 1.0, 0.0]), 20.0, "thumb CMC abduction pin (pressed in the palm, running in the trapezium; the TAB drum turns on it)", 39));
     v.push(pin("thumb_mcp", "thumb_proximal", [0.0; 3], [1.0, 0.0, 0.0], tw.round(), "thumb MCP pin", 41));
@@ -242,6 +272,14 @@ pub fn bought(h: &Hand) -> Vec<Bought> {
         let shape = cap_side_field(&cs).offset(-(cs.wall + 1.0)).and(&bx([-60.0, -60.0, l[1] + 0.5], [60.0, 60.0, l[0] - 0.5]));
         v.push(Bought { name: "reserve_bank_hub_fuses".into(), link: "elbow".into(), kind: Kind::Board, shape, res: 0.6, mass_g: cs.bank_mass_g, source: "actuator.json elbow_cap mass_g_estimate (bank, chopper, hub and fuses, bus board and wiring)".into(), count: 1, spec: format!("bank / hub / fuse layer envelope, {:.0} mm (6 x 3300 uF, 1 ohm chopper, {} x 10 A fuses, Pico 2 hub)", l[0] - l[1], cs.stacks), axis: Some([0.0, 0.0, 1.0]), length_mm: Some(l[0] - l[1]), order: 29 });
     }
+    // Lead channels through the driver bay: the harness envelopes (cables, so the interference
+    // check holds them clear of the stacks and the cap wall). Their copper is in the bank
+    // layer's wiring mass.
+    for (i, (xy, r)) in bay_lead_channels(&cs).iter().enumerate() {
+        let (z0, z1) = (lay[0][1] + 0.6, BAY_TOP_Z - 0.5);
+        let what = if *r > 4.0 { "ribbons (RS-485 chain and encoder ribbons)" } else { "phase leads and 12 V pairs" };
+        v.push(Bought { name: format!("lead_bay_channel_{}", i + 1), link: "elbow".into(), kind: Kind::Cable, shape: cylinder([xy[0], xy[1], z0], [xy[0], xy[1], z1], *r), res: 0.4, mass_g: 0.001, source: "harness envelope (wiring mass in reserve_bank_hub_fuses)".into(), count: 1, spec: format!("driver bay lead channel, {:.1} mm, {what}", 2.0 * r), axis: Some([0.0, 0.0, 1.0]), length_mm: Some(z1 - z0), order: 28 });
+    }
     for (i, fb) in FAN_BOXES.iter().enumerate() {
         v.push(Bought { name: format!("fan_2507_{}", ["palmar", "dorsal"][i]), link: "elbow".into(), kind: Kind::Board, shape: bx(fb[0], fb[1]), res: 0.4, mass_g: 5.0, source: "25 x 25 x 7 mm 12 V fan, about 2 CFM (0.94 L/s)".into(), count: 1, spec: "cooling fan, exhaust out of the cap grille (pulls the forearm and the driver bay)".into(), axis: Some([0.0, if i == 0 { -1.0 } else { 1.0 }, 0.0]), length_mm: None, order: 1 });
     }
@@ -263,7 +301,7 @@ pub fn bought(h: &Hand) -> Vec<Bought> {
         let x = unit(cross([0.0, 1.0, 0.0], z));
         let y = cross(z, x);
         let rp = Pose::from_axes(x, y, z, add(PRO_A, scale(z, RACE_Z - SEAM_Z)));
-        v.push(Bought { name: "insert_m6_loading".into(), link: "elbow".into(), kind: Kind::Insert, shape: cylinder(rp.point([RACE_R + 1.5, 0.0, 0.0]), rp.point([RACE_R + 7.5, 0.0, 0.0]), 4.0), res: 0.3, mass_g: 2.0, source: "M6 brass heat-set insert".into(), count: 1, spec: "M6 insert for the ball loading plug".into(), axis: Some(rp.vector([-1.0, 0.0, 0.0])), length_mm: Some(6.0), order: 4 });
+        v.push(Bought { name: "insert_m6_loading".into(), link: "elbow".into(), kind: Kind::Insert, shape: cylinder(rp.point([PLUG_R0, 0.0, PLUG_DZ]), rp.point([PLUG_R1, 0.0, PLUG_DZ]), 4.0), res: 0.3, mass_g: 1.6, source: "M6 x 5 brass heat-set insert (short series)".into(), count: 1, spec: "M6 insert for the ball loading plug, clear of the ball groove".into(), axis: Some(rp.vector([-1.0, 0.0, 0.0])), length_mm: Some(PLUG_R1 - PLUG_R0), order: 4 });
     }
     for (i, s) in [1.0, -1.0].iter().enumerate() {
         let pf = pro_frame();

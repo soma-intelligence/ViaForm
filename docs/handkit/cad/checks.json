@@ -584,24 +584,24 @@
       },
       {
         "fits_256_bed": true,
-        "overhang_over_45deg_mm2": 9681.7,
+        "overhang_over_45deg_mm2": 9631.42,
         "part": "forearm_frame_elbow",
         "print_note": "standing, elbow end (race ring) down; row D cradle (TAB) open to the side; the spigot socket prints as a straight wall",
         "print_size_mm": [
           88.27,
-          77.42,
-          67.47
+          77.41,
+          67.45
         ]
       },
       {
         "fits_256_bed": true,
-        "overhang_over_45deg_mm2": 5641.39,
+        "overhang_over_45deg_mm2": 5647.91,
         "part": "forearm_frame",
         "print_note": "standing, wrist end up, split face (spigot) down on the bed; unit windows open to the sides; drill the fork pin holes 2.9",
         "print_size_mm": [
           88.36,
-          71.43,
-          220.11
+          71.44,
+          220.13
         ]
       },
       {
@@ -628,24 +628,24 @@
       },
       {
         "fits_256_bed": true,
-        "overhang_over_45deg_mm2": 86.8,
+        "overhang_over_45deg_mm2": 85.53,
         "part": "wrist_skin",
         "print_note": "standing, 2 walls, no infill: a soft sleeve with three creases; bends with the wrist",
         "print_size_mm": [
-          67.75,
-          47.88,
-          38.0
+          67.76,
+          47.89,
+          37.78
         ]
       },
       {
         "fits_256_bed": true,
-        "overhang_over_45deg_mm2": 5075.19,
+        "overhang_over_45deg_mm2": 5231.98,
         "part": "elbow_cap",
         "print_note": "open end down (the plate pocket on the bed), lip up; support only inside: under the race groove and under the PRO spider, pulled out through the open end",
         "print_size_mm": [
-          84.15,
-          85.05,
-          147.27
+          84.33,
+          85.1,
+          147.39
         ]
       },
       {
@@ -1010,7 +1010,7 @@
         "bodies": 1,
         "manifold": true,
         "part": "forearm_frame_elbow",
-        "triangles": 263560
+        "triangles": 262846
       },
       {
         "bad_edges": 0,
@@ -1018,7 +1018,7 @@
         "bodies": 1,
         "manifold": true,
         "part": "forearm_frame",
-        "triangles": 508256
+        "triangles": 491976
       },
       {
         "bad_edges": 0,
@@ -1042,7 +1042,7 @@
         "bodies": 1,
         "manifold": true,
         "part": "wrist_skin",
-        "triangles": 27586
+        "triangles": 377294
       },
       {
         "bad_edges": 0,
@@ -1050,7 +1050,7 @@
         "bodies": 1,
         "manifold": true,
         "part": "elbow_cap",
-        "triangles": 620642
+        "triangles": 623366
       },
       {
         "bad_edges": 0,
@@ -2364,8 +2364,8 @@
             "moment_arm_mm": 24.0
           }
         ],
-        "path_inside_parts_mm": 0.8,
-        "path_inside_where": "forearm_frame at home [22.28, 17.24, -70.52]",
+        "path_inside_parts_mm": 0.69,
+        "path_inside_where": "forearm_frame at home [22.4, 17.36, -72.44]",
         "peak_pull_n": 128.83,
         "pull_ok": true,
         "spool_ok": true,
