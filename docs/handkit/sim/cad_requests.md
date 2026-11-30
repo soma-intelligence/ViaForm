@@ -159,3 +159,5 @@ and little_proximal.stl changed (little_proximal: under 0.1 mm, no effect).
    carry the pad over it; the seat radius itself is not the problem. Check: no
    thumb_proximal vertex more palmar than the thumb_proximal_pad face for x within the
    pad width, and the hk5 held-out back to 41 % or more.
+   **Closed 2026-11-30 on a92a2dc6**: seats under the pad, held-out 41.15 % (dc53ed5a
+   41.30 %, paired -0.15 point, 95 % -0.64 to +0.34), thumb_proximal first contacts 155.

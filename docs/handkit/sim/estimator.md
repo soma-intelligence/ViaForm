@@ -53,3 +53,10 @@ tca9, BallFit default, 2000 throws from 1e9: **39.95 %** (95 %: 37.8 to 42.1), r
 seats standing 1.7 mm proud of the pad (paired lost throws, first contact, and a swap of
 the dc53ed5a thumb_proximal.stl that wins back a net 21 of 27 throws): CAD request in
 `docs/handkit/sim/cad_requests.md`, item 21.
+
+## Held-out, CAD a92a2dc6 (CANDIDATE, snapshot `runs/cad_snap/a92a2dc653f7`)
+
+tca9, BallFit default, 2000 throws from 1e9: **41.15 %** (95 %: 39.0 to 43.3), run
+`a92a_fit_tca9`. Paired: against dc53ed5a -0.15 point (95 %: -0.64 to +0.34, the loss is
+gone), against e4c3ee5b +1.20 (+0.50 to +1.90). thumb_proximal first contacts are back
+to 155 of 2000 (dc53ed5a 154). The CAD fixed the thumb_proximal seats (item 21 closed).
