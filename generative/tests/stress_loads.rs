@@ -330,3 +330,67 @@ fn a_screw_head_bears_only_on_a_ring_round_the_hole() {
         }
     }
 }
+
+/// A wall thinner than the rule's voxels (here 1.2 mm on 0.6 mm voxels, two voxels) is solved
+/// again in a cube round its critical point at a finer voxel, driven by the forces the rest of
+/// the part puts on the cube's cut faces. A strip 6 mm wide and 1.2 mm thick between two end
+/// blocks, held on one block and its root, bent by a moment of 600 N mm on the other: the beam
+/// stress is 6 M / (b t^2) = 417 MPa, read at the voxel centres half a voxel in. The governing
+/// point is the edge of the hold, where the clamp's Poisson constraint raises the stress a
+/// little over the beam's, so the fine figure must lie between 15 % under and 10 % over the
+/// beam's (the part grid's two voxels give twice that), and the cube solved again at voxels 1.5
+/// times finer must agree with it within 10 % (the refinement converges).
+#[test]
+fn a_thin_wall_is_solved_again_at_a_finer_voxel_and_converges() {
+    let t = |_x: f64| 1.2;
+    let mesh = shape([-26.0, -3.0, -2.0], [26.0, 3.0, 2.0], 0.1, |p| {
+        p[1].abs() <= 3.0 && ((p[0].abs() <= 20.5 && p[2].abs() <= 0.5 * t(p[0].clamp(-20.0, 20.0))) || (p[0].abs() >= 20.0 && p[0].abs() <= 26.0 && p[2].abs() <= 2.0))
+    });
+    let setup = Setup::Cases {
+        fixtures: vec![Fixture { name: "root".into(), target: Target::Region { region: Region::Box { min: [-27.0, -4.0, -3.0], max: [-19.5, 4.0, 3.0] } }, fix: [true; 3], optional: false }],
+        cases: vec![Case {
+            name: "end moment".into(),
+            loads: vec![Load::Torque { target: Target::Region { region: Region::Box { min: [19.5, -4.0, -3.0], max: [27.0, 4.0, 3.0] } }, center: [24.0, 0.0, 0.0], axis: [0.0, 1.0, 0.0], moment: 600.0 }],
+            ..Default::default()
+        }],
+    };
+    let refine = stress::Refine { wall_voxels: 6.0, check: true, ..stress::Refine::default() };
+    let opts = Options { voxel: Some(0.6), refine: Some(refine), ..Options::default() };
+    let r = stress::stress_test(&mesh, &iso_material(), &setup, &opts).unwrap();
+    let c = &r.report.cases[0];
+    println!("{:?}\ncoarse SF {:?}, case SF {:.3}", c.refine_note, c.coarse_safety_factor, c.safety_factor);
+    assert!(c.ill_posed.is_none(), "{:?}", c.ill_posed);
+    let s = c.submodels.iter().min_by(|x, y| x.safety_factor.total_cmp(&y.safety_factor)).unwrap_or_else(|| panic!("no submodel: {:?}", c.refine_note));
+    assert!(s.voxel < 0.21 && s.wall_voxels < 2.5, "{s:?}");
+    // The wall as the fine grid holds it: whole layers of voxels (centres on the part grid's
+    // offsets, 2.6 mm below the middle plane).
+    let x = s.critical_at[0].clamp(-20.0, 20.0);
+    let layers = (0..200).filter(|k| (-2.6 + s.voxel * (*k as f64 + 0.5)).abs() <= 0.5 * t(x)).count() as f64;
+    let tv = layers * s.voxel;
+    let expect = 500.0 / (6.0 * 600.0 / (6.0 * tv * tv) * (1.0 - s.voxel / tv));
+    println!("fine SF {:.3} at {:.3} mm, x {x:.1}, wall {tv:.2} (expected {expect:.3}), finer {:?} at {:?} ({:?}), fine at {:?}", s.safety_factor, s.voxel, s.finer_safety_factor, s.finer_voxel, s.finer_critical_at, s.critical_at);
+    assert!(s.safety_factor / expect > 0.85 && s.safety_factor / expect < 1.10, "fine SF {} vs {expect}", s.safety_factor);
+    assert!(s.coarse_safety_factor / expect > 1.5, "the part grid alone overstates it: {}", s.coarse_safety_factor);
+    let f = s.finer_safety_factor.expect("finer check");
+    assert!((f / s.safety_factor - 1.0).abs() < 0.10, "finer {f} vs fine {}", s.safety_factor);
+    assert!((c.safety_factor - s.safety_factor).abs() < 1e-9 || c.safety_factor < s.safety_factor);
+}
+
+/// A torque is a pure couple: on a target whose loaded nodes lie off to one side of the given
+/// centre (the end block of a bar, its inner face buried in the material), the nodal forces
+/// still sum to zero, so the bar carries the moment and no shear.
+#[test]
+fn a_torque_on_a_lopsided_target_puts_no_net_force() {
+    let mesh = shape([-20.0, -3.0, -2.0], [20.0, 3.0, 2.0], 0.5, |p| p[0].abs() <= 20.0 && p[1].abs() <= 3.0 && p[2].abs() <= 2.0);
+    let setup = Setup::Cases {
+        fixtures: vec![Fixture { name: "root".into(), target: Target::Region { region: Region::Box { min: [-21.0, -4.0, -3.0], max: [-18.0, 4.0, 3.0] } }, fix: [true; 3], optional: false }],
+        cases: vec![Case {
+            name: "end moment".into(),
+            loads: vec![Load::Torque { target: Target::Region { region: Region::Box { min: [14.0, -4.0, -3.0], max: [21.0, 4.0, 3.0] } }, center: [14.0, 0.0, 0.0], axis: [0.0, 1.0, 0.0], moment: 300.0 }],
+            ..Default::default()
+        }],
+    };
+    let r = stress::stress_test(&mesh, &iso_material(), &setup, &Options { voxel: Some(1.0), ..Options::default() }).unwrap();
+    let a = r.report.cases[0].applied;
+    assert!(a.iter().all(|x| x.abs() < 1e-6), "net force {a:?}");
+}

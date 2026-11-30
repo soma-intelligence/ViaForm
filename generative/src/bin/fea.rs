@@ -2,19 +2,24 @@
 //!
 //! ```text
 //! viaform-fea <part.stl | assembly.json | study.json> [--auto] [--json] [--out DIR]
-//!             [--params FILE] [--part NAME]... [--material NAME] [--voxel MM]
+//!             [--params FILE] [--part NAME]... [--except NAME]... [--material NAME] [--voxel MM]
 //!             [--target-elements N] [--build X,Y,Z] [--target SF] [--threads N] [--no-images]
+//!             [--case NAME]... [--refine | --no-refine] [--refine-check]
 //! ```
 //!
 //! - `part.stl --auto`: one part, automatic load cases from its own bores and extent.
 //! - `assembly.json --auto`: every printed part of the assembly (CAD assembly file), automatic
-//!   load cases from its joints, pins and the CAD's studies (`--part` limits the parts).
+//!   load cases from its joints, pins and the CAD's studies (`--part` limits the parts,
+//!   `--except` leaves parts out, so a run can be split into parallel groups).
 //! - `study.json`: a stress study written in full (`docs/generative/STRESS.md`).
 //!
 //! `--json` prints the summary document on standard output (otherwise a table). `--out DIR`
 //! writes per part `<part>.json` (the full report) and `<part>.png` (safety map, worst case),
 //! plus `results.json` (the summary). `--params FILE`: the auto parameters (AssemblyParams for
-//! an assembly, AutoParams for one part).
+//! an assembly, AutoParams for one part). `--case NAME`: only the cases whose name contains
+//! NAME. `--refine`: thin walls under the target are solved again in a cube round the critical
+//! point at a finer voxel (a submodel, `Options::refine`; the assembly params may also turn it
+//! on); `--refine-check` also solves each cube at voxels 1.5 times finer and reports both.
 //!
 //! Exit codes: 0 every part keeps the safety target; 1 some part is under it or has an ill-posed
 //! case (a case's `ill_posed` says why: held on one pin it turns about, or a solve that does not
@@ -37,6 +42,7 @@ struct Args {
     out: Option<PathBuf>,
     params: Option<PathBuf>,
     parts: Vec<String>,
+    except: Vec<String>,
     material: Option<String>,
     voxel: Option<f64>,
     target_elements: Option<usize>,
@@ -44,15 +50,18 @@ struct Args {
     target: Option<f64>,
     threads: usize,
     images: bool,
+    cases: Vec<String>,
+    refine: Option<bool>,
+    refine_check: bool,
 }
 
 fn usage(msg: &str) -> ! {
-    eprintln!("viaform-fea: {msg}\nusage: viaform-fea <part.stl | assembly.json | study.json> [--auto] [--json] [--out DIR] [--params FILE] [--part NAME]... [--material NAME] [--voxel MM] [--target-elements N] [--build X,Y,Z] [--target SF] [--threads N] [--no-images]");
+    eprintln!("viaform-fea: {msg}\nusage: viaform-fea <part.stl | assembly.json | study.json> [--auto] [--json] [--out DIR] [--params FILE] [--part NAME]... [--except NAME]... [--material NAME] [--voxel MM] [--target-elements N] [--build X,Y,Z] [--target SF] [--threads N] [--no-images] [--case NAME]... [--refine | --no-refine] [--refine-check]");
     std::process::exit(2);
 }
 
 fn parse() -> Args {
-    let mut a = Args { input: PathBuf::new(), auto: false, json: false, out: None, params: None, parts: Vec::new(), material: None, voxel: None, target_elements: None, build: None, target: None, threads: 4, images: true };
+    let mut a = Args { input: PathBuf::new(), auto: false, json: false, out: None, params: None, parts: Vec::new(), except: Vec::new(), material: None, voxel: None, target_elements: None, build: None, target: None, threads: 4, images: true, cases: Vec::new(), refine: None, refine_check: false };
     let mut it = std::env::args().skip(1);
     let mut input = None;
     while let Some(x) = it.next() {
@@ -61,9 +70,14 @@ fn parse() -> Args {
             "--auto" => a.auto = true,
             "--json" => a.json = true,
             "--no-images" => a.images = false,
+            "--refine" => a.refine = Some(true),
+            "--no-refine" => a.refine = Some(false),
+            "--refine-check" => a.refine_check = true,
+            "--case" => a.cases.push(val("--case")),
             "--out" => a.out = Some(PathBuf::from(val("--out"))),
             "--params" => a.params = Some(PathBuf::from(val("--params"))),
             "--part" => a.parts.push(val("--part")),
+            "--except" => a.except.push(val("--except")),
             "--material" => a.material = Some(val("--material")),
             "--voxel" => a.voxel = Some(val("--voxel").parse().unwrap_or_else(|_| usage("--voxel takes mm"))),
             "--target-elements" => a.target_elements = Some(val("--target-elements").parse().unwrap_or_else(|_| usage("--target-elements takes a count"))),
@@ -98,6 +112,19 @@ fn options(a: &Args, base: Option<Options>) -> Options {
     }
     if let Some(t) = a.target {
         o.safety_target = t;
+    }
+    match a.refine {
+        Some(true) if o.refine.is_none() => o.refine = Some(stress::Refine::default()),
+        Some(false) => o.refine = None,
+        _ => {}
+    }
+    if a.refine_check {
+        if let Some(r) = o.refine.as_mut() {
+            r.check = true;
+        }
+    }
+    if !a.cases.is_empty() {
+        o.only_cases = a.cases.clone();
     }
     o
 }
@@ -155,7 +182,7 @@ fn part_entry(name: &str, r: Result<StressResult, String>, out: Option<&Path>, i
             let cases: Vec<Value> = rep
                 .cases
                 .iter()
-                .map(|c| json!({"name": c.name, "max_von_mises_mpa": c.max_von_mises, "max_von_mises_raw_mpa": c.max_von_mises_raw, "max_interlayer": c.max_interlayer, "safety_factor": c.safety_factor, "mode": c.mode, "location_mm": c.critical_at, "von_mises_at_mm": c.von_mises_at, "max_displacement_mm": c.max_displacement, "displacement_at_mm": c.displacement_at, "rigid_share": c.rigid_share, "pivot_share": c.pivot_share, "ill_posed": c.ill_posed, "warnings": c.warnings}))
+                .map(|c| json!({"name": c.name, "max_von_mises_mpa": c.max_von_mises, "max_von_mises_raw_mpa": c.max_von_mises_raw, "max_interlayer": c.max_interlayer, "safety_factor": c.safety_factor, "mode": c.mode, "location_mm": c.critical_at, "von_mises_at_mm": c.von_mises_at, "max_displacement_mm": c.max_displacement, "displacement_at_mm": c.displacement_at, "rigid_share": c.rigid_share, "pivot_share": c.pivot_share, "ill_posed": c.ill_posed, "warnings": c.warnings, "coarse_safety_factor": c.coarse_safety_factor, "refine_note": c.refine_note, "submodels": c.submodels}))
                 .collect();
             let status = if rep.passed { "pass" } else { "fail" };
             (
@@ -206,7 +233,7 @@ fn main() {
             target = o.safety_target;
             let jobs = stress_assembly::jobs(&a.input, &params).unwrap_or_else(|e| usage(&e));
             for j in jobs {
-                if !a.parts.is_empty() && !a.parts.iter().any(|p| *p == j.name) {
+                if (!a.parts.is_empty() && !a.parts.iter().any(|p| *p == j.name)) || a.except.iter().any(|p| *p == j.name) {
                     continue;
                 }
                 if let Some(why) = &j.skip {

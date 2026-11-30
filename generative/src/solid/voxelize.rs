@@ -144,7 +144,19 @@ pub fn voxelize(mesh: &Mesh, h: f64) -> Result<Voxels, String> {
     if cells > 6.0e7 {
         return Err(format!("{} x {} x {} voxels is too many; use a larger voxel than {h:.3} mm", n[0], n[1], n[2]));
     }
-    let grid = Grid { n, h, origin };
+    voxelize_on(mesh, Grid { n, h, origin })
+}
+
+/// Voxelises `mesh` on a given grid (a box cut out of the part: a submodel). Columns are cast
+/// through the whole mesh, so a grid that cuts the part still reads inside from outside.
+pub fn voxelize_on(mesh: &Mesh, grid: Grid) -> Result<Voxels, String> {
+    let (n, h, origin) = (grid.n, grid.h, grid.origin);
+    if !(h.is_finite() && h > 0.0) || n.contains(&0) {
+        return Err(format!("grid {n:?} at {h} mm is empty"));
+    }
+    if n[0] as f64 * n[1] as f64 * n[2] as f64 > 6.0e7 {
+        return Err(format!("{} x {} x {} voxels is too many", n[0], n[1], n[2]));
+    }
     let p = &mesh.positions;
     let at = |i: u32| -> [f64; 3] {
         let k = 3 * i as usize;
@@ -163,7 +175,7 @@ pub fn voxelize(mesh: &Mesh, h: f64) -> Result<Voxels, String> {
         let i1 = (((xmax - origin[0]) / h - 0.5 - ox).floor()).min(n[0] as f64 - 1.0);
         let j0 = (((ymin - origin[1]) / h - 0.5 - oy).ceil().max(0.0)) as usize;
         let j1 = (((ymax - origin[1]) / h - 0.5 - oy).floor()).min(n[1] as f64 - 1.0);
-        if i1 < 0.0 || j1 < 0.0 {
+        if i1 < 0.0 || j1 < 0.0 || i0 as f64 > i1 || j0 as f64 > j1 {
             continue;
         }
         let det = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]);

@@ -431,7 +431,9 @@ pub enum Load {
     /// pressure over the arc of contact, each node pushed toward the axis, N. The forces meet
     /// on the axis, so the resultant acts through the drum's centre as the cord's does.
     Wrap { target: Target, force: [f64; 3] },
-    /// A moment about `axis` through `center` as tangential nodal forces on the target, N mm.
+    /// A moment about `axis` as tangential nodal forces on the target, N mm: a pure couple
+    /// (the forces sum to zero), taken about the axis through the loaded nodes' centroid, which
+    /// is `center` on a whole bore; a target off to one side of `center` gets no net force.
     Torque { target: Target, center: [f64; 3], axis: [f64; 3], moment: f64 },
 }
 
@@ -499,12 +501,86 @@ pub struct Options {
     /// about a fixture that cannot hold a turn, and the stress there is the price of the turn,
     /// not of the walls carrying the load.
     pub pivot_share_limit: f64,
+    /// Thin walls solved again in a box round the critical point at a finer voxel (a submodel
+    /// driven by the part's displacements on the box's faces); none: off.
+    pub refine: Option<Refine>,
+    /// Only the cases whose name contains one of these (every case when empty).
+    pub only_cases: Vec<String>,
 }
 
 impl Default for Options {
     fn default() -> Self {
-        Self { voxel: None, target_elements: 250_000, min_voxel: 0.3, build: [0.0, 0.0, 1.0], safety_target: 2.0, exclude_layers: 1, tolerance: 1e-6, min_contact_mm2: 4.0, infill: None, pivot_share_limit: 0.8 }
+        Self { voxel: None, target_elements: 250_000, min_voxel: 0.3, build: [0.0, 0.0, 1.0], safety_target: 2.0, exclude_layers: 1, tolerance: 1e-6, min_contact_mm2: 4.0, infill: None, pivot_share_limit: 0.8, refine: None, only_cases: Vec::new() }
     }
+}
+
+/// When and how thin walls are solved again (see [`Options::refine`]). A case under `below`
+/// times the safety target whose critical point sits in a wall fewer than `wall_voxels` voxels
+/// thick (the shortest chord through the solid there, over 13 directions) is solved again in a
+/// cube round that point, with voxels `wall_voxels` times finer than the wall. The cube's cut
+/// faces take the part's displacements (trilinear from its grid); the case's own loads and
+/// holds inside it are applied again on the fine voxels (a load partly inside is scaled by the
+/// share of its nodes inside); the fine stresses are judged away from the cut faces. The case
+/// keeps the lower of the fine figure and the coarse one outside the judged cubes; the next
+/// cube goes where the coarse field still governs.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Refine {
+    /// Voxels the wall must have through it.
+    pub wall_voxels: f64,
+    /// Cases under this many times the safety target are checked.
+    pub below: f64,
+    /// Smallest half side of the cube, mm.
+    pub half_box: f64,
+    /// Smallest half side of the cube, in walls.
+    pub half_walls: f64,
+    /// Most voxels in a cube.
+    pub max_cells: usize,
+    /// Smallest fine voxel, mm.
+    pub min_voxel: f64,
+    /// Cubes per case at most.
+    pub boxes: usize,
+    /// Also solve each cube at voxels 1.5 times finer and report both (a convergence check).
+    pub check: bool,
+}
+
+impl Default for Refine {
+    fn default() -> Self {
+        Self { wall_voxels: 6.0, below: 1.5, half_box: 6.0, half_walls: 3.0, max_cells: 2_000_000, min_voxel: 0.1, boxes: 2, check: false }
+    }
+}
+
+/// One cube solved again at a finer voxel.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Submodel {
+    /// Centre (the coarse critical point) and half side, mm.
+    pub center: [f64; 3],
+    pub half: f64,
+    /// Fine voxel, mm, and the judged box (the cube less a band at its cut faces; a face on
+    /// the part's own surface keeps no band), with its smallest half side.
+    pub voxel: f64,
+    pub judged_half: f64,
+    pub judged_min: [f64; 3],
+    pub judged_max: [f64; 3],
+    /// The wall at the centre on the part's grid, mm and voxels.
+    pub wall_mm: f64,
+    pub wall_voxels: f64,
+    /// The coarse figure there.
+    pub coarse_safety_factor: f64,
+    /// The fine figures.
+    pub safety_factor: f64,
+    pub mode: String,
+    pub critical_at: [f64; 3],
+    pub max_von_mises: f64,
+    /// The same cube at voxels 1.5 times finer, when checked.
+    pub finer_voxel: Option<f64>,
+    pub finer_safety_factor: Option<f64>,
+    pub finer_critical_at: Option<[f64; 3]>,
+    /// Loads of the case inside the cube, and those only partly inside (scaled).
+    pub loads_inside: usize,
+    pub loads_scaled: Vec<String>,
+    pub warnings: Vec<String>,
 }
 
 /// A printed part's sparse interior: material deeper than `skin` (walls, top and bottom layers)
@@ -618,6 +694,15 @@ pub struct CaseResult {
     /// mostly a rigid rotation); none: the case is well posed. An ill-posed case fails.
     #[serde(default)]
     pub ill_posed: Option<String>,
+    /// Thin walls solved again at a finer voxel (see [`Options::refine`]), in order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub submodels: Vec<Submodel>,
+    /// The safety factor on the part's own grid, before the submodels.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub coarse_safety_factor: Option<f64>,
+    /// How the refinement rule read the case (resolved wall, cubes solved, why it stopped).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub refine_note: Option<String>,
 }
 
 /// A fixture or load the auto mode chose, for a person to check.
@@ -750,10 +835,11 @@ pub fn stress_test_with(mesh: &Mesh, material: &PrintMaterial, setup: &Setup, op
             (Vec::new(), a.cases, a.inferred)
         }
     };
+    let cases: Vec<Case> = if options.only_cases.is_empty() { cases } else { cases.into_iter().filter(|c| options.only_cases.iter().any(|n| c.name.contains(n.as_str()))).collect() };
     if cases.is_empty() {
         return Err("no load case".into());
     }
-    let ctx = Context::new(mesh, &vox, options, material);
+    let ctx = Context::new(mesh, &vox, options, material, false);
     let ncases = cases.len();
     let mut results = Vec::with_capacity(ncases);
     let mut vm_fields = Vec::with_capacity(ncases);
@@ -786,7 +872,14 @@ pub fn stress_test_with(mesh: &Mesh, material: &PrintMaterial, setup: &Setup, op
         }
         let prep = &cache.as_ref().ok_or("no fixtures")?.1;
         floating_mm3 = floating_mm3.max(prep.floating_mm3);
-        let (res, vm, ut) = ctx.solve(case, prep)?;
+        let mut sv = ctx.solve_full(case, prep, None, None, true)?;
+        if let Some(rf) = options.refine {
+            if sv.res.ill_posed.is_none() && sv.res.safety_factor < rf.below * options.safety_target {
+                go("refining", ci, ncases, ci as f64 / ncases as f64)?;
+                ctx.refine(case, &fx, prep, &mut sv, &rf);
+            }
+        }
+        let (res, vm, ut) = (sv.res, sv.vm_v, sv.ut_v);
         results.push(res);
         vm_fields.push(vm);
         ut_fields.push(ut);
@@ -833,7 +926,7 @@ pub fn stress_test_with(mesh: &Mesh, material: &PrintMaterial, setup: &Setup, op
 /// What every case of one part shares.
 /// Per element stiffness and strength factors: 1 within `skin` of the surface (by voxel faces
 /// to the outside), the infill's below.
-fn infill_factors(vox: &Voxels, infill: Option<Infill>) -> (Vec<f64>, Vec<f64>) {
+fn infill_factors(vox: &Voxels, infill: Option<Infill>, cut: bool) -> (Vec<f64>, Vec<f64>) {
     let g = vox.grid;
     let n = g.elements();
     let Some(inf) = infill.filter(|i| i.density < 1.0) else { return (vec![1.0; n], vec![1.0; n]) };
@@ -851,7 +944,8 @@ fn infill_factors(vox: &Voxels, infill: Option<Infill>) -> (Vec<f64>, Vec<f64>) 
         out
     };
     for e in (0..n).filter(|&e| vox.solid[e]) {
-        if nb(e).iter().any(|x| x.is_none_or(|x| !vox.solid[x])) {
+        // On a cube cut out of the part (cut), the grid's edge is more solid, not outside.
+        if nb(e).iter().any(|x| match x { Some(x) => !vox.solid[*x], None => !cut }) {
             depth[e] = 1;
             queue.push_back(e);
         }
@@ -892,6 +986,17 @@ struct Context<'a> {
     strong: Vec<f64>,
 }
 
+/// One case solved: its result, the fields on the mesh's vertices, the displacements, per
+/// element (von Mises, in-layer index, interlayer index), and which elements are judged.
+struct Solved {
+    res: CaseResult,
+    vm_v: Vec<f32>,
+    ut_v: Vec<f32>,
+    u: Vec<f64>,
+    per: Vec<(f64, f64, f64)>,
+    judged: Vec<bool>,
+}
+
 /// One set of fixtures on the part.
 struct Prepared {
     fixed: Vec<bool>,
@@ -906,15 +1011,26 @@ struct Prepared {
 }
 
 impl<'a> Context<'a> {
-    fn new(mesh: &'a Mesh, vox: &'a Voxels, options: &'a Options, material: &'a PrintMaterial) -> Self {
+    /// `cut`: the grid is a cube cut out of the part (a submodel): its faces are not the
+    /// part's surface and the material goes on past them.
+    fn new(mesh: &'a Mesh, vox: &'a Voxels, options: &'a Options, material: &'a PrintMaterial, cut: bool) -> Self {
         let grid = vox.grid;
         let d = material.elasticity(options.build);
-        let (stiff, strong) = infill_factors(vox, options.infill);
+        let (stiff, strong) = infill_factors(vox, options.infill, cut);
+        let mut surface = voxelize::surface_nodes(&grid, &vox.solid);
+        if cut {
+            for (v, s) in surface.iter_mut().enumerate() {
+                let ijk = grid.node_ijk(v);
+                if (0..3).any(|a| ijk[a] == 0 || ijk[a] == grid.n[a]) {
+                    *s = false;
+                }
+            }
+        }
         Context {
             mesh,
             vox,
             grid,
-            surface: voxelize::surface_nodes(&grid, &vox.solid),
+            surface,
             material_nodes: voxelize::material_nodes(&grid, &vox.solid),
             d,
             frame: material_frame(options.build),
@@ -1087,6 +1203,12 @@ impl<'a> Context<'a> {
     }
 
     fn prepare(&self, fixtures: &[Fixture], labels: &[usize], npieces: usize) -> Result<Prepared, String> {
+        self.prepare_with(fixtures, labels, npieces, &[])
+    }
+
+    /// `extra`: degrees of freedom held besides the fixtures (the 3-2-1 holds of a cube cut
+    /// out of the part); they do not count toward the one-pin check.
+    fn prepare_with(&self, fixtures: &[Fixture], labels: &[usize], npieces: usize, extra: &[usize]) -> Result<Prepared, String> {
         let g = &self.grid;
         let mut fixed = vec![false; g.dofs()];
         let mut held_nodes = Vec::new();
@@ -1111,7 +1233,11 @@ impl<'a> Context<'a> {
             held_nodes.extend(nodes);
             landed.push(&f.target);
         }
-        let pivot = one_axis(&landed).or_else(|| held_line(g, &self.vox.solid, &held_nodes));
+        let pivot = if extra.is_empty() { one_axis(&landed).or_else(|| held_line(g, &self.vox.solid, &held_nodes)) } else { None };
+        for &d in extra {
+            fixed[d] = true;
+            held_nodes.push(d / 3);
+        }
         // Pieces that touch a held node carry load; the rest are left out.
         let mut held_piece = vec![false; npieces];
         let mut node_held = vec![false; g.nodes()];
@@ -1314,8 +1440,14 @@ impl<'a> Context<'a> {
                         }
                     }
                 }
-                Load::Torque { center, axis, moment, .. } => {
+                Load::Torque { axis, moment, .. } => {
+                    // A pure couple: the arms run from the axis moved onto the loaded nodes'
+                    // centroid (the axis direction kept), so the forces sum to zero and their
+                    // moment is the torque whatever side of the centre the nodes lie on.
                     let a = unit(*axis);
+                    let nn = nodes.len().max(1) as f64;
+                    let mean: [f64; 3] = std::array::from_fn(|k| nodes.iter().map(|&v| g.node_position(v)[k]).sum::<f64>() / nn);
+                    let center = &mean;
                     let arms: Vec<([f64; 3], f64)> = nodes
                         .iter()
                         .map(|&v| {
@@ -1363,9 +1495,17 @@ impl<'a> Context<'a> {
         (f, loaded, requested, warnings, unplaced)
     }
 
-    fn solve(&self, case: &Case, prep: &Prepared) -> Result<(CaseResult, Vec<f32>, Vec<f32>), String> {
+    /// Solves a case. `extra`: nodal forces added to the case's (a cube's cut-face forces);
+    /// `judge`: only elements within this box (min, max) are judged; `vertices`: map
+    /// the fields onto the mesh.
+    fn solve_full(&self, case: &Case, prep: &Prepared, extra: Option<&[f64]>, judge: Option<([f64; 3], [f64; 3])>, vertices: bool) -> Result<Solved, String> {
         let g = &self.grid;
-        let (f, loaded, requested, mut warnings, unplaced) = self.forces(case, prep);
+        let (mut f, loaded, requested, mut warnings, unplaced) = self.forces(case, prep);
+        if let Some(x) = extra {
+            for (a, b) in f.iter_mut().zip(x) {
+                *a += b;
+            }
+        }
         let applied: [f64; 3] = std::array::from_fn(|a| (0..g.nodes()).map(|v| if prep.fixed[3 * v + a] { 0.0 } else { f[3 * v + a] }).sum());
         let lost = (0..g.dofs()).filter(|&d| prep.fixed[d]).map(|d| f[d].abs()).sum::<f64>();
         let total = f.iter().map(|x| x.abs()).sum::<f64>();
@@ -1412,9 +1552,17 @@ impl<'a> Context<'a> {
                 (fem::von_mises_grad(&s).0, a / self.strong[e], b / self.strong[e])
             })
             .collect();
+        if let Some((bmin, bmax)) = judge {
+            for (e, x) in excluded.iter_mut().enumerate() {
+                let p = g.element_center(e);
+                if (0..3).any(|a| p[a] < bmin[a] || p[a] > bmax[a]) {
+                    *x = true;
+                }
+            }
+        }
         let mut r = CaseResult { name: case.name.clone(), note: case.note.clone(), requested, applied, iterations: stats.iterations, residual: stats.residual, ..Default::default() };
         let (mut best_vm, mut best_ut) = (-1.0, -1.0);
-        let all_excluded = (0..g.elements()).filter(|&e| prep.young[e] > 0.0).all(|e| excluded[e]);
+        let all_excluded = judge.is_none() && (0..g.elements()).filter(|&e| prep.young[e] > 0.0).all(|e| excluded[e]);
         for e in 0..g.elements() {
             if prep.young[e] <= 0.0 {
                 continue;
@@ -1473,7 +1621,511 @@ impl<'a> Context<'a> {
         r.warnings = warnings;
         let vm_e: Vec<f64> = per.iter().map(|p| p.0).collect();
         let ut_e: Vec<f64> = per.iter().map(|p| p.1.max(p.2)).collect();
-        Ok((r, self.to_vertices(&vm_e, &prep.young), self.to_vertices(&ut_e, &prep.young)))
+        let (vm_v, ut_v) = if vertices { (self.to_vertices(&vm_e, &prep.young), self.to_vertices(&ut_e, &prep.young)) } else { (Vec::new(), Vec::new()) };
+        let judged: Vec<bool> = (0..g.elements()).map(|e| prep.young[e] > 0.0 && (!excluded[e] || all_excluded)).collect();
+        Ok(Solved { res: r, vm_v, ut_v, u, per, judged })
+    }
+
+    /// The shortest chord through the solid at `p` over 13 directions (axes, face and body
+    /// diagonals), mm.
+    fn wall_at(&self, p: [f64; 3]) -> f64 {
+        let g = &self.grid;
+        let solid = |q: [f64; 3]| -> bool {
+            let ijk: [i64; 3] = std::array::from_fn(|a| ((q[a] - g.origin[a]) / g.h).floor() as i64);
+            (0..3).all(|a| ijk[a] >= 0 && ijk[a] < g.n[a] as i64) && self.vox.solid[g.element(ijk[0] as usize, ijk[1] as usize, ijk[2] as usize)]
+        };
+        let mut dirs: Vec<[f64; 3]> = Vec::new();
+        for d in [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0], [1.0, 1.0, 0.0], [1.0, -1.0, 0.0], [1.0, 0.0, 1.0], [1.0, 0.0, -1.0], [0.0, 1.0, 1.0], [0.0, 1.0, -1.0], [1.0, 1.0, 1.0], [1.0, 1.0, -1.0], [1.0, -1.0, 1.0], [-1.0, 1.0, 1.0]] {
+            dirs.push(unit(d));
+        }
+        let step = 0.25 * g.h;
+        let run = |d: [f64; 3]| -> f64 {
+            let mut t = 0.0;
+            while t < 40.0 && solid(std::array::from_fn(|a| p[a] + (t + step) * d[a])) {
+                t += step;
+            }
+            t + 0.5 * step
+        };
+        dirs.iter().map(|&d| run(d) + run(d.map(|x| -x))).fold(f64::INFINITY, f64::min)
+    }
+
+    /// Thin walls of one solved case, solved again in cubes at a finer voxel (see [`Refine`]).
+    fn refine(&self, case: &Case, fixtures: &[Fixture], prep: &Prepared, sv: &mut Solved, rf: &Refine) {
+        let g = &self.grid;
+        let target = self.options.safety_target;
+        let coarse = sv.res.safety_factor;
+        let mut judged_boxes: Vec<([f64; 3], [f64; 3])> = Vec::new();
+        let mut subs: Vec<Submodel> = Vec::new();
+        let mut note = String::new();
+        let outside = |boxes: &[([f64; 3], [f64; 3])], e: usize| {
+            let p = g.element_center(e);
+            boxes.iter().all(|(bmin, bmax)| (0..3).any(|a| p[a] < bmin[a] || p[a] > bmax[a]))
+        };
+        // The worst judged element outside the judged cubes.
+        let worst = |boxes: &[([f64; 3], [f64; 3])]| -> Option<(usize, f64)> {
+            (0..g.elements()).filter(|&e| sv.judged[e] && outside(boxes, e)).map(|e| (e, sv.per[e].1.max(sv.per[e].2))).max_by(|a, b| a.1.total_cmp(&b.1))
+        };
+        for _ in 0..rf.boxes.max(1) {
+            let Some((e, ut)) = worst(&judged_boxes) else { break };
+            let sf_c = if ut > 1.0 / SF_CAP { 1.0 / ut } else { SF_CAP };
+            if sf_c >= rf.below * target {
+                break;
+            }
+            let c = g.element_center(e);
+            let wall = self.wall_at(c);
+            let nv = wall / g.h;
+            if nv >= rf.wall_voxels {
+                if subs.is_empty() {
+                    note = format!("wall {wall:.2} mm at the critical point, {nv:.1} voxels of {:.2} mm: resolved", g.h);
+                }
+                break;
+            }
+            let span = (rf.max_cells as f64).cbrt();
+            let mut hf = (wall / rf.wall_voxels).max(rf.min_voxel).min(g.h / 1.5);
+            let half = rf.half_box.max(rf.half_walls * wall);
+            hf = hf.max(2.0 * half / span);
+            match self.submodel(case, fixtures, prep, &sv.u, c, half, hf, rf) {
+                Ok(mut sm) => {
+                    sm.wall_mm = wall;
+                    sm.wall_voxels = nv;
+                    sm.coarse_safety_factor = sf_c;
+                    if rf.check {
+                        let hf2 = (hf / 1.5).max(rf.min_voxel);
+                        if hf2 < hf {
+                            match self.submodel(case, fixtures, prep, &sv.u, c, half, hf2, rf) {
+                                Ok(s2) => {
+                                    sm.finer_voxel = Some(hf2);
+                                    sm.finer_safety_factor = Some(s2.safety_factor);
+                                    sm.finer_critical_at = Some(s2.critical_at);
+                                }
+                                Err(why) => sm.warnings.push(format!("finer check not solved: {why}")),
+                            }
+                        }
+                    }
+                    judged_boxes.push((sm.judged_min, sm.judged_max));
+                    subs.push(sm);
+                }
+                Err(why) => {
+                    note = format!("wall {wall:.2} mm ({nv:.1} voxels) at ({:.1}, {:.1}, {:.1}): the cube was not solved ({why}); the coarse figure stands", c[0], c[1], c[2]);
+                    break;
+                }
+            }
+        }
+        if subs.is_empty() {
+            if !note.is_empty() {
+                sv.res.refine_note = Some(note);
+            }
+            return;
+        }
+        // The case: the lowest of the fine figures and the coarse one outside the cubes.
+        let rest = worst(&judged_boxes);
+        let mut sf = SF_CAP;
+        let (mut at, mut mode, mut vm) = (sv.res.critical_at, sv.res.mode.clone(), 0.0f64);
+        if let Some((e, ut)) = rest {
+            let s = if ut > 1.0 / SF_CAP { 1.0 / ut } else { SF_CAP };
+            sf = s;
+            at = g.element_center(e);
+            mode = if sv.per[e].2 > sv.per[e].1 { "interlayer".into() } else { "in_layer".into() };
+        }
+        let vm_rest = (0..g.elements()).filter(|&e| sv.judged[e] && outside(&judged_boxes, e)).map(|e| sv.per[e].0).fold(0.0, f64::max);
+        vm = vm.max(vm_rest);
+        for sm in &subs {
+            vm = vm.max(sm.max_von_mises);
+            if sm.safety_factor < sf {
+                sf = sm.safety_factor;
+                at = sm.critical_at;
+                mode = sm.mode.clone();
+            }
+        }
+        let r = &mut sv.res;
+        r.coarse_safety_factor = Some(coarse);
+        r.safety_factor = sf;
+        r.utilisation = 1.0 / sf;
+        r.critical_at = at;
+        r.mode = mode;
+        r.max_von_mises = vm;
+        r.refine_note = Some(format!(
+            "{} cube(s) at {}: SF {} (coarse {:.2} on {:.2} mm voxels){}",
+            subs.len(),
+            subs.iter().map(|s| format!("{:.2} mm", s.voxel)).collect::<Vec<_>>().join(", "),
+            subs.iter().map(|s| format!("{:.2}", s.safety_factor)).collect::<Vec<_>>().join(", "),
+            coarse,
+            g.h,
+            if note.is_empty() { String::new() } else { format!("; {note}") }
+        ));
+        r.submodels = subs;
+    }
+
+    /// One cube of a case round `c` (half side about `half`, on the part's grid, grown to take
+    /// in a load that is partly inside when the cell budget allows), at a voxel about `hf` (the
+    /// part's voxel over a whole number). Force driven: the part's elements outside the cube
+    /// act on it through the cut-face nodes; each piece of material crossing a cut face takes
+    /// that force and moment as a linear traction on its fine cut-face nodes, so a wall too thin
+    /// for the part's grid carries what it really carries, not the coarse wall's stiffness. A
+    /// piece no fixture of the case holds is held 3-2-1 on its cut face (statically
+    /// determinate: the holds take only what the transfer does not balance).
+    #[allow(clippy::too_many_arguments)]
+    fn submodel(&self, case: &Case, fixtures: &[Fixture], prep: &Prepared, u: &[f64], c: [f64; 3], half: f64, hf: f64, rf: &Refine) -> Result<Submodel, String> {
+        let g = &self.grid;
+        let hc = g.h;
+        let m = ((hc / hf).ceil() as usize).max(2);
+        let hf = hc / m as f64;
+        let kmax = ((0.5 * (rf.max_cells as f64).cbrt() / m as f64).floor() as i64).max(2);
+        let live = |v: usize| -> bool {
+            let [i, j, k] = g.node_ijk(v);
+            (0..8usize).any(|o| {
+                let (di, dj, dk) = (o & 1, (o >> 1) & 1, (o >> 2) & 1);
+                i >= di && j >= dj && k >= dk && i - di < g.n[0] && j - dj < g.n[1] && k - dk < g.n[2] && prep.young[g.element(i - di, j - dj, k - dk)] > 0.0
+            })
+        };
+        // The cube in elements of the part's grid: [lo, hi] per axis.
+        let ce: [i64; 3] = std::array::from_fn(|a| ((c[a] - g.origin[a]) / hc).floor() as i64);
+        let mut k = ((half / hc).ceil() as i64).clamp(2, kmax);
+        let range = |k: i64| -> ([i64; 3], [i64; 3]) { (std::array::from_fn(|a| (ce[a] - k).max(0)), std::array::from_fn(|a| (ce[a] + k).min(g.n[a] as i64 - 1))) };
+        let pts: Vec<Vec<[f64; 3]>> = case.loads.iter().map(|l| self.nodes(l.target()).into_iter().filter(|&v| live(v)).map(|v| g.node_position(v)).collect()).collect();
+        let inside_of = |k: i64, p: &[f64; 3]| {
+            let (lo, hi) = range(k);
+            (0..3).all(|a| p[a] >= g.origin[a] + lo[a] as f64 * hc - 1e-9 && p[a] <= g.origin[a] + (hi[a] + 1) as f64 * hc + 1e-9)
+        };
+        for _ in 0..4 {
+            let mut grow = k;
+            for q in &pts {
+                let n_in = q.iter().filter(|p| inside_of(k, p)).count();
+                if n_in > 0 && n_in < q.len() {
+                    let need = q.iter().map(|p| (0..3).map(|a| (((p[a] - g.origin[a]) / hc).round() as i64 - ce[a]).abs()).max().unwrap_or(0)).max().unwrap_or(0) + 1;
+                    if need <= kmax {
+                        grow = grow.max(need);
+                    }
+                }
+            }
+            if grow <= k {
+                break;
+            }
+            k = grow;
+        }
+        let (lo, hi) = range(k);
+        let in_box = |e: usize| {
+            let ijk = g.element_ijk(e);
+            (0..3).all(|a| ijk[a] as i64 >= lo[a] && ijk[a] as i64 <= hi[a])
+        };
+        let mut loads = Vec::new();
+        let mut scaled = Vec::new();
+        for (li, (l, q)) in case.loads.iter().zip(&pts).enumerate() {
+            let n_in = q.iter().filter(|p| inside_of(k, p)).count();
+            if q.is_empty() || n_in == 0 {
+                continue;
+            }
+            let share = n_in as f64 / q.len() as f64;
+            let l = if share < 0.999 {
+                scaled.push(format!("load {} scaled by {:.2} (its share inside the cube)", li + 1, share));
+                match l {
+                    Load::Force { target, force } => Load::Force { target: target.clone(), force: force.map(|x| x * share) },
+                    Load::Bearing { target, force } => Load::Bearing { target: target.clone(), force: force.map(|x| x * share) },
+                    Load::Wrap { target, force } => Load::Wrap { target: target.clone(), force: force.map(|x| x * share) },
+                    Load::Torque { target, center, axis, moment } => Load::Torque { target: target.clone(), center: *center, axis: *axis, moment: moment * share },
+                    Load::Pressure { .. } => return Err(format!("load {} (a pressure) is only partly inside the cube", li + 1)),
+                }
+            } else {
+                l.clone()
+            };
+            loads.push(l);
+        }
+        // What the outside does to the cube: minus the outside elements' internal forces at the
+        // shared nodes.
+        let young_out: Vec<f64> = (0..g.elements()).map(|e| if in_box(e) { 0.0 } else { prep.young[e] }).collect();
+        let op = Operator::with_elasticity(*g, &self.d, self.material.nu_xy.clamp(-0.99, 0.499), vec![false; g.dofs()]);
+        let mut f_out = vec![0.0; g.dofs()];
+        op.apply(&young_out, u, &mut f_out);
+        let young_in: Vec<f64> = (0..g.elements()).map(|e| if in_box(e) { prep.young[e] } else { 0.0 }).collect();
+        let shared: Vec<usize> = (0..g.nodes()).filter(|&v| {
+            let [i, j, kk] = g.node_ijk(v);
+            let (mut a_in, mut a_out) = (false, false);
+            for o in 0..8usize {
+                let (di, dj, dk) = (o & 1, (o >> 1) & 1, (o >> 2) & 1);
+                if i >= di && j >= dj && kk >= dk && i - di < g.n[0] && j - dj < g.n[1] && kk - dk < g.n[2] {
+                    let e = g.element(i - di, j - dj, kk - dk);
+                    a_in |= young_in[e] > 0.0;
+                    a_out |= young_out[e] > 0.0;
+                }
+            }
+            a_in && a_out
+        }).collect();
+        // The fine grid on the same cube.
+        let n: [usize; 3] = std::array::from_fn(|a| (hi[a] - lo[a] + 1) as usize * m);
+        let origin: [f64; 3] = std::array::from_fn(|a| g.origin[a] + lo[a] as f64 * hc);
+        let grid = Grid { n, h: hf, origin };
+        let vox = voxelize::voxelize_on(self.mesh, grid)?;
+        let ctx = Context::new(self.mesh, &vox, self.options, self.material, true);
+        let (labels, npieces) = voxelize::pieces(&grid, &vox.solid);
+        let mat = voxelize::material_nodes(&grid, &vox.solid);
+        // A cut node: a fine node on a face of the cube with part material just across that
+        // face (a face of the cube that lies on the part's own surface is free, not cut).
+        let on_face = |v: usize| -> Option<usize> {
+            let ijk = grid.node_ijk(v);
+            let p = grid.node_position(v);
+            let ce: [i64; 3] = std::array::from_fn(|a| (((p[a] - g.origin[a]) / hc).floor() as i64).clamp(lo[a], hi[a]));
+            (0..3).flat_map(|a| [(a, 0usize), (a, 1)]).find(|&(a, sd)| {
+                let side = match (sd, ijk[a]) {
+                    (0, 0) => lo[a] - 1,
+                    (1, x) if x == grid.n[a] => hi[a] + 1,
+                    _ => return false,
+                };
+                if side < 0 || side >= g.n[a] as i64 {
+                    return false;
+                }
+                // The coarse elements across the face that touch this node (one, or two to four
+                // when the node sits on a coarse edge or corner).
+                let mut cells: Vec<[i64; 3]> = vec![ce];
+                for b in (0..3).filter(|&b| b != a) {
+                    let off = (p[b] - g.origin[b]) / hc;
+                    if (off - off.round()).abs() < 1e-6 {
+                        let r = off.round() as i64;
+                        let more: Vec<[i64; 3]> = cells.iter().flat_map(|c| [r - 1, r].into_iter().map(move |x| {
+                            let mut c = *c;
+                            c[b] = x;
+                            c
+                        })).collect();
+                        cells = more;
+                    }
+                }
+                cells.into_iter().any(|mut c| {
+                    c[a] = side;
+                    (0..3).all(|b| c[b] >= 0 && c[b] < g.n[b] as i64) && prep.young[g.element(c[0] as usize, c[1] as usize, c[2] as usize)] > 0.0
+                })
+            })
+            .map(|(a, sd)| 2 * a + sd)
+        };
+        let face_of: std::collections::HashMap<usize, usize> = (0..grid.nodes()).filter(|&v| mat[v]).filter_map(|v| on_face(v).map(|f| (v, f))).collect();
+        let mut cut: Vec<usize> = face_of.keys().copied().collect();
+        cut.sort_unstable();
+        let mut cut_face = [false; 6];
+        for &f in face_of.values() {
+            cut_face[f] = true;
+        }
+        if cut.is_empty() {
+            return Err("the cube cuts no material".into());
+        }
+        // Patches: cut-face nodes of one face joined through a solid element (each face of the
+        // cube carries its own resultant, so a face cut along a wall stays apart from the
+        // faces cut across it).
+        let mut parent: std::collections::HashMap<usize, usize> = cut.iter().map(|&v| (v, v)).collect();
+        fn root(p: &mut std::collections::HashMap<usize, usize>, v: usize) -> usize {
+            let mut r = v;
+            while p[&r] != r {
+                r = p[&r];
+            }
+            let mut x = v;
+            while p[&x] != r {
+                let nx = p[&x];
+                p.insert(x, r);
+                x = nx;
+            }
+            r
+        }
+        for e in (0..grid.elements()).filter(|&e| vox.solid[e]) {
+            let ns: Vec<usize> = grid.element_nodes(e).into_iter().filter(|v| parent.contains_key(v)).collect();
+            for (i, &x) in ns.iter().enumerate() {
+                let Some(&y) = ns[..i].iter().find(|&&y| face_of[&y] == face_of[&x]) else { continue };
+                let (a, b) = (root(&mut parent, x), root(&mut parent, y));
+                if a != b {
+                    parent.insert(a, b);
+                }
+            }
+        }
+        let mut patch_of: std::collections::HashMap<usize, usize> = std::collections::HashMap::new();
+        let mut patches: Vec<Vec<usize>> = Vec::new();
+        let mut ids: std::collections::HashMap<usize, usize> = std::collections::HashMap::new();
+        for &v in &cut {
+            let r = root(&mut parent, v);
+            let id = *ids.entry(r).or_insert_with(|| {
+                patches.push(Vec::new());
+                patches.len() - 1
+            });
+            patches[id].push(v);
+            patch_of.insert(v, id);
+        }
+        // Each shared coarse node's force goes to the patch of the nearest fine cut node.
+        let cell = hc;
+        let key = |p: [f64; 3]| -> [i64; 3] { std::array::from_fn(|a| ((p[a] - origin[a]) / cell).floor() as i64) };
+        let mut hash: std::collections::HashMap<[i64; 3], Vec<usize>> = std::collections::HashMap::new();
+        for &v in &cut {
+            hash.entry(key(grid.node_position(v))).or_default().push(v);
+        }
+        let mut res: Vec<([f64; 3], Vec<([f64; 3], [f64; 3])>)> = vec![([0.0; 3], Vec::new()); patches.len()];
+        let mut lost = 0.0f64;
+        let mut moved = 0.0f64;
+        for &v in &shared {
+            let t = [-f_out[3 * v], -f_out[3 * v + 1], -f_out[3 * v + 2]];
+            let mag = (t[0] * t[0] + t[1] * t[1] + t[2] * t[2]).sqrt();
+            if mag == 0.0 {
+                continue;
+            }
+            moved += mag;
+            let p = g.node_position(v);
+            let kq = key(p);
+            let mut best: Option<(f64, usize)> = None;
+            for dz in -2..=2 {
+                for dy in -2..=2 {
+                    for dx in -2..=2 {
+                        if let Some(list) = hash.get(&[kq[0] + dx, kq[1] + dy, kq[2] + dz]) {
+                            for &w in list {
+                                let d = d2(grid.node_position(w), p);
+                                if best.is_none_or(|b| d < b.0) {
+                                    best = Some((d, w));
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            match best {
+                Some((_, w)) => {
+                    let id = patch_of[&w];
+                    for a in 0..3 {
+                        res[id].0[a] += t[a];
+                    }
+                    res[id].1.push((p, t));
+                }
+                None => lost += mag,
+            }
+        }
+        let mut f_cut = vec![0.0; grid.dofs()];
+        for (id, nodes) in patches.iter().enumerate() {
+            let (fsum, items) = &res[id];
+            if items.is_empty() {
+                continue;
+            }
+            let nn = nodes.len() as f64;
+            let cen: [f64; 3] = std::array::from_fn(|a| nodes.iter().map(|&v| grid.node_position(v)[a]).sum::<f64>() / nn);
+            // The moment about the patch's centre.
+            let mut mo = [0.0; 3];
+            for (p, t) in items {
+                let r = [p[0] - cen[0], p[1] - cen[1], p[2] - cen[2]];
+                mo[0] += r[1] * t[2] - r[2] * t[1];
+                mo[1] += r[2] * t[0] - r[0] * t[2];
+                mo[2] += r[0] * t[1] - r[1] * t[0];
+            }
+            // f_i = F / n + w x r_i, with I w = M (I = sum |r|^2 1 - r r^T).
+            let mut inertia = [[0.0; 3]; 3];
+            for &v in nodes {
+                let q = grid.node_position(v);
+                let r = [q[0] - cen[0], q[1] - cen[1], q[2] - cen[2]];
+                let rr = r[0] * r[0] + r[1] * r[1] + r[2] * r[2];
+                for a in 0..3 {
+                    for b in 0..3 {
+                        inertia[a][b] += if a == b { rr } else { 0.0 } - r[a] * r[b];
+                    }
+                }
+            }
+            let tr = inertia[0][0] + inertia[1][1] + inertia[2][2];
+            for (a, row) in inertia.iter_mut().enumerate() {
+                row[a] += 1e-6 * tr.max(1e-12);
+            }
+            let inv = invert3(inertia);
+            let w: [f64; 3] = std::array::from_fn(|a| (0..3).map(|b| inv[a][b] * mo[b]).sum());
+            for &v in nodes {
+                let q = grid.node_position(v);
+                let r = [q[0] - cen[0], q[1] - cen[1], q[2] - cen[2]];
+                let wr = [w[1] * r[2] - w[2] * r[1], w[2] * r[0] - w[0] * r[2], w[0] * r[1] - w[1] * r[0]];
+                for a in 0..3 {
+                    f_cut[3 * v + a] += fsum[a] / nn + wr[a];
+                }
+            }
+        }
+        let fx: Vec<Fixture> = fixtures.iter().map(|f| Fixture { optional: true, ..f.clone() }).collect();
+        // Pieces the case's fixtures hold inside the cube; the others are held 3-2-1.
+        let mut held_piece = vec![false; npieces];
+        for f in &fx {
+            for v in ctx.nodes(&f.target) {
+                let [i, j, kk] = grid.node_ijk(v);
+                for o in 0..8usize {
+                    let (di, dj, dk) = (o & 1, (o >> 1) & 1, (o >> 2) & 1);
+                    if i >= di && j >= dj && kk >= dk && i - di < grid.n[0] && j - dj < grid.n[1] && kk - dk < grid.n[2] {
+                        let l = labels[grid.element(i - di, j - dj, kk - dk)];
+                        if l != usize::MAX {
+                            held_piece[l] = true;
+                        }
+                    }
+                }
+            }
+        }
+        let piece_of = |v: usize| -> Option<usize> {
+            let [i, j, kk] = grid.node_ijk(v);
+            (0..8usize).find_map(|o| {
+                let (di, dj, dk) = (o & 1, (o >> 1) & 1, (o >> 2) & 1);
+                (i >= di && j >= dj && kk >= dk && i - di < grid.n[0] && j - dj < grid.n[1] && kk - dk < grid.n[2]).then(|| labels[grid.element(i - di, j - dj, kk - dk)]).filter(|&l| l != usize::MAX)
+            })
+        };
+        let mut by_piece: std::collections::HashMap<usize, Vec<usize>> = std::collections::HashMap::new();
+        for &v in &cut {
+            if let Some(l) = piece_of(v) {
+                if !held_piece[l] {
+                    by_piece.entry(l).or_default().push(v);
+                }
+            }
+        }
+        let mut extra = Vec::new();
+        for nodes in by_piece.values() {
+            let pos = |v: usize| grid.node_position(v);
+            let a = nodes[0];
+            let b = *nodes.iter().max_by(|x, y| d2(pos(**x), pos(a)).total_cmp(&d2(pos(**y), pos(a)))).unwrap_or(&a);
+            let ab = unit([pos(b)[0] - pos(a)[0], pos(b)[1] - pos(a)[1], pos(b)[2] - pos(a)[2]]);
+            let off = |v: usize| {
+                let r = [pos(v)[0] - pos(a)[0], pos(v)[1] - pos(a)[1], pos(v)[2] - pos(a)[2]];
+                let s = r[0] * ab[0] + r[1] * ab[1] + r[2] * ab[2];
+                (r[0] * r[0] + r[1] * r[1] + r[2] * r[2] - s * s).max(0.0)
+            };
+            let cc = *nodes.iter().max_by(|x, y| off(**x).total_cmp(&off(**y))).unwrap_or(&a);
+            extra.extend([3 * a, 3 * a + 1, 3 * a + 2]);
+            if b != a {
+                let dom = (0..3).max_by(|&x, &y| ab[x].abs().total_cmp(&ab[y].abs())).unwrap_or(0);
+                extra.extend((0..3).filter(|&x| x != dom).map(|x| 3 * b + x));
+            }
+            if cc != a && cc != b {
+                let r1 = [pos(b)[0] - pos(a)[0], pos(b)[1] - pos(a)[1], pos(b)[2] - pos(a)[2]];
+                let r2 = [pos(cc)[0] - pos(a)[0], pos(cc)[1] - pos(a)[1], pos(cc)[2] - pos(a)[2]];
+                let nrm = [r1[1] * r2[2] - r1[2] * r2[1], r1[2] * r2[0] - r1[0] * r2[2], r1[0] * r2[1] - r1[1] * r2[0]];
+                let dom = (0..3).max_by(|&x, &y| nrm[x].abs().total_cmp(&nrm[y].abs())).unwrap_or(2);
+                extra.push(3 * cc + dom);
+            }
+        }
+        let prep_f = ctx.prepare_with(&fx, &labels, npieces, &extra)?;
+        let case_f = Case { loads, fixtures: fx, ..case.clone() };
+        let cen: [f64; 3] = std::array::from_fn(|a| origin[a] + 0.5 * n[a] as f64 * hf);
+        let band = |a: usize| {
+            let hh = 0.5 * n[a] as f64 * hf;
+            (1.5 * hc).max(0.25 * hh).min(0.45 * hh)
+        };
+        let jmin: [f64; 3] = std::array::from_fn(|a| origin[a] + if cut_face[2 * a] { band(a) } else { 0.0 });
+        let jmax: [f64; 3] = std::array::from_fn(|a| origin[a] + n[a] as f64 * hf - if cut_face[2 * a + 1] { band(a) } else { 0.0 });
+        let jh = (0..3).map(|a| 0.5 * (jmax[a] - jmin[a])).fold(f64::INFINITY, f64::min);
+        let sv = ctx.solve_full(&case_f, &prep_f, Some(&f_cut), Some((jmin, jmax)), false)?;
+        let mut warnings = sv.res.warnings.clone();
+        if lost > 0.01 * moved {
+            warnings.push(format!("{:.0} % of the cut-face force found no fine material near it", 100.0 * lost / moved));
+        }
+        if let Some(why) = &sv.res.ill_posed {
+            if !why.starts_with("rigid rotation") {
+                return Err(why.clone());
+            }
+            warnings.push(why.clone());
+        }
+        Ok(Submodel {
+            center: cen,
+            half: (0..3).map(|a| 0.5 * n[a] as f64 * hf).fold(f64::INFINITY, f64::min),
+            voxel: hf,
+            judged_half: jh,
+            judged_min: jmin,
+            judged_max: jmax,
+            safety_factor: sv.res.safety_factor,
+            mode: sv.res.mode.clone(),
+            critical_at: sv.res.critical_at,
+            max_von_mises: sv.res.max_von_mises,
+            loads_inside: case_f.loads.len(),
+            loads_scaled: scaled,
+            warnings,
+            ..Default::default()
+        })
     }
 
     /// An element field on the input mesh's vertices: the mean over the carrying elements
