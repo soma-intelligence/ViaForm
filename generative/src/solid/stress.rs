@@ -1868,7 +1868,9 @@ impl<'a> Context<'a> {
         // cube is for, and a one-fine-voxel band would read its nodal forces as stress.
         let local = Options { exclude_layers: self.options.exclude_layers.max(1) * m, ..self.options.clone() };
         let ctx = Context::new(self.mesh, &vox, &local, self.material, true);
-        let (labels, npieces) = voxelize::pieces(&grid, &vox.solid);
+        // Pieces joined through faces: a bit hanging on an edge is a hinge on the fine grid, held
+        // on its own cut face or left out, never a mechanism.
+        let (labels, npieces) = voxelize::pieces_by_face(&grid, &vox.solid);
         let mat = voxelize::material_nodes(&grid, &vox.solid);
         // A cut node: a fine node on a face of the cube with part material just across that
         // face (a face of the cube that lies on the part's own surface is free, not cut).

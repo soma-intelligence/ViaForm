@@ -261,6 +261,16 @@ pub fn material_nodes(grid: &Grid, solid: &[bool]) -> Vec<bool> {
 /// Solid pieces (elements joined through a shared node): a label per element (`usize::MAX` for
 /// void) and the count.
 pub fn pieces(grid: &Grid, solid: &[bool]) -> (Vec<usize>, usize) {
+    pieces_with(grid, solid, false)
+}
+
+/// Solid pieces joined through a shared face only: two elements that share an edge or a corner
+/// are a hinge, not a joint (a refined cube holds each such piece on its own).
+pub fn pieces_by_face(grid: &Grid, solid: &[bool]) -> (Vec<usize>, usize) {
+    pieces_with(grid, solid, true)
+}
+
+fn pieces_with(grid: &Grid, solid: &[bool], faces: bool) -> (Vec<usize>, usize) {
     let ne = grid.elements();
     let mut label = vec![usize::MAX; ne];
     let mut count = 0;
@@ -277,6 +287,9 @@ pub fn pieces(grid: &Grid, solid: &[bool]) -> (Vec<usize>, usize) {
             for dk in -1isize..=1 {
                 for dj in -1isize..=1 {
                     for di in -1isize..=1 {
+                        if faces && di.abs() + dj.abs() + dk.abs() != 1 {
+                            continue;
+                        }
                         let (a, b, c) = (i as isize + di, j as isize + dj, k as isize + dk);
                         if a < 0 || b < 0 || c < 0 || a as usize >= nx || b as usize >= ny || c as usize >= nz {
                             continue;
@@ -527,6 +540,15 @@ pub fn block_with_hole(min: [f64; 3], max: [f64; 3], cx: f64, cy: f64, radius: f
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn two_cubes_on_one_edge_are_one_piece_by_node_and_two_by_face() {
+        let grid = super::Grid { n: [2, 2, 1], h: 1.0, origin: [0.0; 3] };
+        // Elements (0, 0) and (1, 1) share only the edge x = 1, y = 1.
+        let solid: Vec<bool> = (0..4).map(|e| e == 0 || e == 3).collect();
+        assert_eq!(super::pieces(&grid, &solid).1, 1);
+        assert_eq!(super::pieces_by_face(&grid, &solid).1, 2);
+    }
+
     use super::*;
 
     #[test]
