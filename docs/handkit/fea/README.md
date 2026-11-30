@@ -83,6 +83,43 @@ moment: the part grid gives SF 2.69, the beam 1.33, the cube 1.28 at 0.12 mm and
 cube: no cube falls far under the beam (the band round the load). A torque on a lopsided target
 puts no net force on the part.
 
+## Run of 2026-11-30 on the CAD CANDIDATE a92a2dc6 (final, against 7e0462dd)
+
+Input: `assembly.json` sha256
+`a92a2dc653f7c1bf4ff89d05ba3c76b2ed56448c9ba585ca44bbf4cc34cdd8fc` (commit a668660). The whole
+FEA ran on e4c3ee5b (commit 10f005b); a92a2dc6 differs from it only in `thumb_proximal.stl` and
+`thumb_proximal_pad.stl` (sha256 of every STL compared) and in the FPL route, so those two parts
+ran again on a92a2dc6; every other part was checked at a coarse grid on both exports (same
+inferred loads, same figures) and keeps its e4c3ee5b report. Tool fixes during this run (commits
+50787c9, c031f79, tests in `stress.rs` and `stress_loads.rs`): a load that lands on held nodes
+only is ill posed (it read SF 999 and passed), and a set screw (ISO 4026) has no head: its
+thread is pulled back and the face it bears out of is held (it was a 300 N head footprint on
+the boss rim). The parts with set screws or a seat under a hold (forearm_frame, the joint,
+forearm_frame_elbow, elbow_cap, forearm_sleeve_elbow) ran again with them. No load magnitude
+changed. Rerun: `docs/handkit/fea/tools/run.sh` on the export (see "Rerun").
+
+Result, 7e0462dd (previous section, same tool but the two fixes) / a92a2dc6: entries under SF 2
+40 / 40 of 44, primary 24 / 25, ill posed 7 / 13 (forearm_sleeve_elbow is not judged: its
+countersunk M2.5 seats sit under the contact hold with the frame elbow, and its press fixture
+finds no surface; GAPS.md). Passing: spool_single 3.02, spool_loop 2.32, little_middle_pad 5.27
+(forearm_sleeve_elbow passed at 2.31 on 7e0462dd). Changes: elbow_cap drop 0.36 to 0.15 (the
+round cap), forearm_frame_elbow 0.12 to 0.04 (the set screw lock now loads its 2.2 mm of thread),
+thumb_proximal 0.38 to 0.37 (ball) with primary 0.54, forearm_frame 0.13 to 0.015 and the joint
+0.13 to 0.021 at the opp_reposition idler and lane end (the same points read 0.028 and 0.024 on
+7e0462dd without converging: a singular cord corner, not a CAD regression), forearm_sleeve
+0.25 to 1.13 (its bore 5 cube no longer agrees, the part grid stands).
+
+The opp_opponens idler (judged by hand): its 3 x 3.2 mm dowel is placed in `assembly.json` on
+the idler's centre, between the two clevis cheeks, so it rings no wall and the tool skips its
+207 N on the frame. Moved 2 mm into the far cheek (1.5 mm engaged, a copy of the export), the
+cheek reads SF 0.21 under the force alone; the 2 mm overhang adds about 410 N mm, an edge
+pressure near 400 MPa on PETG. The dowel itself sees 156 MPa. Request 1 of `cad_requests.md`:
+the pin through both cheeks again.
+
+Weakest stiff entries on a92a2dc6: forearm_frame 0.015, the frame joint 0.021,
+forearm_frame_elbow 0.036 (set screw boss), palm 0.11 (little_abd across), elbow_cap 0.15
+(drop); then thumb_metacarpal 0.16. 143 cases went to cubes (229 cubes, 40 agree within 10 %).
+
 ## Run of 2026-11-30 on the CAD CANDIDATE 7e0462dd (FEA tool fixes, same CAD)
 
 Input: the same export as the next section (`assembly.json` sha256 `7e0462dd`), binary at

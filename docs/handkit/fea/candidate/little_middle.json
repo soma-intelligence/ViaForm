@@ -954,7 +954,7 @@
   "governing_case": "tendon fdp_little 131 N (power_grasp)",
   "safety_target": 2.0,
   "passed": false,
-  "seconds": 476.522582333,
+  "seconds": 979.62145825,
   "warnings": [],
   "infill_fraction": 0.25110987791342954
 }

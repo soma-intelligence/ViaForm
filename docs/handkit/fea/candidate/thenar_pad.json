@@ -184,7 +184,7 @@
   "governing_case": "ball 150 g 9 m/s",
   "safety_target": 2.0,
   "passed": false,
-  "seconds": 38.219175417,
+  "seconds": 55.009496292,
   "warnings": [],
   "infill_fraction": 0.39229136503563344
 }

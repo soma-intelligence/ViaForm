@@ -185,7 +185,7 @@
   "governing_case": "fall 1 m on the fingertips",
   "safety_target": 2.0,
   "passed": false,
-  "seconds": 23.236658417,
+  "seconds": 5.247375875,
   "warnings": [],
   "infill_fraction": 0.40652509400743364
 }

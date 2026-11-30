@@ -6,15 +6,15 @@
     0.0,
     1.0
   ],
-  "voxel": 0.6863157594396649,
+  "voxel": 0.7010090398165001,
   "grid": [
-    101,
-    67,
-    58
+    99,
+    71,
+    56
   ],
-  "elements": 248113,
-  "fill": 0.992452,
-  "mesh_mm3": 80818.71165254225,
+  "elements": 250524,
+  "fill": 1.0020959999999999,
+  "mesh_mm3": 86121.35692411455,
   "open_columns": 0,
   "pieces": 1,
   "floating_mm3": 0.0,
@@ -23,37 +23,37 @@
     {
       "case": "all",
       "kind": "fixture",
-      "what": "far end held: surface within 5.0 mm of the plane through (161.4, 124.5, -0.0) facing (0.8, -0.1, -0.5)",
+      "what": "far end held: surface within 5.0 mm of the plane through (161.4, 123.0, 0.0) facing (0.8, -0.1, -0.5)",
       "rule": "rule 1b: the part's pins all load it, so it is held at its other end (where it mounts)"
     },
     {
       "case": "all",
       "kind": "fixture",
-      "what": "surface within 0.6 mm of forearm_frame held (183917 points sampled on it)",
+      "what": "surface within 0.6 mm of forearm_frame held (185356 points sampled on it)",
       "rule": "rule 1c (the part rests on another part of its link)"
     },
     {
       "case": "all but preloads",
       "kind": "fixture",
-      "what": "wrist_flex also held on its wall (centre (128.0, 128.0, 22.0), radius 1.50 mm)",
+      "what": "wrist_flex also held on its wall (centre (128.0, 126.1, 21.8), radius 1.50 mm)",
       "rule": "rule 1d (secondary hold: another pin of the part)"
     },
     {
       "case": "wrist_flex bearing along",
       "kind": "load",
-      "what": "129 N bearing on wrist_flex (centre (128.0, 128.0, 22.0), radius 1.50 mm) toward (0.0, 0.2, 1.0)",
+      "what": "129 N bearing on wrist_flex (centre (128.0, 126.1, 21.8), radius 1.50 mm) toward (0.0, 0.1, 1.0)",
       "rule": "rule 2 (assembly pin (no bore found there: radius and length assumed)); force: given"
     },
     {
       "case": "wrist_flex bearing across",
       "kind": "load",
-      "what": "129 N bearing on wrist_flex (centre (128.0, 128.0, 22.0), radius 1.50 mm) toward (0.0, -1.0, 0.2)",
+      "what": "129 N bearing on wrist_flex (centre (128.0, 126.1, 21.8), radius 1.50 mm) toward (0.0, -1.0, 0.1)",
       "rule": "rule 2 (assembly pin (no bore found there: radius and length assumed)); force: given"
     },
     {
       "case": "press 20 N",
       "kind": "load",
-      "what": "20 N on a 2 mm patch at (94.1, 132.0, 37.7) toward (0.7, 0.0, -0.7)",
+      "what": "20 N on a 2 mm patch at (94.1, 130.7, 37.9) toward (0.7, -0.0, -0.7)",
       "rule": "rule 4 (farthest surface point from the support, across the part)"
     }
   ],
@@ -61,170 +61,170 @@
     {
       "name": "wrist_flex bearing along",
       "note": "pin load, along the part",
-      "max_von_mises": 10.147299380667938,
-      "max_von_mises_raw": 12.435817408197874,
+      "max_von_mises": 6.8200712251639235,
+      "max_von_mises_raw": 8.168620548348272,
       "von_mises_at": [
-        99.95406054215121,
-        128.2446390128438,
-        25.05052521954777
+        100.07636706060822,
+        126.83740500009094,
+        24.18481187366925
       ],
-      "max_interlayer": 1.6898943120780157,
-      "utilisation": 1.6898943120780157,
-      "safety_factor": 0.5917529829249073,
+      "max_interlayer": 1.5714289113578188,
+      "utilisation": 1.5714289113578188,
+      "safety_factor": 0.6363634987063677,
       "mode": "interlayer",
       "critical_at": [
-        100.64037630159088,
-        127.55832325340413,
-        22.991577941228776
+        101.47838514024122,
+        126.83740500009094,
+        21.380775714403253
       ],
-      "max_displacement": 3.373374258695921,
+      "max_displacement": 3.1817317112381827,
       "displacement_at": [
-        100.29721842187105,
-        127.90148113312397,
-        24.021051580388274
+        100.42687158051648,
+        126.4869004801827,
+        23.1332983139445
       ],
       "applied": [
         0.0,
-        20.420669471975433,
-        126.96832777632513
+        18.458380627468006,
+        127.2684100026849
       ],
       "requested": [
         0.0,
-        20.420669471975433,
-        126.9683277763251
+        18.458380627468014,
+        127.26841000268492
       ],
-      "iterations": 32,
-      "residual": 9.290300920292765e-7,
+      "iterations": 33,
+      "residual": 7.390337041072923e-7,
       "warnings": [],
-      "rigid_share": 0.697998458109169,
-      "rigid_rotation_deg": 0.5968395527746433,
+      "rigid_share": 0.7476245580968901,
+      "rigid_rotation_deg": 0.7664845921465177,
       "pivot_share": 0.0,
       "ill_posed": null,
-      "refine_note": "wall 5.49 mm at the critical point, 8.0 voxels of 0.69 mm: resolved"
+      "refine_note": "wall 21.03 mm at the critical point, 30.0 voxels of 0.70 mm: resolved"
     },
     {
       "name": "wrist_flex bearing across",
       "note": "pin load, across the part",
-      "max_von_mises": 8.164468230822711,
-      "max_von_mises_raw": 15.57132119826283,
+      "max_von_mises": 8.34846154684324,
+      "max_von_mises_raw": 14.63291494734085,
       "von_mises_at": [
-        158.9772158539624,
-        124.81306021564546,
-        22.30526218178911
+        100.77737610042472,
+        123.33235980100844,
+        21.380775714403253
       ],
-      "max_interlayer": 0.7442649023599418,
-      "utilisation": 1.0558086973589726,
-      "safety_factor": 0.9471412790038821,
+      "max_interlayer": 0.7159051478795824,
+      "utilisation": 1.043557693355405,
+      "safety_factor": 0.9582603878705052,
       "mode": "in_layer",
       "critical_at": [
-        101.32669206103054,
-        127.55832325340413,
-        20.93263066290978
+        100.77737610042472,
+        123.33235980100844,
+        21.380775714403253
       ],
-      "max_displacement": 4.519707200097521,
+      "max_displacement": 4.576555847400184,
       "displacement_at": [
-        100.29721842187105,
-        127.2151653736843,
-        21.962104302069278
+        100.42687158051648,
+        125.08488240054969,
+        21.7312802343115
       ],
       "applied": [
         0.0,
-        -126.96832777632508,
-        20.42066947197543
+        -127.2684100026849,
+        18.458380627468017
       ],
       "requested": [
         0.0,
-        -126.9683277763251,
-        20.420669471975433
+        -127.26841000268493,
+        18.458380627468017
       ],
       "iterations": 33,
-      "residual": 8.553932354174056e-7,
+      "residual": 7.090603519222651e-7,
       "warnings": [],
-      "rigid_share": 0.9358789900453346,
-      "rigid_rotation_deg": 2.609901648357999,
+      "rigid_share": 0.9419767411438358,
+      "rigid_rotation_deg": 2.6631520639915744,
       "pivot_share": 0.0,
       "ill_posed": null,
-      "refine_note": "wall 16.47 mm at the critical point, 24.0 voxels of 0.69 mm: resolved"
+      "refine_note": "wall 15.95 mm at the critical point, 22.7 voxels of 0.70 mm: resolved"
     },
     {
       "name": "press 20 N",
       "note": "press",
-      "max_von_mises": 3.1192788595939502,
-      "max_von_mises_raw": 6.3942196258859925,
+      "max_von_mises": 3.2118258041970473,
+      "max_von_mises_raw": 6.156159437121605,
       "von_mises_at": [
-        95.14985022607355,
-        131.67621781004212,
-        35.345261611142746
+        95.16930378189272,
+        128.94043211954045,
+        36.10196555054976
       ],
-      "max_interlayer": 0.3032579611215878,
-      "utilisation": 0.4447692164620328,
-      "safety_factor": 2.248357042231055,
+      "max_interlayer": 0.27228550809845103,
+      "utilisation": 0.4342607165595281,
+      "safety_factor": 2.3027641273256196,
       "mode": "in_layer",
       "critical_at": [
-        96.35090280509297,
-        131.84779674990205,
-        35.85999843072249
+        96.3960696015716,
+        130.86820697903582,
+        35.92671329059563
       ],
-      "max_displacement": 1.8123310350260213,
+      "max_displacement": 1.738348769809463,
       "displacement_at": [
-        94.12037658691406,
-        132.01937568976194,
-        37.06105100974191
+        94.11779022216797,
+        130.69295471908168,
+        37.15347911027451
       ],
       "applied": [
-        13.838183207471301,
-        0.0973250624495284,
-        -14.439363329062619
+        13.714858039660715,
+        -0.08399910881817448,
+        -14.556634676382844
       ],
       "requested": [
-        13.838183207471303,
-        0.09732506244952846,
-        -14.439363329062624
+        13.714858039660719,
+        -0.08399910881817446,
+        -14.556634676382847
       ],
       "iterations": 35,
-      "residual": 7.132444074984804e-7,
+      "residual": 7.614699908016461e-7,
       "warnings": [],
-      "rigid_share": 0.569483274635701,
-      "rigid_rotation_deg": 0.07352555600872683,
+      "rigid_share": 0.6035820866057833,
+      "rigid_rotation_deg": 0.07148503730395975,
       "pivot_share": 0.0,
       "ill_posed": null,
       "submodels": [
         {
           "center": [
-            98.92458690299172,
-            131.67621781004212,
-            32.599998573384084
+            99.02485350088347,
+            128.94043211954045,
+            32.596920351467254
           ],
-          "half": 5.4905260755173195,
-          "voxel": 0.34315787971983247,
-          "judged_half": 4.804210316077651,
+          "half": 5.608072318532001,
+          "voxel": 0.35050451990825005,
+          "judged_half": 4.907063278715505,
           "judged_min": [
-            93.4340608274744,
-            124.72727074571551,
-            27.70999878737647
+            93.41678118235147,
+            121.84271559139837,
+            28.127987722637066
           ],
           "judged_max": [
-            103.0424814596297,
-            138.62516487436875,
-            39.1199982880609
+            103.23090773978248,
+            136.0381486476825,
+            38.555497189907506
           ],
-          "wall_mm": 2.74526303775866,
-          "wall_voxels": 4.000000000000001,
-          "coarse_safety_factor": 2.7055258906609208,
-          "safety_factor": 2.248357042231055,
+          "wall_mm": 2.9792884192201257,
+          "wall_voxels": 4.25,
+          "coarse_safety_factor": 2.898154121582055,
+          "safety_factor": 2.3027641273256196,
           "mode": "in_layer",
           "critical_at": [
-            96.35090280509297,
-            131.84779674990205,
-            35.85999843072249
+            96.3960696015716,
+            130.86820697903582,
+            35.92671329059563
           ],
-          "max_von_mises": 3.1192788595939502,
-          "finer_voxel": 0.22877191981322165,
-          "finer_safety_factor": 2.386866325644511,
+          "max_von_mises": 3.2118258041970473,
+          "finer_voxel": 0.23366967993883336,
+          "finer_safety_factor": 2.4539731240325944,
           "finer_critical_at": [
-            96.52248174495288,
-            132.3625335694818,
-            35.574033530955965
+            96.33765218158689,
+            130.57611987911227,
+            35.86829587061092
           ],
           "converged": true,
           "loads_inside": 1,
@@ -232,15 +232,15 @@
           "warnings": []
         }
       ],
-      "coarse_safety_factor": 2.7055258906609208,
-      "refine_note": "1 cube(s) at 0.34 mm: SF 2.25 (coarse 2.71 on 0.69 mm voxels)"
+      "coarse_safety_factor": 2.898154121582055,
+      "refine_note": "1 cube(s) at 0.35 mm: SF 2.30 (coarse 2.90 on 0.70 mm voxels)"
     }
   ],
-  "min_safety_factor": 0.5917529829249073,
+  "min_safety_factor": 0.6363634987063677,
   "governing_case": "wrist_flex bearing along",
   "safety_target": 2.0,
   "passed": false,
-  "seconds": 98.203015083,
+  "seconds": 62.549032625,
   "warnings": [],
-  "infill_fraction": 0.8289650280315823
+  "infill_fraction": 0.8337803962893775
 }

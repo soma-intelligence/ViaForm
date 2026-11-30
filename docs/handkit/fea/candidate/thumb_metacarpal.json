@@ -1088,7 +1088,7 @@
   "governing_case": "thumb_mcp bearing across",
   "safety_target": 2.0,
   "passed": false,
-  "seconds": 349.486229125,
+  "seconds": 660.864688375,
   "warnings": [],
   "infill_fraction": 0.637100593364348
 }

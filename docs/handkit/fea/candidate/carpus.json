@@ -686,7 +686,7 @@
   "governing_case": "tendon wfx_extensor 129 N (home)",
   "safety_target": 2.0,
   "passed": false,
-  "seconds": 179.685481,
+  "seconds": 204.010558584,
   "warnings": [],
   "infill_fraction": 0.37675246495070097
 }

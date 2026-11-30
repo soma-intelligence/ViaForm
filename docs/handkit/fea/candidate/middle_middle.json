@@ -768,7 +768,7 @@
   "governing_case": "middle_dip bearing across",
   "safety_target": 2.0,
   "passed": false,
-  "seconds": 330.50851025,
+  "seconds": 411.299190959,
   "warnings": [
     "1 ill-posed case(s), failed: middle_dip bearing across"
   ],

@@ -770,7 +770,7 @@
   "governing_case": "tendon fdp_index 131 N (power_grasp)",
   "safety_target": 2.0,
   "passed": false,
-  "seconds": 235.854254416,
+  "seconds": 379.530713042,
   "warnings": [],
   "infill_fraction": 0.3395853172202259
 }

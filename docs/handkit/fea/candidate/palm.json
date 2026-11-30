@@ -2684,7 +2684,7 @@
   "governing_case": "little_abd via pin_little_mcp bearing across",
   "safety_target": 2.0,
   "passed": false,
-  "seconds": 3949.433909458,
+  "seconds": 2632.82906375,
   "warnings": [
     "2 ill-posed case(s), failed: thumb_cmc_abd bearing across, little_abd via pin_little_mcp bearing along"
   ],
