@@ -151,6 +151,10 @@ pub struct Fastener {
     /// thread whatever its geometry.
     #[serde(default)]
     pub insert: bool,
+    /// A set screw (no head): it pushes out of the part onto another, so its thread is pulled
+    /// back toward its entry and the part is held where the screw bears out.
+    #[serde(default)]
+    pub set_screw: bool,
 }
 
 fn hole_radius() -> f64 {
@@ -878,6 +882,18 @@ fn preload_case(vox: &Voxels, bores: &[Bore], fz: &Fastener, default_preload: f6
     };
     let head = r * 1.75 + 0.5 * h;
     let clamp = r + 2.5;
+    if fz.set_screw {
+        let end = s1.min(len);
+        let what = format!("{f:.0} N preload, hole at {} along {} ({len:.1} mm, wall radius {r:.2} mm, ring round the hole from {s0:.1} to {s1:.1} mm along it): set screw, no head: the thread pulled back toward the entry, the face where the screw bears out held", fmt3(fz.base), fmt3(a));
+        let case = Case {
+            name: name.to_string(),
+            note: "screw preload".into(),
+            fixtures: vec![Fixture { name: "clamped face".into(), target: face(s1, r + 0.5 * h, clamp), fix: [true; 3], optional: false }],
+            loads: vec![Load::Force { target: thread(s0, end), force: scale(a, -f) }],
+            acceleration: None,
+        };
+        return Ok((case, what));
+    }
     let (load, dir, hold, how) = match (head_here, tip_inside) {
         (true, false) => (face(s0, r - 0.5 * h, head), a, face(s1, r + 0.5 * h, clamp), "bolt-head footprint pushing in, clamped face at the far end held"),
         (true, true) => {

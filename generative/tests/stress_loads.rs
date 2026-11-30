@@ -208,8 +208,8 @@ fn a_screw_preload_is_reacted_on_the_clamped_face() {
     let opts = Options { voxel: Some(0.4), ..Options::default() };
     let vox = voxelize::voxelize(&mesh, 0.4).unwrap();
     let bores = voxelize::find_bores(&vox.grid, &vox.solid, 0.24, 8.0);
-    let through = Fastener { name: "through".into(), base: [0.0, 0.0, 6.0], axis: [0.0, 0.0, -1.0], length: 10.0, radius: 1.6, preload: Some(300.0), insert: false };
-    let tapped = Fastener { name: "tapped".into(), base: [0.0, 0.0, 10.0], axis: [0.0, 0.0, -1.0], length: 7.0, radius: 1.6, preload: Some(300.0), insert: false };
+    let through = Fastener { name: "through".into(), base: [0.0, 0.0, 6.0], axis: [0.0, 0.0, -1.0], length: 10.0, radius: 1.6, preload: Some(300.0), insert: false, set_screw: false };
+    let tapped = Fastener { name: "tapped".into(), base: [0.0, 0.0, 10.0], axis: [0.0, 0.0, -1.0], length: 7.0, radius: 1.6, preload: Some(300.0), insert: false, set_screw: false };
     let input = AutoInput { fasteners: vec![through, tapped], params: AutoParams { press_force: 0.0, ..AutoParams::default() }, ..AutoInput::default() };
     let inf = stress_auto::infer(&mesh, &vox, &bores, &input).unwrap();
     let case = |n: &str| inf.cases.iter().find(|c| c.name == n).unwrap_or_else(|| panic!("no case {n}"));
@@ -234,6 +234,32 @@ fn a_screw_preload_is_reacted_on_the_clamped_face() {
         assert!(c.warnings.iter().all(|w| !w.contains("held nodes")), "{name}: {:?}", c.warnings);
         println!("{name}: SF {:.2}, max von Mises {:.1} MPa", c.safety_factor, c.max_von_mises);
     }
+}
+
+/// A set screw (ISO 4026 to 4029) has no head: it pushes out of its boss onto another part, so
+/// its thread is pulled back toward its entry and the boss is held where the screw bears out.
+/// A head footprint on the entry face (a 300 N ring on the boss rim) is not its load.
+#[test]
+fn a_set_screw_pulls_its_thread_and_has_no_head() {
+    let mesh = voxelize::block_with_hole([-10.0, -10.0, 0.0], [10.0, 10.0, 6.0], 0.0, 0.0, 1.6, 48);
+    let vox = voxelize::voxelize(&mesh, 0.4).unwrap();
+    let bores = voxelize::find_bores(&vox.grid, &vox.solid, 0.24, 8.0);
+    let fz = Fastener { name: "lock".into(), base: [0.0, 0.0, 6.0], axis: [0.0, 0.0, -1.0], length: 6.0, radius: 1.6, preload: Some(300.0), insert: false, set_screw: true };
+    let input = AutoInput { fasteners: vec![fz], params: AutoParams { press_force: 0.0, secondary_holds: false, ..AutoParams::default() }, ..AutoInput::default() };
+    let inf = stress_auto::infer(&mesh, &vox, &bores, &input).unwrap();
+    let c = inf.cases.iter().find(|c| c.name == "lock preload").unwrap();
+    let what = &inf.inferred.iter().find(|i| i.case == "lock preload").unwrap().what;
+    assert!(what.contains("set screw") && !what.contains("bolt-head"), "{what}");
+    let tube = |t: &Target| match t {
+        Target::Region { region: Region::Tube { base, length, inner, .. } } => (base[2] - length, base[2], *inner),
+        t => panic!("not a tube: {t:?}"),
+    };
+    let Load::Force { target, force } = &c.loads[0] else { panic!("not a force") };
+    let (l0, l1, inner) = tube(target);
+    assert!(force[2] > 0.0, "thread pulled back toward the entry: {force:?}");
+    assert!(inner > 1.0 && l1 - l0 > 2.0, "on the thread wall along the screw: {l0}..{l1} inner {inner}");
+    let (h0, h1, _) = tube(&c.fixtures[0].target);
+    assert!(0.5 * (h0 + h1) < 1.0, "held where the screw bears out, at z 0: {h0}..{h1}");
 }
 
 /// A joint carried by a pin elsewhere (`carried_by` in assembly.json: a finger abduction that
@@ -303,7 +329,7 @@ fn a_screw_head_bears_only_on_a_ring_round_the_hole() {
     // A boss whose top face sits 2 mm under the head end, ringing the hole to s 8.5 (the
     // screw goes on into the next part): head here, clamped face at the far end.
     let boss = shape([-10.0, -10.0, 0.0], [10.0, 10.0, 9.0], 0.25, |p| p[2] >= 2.0 && p[2] <= 8.5 && ring(p, r_hole, 3.6));
-    let fz = Fastener { name: "m3".into(), base: [0.0, 0.0, 0.0], axis: [0.0, 0.0, 1.0], length: 12.0, radius: r_hole, preload: Some(300.0), insert: false };
+    let fz = Fastener { name: "m3".into(), base: [0.0, 0.0, 0.0], axis: [0.0, 0.0, 1.0], length: 12.0, radius: r_hole, preload: Some(300.0), insert: false, set_screw: false };
     let tube = |t: &Target| match t {
         Target::Region { region: Region::Tube { base, length, .. } } => (base[2], base[2] + length),
         t => panic!("not a tube: {t:?}"),

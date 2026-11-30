@@ -322,6 +322,12 @@ fn rings_pin(pts: &[[f64; 3]], c: [f64; 3], axis: [f64; 3], len: f64, reach: f64
     sectors.iter().filter(|s| **s).count() >= 4
 }
 
+/// A set screw by its spec ("set screw", ISO 4026 to 4029, DIN 913 to 916): no head.
+fn is_set_screw(spec: &str) -> bool {
+    let s = spec.to_ascii_lowercase();
+    s.contains("set screw") || s.contains("grub screw") || ["iso 4026", "iso 4027", "iso 4028", "iso 4029", "din 913", "din 914", "din 915", "din 916"].iter().any(|k| s.contains(k))
+}
+
 /// Hole radius from a fastener's spec ("M3", "M6", "1/4-20"), mm.
 fn hole_radius_of(spec: &str) -> f64 {
     if spec.contains("1/4") {
@@ -798,6 +804,7 @@ pub fn jobs(assembly: &Path, params: &AssemblyParams) -> Result<Vec<PartJob>, St
                             radius: hole_radius_of(f["spec"].as_str().unwrap_or("M3")),
                             preload: None,
                             insert: f["kind"].as_str() == Some("insert"),
+                            set_screw: is_set_screw(f["spec"].as_str().unwrap_or_default()),
                         });
                     }
                 }
