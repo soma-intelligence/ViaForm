@@ -1623,6 +1623,11 @@ impl<'a> Context<'a> {
         if !unplaced.is_empty() {
             r.ill_posed = Some(format!("a load has no place on the part ({}): it is not moved onto the nearest node, the case is not judged", unplaced.join("; ")));
         }
+        // A load (nearly) all on held nodes never reaches the walls: the part reads no stress,
+        // which is not a pass (a screw head on a face a contact hold also covers).
+        if r.ill_posed.is_none() && total > 0.0 && lost > 0.95 * total {
+            r.ill_posed = Some(format!("{:.0} % of the load lands on held nodes and goes straight into the fixture: the case is not judged (move the hold off the loaded face)", 100.0 * lost / total));
+        }
         if let Some(why) = &r.ill_posed {
             warnings.push(format!("ill posed: {why}"));
         }
@@ -2682,6 +2687,21 @@ mod tests {
         assert_eq!(r.report.material, "PLA+");
         assert!(r.report.cases[0].max_von_mises > 0.0);
         assert!(r.report.passed);
+    }
+
+    #[test]
+    fn a_load_that_lands_only_on_held_nodes_is_ill_posed() {
+        // A screw head seated on a face that a contact hold also covers: the whole preload goes
+        // straight into the fixture, the part sees no stress, and SF 999 must not pass as a
+        // judged case.
+        let mesh = box_mesh([0.0; 3], [40.0, 4.0, 4.0]);
+        let petg = PrintMaterial::preset("PETG").unwrap();
+        let root = Fixture { name: "root".into(), target: Target::Region { region: Region::Box { min: [-0.1, -1.0, -1.0], max: [0.1, 5.0, 5.0] } }, fix: [true; 3], optional: false };
+        let on_root = Case { name: "on the hold".into(), loads: vec![Load::Force { target: Target::Region { region: Region::Box { min: [-0.1, -1.0, -1.0], max: [0.1, 5.0, 5.0] } }, force: [-300.0, 0.0, 0.0] }], ..Default::default() };
+        let r = stress_test(&mesh, &petg, &Setup::Cases { fixtures: vec![root], cases: vec![on_root] }, &Options { voxel: Some(0.5), ..Options::default() }).unwrap();
+        let c = &r.report.cases[0];
+        assert!(c.ill_posed.as_deref().is_some_and(|w| w.contains("held nodes")), "{:?} {:?}", c.ill_posed, c.warnings);
+        assert!(!r.report.passed);
     }
 
     #[test]
