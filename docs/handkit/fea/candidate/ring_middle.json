@@ -77,9 +77,9 @@
     },
     {
       "base": [
-        126.97450841647476,
-        112.55800380781703,
-        14.7
+        126.98134266627837,
+        112.57897788480054,
+        1.8
       ],
       "axis": [
         0.0,
@@ -91,9 +91,9 @@
     },
     {
       "base": [
-        126.98134266627837,
-        112.57897788480054,
-        1.8
+        126.97450841647476,
+        112.55800380781703,
+        14.7
       ],
       "axis": [
         0.0,
@@ -238,7 +238,8 @@
       "rigid_share": 0.8180173068392705,
       "rigid_rotation_deg": 0.7273147911593172,
       "pivot_share": 0.7147151798954658,
-      "ill_posed": null
+      "ill_posed": null,
+      "refine_note": "wall 3.37 mm at the critical point, 11.2 voxels of 0.30 mm: resolved"
     },
     {
       "name": "ring_dip bearing across",
@@ -455,7 +456,94 @@
       "rigid_share": 0.3044574249033163,
       "rigid_rotation_deg": 0.01609276119194152,
       "pivot_share": 0.0,
-      "ill_posed": null
+      "ill_posed": null,
+      "submodels": [
+        {
+          "center": [
+            124.19615020751954,
+            137.25109100341797,
+            11.55
+          ],
+          "half": 4.199999999999999,
+          "voxel": 0.09999999999999999,
+          "judged_half": 3.674999999999997,
+          "judged_min": [
+            119.99615020751953,
+            132.63859100341796,
+            6.9375
+          ],
+          "judged_max": [
+            127.34615020751953,
+            141.86359100341798,
+            16.162499999999998
+          ],
+          "wall_mm": 0.375,
+          "wall_voxels": 1.25,
+          "coarse_safety_factor": 0.40373912391058975,
+          "safety_factor": 0.08145901954527034,
+          "mode": "interlayer",
+          "critical_at": [
+            122.24615020751953,
+            137.95109100341796,
+            9.25
+          ],
+          "max_von_mises": 463.8033349737597,
+          "finer_voxel": 0.06,
+          "finer_safety_factor": 0.1885434724222194,
+          "finer_critical_at": [
+            121.22615020751954,
+            138.69109100341797,
+            14.19
+          ],
+          "converged": false,
+          "loads_inside": 1,
+          "loads_scaled": [],
+          "warnings": []
+        },
+        {
+          "center": [
+            123.59615020751953,
+            138.75109100341797,
+            6.749999999999999
+          ],
+          "half": 3.5999999999999996,
+          "voxel": 0.09999999999999999,
+          "judged_half": 3.1499999999999986,
+          "judged_min": [
+            119.99615020751953,
+            132.60109100341796,
+            0.5999999999999999
+          ],
+          "judged_max": [
+            126.29615020751953,
+            143.36359100341798,
+            11.362499999999999
+          ],
+          "wall_mm": 0.825,
+          "wall_voxels": 2.75,
+          "coarse_safety_factor": 0.9352075105237023,
+          "safety_factor": 0.08135420256802657,
+          "mode": "interlayer",
+          "critical_at": [
+            122.24615020751953,
+            137.95109100341796,
+            9.249999999999998
+          ],
+          "max_von_mises": 460.96540756974974,
+          "finer_voxel": 0.06,
+          "finer_safety_factor": 0.2697618322423932,
+          "finer_critical_at": [
+            121.40615020751953,
+            138.69109100341797,
+            6.99
+          ],
+          "converged": false,
+          "loads_inside": 1,
+          "loads_scaled": [],
+          "warnings": []
+        }
+      ],
+      "refine_note": "2 cube(s) at 0.10 mm, 0.10 mm: SF 0.08, 0.08 not converged (second voxel 0.19, 0.27); the coarse figure 0.40 stands"
     },
     {
       "name": "tendon edc 35 N (power_grasp)",
@@ -629,14 +717,15 @@
       "rigid_share": 0.06238088676557385,
       "rigid_rotation_deg": 0.011477540023999784,
       "pivot_share": 0.0,
-      "ill_posed": null
+      "ill_posed": null,
+      "refine_note": "wall 4.73 mm at the critical point, 15.8 voxels of 0.30 mm: resolved"
     }
   ],
   "min_safety_factor": 0.3677423293268378,
   "governing_case": "ring_dip bearing across",
   "safety_target": 2.0,
   "passed": false,
-  "seconds": 20.426181709,
+  "seconds": 198.716175333,
   "warnings": [
     "1 ill-posed case(s), failed: ring_dip bearing across"
   ],

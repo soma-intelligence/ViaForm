@@ -328,12 +328,13 @@
       "rigid_share": 0.7599520218432321,
       "rigid_rotation_deg": 0.004887694387893473,
       "pivot_share": 0.0,
-      "ill_posed": null
+      "ill_posed": null,
+      "refine_note": "wall 4.48 mm at the critical point, 12.0 voxels of 0.37 mm: resolved"
     },
     {
       "name": "thumb_mcp bearing across",
       "note": "pin load, across the part",
-      "max_von_mises": 134.0046315880746,
+      "max_von_mises": 249.13976261139075,
       "max_von_mises_raw": 134.0046315880746,
       "von_mises_at": [
         134.04978286550306,
@@ -341,13 +342,13 @@
         2.4264285068006917
       ],
       "max_interlayer": 2.1211450460794414,
-      "utilisation": 2.9778807019572135,
-      "safety_factor": 0.33580928857987813,
-      "mode": "in_layer",
+      "utilisation": 6.081313169278905,
+      "safety_factor": 0.1644381685606524,
+      "mode": "interlayer",
       "critical_at": [
-        134.04978286550306,
-        116.17584849726849,
-        2.4264285068006917
+        123.08419249823069,
+        118.27564239738449,
+        2.6597389401469123
       ],
       "max_displacement": 3.8154031713307495,
       "displacement_at": [
@@ -371,7 +372,95 @@
       "rigid_share": 0.9873062279308145,
       "rigid_rotation_deg": 4.072762014878213,
       "pivot_share": 0.0,
-      "ill_posed": null
+      "ill_posed": null,
+      "submodels": [
+        {
+          "center": [
+            132.92989278544118,
+            116.1758484972685,
+            3.919615280216502
+          ],
+          "half": 4.292911973570455,
+          "voxel": 0.09332417333848814,
+          "judged_half": 3.7562979768741482,
+          "judged_min": [
+            129.43023628524787,
+            111.8362744370288,
+            -0.37329669335395255
+          ],
+          "judged_max": [
+            137.5961014523656,
+            120.51542255750819,
+            7.139299260394344
+          ],
+          "wall_mm": 0.2799725200154644,
+          "wall_voxels": 0.75,
+          "coarse_safety_factor": 0.33580928857987813,
+          "safety_factor": 0.18036207858793576,
+          "mode": "in_layer",
+          "critical_at": [
+            134.46974164552623,
+            115.94253806392229,
+            2.6597389401469123
+          ],
+          "max_von_mises": 228.55432239038737,
+          "finer_voxel": 0.06221611555899209,
+          "finer_safety_factor": 0.18036207858793576,
+          "finer_critical_at": [
+            134.57861984775448,
+            116.08252432393002,
+            2.768617142375148
+          ],
+          "converged": true,
+          "loads_inside": 0,
+          "loads_scaled": [],
+          "warnings": []
+        },
+        {
+          "center": [
+            123.03753041156145,
+            116.1758484972685,
+            3.919615280216502
+          ],
+          "half": 4.292911973570455,
+          "voxel": 0.09332417333848814,
+          "judged_half": 3.7562979768741482,
+          "judged_min": [
+            118.55797009131402,
+            111.8362744370288,
+            -0.37329669335395255
+          ],
+          "judged_max": [
+            126.39720065174701,
+            120.51542255750819,
+            7.139299260394344
+          ],
+          "wall_mm": 0.2799725200154644,
+          "wall_voxels": 0.75,
+          "coarse_safety_factor": 0.3586764123944917,
+          "safety_factor": 0.1644381685606524,
+          "mode": "interlayer",
+          "critical_at": [
+            123.08419249823069,
+            118.27564239738449,
+            2.6597389401469123
+          ],
+          "max_von_mises": 249.13976261139075,
+          "finer_voxel": 0.06221611555899209,
+          "finer_safety_factor": 0.1644381685606524,
+          "finer_critical_at": [
+            121.57545169592514,
+            116.144740439489,
+            2.706401026816156
+          ],
+          "converged": true,
+          "loads_inside": 0,
+          "loads_scaled": [],
+          "warnings": []
+        }
+      ],
+      "coarse_safety_factor": 0.33580928857987813,
+      "refine_note": "2 cube(s) at 0.09 mm, 0.09 mm: SF 0.18, 0.16 (coarse 0.34 on 0.37 mm voxels)"
     },
     {
       "name": "tendon fpl 131 N (home)",
@@ -414,7 +503,54 @@
       "rigid_share": 0.10959961088756875,
       "rigid_rotation_deg": 0.03541732276598922,
       "pivot_share": 0.0,
-      "ill_posed": null
+      "ill_posed": null,
+      "submodels": [
+        {
+          "center": [
+            122.29093702485355,
+            109.0832113235434,
+            12.132142534003457
+          ],
+          "half": 3.7329669335395255,
+          "voxel": 0.12443223111798418,
+          "judged_half": 3.2663460668470847,
+          "judged_min": [
+            118.55797009131402,
+            102.55051918984923,
+            7.23262343373283
+          ],
+          "judged_max": [
+            125.09066222500819,
+            113.98273042381402,
+            17.031661634274084
+          ],
+          "wall_mm": 0.7465933867079051,
+          "wall_voxels": 2.0,
+          "coarse_safety_factor": 0.3069057330142151,
+          "safety_factor": 0.15929715384193258,
+          "mode": "in_layer",
+          "critical_at": [
+            119.36677959358092,
+            108.95877909242542,
+            11.883278071767489
+          ],
+          "max_von_mises": 282.49092287394296,
+          "finer_voxel": 0.07465933867079051,
+          "finer_safety_factor": 0.11346860821750893,
+          "finer_critical_at": [
+            119.34189314735733,
+            108.85923330753103,
+            11.833505179320296
+          ],
+          "converged": false,
+          "loads_inside": 2,
+          "loads_scaled": [
+            "load 2 scaled by 0.59 (its share inside the cube)"
+          ],
+          "warnings": []
+        }
+      ],
+      "refine_note": "1 cube(s) at 0.12 mm: SF 0.16 not converged (second voxel 0.11); the coarse figure 0.31 stands"
     },
     {
       "name": "tendon epl 139 N (home)",
@@ -457,7 +593,52 @@
       "rigid_share": 0.017036780710772637,
       "rigid_rotation_deg": 0.008421166007102908,
       "pivot_share": 0.0,
-      "ill_posed": null
+      "ill_posed": null,
+      "submodels": [
+        {
+          "center": [
+            134.04978286550306,
+            109.8298047102513,
+            11.0122524539416
+          ],
+          "half": 3.546318586862549,
+          "voxel": 0.12443223111798418,
+          "judged_half": 3.1030287635047387,
+          "judged_min": [
+            131.39004392535614,
+            103.29711257655713,
+            6.112733353670973
+          ],
+          "judged_max": [
+            137.59610145236562,
+            114.72932381052192,
+            15.911771554212226
+          ],
+          "wall_mm": 1.0265659067233694,
+          "wall_voxels": 2.75,
+          "coarse_safety_factor": 0.4157885373373591,
+          "safety_factor": 0.21403654064256464,
+          "mode": "in_layer",
+          "critical_at": [
+            136.53842748786275,
+            109.33207578577935,
+            11.509981378413537
+          ],
+          "max_von_mises": 210.24447444770104,
+          "finer_voxel": 0.07465933867079051,
+          "finer_safety_factor": 0.1821248890583232,
+          "finer_critical_at": [
+            136.6628597189807,
+            108.85923330753101,
+            11.534867824637134
+          ],
+          "converged": false,
+          "loads_inside": 2,
+          "loads_scaled": [],
+          "warnings": []
+        }
+      ],
+      "refine_note": "1 cube(s) at 0.12 mm: SF 0.21 not converged (second voxel 0.18); the coarse figure 0.42 stands"
     },
     {
       "name": "tendon opp_opponens 139 N (home)",
@@ -500,7 +681,8 @@
       "rigid_share": 0.6974493827790447,
       "rigid_rotation_deg": 0.11084795191391847,
       "pivot_share": 0.0,
-      "ill_posed": null
+      "ill_posed": null,
+      "refine_note": "wall 3.73 mm at the critical point, 10.0 voxels of 0.37 mm: resolved"
     },
     {
       "name": "tendon opp_reposition 139 N (home)",
@@ -543,7 +725,8 @@
       "rigid_share": 0.6995852988784539,
       "rigid_rotation_deg": 0.11285067296765633,
       "pivot_share": 0.0,
-      "ill_posed": null
+      "ill_posed": null,
+      "refine_note": "wall 3.73 mm at the critical point, 10.0 voxels of 0.37 mm: resolved"
     },
     {
       "name": "tendon fpl 131 N (power_grasp)",
@@ -586,7 +769,54 @@
       "rigid_share": 0.21778168499211303,
       "rigid_rotation_deg": 0.052961493871358845,
       "pivot_share": 0.0,
-      "ill_posed": null
+      "ill_posed": null,
+      "submodels": [
+        {
+          "center": [
+            122.29093702485355,
+            109.0832113235434,
+            12.132142534003457
+          ],
+          "half": 3.7329669335395255,
+          "voxel": 0.12443223111798418,
+          "judged_half": 3.2663460668470847,
+          "judged_min": [
+            118.55797009131402,
+            102.55051918984923,
+            7.23262343373283
+          ],
+          "judged_max": [
+            125.09066222500819,
+            113.98273042381402,
+            17.031661634274084
+          ],
+          "wall_mm": 0.7465933867079051,
+          "wall_voxels": 2.0,
+          "coarse_safety_factor": 0.3089232765734586,
+          "safety_factor": 0.16431460169615122,
+          "mode": "in_layer",
+          "critical_at": [
+            119.36677959358092,
+            109.0832113235434,
+            11.261116916177567
+          ],
+          "max_von_mises": 273.86488805914837,
+          "finer_voxel": 0.07465933867079051,
+          "finer_safety_factor": 0.11985643294737168,
+          "finer_critical_at": [
+            119.41655248602811,
+            109.0832113235434,
+            11.385549147295553
+          ],
+          "converged": false,
+          "loads_inside": 2,
+          "loads_scaled": [
+            "load 2 scaled by 0.59 (its share inside the cube)"
+          ],
+          "warnings": []
+        }
+      ],
+      "refine_note": "1 cube(s) at 0.12 mm: SF 0.16 not converged (second voxel 0.12); the coarse figure 0.31 stands"
     },
     {
       "name": "tendon epl 139 N (power_grasp)",
@@ -629,7 +859,52 @@
       "rigid_share": 0.26748873926981687,
       "rigid_rotation_deg": 0.03744538894079638,
       "pivot_share": 0.0,
-      "ill_posed": null
+      "ill_posed": null,
+      "submodels": [
+        {
+          "center": [
+            134.04978286550306,
+            109.8298047102513,
+            11.0122524539416
+          ],
+          "half": 3.546318586862549,
+          "voxel": 0.12443223111798418,
+          "judged_half": 3.1030287635047387,
+          "judged_min": [
+            131.39004392535614,
+            103.29711257655713,
+            6.112733353670973
+          ],
+          "judged_max": [
+            137.59610145236562,
+            114.72932381052192,
+            15.911771554212226
+          ],
+          "wall_mm": 1.0265659067233694,
+          "wall_voxels": 2.75,
+          "coarse_safety_factor": 0.4150660676912832,
+          "safety_factor": 0.18655638111101516,
+          "mode": "in_layer",
+          "critical_at": [
+            136.6628597189807,
+            108.9587790924254,
+            11.385549147295553
+          ],
+          "max_von_mises": 241.21394150126443,
+          "finer_voxel": 0.07465933867079051,
+          "finer_safety_factor": 0.16043538318081177,
+          "finer_critical_at": [
+            136.6628597189807,
+            108.85923330753101,
+            11.460208485966344
+          ],
+          "converged": false,
+          "loads_inside": 2,
+          "loads_scaled": [],
+          "warnings": []
+        }
+      ],
+      "refine_note": "1 cube(s) at 0.12 mm: SF 0.19 not converged (second voxel 0.16); the coarse figure 0.42 stands"
     },
     {
       "name": "tendon opp_opponens 139 N (power_grasp)",
@@ -672,7 +947,8 @@
       "rigid_share": 0.687465948939292,
       "rigid_rotation_deg": 0.10587715200336131,
       "pivot_share": 0.0,
-      "ill_posed": null
+      "ill_posed": null,
+      "refine_note": "wall 3.73 mm at the critical point, 10.0 voxels of 0.37 mm: resolved"
     },
     {
       "name": "tendon opp_reposition 139 N (power_grasp)",
@@ -715,7 +991,8 @@
       "rigid_share": 0.6899918115469446,
       "rigid_rotation_deg": 0.10830411268792292,
       "pivot_share": 0.0,
-      "ill_posed": null
+      "ill_posed": null,
+      "refine_note": "wall 3.73 mm at the critical point, 10.0 voxels of 0.37 mm: resolved"
     },
     {
       "name": "press 20 N",
@@ -803,14 +1080,15 @@
       "rigid_share": 0.33661474057210095,
       "rigid_rotation_deg": 0.056208598964216795,
       "pivot_share": 0.0,
-      "ill_posed": null
+      "ill_posed": null,
+      "refine_note": "wall 4.11 mm at the critical point, 11.0 voxels of 0.37 mm: resolved"
     }
   ],
-  "min_safety_factor": 0.3069057330142151,
-  "governing_case": "tendon fpl 131 N (home)",
+  "min_safety_factor": 0.1644381685606524,
+  "governing_case": "thumb_mcp bearing across",
   "safety_target": 2.0,
   "passed": false,
-  "seconds": 19.451469667,
+  "seconds": 349.486229125,
   "warnings": [],
   "infill_fraction": 0.637100593364348
 }

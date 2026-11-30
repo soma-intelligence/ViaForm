@@ -24,17 +24,96 @@ rules are in `docs/generative/STRESS.md`, and each part's report lists what was 
 
 ## Rerun
 
+One command reruns the whole FEA on a CAD export and rewrites `results.json`, `candidate/`,
+`candidate/table.md`, `candidate/requests.md` and `cad_requests.md`:
+
 ```sh
-cargo build --release -p viaform-generative --bin viaform-fea
-shasum -a 256 docs/handkit/cad/assembly.json   # must match the sha256 below
-./target/release/viaform-fea docs/handkit/cad/assembly.json --auto --json \
-    --params docs/handkit/fea/handkit_params.json --out docs/handkit/fea/candidate --threads 4
+docs/handkit/fea/tools/run.sh [CAD_DIR] [THREADS_PER_GROUP] [FIRST_MD]
 ```
 
+`CAD_DIR` (default `docs/handkit/cad`) holds `assembly.json` and `parts/`. The script copies it
+to `$TMPDIR/viaform-fea-<sha8>` and checks the copy's sha256 against the source (another session
+may rewrite the export during a run), builds `viaform-fea`, runs `forearm_frame` and the frame
+joint each in its own group beside `FEA_GROUPS` (env, default 4) groups of the other parts, merges
+them and writes the tables (`tools/merge.py`, `tools/summary.py`, `tools/requests.py`,
+`tools/report.py`). `STEP=solve` only solves (into the snapshot's `out/`), `STEP=report` only
+rewrites the docs from an existing `out/`. The frame takes about 1.5 CPU hours with the thin-wall
+cubes; on a loaded machine the whole run takes hours, so run it in the background. Do not edit
+`run.sh` while it runs: `sh` reads the script as it goes. `FIRST_MD` is an
+optional hand-written "First, in order" list for `cad_requests.md`; without it the list is the
+five weakest stiff parts. One part by hand:
+
+```sh
+cargo build --release -p viaform-generative --bin viaform-fea
+./target/release/viaform-fea docs/handkit/cad/assembly.json --auto --json \
+    --params docs/handkit/fea/handkit_params.json --out /tmp/fea --threads 4 --part forearm_frame
+```
+
+`--case NAME` keeps the cases whose name holds NAME, `--refine-check` also solves each thin-wall
+cube 1.5 times finer (down to 0.05 mm, else 1.5 times coarser: the convergence check below),
+`--no-refine` gives the part grid alone.
 Exit code 0 when every part keeps SF 2, 1 when some part is under it or has an ill-posed case,
-2 bad input, 3 a part could not be solved. One part takes 10 s to 25 min on four threads (the
-forearm frame and the frame joint are the long ones). Add `--part NAME` to run one; the frame
-joint runs with `--part joint_forearm_frame_on_forearm_frame_elbow`.
+2 bad input, 3 a part could not be solved.
+
+## Thin walls (submodel)
+
+The part grid has 250,000 elements, so a voxel of 0.3 to 0.8 mm, and a wall of 1 to 1.8 mm is
+two or three voxels thick: its bending stress (1 / t^2) moves by a factor of two with a
+one-voxel shift of the grid. A case under 1.5 times the target (SF 3) whose critical point sits
+in a wall thinner than six voxels (`options.refine` in `handkit_params.json`) is solved again in
+a cube round that point (half side 6 mm or three walls, 2 million voxels at most) at a voxel of
+a sixth of the wall (0.1 mm at least), aligned on the part grid. The cube is force driven: the
+part's elements outside it act on it through the cut faces, each face patch takes their
+resultant force and moment as a linear traction, a piece of the cube no fixture holds is held
+3-2-1 (statically determinate; a cube whose holds take over a quarter of its load is rejected),
+pieces join through faces only (an edge is a hinge), and a band of 1.5 part voxels or a quarter
+of the half side at each cut face, and of one part voxel round each load and hold, is not
+judged. Every cube is solved a second time at a voxel 1.5 times finer (`check`, down to
+0.05 mm): the cube is used only when the two figures agree within 10 % (`agree`), and then
+gives the lower one. A cube that does not agree is listed but not used: the stress there
+depends on the voxel (a sharp inside corner, a knife edge of the mesh, a cord on a corner), so
+neither grid sizes it and the part-grid figure stands. The case keeps the lowest of the used
+cube figures and the part-grid figure outside them; a second cube goes where the part grid
+still governs. Each refined case carries `coarse_safety_factor`, `refine_note` and
+`submodels[]` (centre, fine voxel, wall, both figures, `converged`) in its part report.
+
+Tests (`generative/tests/stress_loads.rs`): a 1.2 mm strip on 0.6 mm voxels bent by a pure
+moment: the part grid gives SF 2.69, the beam 1.33, the cube 1.28 at 0.12 mm and 1.20 at
+0.075 mm (6 % apart, used). The strip pressed at its middle by a cord-sized patch inside the
+cube: no cube falls far under the beam (the band round the load). A torque on a lopsided target
+puts no net force on the part.
+
+## Run of 2026-11-30 on the CAD CANDIDATE 7e0462dd (FEA tool fixes, same CAD)
+
+Input: the same export as the next section (`assembly.json` sha256 `7e0462dd`), binary at
+commit 932dc9d, `docs/handkit/fea/tools/run.sh` with `handkit_params.json` `options.refine`
+(wall 6 voxels, below SF 3, check on, agree 10 %). Only the tool changed, so this run says how
+much of the previous figures came from the tool. Fixes, each with a test in
+`generative/tests/stress_loads.rs` or `stress_auto` unit tests:
+
+- `carried_by`: a joint carried by a pin loads that pin's bore, not the joint's own bore (palm
+  little_abd across: 0.03 to 0.11; the "along" case is now ill posed: no wall faces the load).
+- Screw head seat: the preload is reacted on a ring round the hole on the clamped face, not on a
+  notch or pocket beside it (forearm_sleeve_elbow 0.58 to 2.31, elbow_cap primary 0.65 to 3.29).
+  The elbow cap M3 rings were this artifact: no CAD request.
+- Thin walls: the force-driven cube of "Thin walls" above, with the convergence check.
+- A torque is a pure couple about the centroid of the loaded nodes. Before, the per-node forces
+  were taken about the target's axis point, which left a net force (43 N on the strip test) when
+  the target was lopsided. The moment is unchanged, so no physical load changed: the tendon,
+  pin, screw, ball and fall magnitudes are those of the previous runs.
+
+Result: 40 of 44 entries under SF 2 in some case (before 41), 24 in a primary case (26), 7 ill
+posed (8). Passing now: spool_single 3.02, spool_loop 2.32, little_middle_pad 5.27,
+forearm_sleeve_elbow 2.31. 139 cases went to cubes (224 cubes): 31 cubes converged within 10 %,
+30 cases take a fine figure, 109 keep the part-grid figure because their cubes do not converge
+(the fine figure keeps falling at 0.1 to 0.05 mm: cords on 1 mm edge radii, ball patches, inside
+corners, mesh slivers; a singularity, so the part-grid figure there is not conservative, see
+GAPS.md). The fine figures that converged lowered: forearm_frame_elbow 0.32 to 0.12 (tab_adductor
+lane), index_middle 0.44 to 0.21, palm fdp_index primary 0.54 to 0.22, thumb_metacarpal
+across 0.34 to 0.16, forearm_sleeve bore 5 along 1.07 to 0.25, little_middle 0.46 to 0.27.
+Weakest stiff entries: palm 0.11 (little_abd via pin_little_mcp across), forearm_frame_elbow
+0.12 (tab_adductor lane), forearm_frame 0.13 (opp_reposition lane end), frame joint 0.13
+(fdp_ring lane end), thumb_metacarpal 0.16 (thumb_mcp across).
 
 ## Run of 2026-11-29 on the CAD CANDIDATE 7e0462dd (after the dc53ed5a requests)
 

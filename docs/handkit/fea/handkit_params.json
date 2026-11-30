@@ -28,7 +28,18 @@
    "stiffness_exponent": 1.5,
    "strength_exponent": 1.5
   },
-  "min_contact_mm2": 4.0
+  "min_contact_mm2": 4.0,
+  "refine": {
+   "wall_voxels": 6.0,
+   "below": 1.5,
+   "half_box": 6.0,
+   "half_walls": 3.0,
+   "max_cells": 2000000,
+   "min_voxel": 0.1,
+   "boxes": 2,
+   "check": true,
+   "agree": 0.1
+  }
  },
  "rules": [
   {

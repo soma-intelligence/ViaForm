@@ -180,7 +180,7 @@
   "governing_case": "tendon fdp_index 131 N (home)",
   "safety_target": 2.0,
   "passed": true,
-  "seconds": 1.799813959,
+  "seconds": 13.347423417,
   "warnings": [],
   "infill_fraction": 0.0
 }

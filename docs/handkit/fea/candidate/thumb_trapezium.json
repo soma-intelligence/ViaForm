@@ -182,7 +182,8 @@
       "rigid_share": 0.6070866002780893,
       "rigid_rotation_deg": 0.050355235094127045,
       "pivot_share": 0.0,
-      "ill_posed": null
+      "ill_posed": null,
+      "refine_note": "wall 5.40 mm at the critical point, 18.0 voxels of 0.30 mm: resolved"
     },
     {
       "name": "thumb_cmc_flex bearing across",
@@ -225,7 +226,8 @@
       "rigid_share": 0.8956769159033395,
       "rigid_rotation_deg": 1.03341990039818,
       "pivot_share": 0.0,
-      "ill_posed": null
+      "ill_posed": null,
+      "refine_note": "wall 5.40 mm at the critical point, 18.0 voxels of 0.30 mm: resolved"
     },
     {
       "name": "tendon tab_abductor 139 N (home)",
@@ -268,7 +270,8 @@
       "rigid_share": 0.24468155318877582,
       "rigid_rotation_deg": 0.028939460644986415,
       "pivot_share": 0.0,
-      "ill_posed": null
+      "ill_posed": null,
+      "refine_note": "wall 6.83 mm at the critical point, 22.8 voxels of 0.30 mm: resolved"
     },
     {
       "name": "tendon tab_adductor 139 N (home)",
@@ -311,7 +314,8 @@
       "rigid_share": 0.2128503834357921,
       "rigid_rotation_deg": 0.017683137446050514,
       "pivot_share": 0.0,
-      "ill_posed": null
+      "ill_posed": null,
+      "refine_note": "wall 7.28 mm at the critical point, 24.3 voxels of 0.30 mm: resolved"
     },
     {
       "name": "tendon tab_abductor 139 N (power_grasp)",
@@ -354,7 +358,8 @@
       "rigid_share": 0.24131432262641028,
       "rigid_rotation_deg": 0.027920310046309474,
       "pivot_share": 0.0,
-      "ill_posed": null
+      "ill_posed": null,
+      "refine_note": "wall 6.83 mm at the critical point, 22.8 voxels of 0.30 mm: resolved"
     },
     {
       "name": "tendon tab_adductor 139 N (power_grasp)",
@@ -397,7 +402,8 @@
       "rigid_share": 0.2002083105203919,
       "rigid_rotation_deg": 0.015815994799531958,
       "pivot_share": 0.0,
-      "ill_posed": null
+      "ill_posed": null,
+      "refine_note": "wall 7.28 mm at the critical point, 24.3 voxels of 0.30 mm: resolved"
     },
     {
       "name": "press 20 N",
@@ -447,7 +453,7 @@
   "governing_case": "thumb_cmc_flex bearing across",
   "safety_target": 2.0,
   "passed": false,
-  "seconds": 6.04872125,
+  "seconds": 24.243017291,
   "warnings": [],
   "infill_fraction": 0.5210072118638059
 }

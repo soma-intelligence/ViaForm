@@ -220,7 +220,8 @@
       "rigid_share": 0.6217712496958285,
       "rigid_rotation_deg": 0.08946111927285329,
       "pivot_share": 0.0,
-      "ill_posed": null
+      "ill_posed": null,
+      "refine_note": "wall 2.77 mm at the critical point, 9.2 voxels of 0.30 mm: resolved"
     },
     {
       "name": "tendon orl_ring 69 N (home)",
@@ -263,7 +264,8 @@
       "rigid_share": 0.6381469590570479,
       "rigid_rotation_deg": 0.0028462657913024977,
       "pivot_share": 0.0,
-      "ill_posed": null
+      "ill_posed": null,
+      "refine_note": "wall 2.77 mm at the critical point, 9.2 voxels of 0.30 mm: resolved"
     },
     {
       "name": "tendon fdp_ring 131 N (power_grasp)",
@@ -306,7 +308,8 @@
       "rigid_share": 0.6245306736745186,
       "rigid_rotation_deg": 0.08318110644060521,
       "pivot_share": 0.0,
-      "ill_posed": null
+      "ill_posed": null,
+      "refine_note": "wall 2.55 mm at the critical point, 8.5 voxels of 0.30 mm: resolved"
     },
     {
       "name": "tendon orl_ring 69 N (power_grasp)",
@@ -349,7 +352,8 @@
       "rigid_share": 0.6163852689808578,
       "rigid_rotation_deg": 0.012510697709647661,
       "pivot_share": 0.0,
-      "ill_posed": null
+      "ill_posed": null,
+      "refine_note": "wall 2.77 mm at the critical point, 9.2 voxels of 0.30 mm: resolved"
     },
     {
       "name": "press 20 N",
@@ -392,7 +396,8 @@
       "rigid_share": 0.8210626099625176,
       "rigid_rotation_deg": 0.23638661913323739,
       "pivot_share": 0.0,
-      "ill_posed": null
+      "ill_posed": null,
+      "refine_note": "wall 2.70 mm at the critical point, 9.0 voxels of 0.30 mm: resolved"
     },
     {
       "name": "ball tennis 58 g 9 m/s",
@@ -435,7 +440,8 @@
       "rigid_share": 0.8301914610482266,
       "rigid_rotation_deg": 1.8889218349854837,
       "pivot_share": 0.0,
-      "ill_posed": null
+      "ill_posed": null,
+      "refine_note": "wall 2.70 mm at the critical point, 9.0 voxels of 0.30 mm: resolved"
     },
     {
       "name": "fall 1 m on the fingertips",
@@ -478,14 +484,15 @@
       "rigid_share": 0.8248983501085765,
       "rigid_rotation_deg": 1.5704269624990688,
       "pivot_share": 0.0,
-      "ill_posed": null
+      "ill_posed": null,
+      "refine_note": "wall 2.70 mm at the critical point, 9.0 voxels of 0.30 mm: resolved"
     }
   ],
   "min_safety_factor": 0.30861673198552086,
   "governing_case": "ball tennis 58 g 9 m/s",
   "safety_target": 2.0,
   "passed": false,
-  "seconds": 4.591146042,
+  "seconds": 38.959917542,
   "warnings": [],
   "infill_fraction": 0.3097623661677593
 }

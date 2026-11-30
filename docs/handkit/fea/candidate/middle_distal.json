@@ -234,7 +234,8 @@
       "rigid_share": 0.6905219853527311,
       "rigid_rotation_deg": 0.1027219039879668,
       "pivot_share": 0.0,
-      "ill_posed": null
+      "ill_posed": null,
+      "refine_note": "wall 2.77 mm at the critical point, 9.2 voxels of 0.30 mm: resolved"
     },
     {
       "name": "tendon orl_middle 69 N (home)",
@@ -277,7 +278,8 @@
       "rigid_share": 0.6644528271435152,
       "rigid_rotation_deg": 0.004292494222632156,
       "pivot_share": 0.0,
-      "ill_posed": null
+      "ill_posed": null,
+      "refine_note": "wall 2.77 mm at the critical point, 9.2 voxels of 0.30 mm: resolved"
     },
     {
       "name": "tendon fdp_middle 131 N (power_grasp)",
@@ -320,7 +322,8 @@
       "rigid_share": 0.7002819120449193,
       "rigid_rotation_deg": 0.09911423441509389,
       "pivot_share": 0.0,
-      "ill_posed": null
+      "ill_posed": null,
+      "refine_note": "wall 2.55 mm at the critical point, 8.5 voxels of 0.30 mm: resolved"
     },
     {
       "name": "tendon orl_middle 69 N (power_grasp)",
@@ -363,7 +366,8 @@
       "rigid_share": 0.6816706955223342,
       "rigid_rotation_deg": 0.015538737521520891,
       "pivot_share": 0.0,
-      "ill_posed": null
+      "ill_posed": null,
+      "refine_note": "wall 2.77 mm at the critical point, 9.2 voxels of 0.30 mm: resolved"
     },
     {
       "name": "press 20 N",
@@ -406,7 +410,52 @@
       "rigid_share": 0.8454975761564101,
       "rigid_rotation_deg": 0.24095013433252502,
       "pivot_share": 0.0,
-      "ill_posed": null
+      "ill_posed": null,
+      "submodels": [
+        {
+          "center": [
+            126.45022430419922,
+            128.9764663696289,
+            8.549999999999999
+          ],
+          "half": 5.699999999999999,
+          "voxel": 0.09999999999999999,
+          "judged_half": 4.6125,
+          "judged_min": [
+            120.75022430419922,
+            124.3639663696289,
+            3.9375
+          ],
+          "judged_max": [
+            130.7252243041992,
+            133.5889663696289,
+            13.1625
+          ],
+          "wall_mm": 0.3,
+          "wall_voxels": 1.0,
+          "coarse_safety_factor": 1.7465437338022685,
+          "safety_factor": 0.9377711916465078,
+          "mode": "in_layer",
+          "critical_at": [
+            125.70022430419922,
+            128.8764663696289,
+            8.35
+          ],
+          "max_von_mises": 47.9861190030699,
+          "finer_voxel": 0.06,
+          "finer_safety_factor": 1.195948064211137,
+          "finer_critical_at": [
+            125.70022430419922,
+            128.91646636962892,
+            8.49
+          ],
+          "converged": false,
+          "loads_inside": 0,
+          "loads_scaled": [],
+          "warnings": []
+        }
+      ],
+      "refine_note": "1 cube(s) at 0.10 mm: SF 0.94 not converged (second voxel 1.20); the coarse figure 1.75 stands"
     },
     {
       "name": "ball tennis 58 g 9 m/s",
@@ -449,7 +498,52 @@
       "rigid_share": 0.8534718551457663,
       "rigid_rotation_deg": 1.9308111801148986,
       "pivot_share": 0.0,
-      "ill_posed": null
+      "ill_posed": null,
+      "submodels": [
+        {
+          "center": [
+            126.45022430419922,
+            128.9764663696289,
+            8.549999999999999
+          ],
+          "half": 5.699999999999999,
+          "voxel": 0.09999999999999999,
+          "judged_half": 4.6125,
+          "judged_min": [
+            120.75022430419922,
+            124.3639663696289,
+            3.9375
+          ],
+          "judged_max": [
+            130.7252243041992,
+            133.5889663696289,
+            13.1625
+          ],
+          "wall_mm": 0.3,
+          "wall_voxels": 1.0,
+          "coarse_safety_factor": 0.22091340130815576,
+          "safety_factor": 0.11920513973990635,
+          "mode": "in_layer",
+          "critical_at": [
+            125.70022430419922,
+            128.8764663696289,
+            8.35
+          ],
+          "max_von_mises": 377.50050122155375,
+          "finer_voxel": 0.06,
+          "finer_safety_factor": 0.1496915882301956,
+          "finer_critical_at": [
+            125.70022430419922,
+            128.91646636962892,
+            8.49
+          ],
+          "converged": false,
+          "loads_inside": 0,
+          "loads_scaled": [],
+          "warnings": []
+        }
+      ],
+      "refine_note": "1 cube(s) at 0.10 mm: SF 0.12 not converged (second voxel 0.15); the coarse figure 0.22 stands"
     },
     {
       "name": "fall 1 m on the fingertips",
@@ -492,14 +586,59 @@
       "rigid_share": 0.8488956320927337,
       "rigid_rotation_deg": 1.60228658488422,
       "pivot_share": 0.0,
-      "ill_posed": null
+      "ill_posed": null,
+      "submodels": [
+        {
+          "center": [
+            126.45022430419922,
+            128.9764663696289,
+            8.549999999999999
+          ],
+          "half": 5.699999999999999,
+          "voxel": 0.09999999999999999,
+          "judged_half": 4.6125,
+          "judged_min": [
+            120.75022430419922,
+            124.3639663696289,
+            3.9375
+          ],
+          "judged_max": [
+            130.7252243041992,
+            133.5889663696289,
+            13.1625
+          ],
+          "wall_mm": 0.3,
+          "wall_voxels": 1.0,
+          "coarse_safety_factor": 0.26481387361547065,
+          "safety_factor": 0.14234661745753738,
+          "mode": "in_layer",
+          "critical_at": [
+            125.70022430419922,
+            128.8764663696289,
+            8.35
+          ],
+          "max_von_mises": 316.1297458538043,
+          "finer_voxel": 0.06,
+          "finer_safety_factor": 0.18060624258606028,
+          "finer_critical_at": [
+            125.70022430419922,
+            128.91646636962892,
+            8.49
+          ],
+          "converged": false,
+          "loads_inside": 0,
+          "loads_scaled": [],
+          "warnings": []
+        }
+      ],
+      "refine_note": "1 cube(s) at 0.10 mm: SF 0.14 not converged (second voxel 0.18); the coarse figure 0.26 stands"
     }
   ],
   "min_safety_factor": 0.22091340130815576,
   "governing_case": "ball tennis 58 g 9 m/s",
   "safety_target": 2.0,
   "passed": false,
-  "seconds": 6.418842208,
+  "seconds": 296.375298209,
   "warnings": [],
   "infill_fraction": 0.34404964654830505
 }

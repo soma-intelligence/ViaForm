@@ -99,7 +99,8 @@
       "rigid_share": 0.697998458109169,
       "rigid_rotation_deg": 0.5968395527746433,
       "pivot_share": 0.0,
-      "ill_posed": null
+      "ill_posed": null,
+      "refine_note": "wall 5.49 mm at the critical point, 8.0 voxels of 0.69 mm: resolved"
     },
     {
       "name": "wrist_flex bearing across",
@@ -142,12 +143,13 @@
       "rigid_share": 0.9358789900453346,
       "rigid_rotation_deg": 2.609901648357999,
       "pivot_share": 0.0,
-      "ill_posed": null
+      "ill_posed": null,
+      "refine_note": "wall 16.47 mm at the critical point, 24.0 voxels of 0.69 mm: resolved"
     },
     {
       "name": "press 20 N",
       "note": "press",
-      "max_von_mises": 2.9569112709713217,
+      "max_von_mises": 3.1192788595939502,
       "max_von_mises_raw": 6.3942196258859925,
       "von_mises_at": [
         95.14985022607355,
@@ -155,13 +157,13 @@
         35.345261611142746
       ],
       "max_interlayer": 0.3032579611215878,
-      "utilisation": 0.3696139088714152,
-      "safety_factor": 2.7055258906609208,
+      "utilisation": 0.4447692164620328,
+      "safety_factor": 2.248357042231055,
       "mode": "in_layer",
       "critical_at": [
-        95.14985022607355,
-        131.67621781004212,
-        35.345261611142746
+        96.35090280509297,
+        131.84779674990205,
+        35.85999843072249
       ],
       "max_displacement": 1.8123310350260213,
       "displacement_at": [
@@ -185,14 +187,60 @@
       "rigid_share": 0.569483274635701,
       "rigid_rotation_deg": 0.07352555600872683,
       "pivot_share": 0.0,
-      "ill_posed": null
+      "ill_posed": null,
+      "submodels": [
+        {
+          "center": [
+            98.92458690299172,
+            131.67621781004212,
+            32.599998573384084
+          ],
+          "half": 5.4905260755173195,
+          "voxel": 0.34315787971983247,
+          "judged_half": 4.804210316077651,
+          "judged_min": [
+            93.4340608274744,
+            124.72727074571551,
+            27.70999878737647
+          ],
+          "judged_max": [
+            103.0424814596297,
+            138.62516487436875,
+            39.1199982880609
+          ],
+          "wall_mm": 2.74526303775866,
+          "wall_voxels": 4.000000000000001,
+          "coarse_safety_factor": 2.7055258906609208,
+          "safety_factor": 2.248357042231055,
+          "mode": "in_layer",
+          "critical_at": [
+            96.35090280509297,
+            131.84779674990205,
+            35.85999843072249
+          ],
+          "max_von_mises": 3.1192788595939502,
+          "finer_voxel": 0.22877191981322165,
+          "finer_safety_factor": 2.386866325644511,
+          "finer_critical_at": [
+            96.52248174495288,
+            132.3625335694818,
+            35.574033530955965
+          ],
+          "converged": true,
+          "loads_inside": 1,
+          "loads_scaled": [],
+          "warnings": []
+        }
+      ],
+      "coarse_safety_factor": 2.7055258906609208,
+      "refine_note": "1 cube(s) at 0.34 mm: SF 2.25 (coarse 2.71 on 0.69 mm voxels)"
     }
   ],
   "min_safety_factor": 0.5917529829249073,
   "governing_case": "wrist_flex bearing along",
   "safety_target": 2.0,
   "passed": false,
-  "seconds": 7.119650167,
+  "seconds": 98.203015083,
   "warnings": [],
   "infill_fraction": 0.8289650280315823
 }

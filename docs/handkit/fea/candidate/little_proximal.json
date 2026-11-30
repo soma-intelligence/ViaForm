@@ -312,7 +312,55 @@
       "rigid_share": 0.7229092573500335,
       "rigid_rotation_deg": 0.02239101036487044,
       "pivot_share": 0.0,
-      "ill_posed": null
+      "ill_posed": null,
+      "submodels": [
+        {
+          "center": [
+            124.13383331298829,
+            141.69963378906252,
+            8.549999999999999
+          ],
+          "half": 3.4499999999999997,
+          "voxel": 0.09999999999999999,
+          "judged_half": 3.0187500000000043,
+          "judged_min": [
+            120.68383331298828,
+            137.0871337890625,
+            3.9375
+          ],
+          "judged_max": [
+            126.72133331298829,
+            146.31213378906253,
+            13.1625
+          ],
+          "wall_mm": 0.5249999999999999,
+          "wall_voxels": 1.7499999999999998,
+          "coarse_safety_factor": 1.5937256653097103,
+          "safety_factor": 1.61287594158316,
+          "mode": "in_layer",
+          "critical_at": [
+            125.53383331298828,
+            140.19963378906252,
+            6.05
+          ],
+          "max_von_mises": 12.859468196252184,
+          "finer_voxel": 0.06,
+          "finer_safety_factor": 1.1212804509901406,
+          "finer_critical_at": [
+            122.39383331298828,
+            143.61963378906248,
+            9.809999999999999
+          ],
+          "converged": false,
+          "loads_inside": 1,
+          "loads_scaled": [],
+          "warnings": [
+            "ill posed: rigid rotation: the part is held on one pin or one line only (axis 0.00, 0.00, 1.00) and 92 % of its displacement field is a turn about it (0.68 deg, 0.26 mm): a pin cannot hold that turn, so the stress at its wall judges the turn, not the walls; the part needs a second support",
+            "rigid rotation: the part is held on one pin or one line only (axis 0.00, 0.00, 1.00) and 92 % of its displacement field is a turn about it (0.68 deg, 0.26 mm): a pin cannot hold that turn, so the stress at its wall judges the turn, not the walls; the part needs a second support"
+          ]
+        }
+      ],
+      "refine_note": "1 cube(s) at 0.10 mm: SF 1.61 not converged (second voxel 1.12); the coarse figure 1.59 stands"
     },
     {
       "name": "tendon edc 35 N (home)",
@@ -355,7 +403,55 @@
       "rigid_share": 0.7170012680265807,
       "rigid_rotation_deg": 0.0055373452198062756,
       "pivot_share": 0.0,
-      "ill_posed": null
+      "ill_posed": null,
+      "submodels": [
+        {
+          "center": [
+            131.33383331298828,
+            117.6996337890625,
+            8.25
+          ],
+          "half": 4.05,
+          "voxel": 0.09999999999999999,
+          "judged_half": 3.543750000000003,
+          "judged_min": [
+            128.29633331298828,
+            113.08713378906249,
+            3.6375
+          ],
+          "judged_max": [
+            135.3838333129883,
+            122.3121337890625,
+            12.862499999999999
+          ],
+          "wall_mm": 0.375,
+          "wall_voxels": 1.25,
+          "coarse_safety_factor": 1.1899260893473451,
+          "safety_factor": 4.313911718796063,
+          "mode": "interlayer",
+          "critical_at": [
+            132.33383331298828,
+            119.4996337890625,
+            8.35
+          ],
+          "max_von_mises": 4.410241572063985,
+          "finer_voxel": 0.06,
+          "finer_safety_factor": 1.3571119501951372,
+          "finer_critical_at": [
+            132.05383331298827,
+            120.45963378906251,
+            10.05
+          ],
+          "converged": false,
+          "loads_inside": 1,
+          "loads_scaled": [],
+          "warnings": [
+            "ill posed: rigid rotation: the part is held on one pin or one line only (axis 0.00, 0.00, 1.00) and 83 % of its displacement field is a turn about it (3.21 deg, 1.01 mm): a pin cannot hold that turn, so the stress at its wall judges the turn, not the walls; the part needs a second support",
+            "rigid rotation: the part is held on one pin or one line only (axis 0.00, 0.00, 1.00) and 83 % of its displacement field is a turn about it (3.21 deg, 1.01 mm): a pin cannot hold that turn, so the stress at its wall judges the turn, not the walls; the part needs a second support"
+          ]
+        }
+      ],
+      "refine_note": "1 cube(s) at 0.10 mm: SF 4.31 not converged (second voxel 1.36); the coarse figure 1.19 stands"
     },
     {
       "name": "tendon orl_little 69 N (home)",
@@ -443,7 +539,8 @@
       "rigid_share": 0.5572304752709414,
       "rigid_rotation_deg": 0.04296863750917441,
       "pivot_share": 0.0,
-      "ill_posed": null
+      "ill_posed": null,
+      "refine_note": "wall 8.70 mm at the critical point, 29.0 voxels of 0.30 mm: resolved"
     },
     {
       "name": "tendon edc 35 N (power_grasp)",
@@ -486,7 +583,55 @@
       "rigid_share": 0.40977142447143433,
       "rigid_rotation_deg": 0.008378145673682719,
       "pivot_share": 0.0,
-      "ill_posed": null
+      "ill_posed": null,
+      "submodels": [
+        {
+          "center": [
+            131.33383331298828,
+            117.6996337890625,
+            8.25
+          ],
+          "half": 4.05,
+          "voxel": 0.09999999999999999,
+          "judged_half": 3.543750000000003,
+          "judged_min": [
+            128.29633331298828,
+            113.08713378906249,
+            3.6375
+          ],
+          "judged_max": [
+            135.3838333129883,
+            122.3121337890625,
+            12.862499999999999
+          ],
+          "wall_mm": 0.375,
+          "wall_voxels": 1.25,
+          "coarse_safety_factor": 1.1905964792750785,
+          "safety_factor": 4.47969859860859,
+          "mode": "interlayer",
+          "critical_at": [
+            132.33383331298828,
+            119.4996337890625,
+            8.35
+          ],
+          "max_von_mises": 4.447694354792676,
+          "finer_voxel": 0.06,
+          "finer_safety_factor": 1.3831577603796783,
+          "finer_critical_at": [
+            132.05383331298827,
+            120.45963378906251,
+            10.05
+          ],
+          "converged": false,
+          "loads_inside": 1,
+          "loads_scaled": [],
+          "warnings": [
+            "ill posed: rigid rotation: the part is held on one pin or one line only (axis 0.00, 0.00, 1.00) and 82 % of its displacement field is a turn about it (3.24 deg, 1.03 mm): a pin cannot hold that turn, so the stress at its wall judges the turn, not the walls; the part needs a second support",
+            "rigid rotation: the part is held on one pin or one line only (axis 0.00, 0.00, 1.00) and 82 % of its displacement field is a turn about it (3.24 deg, 1.03 mm): a pin cannot hold that turn, so the stress at its wall judges the turn, not the walls; the part needs a second support"
+          ]
+        }
+      ],
+      "refine_note": "1 cube(s) at 0.10 mm: SF 4.48 not converged (second voxel 1.38); the coarse figure 1.19 stands"
     },
     {
       "name": "tendon orl_little 69 N (power_grasp)",
@@ -619,14 +764,15 @@
       "rigid_share": 0.4184539104271926,
       "rigid_rotation_deg": 0.011881122628859429,
       "pivot_share": 0.0,
-      "ill_posed": null
+      "ill_posed": null,
+      "refine_note": "wall 1.72 mm (5.8 voxels) at (127.7, 151.6, 6.5): the cube was not solved (near-singular stiffness: the solve stopped at a relative residual of 7.0e-1 after 6 iterations (something can move freely)); the coarse figure stands"
     }
   ],
   "min_safety_factor": 0.43091893557718847,
   "governing_case": "tendon fdp_little 131 N (power_grasp)",
   "safety_target": 2.0,
   "passed": false,
-  "seconds": 15.816551459,
+  "seconds": 186.403041208,
   "warnings": [],
   "infill_fraction": 0.47231280996169656
 }

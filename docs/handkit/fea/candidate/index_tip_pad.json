@@ -134,7 +134,8 @@
       "rigid_share": 0.3781419472610261,
       "rigid_rotation_deg": 0.506159459393131,
       "pivot_share": 0.0,
-      "ill_posed": null
+      "ill_posed": null,
+      "refine_note": "wall 3.67 mm at the critical point, 12.2 voxels of 0.30 mm: resolved"
     },
     {
       "name": "fall 1 m on the fingertips",
@@ -179,14 +180,15 @@
       "rigid_share": 0.25930434853739137,
       "rigid_rotation_deg": 0.2568036603088461,
       "pivot_share": 0.0,
-      "ill_posed": null
+      "ill_posed": null,
+      "refine_note": "wall 3.67 mm at the critical point, 12.2 voxels of 0.30 mm: resolved"
     }
   ],
   "min_safety_factor": 1.0053812151120431,
   "governing_case": "fall 1 m on the fingertips",
   "safety_target": 2.0,
   "passed": false,
-  "seconds": 1.196925458,
+  "seconds": 19.591742792,
   "warnings": [],
   "infill_fraction": 0.4053667439451487
 }

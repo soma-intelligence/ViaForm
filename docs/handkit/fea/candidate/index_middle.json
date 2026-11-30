@@ -238,7 +238,8 @@
       "rigid_share": 0.7725370399015861,
       "rigid_rotation_deg": 0.5674530773434024,
       "pivot_share": 0.0,
-      "ill_posed": null
+      "ill_posed": null,
+      "refine_note": "wall 2.77 mm at the critical point, 9.2 voxels of 0.30 mm: resolved"
     },
     {
       "name": "index_dip bearing across",
@@ -281,7 +282,8 @@
       "rigid_share": 0.8776687111387084,
       "rigid_rotation_deg": 2.2992252683241614,
       "pivot_share": 0.0,
-      "ill_posed": null
+      "ill_posed": null,
+      "refine_note": "wall 3.00 mm at the critical point, 10.0 voxels of 0.30 mm: resolved"
     },
     {
       "name": "tendon fdp_index 131 N (home)",
@@ -324,7 +326,52 @@
       "rigid_share": 0.23793613173197625,
       "rigid_rotation_deg": 0.0027706740237845306,
       "pivot_share": 0.0,
-      "ill_posed": null
+      "ill_posed": null,
+      "submodels": [
+        {
+          "center": [
+            123.69649658203126,
+            135.75069274902344,
+            9.75
+          ],
+          "half": 3.8999999999999995,
+          "voxel": 0.09999999999999999,
+          "judged_half": 3.4125000000000014,
+          "judged_min": [
+            119.79649658203125,
+            129.60069274902344,
+            5.1375
+          ],
+          "judged_max": [
+            126.62149658203126,
+            140.36319274902345,
+            14.362499999999999
+          ],
+          "wall_mm": 0.375,
+          "wall_voxels": 1.25,
+          "coarse_safety_factor": 2.142004764615334,
+          "safety_factor": 0.327676151231041,
+          "mode": "in_layer",
+          "critical_at": [
+            120.94649658203126,
+            135.65069274902345,
+            10.15
+          ],
+          "max_von_mises": 137.33071458188294,
+          "finer_voxel": 0.06,
+          "finer_safety_factor": 0.14448205191790361,
+          "finer_critical_at": [
+            121.14649658203125,
+            135.69069274902344,
+            10.05
+          ],
+          "converged": false,
+          "loads_inside": 1,
+          "loads_scaled": [],
+          "warnings": []
+        }
+      ],
+      "refine_note": "1 cube(s) at 0.10 mm: SF 0.33 not converged (second voxel 0.14); the coarse figure 2.14 stands"
     },
     {
       "name": "tendon edc 35 N (home)",
@@ -415,7 +462,7 @@
     {
       "name": "tendon fdp_index 131 N (power_grasp)",
       "note": "tendon or cable at peak force",
-      "max_von_mises": 102.28396579074798,
+      "max_von_mises": 202.4693856422351,
       "max_von_mises_raw": 237.2495673669811,
       "von_mises_at": [
         121.44649658203126,
@@ -423,13 +470,13 @@
         12.45
       ],
       "max_interlayer": 2.157770247973475,
-      "utilisation": 2.2729770175721775,
-      "safety_factor": 0.4399516547105806,
+      "utilisation": 4.750070649180346,
+      "safety_factor": 0.210523184570435,
       "mode": "in_layer",
       "critical_at": [
-        121.44649658203126,
-        134.85069274902344,
-        12.45
+        122.74649658203126,
+        134.95069274902343,
+        10.149999999999999
       ],
       "max_displacement": 0.35243281410049027,
       "displacement_at": [
@@ -453,7 +500,95 @@
       "rigid_share": 0.23999848285308112,
       "rigid_rotation_deg": 0.00952829916592972,
       "pivot_share": 0.0,
-      "ill_posed": null
+      "ill_posed": null,
+      "submodels": [
+        {
+          "center": [
+            123.69649658203126,
+            134.85069274902344,
+            12.45
+          ],
+          "half": 3.9,
+          "voxel": 0.15,
+          "judged_half": 3.4125000000000014,
+          "judged_min": [
+            119.79649658203125,
+            128.70069274902343,
+            7.8374999999999995
+          ],
+          "judged_max": [
+            126.62149658203126,
+            139.46319274902345,
+            17.062499999999996
+          ],
+          "wall_mm": 1.6499999999999997,
+          "wall_voxels": 5.499999999999999,
+          "coarse_safety_factor": 0.4399516547105806,
+          "safety_factor": 0.2695004322454587,
+          "mode": "in_layer",
+          "critical_at": [
+            122.12149658203126,
+            135.07569274902343,
+            12.225
+          ],
+          "max_von_mises": 166.97561345287335,
+          "finer_voxel": 0.09999999999999999,
+          "finer_safety_factor": 0.21669047099385638,
+          "finer_critical_at": [
+            122.74649658203126,
+            134.95069274902343,
+            10.149999999999999
+          ],
+          "converged": false,
+          "loads_inside": 1,
+          "loads_scaled": [],
+          "warnings": []
+        },
+        {
+          "center": [
+            123.39649658203125,
+            136.35069274902344,
+            7.35
+          ],
+          "half": 3.5999999999999996,
+          "voxel": 0.09999999999999999,
+          "judged_half": 3.1499999999999986,
+          "judged_min": [
+            119.79649658203125,
+            130.20069274902343,
+            1.2
+          ],
+          "judged_max": [
+            126.09649658203125,
+            140.96319274902345,
+            11.962499999999999
+          ],
+          "wall_mm": 0.22499999999999998,
+          "wall_voxels": 0.75,
+          "coarse_safety_factor": 0.46344137006207015,
+          "safety_factor": 0.210523184570435,
+          "mode": "in_layer",
+          "critical_at": [
+            122.74649658203126,
+            134.95069274902343,
+            10.149999999999999
+          ],
+          "max_von_mises": 202.4693856422351,
+          "finer_voxel": 0.06,
+          "finer_safety_factor": 0.210523184570435,
+          "finer_critical_at": [
+            122.70649658203125,
+            134.91069274902344,
+            10.17
+          ],
+          "converged": true,
+          "loads_inside": 1,
+          "loads_scaled": [],
+          "warnings": []
+        }
+      ],
+      "coarse_safety_factor": 0.4399516547105806,
+      "refine_note": "2 cube(s) at 0.15 mm, 0.10 mm: SF 0.27 (not converged, not used), 0.21 (coarse 0.44 on 0.30 mm voxels)"
     },
     {
       "name": "tendon edc 35 N (power_grasp)",
@@ -627,14 +762,15 @@
       "rigid_share": 0.07281126877064659,
       "rigid_rotation_deg": 0.015593054118375313,
       "pivot_share": 0.0,
-      "ill_posed": null
+      "ill_posed": null,
+      "refine_note": "wall 5.03 mm at the critical point, 16.8 voxels of 0.30 mm: resolved"
     }
   ],
-  "min_safety_factor": 0.3957628106605095,
-  "governing_case": "index_dip bearing across",
+  "min_safety_factor": 0.210523184570435,
+  "governing_case": "tendon fdp_index 131 N (power_grasp)",
   "safety_target": 2.0,
   "passed": false,
-  "seconds": 33.081549167,
+  "seconds": 235.854254416,
   "warnings": [],
   "infill_fraction": 0.3395853172202259
 }

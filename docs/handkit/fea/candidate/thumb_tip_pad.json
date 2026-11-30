@@ -134,7 +134,8 @@
       "rigid_share": 0.1517968530968581,
       "rigid_rotation_deg": 0.11118153740516748,
       "pivot_share": 0.0,
-      "ill_posed": null
+      "ill_posed": null,
+      "refine_note": "wall 3.82 mm at the critical point, 12.7 voxels of 0.30 mm: resolved"
     },
     {
       "name": "fall 1 m on the fingertips",
@@ -179,14 +180,15 @@
       "rigid_share": 0.06285822911535366,
       "rigid_rotation_deg": 0.06609893106220827,
       "pivot_share": 0.0,
-      "ill_posed": null
+      "ill_posed": null,
+      "refine_note": "wall 3.37 mm at the critical point, 11.2 voxels of 0.30 mm: resolved"
     }
   ],
   "min_safety_factor": 1.0496391429867666,
   "governing_case": "ball tennis 58 g 9 m/s",
   "safety_target": 2.0,
   "passed": false,
-  "seconds": 2.387049459,
+  "seconds": 13.28977875,
   "warnings": [],
   "infill_fraction": 0.423346131629914
 }

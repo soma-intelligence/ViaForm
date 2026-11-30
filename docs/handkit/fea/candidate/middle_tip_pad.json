@@ -87,7 +87,8 @@
       "rigid_share": 0.13007261116612912,
       "rigid_rotation_deg": 0.18679838593677653,
       "pivot_share": 0.0,
-      "ill_posed": null
+      "ill_posed": null,
+      "refine_note": "wall 5.10 mm at the critical point, 17.0 voxels of 0.30 mm: resolved"
     },
     {
       "name": "ball tennis 58 g 9 m/s",
@@ -132,7 +133,8 @@
       "rigid_share": 0.26134247542358013,
       "rigid_rotation_deg": 1.0451461436172311,
       "pivot_share": 0.0,
-      "ill_posed": null
+      "ill_posed": null,
+      "refine_note": "wall 4.20 mm at the critical point, 14.0 voxels of 0.30 mm: resolved"
     },
     {
       "name": "fall 1 m on the fingertips",
@@ -175,14 +177,15 @@
       "rigid_share": 0.20618072342142613,
       "rigid_rotation_deg": 1.2125109550513486,
       "pivot_share": 0.0,
-      "ill_posed": null
+      "ill_posed": null,
+      "refine_note": "wall 5.10 mm at the critical point, 17.0 voxels of 0.30 mm: resolved"
     }
   ],
   "min_safety_factor": 0.5797787276430232,
   "governing_case": "fall 1 m on the fingertips",
   "safety_target": 2.0,
   "passed": false,
-  "seconds": 2.283475708,
+  "seconds": 23.236658417,
   "warnings": [],
   "infill_fraction": 0.40652509400743364
 }

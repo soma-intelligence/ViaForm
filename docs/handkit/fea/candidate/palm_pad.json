@@ -52,7 +52,7 @@
     {
       "case": "all",
       "kind": "fixture",
-      "what": "surface within 0.6 mm of palm held (276657 points sampled on it)",
+      "what": "surface within 0.6 mm of palm held (277033 points sampled on it)",
       "rule": "rule 1c (no pin: the part is held where it rests on its link's stiffer parts)"
     },
     {
@@ -72,23 +72,23 @@
     {
       "name": "press 20 N",
       "note": "press",
-      "max_von_mises": 7.639349934211561,
-      "max_von_mises_raw": 8.89840551723725,
+      "max_von_mises": 7.639349597958418,
+      "max_von_mises_raw": 8.89840542880817,
       "von_mises_at": [
         169.29043598048446,
         103.19344324167196,
         13.092339431495244
       ],
-      "max_interlayer": 0.7463654159810175,
-      "utilisation": 0.9549187417764451,
-      "safety_factor": 1.047209522916777,
+      "max_interlayer": 0.7463653666558089,
+      "utilisation": 0.9549186997448023,
+      "safety_factor": 1.047209569010687,
       "mode": "in_layer",
       "critical_at": [
         169.29043598048446,
         103.19344324167196,
         13.092339431495244
       ],
-      "max_displacement": 6.147470823271191,
+      "max_displacement": 6.147463253732477,
       "displacement_at": [
         170.0605735941018,
         101.90988055230967,
@@ -105,33 +105,78 @@
         14.671947767396924
       ],
       "iterations": 106,
-      "residual": 9.691844531468834e-7,
+      "residual": 9.690433565816979e-7,
       "warnings": [],
-      "rigid_share": 0.025658681010187423,
-      "rigid_rotation_deg": 0.04406063180282142,
+      "rigid_share": 0.02565801474220586,
+      "rigid_rotation_deg": 0.04406149093074293,
       "pivot_share": 0.0,
-      "ill_posed": null
+      "ill_posed": null,
+      "submodels": [
+        {
+          "center": [
+            167.2367356775048,
+            103.19344324167196,
+            13.092339431495246
+          ],
+          "half": 4.364113143831749,
+          "voxel": 0.2567125378724558,
+          "judged_half": 3.818599000852771,
+          "judged_min": [
+            163.963650819631,
+            96.77562979486056,
+            6.674525984683851
+          ],
+          "judged_max": [
+            171.60084882133654,
+            108.0068033267805,
+            17.905699516603793
+          ],
+          "wall_mm": 1.5402752272347349,
+          "wall_voxels": 3.0,
+          "coarse_safety_factor": 1.047209569010687,
+          "safety_factor": 0.6224901756592489,
+          "mode": "in_layer",
+          "critical_at": [
+            169.16207971154822,
+            107.42920011656747,
+            11.680420473196738
+          ],
+          "max_von_mises": 12.851608447519018,
+          "finer_voxel": 0.17114169191497053,
+          "finer_safety_factor": 0.4024191453328836,
+          "finer_critical_at": [
+            169.29043598048446,
+            107.30084384763126,
+            11.723205896175482
+          ],
+          "converged": false,
+          "loads_inside": 1,
+          "loads_scaled": [],
+          "warnings": []
+        }
+      ],
+      "refine_note": "1 cube(s) at 0.26 mm: SF 0.62 not converged (second voxel 0.40); the coarse figure 1.05 stands"
     },
     {
       "name": "ball 150 g 9 m/s",
       "note": "impact, quasi-static peak force 551 N",
-      "max_von_mises": 99.55388322375107,
-      "max_von_mises_raw": 99.55388322375107,
+      "max_von_mises": 99.55388332385998,
+      "max_von_mises_raw": 99.55388332385998,
       "von_mises_at": [
         167.2367356775048,
         105.76056862039651,
         14.63261465872998
       ],
-      "max_interlayer": 8.571660801898863,
-      "utilisation": 12.444235402968884,
-      "safety_factor": 0.080358492717152,
+      "max_interlayer": 8.571656152473226,
+      "utilisation": 12.444235415482497,
+      "safety_factor": 0.0803584926363455,
       "mode": "in_layer",
       "critical_at": [
         167.2367356775048,
         105.76056862039651,
         14.63261465872998
       ],
-      "max_displacement": 80.82978020232208,
+      "max_displacement": 80.82969553745195,
       "displacement_at": [
         170.0605735941018,
         101.90988055230967,
@@ -148,19 +193,64 @@
         404.46856113218695
       ],
       "iterations": 111,
-      "residual": 8.785152831106885e-7,
+      "residual": 8.784646393623178e-7,
       "warnings": [],
-      "rigid_share": 0.03684528511345453,
-      "rigid_rotation_deg": 0.9479790911699706,
+      "rigid_share": 0.03685126534016858,
+      "rigid_rotation_deg": 0.9481415637469487,
       "pivot_share": 0.0,
-      "ill_posed": null
+      "ill_posed": null,
+      "submodels": [
+        {
+          "center": [
+            164.9263228366527,
+            105.76056862039651,
+            14.632614658729981
+          ],
+          "half": 6.674525984683851,
+          "voxel": 0.2567125378724558,
+          "judged_half": 5.840210236598367,
+          "judged_min": [
+            159.92042834813984,
+            96.77562979486056,
+            5.647675833194028
+          ],
+          "judged_max": [
+            171.60084882133657,
+            112.49927273954849,
+            21.371318777881946
+          ],
+          "wall_mm": 2.8238379165970144,
+          "wall_voxels": 5.500000000000002,
+          "coarse_safety_factor": 0.0803584926363455,
+          "safety_factor": 0.06043557787726814,
+          "mode": "in_layer",
+          "critical_at": [
+            168.90536717367578,
+            104.60536219997047,
+            15.27439600341112
+          ],
+          "max_von_mises": 121.6973186911538,
+          "finer_voxel": 0.17114169191497053,
+          "finer_safety_factor": 0.05321979198718905,
+          "finer_critical_at": [
+            169.6327193643144,
+            103.5357266255019,
+            15.830606502134774
+          ],
+          "converged": false,
+          "loads_inside": 1,
+          "loads_scaled": [],
+          "warnings": []
+        }
+      ],
+      "refine_note": "1 cube(s) at 0.26 mm: SF 0.06 not converged (second voxel 0.05); the coarse figure 0.08 stands"
     }
   ],
-  "min_safety_factor": 0.080358492717152,
+  "min_safety_factor": 0.0803584926363455,
   "governing_case": "ball 150 g 9 m/s",
   "safety_target": 2.0,
   "passed": false,
-  "seconds": 22.540431209,
+  "seconds": 147.261886,
   "warnings": [],
   "infill_fraction": 0.7149111894117552
 }

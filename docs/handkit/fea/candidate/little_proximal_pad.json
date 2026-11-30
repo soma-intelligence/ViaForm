@@ -128,14 +128,61 @@
       "rigid_share": 0.1697161301968605,
       "rigid_rotation_deg": 0.6545499243043744,
       "pivot_share": 0.0,
-      "ill_posed": null
+      "ill_posed": null,
+      "submodels": [
+        {
+          "center": [
+            123.34012908935547,
+            125.99969940185547,
+            1.65
+          ],
+          "half": 1.95,
+          "voxel": 0.15,
+          "judged_half": 1.95,
+          "judged_min": [
+            119.59012908935547,
+            121.64969940185547,
+            -0.3
+          ],
+          "judged_max": [
+            126.15262908935547,
+            129.26219940185547,
+            3.6
+          ],
+          "wall_mm": 1.1999999999999997,
+          "wall_voxels": 3.999999999999999,
+          "coarse_safety_factor": 0.4498640301183957,
+          "safety_factor": 0.32814757395807476,
+          "mode": "in_layer",
+          "critical_at": [
+            123.41512908935547,
+            124.12469940185547,
+            1.275
+          ],
+          "max_von_mises": 18.699994081247905,
+          "finer_voxel": 0.09999999999999999,
+          "finer_safety_factor": 0.2742772931209691,
+          "finer_critical_at": [
+            123.14012908935547,
+            124.09969940185547,
+            1.2499999999999998
+          ],
+          "converged": false,
+          "loads_inside": 1,
+          "loads_scaled": [],
+          "warnings": [
+            "58 % of the load lands on held nodes and is carried straight to the fixture"
+          ]
+        }
+      ],
+      "refine_note": "1 cube(s) at 0.15 mm: SF 0.33 not converged (second voxel 0.27); the coarse figure 0.45 stands"
     }
   ],
   "min_safety_factor": 0.4498640301183957,
   "governing_case": "ball 150 g 9 m/s",
   "safety_target": 2.0,
   "passed": false,
-  "seconds": 0.611974958,
+  "seconds": 17.468487875,
   "warnings": [],
   "infill_fraction": 0.07687511690255003
 }

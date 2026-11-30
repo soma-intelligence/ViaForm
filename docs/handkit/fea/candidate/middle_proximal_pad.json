@@ -128,14 +128,15 @@
       "rigid_share": 0.12813161229253667,
       "rigid_rotation_deg": 0.3011057391672765,
       "pivot_share": 0.0,
-      "ill_posed": null
+      "ill_posed": null,
+      "refine_note": "wall 3.07 mm at the critical point, 10.2 voxels of 0.30 mm: resolved"
     }
   ],
   "min_safety_factor": 0.28527737730275676,
   "governing_case": "ball 150 g 9 m/s",
   "safety_target": 2.0,
   "passed": false,
-  "seconds": 1.316789291,
+  "seconds": 14.46507025,
   "warnings": [],
   "infill_fraction": 0.23480387874552283
 }
