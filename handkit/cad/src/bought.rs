@@ -213,8 +213,9 @@ pub fn bought(h: &Hand) -> Vec<Bought> {
     {
         let plate = cap_side_field(&cs).offset(-(cs.wall + 0.3)).and(&bx([-60.0, -60.0, end_z], [60.0, 60.0, end_z + PLATE_T]));
         let mut holes = vec![cylinder([GLAND_XY[0], GLAND_XY[1], end_z - 1.0], [GLAND_XY[0], GLAND_XY[1], end_z + PLATE_T + 1.0], 10.25), cylinder([INSERT_XY[0], INSERT_XY[1], end_z - 1.0], [INSERT_XY[0], INSERT_XY[1], end_z + PLATE_T + 1.0], 3.3)];
+        // Notched round the cap's screw rings (VF-4); the screws' washers clamp the notch edge.
         for xy in plate_screws(&cs) {
-            holes.push(cylinder([xy[0], xy[1], end_z - 1.0], [xy[0], xy[1], end_z + PLATE_T + 1.0], 1.7));
+            holes.push(cylinder([xy[0], xy[1], end_z - 1.0], [xy[0], xy[1], end_z + PLATE_T + 1.0], PLATE_RING_R + 0.3));
         }
         for x in [-10.0, -3.0, 4.0, 11.0] {
             for y in [-27.0, -20.0, 20.0, 27.0] {
@@ -223,13 +224,14 @@ pub fn bought(h: &Hand) -> Vec<Bought> {
         }
         let area = std::f64::consts::PI * 2.5 * 2.5 * 16.0;
         let shape = plate.minus(&union(holes));
-        let vol = 0.25 * std::f64::consts::PI * (cs.outer[0] - 2.0 * cs.wall) * (cs.outer[1] - 2.0 * cs.wall) * PLATE_T;
+        let vol = std::f64::consts::PI * (CAP_END_R - cs.wall).powi(2) * PLATE_T;
         v.push(Bought { name: "end_plate_al".into(), link: "elbow".into(), kind: Kind::Board, shape, res: 0.4, mass_g: 2.68e-3 * vol * 0.93, source: "5 mm 5052 aluminium, waterjet or laser cut from the CAD outline (2.68 g/cm3)".into(), count: 1, spec: format!("elbow cap end plate: M20 gland hole, 1/4-20 PEM nut, 4 x M3, 16 x 5 mm intake holes ({area:.0} mm2)"), axis: Some([0.0, 0.0, 1.0]), length_mm: Some(PLATE_T), order: 30 });
     }
     v.push(Bought { name: "nut_quarter20_pem".into(), link: "elbow".into(), kind: Kind::Insert, shape: cylinder([INSERT_XY[0], INSERT_XY[1], end_z + 0.5], [INSERT_XY[0], INSERT_XY[1], end_z + PLATE_T + 2.5], 5.5), res: 0.3, mass_g: 3.0, source: "PEM S-0420-2 style 1/4-20 self-clinching nut, steel, for 5 mm aluminium".into(), count: 1, spec: "hidden 1/4-20 mount (tripod or arm): flush on the outside of the end plate".into(), axis: Some([0.0, 0.0, 1.0]), length_mm: Some(PLATE_T + 2.0), order: 29 });
     for (i, xy) in plate_screws(&cs).iter().enumerate() {
-        let c0 = [xy[0], xy[1], end_z + PLATE_T];
-        v.push(Bought { name: format!("insert_m3_plate_{}", i + 1), link: "elbow".into(), kind: Kind::Insert, shape: cylinder(c0, add(c0, [0.0, 0.0, 4.0]), 2.0), res: 0.2, mass_g: 0.4, source: "M3 x 4 brass heat-set insert".into(), count: 1, spec: "M3 heat-set insert (end plate)".into(), axis: Some([0.0, 0.0, 1.0]), length_mm: Some(4.0), order: 2 });
+        let c0 = [xy[0], xy[1], end_z];
+        v.push(Bought { name: format!("insert_m3_plate_{}", i + 1), link: "elbow".into(), kind: Kind::Insert, shape: cylinder(c0, add(c0, [0.0, 0.0, PLATE_INSERT_L]), 2.0), res: 0.2, mass_g: 0.5, source: "M3 x 5.7 brass heat-set insert".into(), count: 1, spec: "M3 heat-set insert (end plate screw, in the cap ring, pressed from the end face)".into(), axis: Some([0.0, 0.0, 1.0]), length_mm: Some(PLATE_INSERT_L), order: 2 });
+        v.push(Bought { name: format!("washer_m3_plate_{}", i + 1), link: "elbow".into(), kind: Kind::Insert, shape: tube(sub(c0, [0.0, 0.0, 1.0]), c0, 1.6, 6.0), res: 0.2, mass_g: 0.8, source: "M3 large washer 3.2 x 12 x 1 mm, stainless".into(), count: 1, spec: "end plate washer: bears on the cap ring and the plate's notch edge".into(), axis: Some([0.0, 0.0, 1.0]), length_mm: Some(1.0), order: 30 });
     }
     for (i, c) in stack_centres(&cs).iter().enumerate() {
         let h = 0.5 * cs.stack_h;
@@ -264,9 +266,19 @@ pub fn bought(h: &Hand) -> Vec<Bought> {
         v.push(Bought { name: "insert_m6_loading".into(), link: "elbow".into(), kind: Kind::Insert, shape: cylinder(rp.point([RACE_R + 1.5, 0.0, 0.0]), rp.point([RACE_R + 7.5, 0.0, 0.0]), 4.0), res: 0.3, mass_g: 2.0, source: "M6 brass heat-set insert".into(), count: 1, spec: "M6 insert for the ball loading plug".into(), axis: Some(rp.vector([-1.0, 0.0, 0.0])), length_mm: Some(6.0), order: 4 });
     }
     for (i, s) in [1.0, -1.0].iter().enumerate() {
-        let sc = section(-270.0);
-        let p = [sc.x0, sc.y0 + s * (sc.b - 4.2), -270.0];
-        v.push(Bought { name: format!("insert_m3_sleeve_{}", i + 1), link: "radius".into(), kind: Kind::Insert, shape: cylinder(to("radius", p), to("radius", sub(p, [0.0, s * 4.0, 0.0])), 2.0), res: 0.2, mass_g: 0.4, source: "M3 x 4 brass heat-set insert".into(), count: 1, spec: "M3 heat-set insert".into(), axis: Some(tov("radius", [0.0, -s, 0.0])), length_mm: Some(4.0), order: 5 });
+        let pf = pro_frame();
+        let p = pf.point([0.0, s * (NECK_R - SKIN_T), RIM_SCREW_AX]);
+        let q = pf.point([0.0, s * (NECK_R - SKIN_T - 4.0), RIM_SCREW_AX]);
+        v.push(Bought { name: format!("insert_m3_sleeve_{}", i + 1), link: "radius".into(), kind: Kind::Insert, shape: cylinder(to("radius", p), to("radius", q), 1.75), res: 0.2, mass_g: 0.3, source: "M2.5 x 4 brass heat-set insert".into(), count: 1, spec: "M2.5 heat-set insert (sleeve neck screw)".into(), axis: Some(tov("radius", pf.vector([0.0, -s, 0.0]))), length_mm: Some(4.0), order: 5 });
+    }
+    // Brass heat-set inserts in the frame flange's distal bosses (FEA VF-4: the 2.5 tapped
+    // PETG and the spigot notch round the screw), pressed in from the split face.
+    if let Some(fe) = h.parts.iter().find(|p| p.name == "forearm_frame_elbow") {
+        for (i, f) in fe.fasteners.iter().filter(|f| f.kind.contains("frame joint flange")).enumerate() {
+            let d = unit(f.dir);
+            let c0 = add(f.at, scale(d, 7.0));
+            v.push(Bought { name: format!("insert_m3_flange_{}", i + 1), link: "radius".into(), kind: Kind::Insert, shape: cylinder(c0, add(c0, scale(d, FLANGE_INSERT_L)), 2.0), res: 0.2, mass_g: 0.4, source: "M3 x 4 brass heat-set insert".into(), count: 1, spec: "M3 heat-set insert (frame joint flange, distal boss)".into(), axis: Some(d), length_mm: Some(FLANGE_INSERT_L), order: 5 });
+        }
     }
     // Screws, from the printed parts' fastener lists.
     for p in &h.parts {
@@ -275,8 +287,9 @@ pub fn bought(h: &Hand) -> Vec<Bought> {
             let place = if multi { p.places[i] } else { p.places.first().copied().unwrap_or(Pose::ID) };
             let at = place.point(f.at);
             let d = unit(place.vector(f.dir));
-            let head = if f.kind.contains("set screw") { Shape::nothing() } else { cylinder(sub(at, scale(d, 3.0)), at, 2.75) };
-            let shank = cylinder(at, add(at, scale(d, f.length_mm)), 1.5);
+            // Countersunk heads sit in the part, flush with its face.
+            let head = if f.kind.contains("set screw") { Shape::nothing() } else if f.kind.contains("countersunk") { cylinder(at, add(at, scale(d, 1.5)), 2.35) } else { cylinder(sub(at, scale(d, 3.0)), at, 2.75) };
+            let shank = cylinder(at, add(at, scale(d, f.length_mm)), if f.kind.contains("M2.5") { 1.25 } else { 1.5 });
             let m_g = if f.kind.contains("M6") { 1.2 } else { 0.35 + 0.055 * f.length_mm };
             v.push(Bought { name: format!("screw_{}_{}", p.name, i + 1), link: p.link.clone(), kind: Kind::Screw, shape: shank.union(&head), res: 0.25, mass_g: m_g, source: "ISO steel screw, catalogue mass".into(), count: 1, spec: f.kind.clone(), axis: Some(d), length_mm: Some(f.length_mm), order: p.order + 1 });
         }

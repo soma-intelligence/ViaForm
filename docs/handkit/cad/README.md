@@ -28,7 +28,7 @@ With the 31 x 44 mm units of actuator.json (drivers in the elbow cap) all 12 uni
 
 ## Elbow cap and the drivers
 
-Envelope from handkit/actuator.json `elbow_cap` (read): 95 x 75 mm oval outside, 2.5 mm wall, 95 mm inside: drivers 60 mm (12 HK-MD stacks, 30 x 12.5 mm, 3 per layer at 15 mm pitch, z -316.5 to -376.5), bank / hub / fuses 27 mm (z -376.5 to -403.5), end plate zone 8 mm. The bay starts under the PRO spider (z -316.5), so the cap ends at z -414.0: 97 mm past the human elbow (z -317) where actuator.json counts 65 mm (its cap had no PRO in it). The forearm itself is 317 mm (265 mm until 2026-11-27, then 52 mm more for row D).
+Envelope from handkit/actuator.json `elbow_cap` (read): 95 x 75 mm oval outside in actuator.json; the CAD cap is round and follows the sleeve (VF-4), 84 mm at the lip to 79.2 mm at the end face, which leaves the stacks 1.7 mm to the inner wall (the electronics' four 12 mm lead channels at (+-35, +-12) do not fit the round section: the leads take the open crescent of each layer instead); 2.5 mm wall, 95 mm inside: drivers 60 mm (12 HK-MD stacks, 30 x 12.5 mm, 3 per layer at 15 mm pitch, z -316.5 to -376.5), bank / hub / fuses 27 mm (z -376.5 to -403.5), end plate zone 8 mm. The bay starts under the PRO spider (z -316.5), so the cap ends at z -414.0: 97 mm past the human elbow (z -317) where actuator.json counts 65 mm (its cap had no PRO in it). The forearm itself is 317 mm (265 mm until 2026-11-27, then 52 mm more for row D).
 
 Leads (parts `lead_*`, 4 mm OD per unit: 3 x 18 AWG and the 6-way ribbon): from under each motor base along the 8 mm gap below its row, out to a bank corner (r 33.5 mm, 3 mm less for the row C units, 10 deg off the tendon lane), down past the rows below, in to r 24 mm over the race plate and through its opening; longest 202 mm (actuator.json allows 250 mm for the phase leads, 300 for the ribbon, plus the loop and drop). On the elbow side one bundle (`lead_bundle_elbow`, 6 mm OD, 148 mm) makes a 270 deg service loop at r 24 mm over the fans, so the radius-side ends stay on it from -80 to +80 deg, and drops between two spider spokes to the top driver layer. The frame is cut 0.4 mm round every lead. Not modelled: the PTFE guide tubes of the tendons where the leads cross the lanes (the leads keep at least 5 mm from a lane centre by construction), and the phase leads inside the bay from the spider to each stack.
 
@@ -38,8 +38,8 @@ Cooling (estimate, not measured): the two 25 x 25 x 7 mm fans in the PRO chamber
 
 - `parts/<name>.stl|3mf`: every printed part on the bed in its print pose (stable names, see `assembly.json` parts).
 - `plates/plate_petg_NN.3mf`, `plates/plate_tpu_NN.3mf`: 256 x 256 plates, the fit coupon on PETG plate 1 (7 plates).
-- `assembly_home.glb`, `assembly_power_grasp.glb`: light assemblies with bought parts and tendons (assembly_home.glb 37.7 MB 1717212 tris, assembly_power_grasp.glb 37.6 MB 1714510 tris).
-- `handkit_assembly.step`: planar B-rep (AP214), printed and bought parts at home (131.2 MB).
+- `assembly_home.glb`, `assembly_power_grasp.glb`: light assemblies with bought parts and tendons (assembly_home.glb 38.5 MB 1754322 tris, assembly_power_grasp.glb 38.5 MB 1751620 tris).
+- `handkit_assembly.step`: planar B-rep (AP214), printed and bought parts at home (133.5 MB).
 - `assembly.json`: the contract (schema below). `tendons.json`: the tendon routes alone. `checks.json`: every check.
 - `handkit/spec.json`: the numbers other workstreams read.
 - `../assembly/steps.json`: assembly order hints only.
@@ -48,7 +48,7 @@ Cooling (estimate, not measured): the two 25 x 25 x 7 mm fans in the PRO chamber
 
 - Printed parts: **51** (43 designs, fit coupon extra), limit 40.
 - Screws: **35**, limit 40. Steel pins and rods: 54. Glue: none (tendon ends wrap a drum then loop over a steel pin).
-- Printed mass 763 g, bought 1191 g, total **1953 g**.
+- Printed mass 763 g, bought 1189 g, total **1952 g**.
 
 ## Checks (checks.json)
 
@@ -106,7 +106,7 @@ Tendons (excursion over 88 poses, spool radius 8.5 mm):
 | orl_ring | passive | 4.7 | 0.09 | 0 | 0 | 1.04 |
 | orl_little | passive | 5.2 | 0.10 | 0 | 0 | 1.00 |
 
-Ball (67 mm) in the cupped palm: rigid inside 0.09 mm (thumb_proximal), pads squeezed 1.72 mm; tip gaps: index 0.0, middle 0.0, ring 0.0, little 0.0, thumb 0.0.
+Ball (67 mm) in the cupped palm: rigid inside 0.00 mm (), pads squeezed 1.72 mm; tip gaps: index 0.0, middle 0.0, ring 0.0, little 0.0, thumb 0.0.
 
 Static interference at home: 0 pairs over 0.3 mm.
 
@@ -176,7 +176,7 @@ Hand frame: +Z distal, +Y dorsal, +X radial; with right-handed axes this is a LE
 - Unit length: the layout fits the 44.0 mm units in actuator.json (12 units, OPP and TAB in the forearm); it would not fit the earlier 53 mm draft (fit table above).
 - Cooling: two 25 mm fans give about 2.3 W/K, not the 5.5 W/K of actuator.json's two 40 mm fans (estimate above), and they now also pull the drivers' heat; the hub's thermal model must use the lower figure until it is measured.
 - Elbow cap length: the drivers' envelope makes the arm end about 82 mm past the human elbow (actuator.json counted 65 mm without PRO in the cap).
-- FEA: results.json is `CAD CANDIDATE dc53ed5a, 2026-11-29 (load model VF-4, contact at every site)` (41 parts under SF 2 of 44), run on the export before this one. The R5 FEA run had not written a part when this README was made.
+- FEA: results.json is `CAD CANDIDATE 7e0462dd, 2026-11-29 (load model VF-4, contact at every site)` (41 parts under SF 2 of 44), run on the export before this one. The R5 FEA run had not written a part when this README was made.
 - Tendon `path inside parts` (table above) is reported, not gated: it samples the tendon centreline against printed parts, so a path in a 1.15 mm channel reads up to about 1.2 mm; larger values at the power grasp are the tendon of one digit under another digit's pad.
 - STEP is a planar B-rep from the meshes (no exact surfaces): good for placement and measurement, not for CAD editing.
 - Printed masses are estimates (skin plus infill); weigh the first prints.

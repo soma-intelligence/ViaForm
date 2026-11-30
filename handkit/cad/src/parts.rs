@@ -538,6 +538,12 @@ pub fn build() -> Hand {
         let (mc_r, seat_mc, _) = round_cord_edges(&mc, &bends(&m, &tendons, "thumb_metacarpal", Pose::ID), Some(&clip_mc), 1.0);
         let (tp_r, seat_tp, _) = round_cord_edges(&tpx, &bends(&m, &tendons, "thumb_proximal", Pose::ID), Some(&clip_tp), 1.0);
         mc = mc_r.minus(&channels(&tendons, "thumb_metacarpal", PTFE_R)).minus(&pin_hole([0.0; 3], -wp, wp, pr)).minus(&pin_hole([0.0, 0.0, THUMB.mc], -wp, wp, sr));
+        // EPL pp_out roof (FEA VF-4: at home the cord there presses dorsally on a roof thinner
+        // than the 0.4 mm opening, the site was in air): a 2.6 mm rib over the channel, clear
+        // of the distal phalanx over the IP range.
+        let sw_td_tp = sweep(&m, &td1.and(&near([0.0; 3], 13.0)), "thumb_proximal", "thumb_distal", &g_ip, GAP);
+        let epl_roof = capsule([0.0, 7.2, THUMB.pp - 13.0], [0.0, 7.2, THUMB.pp - 8.0], 2.6).minus(&sw_td_tp);
+        let tp_r = tp_r.smooth_union(&epl_roof, 1.0);
         tpx = tp_r.minus(&channels(&tendons, "thumb_proximal", PTFE_R)).minus(&pin_hole([0.0; 3], -wp, wp, pr)).minus(&cylinder(add([0.0, 0.0, THUMB.pp], scale(ipa, -wp)), add([0.0, 0.0, THUMB.pp], scale(ipa, wp)), sr));
         // EPL pin over the metacarpal head; OPP drum groove on the ulnar cheek (r 7, 1.4 wide).
         mc = mc.minus(&pin_hole([0.0, 7.5, THUMB.mc - 3.0], -3.0, 3.0, pr));
@@ -1140,6 +1146,8 @@ pub fn liner_outer(z0: f64, z1: f64) -> Shape {
 }
 
 pub const SEAM_Z: f64 = -274.0;
+/// Length of the brass heat-set inserts M3 in the frame flange's distal bosses (bought.rs).
+pub const FLANGE_INSERT_L: f64 = 4.0;
 /// Frame and sleeve split plane (hand z), between row D (TAB, top at -219) and row A (base -211).
 pub const FRAME_SPLIT_Z: f64 = -215.0;
 pub const SLEEVE_Z: [f64; 2] = [-272.6, -14.0];
@@ -1153,7 +1161,7 @@ pub const ROOF_Z: [f64; 2] = [-316.0, -313.4];
 pub const BAY_TOP_Z: f64 = -316.5;
 pub const PLATE_T: f64 = 5.0;
 pub const LEDGE_T: f64 = 3.0;
-pub const GLAND_XY: [f64; 2] = [22.0, 0.0];
+pub const GLAND_XY: [f64; 2] = [18.0, 0.0];
 pub const INSERT_XY: [f64; 2] = [-24.0, 0.0];
 /// Outer end face of the cap (the end plate's outer face), from the envelope.
 pub fn cap_end_z(c: &CapSpec) -> f64 {
@@ -1164,23 +1172,25 @@ pub fn bay_layers(c: &CapSpec) -> [[f64; 2]; 3] {
     let t = BAY_TOP_Z;
     [[t, t - c.driver_len], [t - c.driver_len, t - c.driver_len - c.bank_len], [t - c.driver_len - c.bank_len, cap_end_z(c)]]
 }
-/// The cap's side surface (no ends): round at the lip (the old cap), the envelope's oval
-/// over the bay, the olecranon toward dorsal-ulnar at the human elbow (ELBOW_Z). Distance
-/// from the ellipse by its gradient.
+/// The cap's side surface (no ends). VF-4 look review: the cap was round at the lip and
+/// flared to the 95 x 75 oval of actuator.json over the bay, so it read as a cone opening
+/// toward the elbow. It now follows the sleeve: round, from the 84 mm lip (LIP_R) tapering to
+/// CAP_END_R at the end face. The HK-MD stacks (30 mm, centres at most 21 mm off the axis)
+/// keep 1.7 mm to the inner wall at the bottom of the driver bay, so the oval is not needed;
+/// the olecranon stays as a low swell toward dorsal-ulnar at the human elbow (ELBOW_Z).
 pub fn cap_side_field(c: &CapSpec) -> Shape {
-    let (ba, bb) = (0.5 * c.outer[0], 0.5 * c.outer[1]);
     let end_z = cap_end_z(c);
     Shape::new(Aabb::new([-52.0, -50.0, end_z - 1.0], [52.0, 50.0, CAP_LIP_Z + 4.0]), move |p| {
         let z = p[2];
-        let s = smoothstep(-324.0, -290.0, z);
-        // Lip circle = the sleeve's round section at the lip (model::PROFILE, 92 mm): one skin.
-        let (a, b) = (lerp(ba, LIP_R, s), lerp(bb, LIP_R, s));
-        let k = ((p[0] / a).powi(2) + (p[1] / b).powi(2)).sqrt();
-        let g = ((p[0] / (a * a)).powi(2) + (p[1] / (b * b)).powi(2)).sqrt() / k.max(1e-6);
-        let ole = 3.5 * (-((p[0] + 12.0) / 20.0).powi(2) - ((p[1] - bb) / 12.0).powi(2) - ((z - ELBOW_Z) / 18.0).powi(2)).exp();
-        (k - 1.0) / g.max(1e-6) - ole
+        let t = ((z - end_z) / (CAP_LIP_Z - end_z)).clamp(0.0, 1.0);
+        let r_out = lerp(CAP_END_R, LIP_R, t);
+        let r = (p[0] * p[0] + p[1] * p[1]).sqrt();
+        let ole = 2.5 * (-((p[0] + 12.0) / 20.0).powi(2) - ((p[1] - r_out) / 12.0).powi(2) - ((z - ELBOW_Z) / 18.0).powi(2)).exp();
+        r - r_out - ole
     })
 }
+/// Outer radius of the cap's end face (VF-4: the cap tapers from the lip, LIP_R).
+pub const CAP_END_R: f64 = 39.6;
 /// Driver stack centres (hand frame, home): layer by layer from the spider down, odd layers
 /// mirrored in x when actuator.json says so (zigzag air path).
 pub fn stack_centres(c: &CapSpec) -> Vec<V3> {
@@ -1195,11 +1205,17 @@ pub fn stack_centres(c: &CapSpec) -> Vec<V3> {
     }
     v
 }
-/// The end plate's M3 screws (into heat-set inserts in the cap ledge), hand frame xy.
-pub fn plate_screws(c: &CapSpec) -> Vec<[f64; 2]> {
-    let (a, b) = (0.5 * c.outer[0] - c.wall - 2.0, 0.5 * c.outer[1] - c.wall - 2.0);
-    vec![[a, 0.0], [-a, 0.0], [0.0, b], [0.0, -b]]
+/// The end plate's M3 screws, hand frame xy: on the diagonals (clear of the gland and the
+/// 1/4-20 nut on the x axis), 6 mm inside the end face's rim, each in a full ring of OD 9
+/// that runs the whole depth (plate zone and ledge) and takes a heat-set insert from the end
+/// face; the plate is notched round the rings and clamped by the screws' 12 mm washers.
+pub fn plate_screws(_c: &CapSpec) -> Vec<[f64; 2]> {
+    let r = (CAP_END_R - 6.0) * std::f64::consts::FRAC_1_SQRT_2;
+    vec![[r, r], [-r, r], [-r, -r], [r, -r]]
 }
+/// Outer radius of the plate screws' rings and their insert length.
+pub const PLATE_RING_R: f64 = 4.5;
+pub const PLATE_INSERT_L: f64 = 5.7;
 /// Two 25 x 25 x 7 mm 12 V fans (palmar and dorsal) pull air in through the cap grilles
 /// and pressurise the PRO chamber: most of it leaves through the race plate opening, along
 /// the muscle bank and out of the dorsal Voronoi; a share goes down through the roof vents,
@@ -1212,13 +1228,17 @@ pub const LIP_R: f64 = 42.0;
 pub const SKIN_T: f64 = 2.0;
 /// Outer radius of the sleeve's round neck under the cap lip.
 pub const NECK_R: f64 = 38.0;
+/// Start of the sleeve's neck and the axial place of its two rim screws, mm along the
+/// pronation axis from the seam (the cap lip is at CAP_LIP_Z - SEAM_Z = 5.5).
+pub const NECK_START: f64 = 0.7;
+pub const RIM_SCREW_AX: f64 = 3.2;
 /// Ball race between the cap and the frame: ball circle radius, ball diameter, race plane.
 pub const RACE_R: f64 = 33.5;
 pub const BALL_D: f64 = 5.0;
 pub const RACE_Z: f64 = -277.0;
 pub const N_BALLS: usize = 39;
 
-fn pro_frame() -> Pose {
+pub fn pro_frame() -> Pose {
     let z = pro_axis();
     let x = unit(cross([0.0, 1.0, 0.0], z));
     let y = cross(z, x);
@@ -1228,7 +1248,11 @@ fn pro_frame() -> Pose {
 /// The wrist skin's outer surface (hand frame, home): the forearm section grown into the palm
 /// base past z 0, three shallow creases.
 pub fn wrist_skin_outer_hand() -> Shape {
-    Shape::new(Aabb::new([-40.0, -26.0, -24.0], [40.0, 26.0, 20.0]), |p| {
+    // Dorsal hood (VF-4 renders: the carpus's dorsal rod, its ears and the extension stop lug
+    // stood out of the skin at home): a rounded box over them, blended into the section, so
+    // the soft skin covers them like the extensor retinaculum.
+    let hood = rbox(WRIST_HOOD_C, WRIST_HOOD_H, 6.0);
+    Shape::new(Aabb::new([-40.0, -26.0, -24.0], [40.0, 28.0, 20.0]), move |p| {
         let s = section(p[2].min(-1.0));
         // Grows into the palm base past z 0.
         let g = smoothstep(0.0, 18.0, p[2]);
@@ -1240,9 +1264,15 @@ pub fn wrist_skin_outer_hand() -> Shape {
         let d = superellipse(p[0] - s.x0 + 2.0 * g, p[1] - s.y0, a, b, n);
         // Creases: three shallow grooves.
         let crease = [-6.0, 1.0, 8.0].iter().map(|z0| 0.5 * (-((p[2] - z0) / 0.9).powi(2)).exp()).sum::<f64>();
+        let d = smin(d, hood.d(p), 4.0);
         (d + crease).max((-22.0 - p[2]).max(p[2] - 16.0))
     })
 }
+/// The wrist skin's dorsal hood (hand frame): it holds the carpus's dorsal rod ends and ears
+/// (x +-13.6, y 21.5, z +-3.6) and the extension stop lug (x -22.9 to -12.3, y 21.1, z 6.4 to
+/// 10) about 0.5 mm inside the 1.6 mm skin at home.
+pub const WRIST_HOOD_C: V3 = [-4.5, 13.5, 3.4];
+pub const WRIST_HOOD_H: V3 = [22.5, 12.0, 10.2];
 
 fn wrist_and_forearm(m: &Model, homes: &BTreeMap<String, Pose>, tendons: &[Tendon], a: &Actuator) -> Vec<PartDef> {
     let pr = press_r();
@@ -1556,8 +1586,8 @@ fn wrist_and_forearm(m: &Model, homes: &BTreeMap<String, Pose>, tendons: &[Tendo
     let zs = FRAME_SPLIT_Z;
     // Bolted flange (FEA 2026-11-28: the set screws in the 1.6 mm liner were at SF 0.25): a 7 mm
     // ring inside the liner on each side of the split and four bosses between the row A
-    // units and the lead corners; four M3x10 from the elbow side into the distal bosses
-    // (tapped 2.5). The spigot stays for alignment.
+    // units and the lead corners; four M3x12 from the elbow side into heat-set inserts in the
+    // distal bosses. The spigot stays for alignment, clear of the bosses.
     let lead_clear = union(unit_leads(a).iter().flat_map(|(_, pts)| pts.windows(2).map(|w| capsule(w[0], w[1], LEAD_R + 0.4)).collect::<Vec<_>>()).collect());
     let boss_pts: Vec<V3> = [35.0f64, 145.0, 215.0, 325.0].iter().map(|deg| {
         let dv = [deg.to_radians().cos(), deg.to_radians().sin(), 0.0];
@@ -1571,17 +1601,23 @@ fn wrist_and_forearm(m: &Model, homes: &BTreeMap<String, Pose>, tendons: &[Tendo
     // is now OD 12.7, trimmed only by the unit bodies and the leads; the elbow boss stays 7.2
     // (on c5098ade it was OD 12.7 too, and the spigot's notch round it, which the FEA reads as
     // the counterbore, grew to 13.3 mm and took the screws from SF 0.21 to 0.07).
+    // FEA VF-4 (7e0462dd, SF 0.22 to 0.29): what the FEA read as the 7.7 mm counterbore was
+    // the spigot's notch round the 7.2 mm elbow boss. The spigot now stops 1 mm short of a
+    // 14 mm zone round each screw, so the elbow piece keeps a full boss there (OD 12, its
+    // underside the face under the head), and the distal boss takes a brass heat-set insert
+    // M3 x 4 (bought, OD 4.0 bore) instead of a 2.5 tapped hole in PETG.
     const BOSS_R: f64 = 6.35;
-    let bosses_lo = union(boss_pts.iter().map(|c| cylinder([c[0], c[1], zs - 7.0], [c[0], c[1], zs], 3.6)).collect()).and(&env_in);
-    let bosses = bosses_lo.union(&union(boss_pts.iter().map(|c| cylinder([c[0], c[1], zs - 0.01], [c[0], c[1], zs + 4.0], BOSS_R)).collect()).and(&env_in));
+    const BOSS_LO_R: f64 = 6.0;
+    let bosses_lo = union(boss_pts.iter().map(|c| cylinder([c[0], c[1], zs - 7.0], [c[0], c[1], zs], BOSS_LO_R)).collect()).and(&env_in);
+    let bosses = bosses_lo.union(&union(boss_pts.iter().map(|c| cylinder([c[0], c[1], zs - 0.01], [c[0], c[1], zs + 7.0], BOSS_R)).collect()).and(&env_in));
     let flange = ring.union(&bosses).minus(&body_clear).minus(&lead_clear);
-    let tap = union(boss_pts.iter().map(|c| cylinder([c[0], c[1], zs - 8.0], [c[0], c[1], zs + 4.5], 1.25)).collect());
+    let tap = union(boss_pts.iter().map(|c| cylinder([c[0], c[1], zs - 0.1], [c[0], c[1], zs + FLANGE_INSERT_L + 0.3], 2.0).union(&cylinder([c[0], c[1], zs], [c[0], c[1], zs + 6.0], 1.4))).collect());
     let through = union(boss_pts.iter().map(|c| cylinder([c[0], c[1], zs - 8.0], [c[0], c[1], zs + 0.1], 1.7)).collect());
     let frame = frame.union(&flange);
     let e2 = env_in.clone();
     let spigot = Shape::new(e2.b, move |p| { let d = e2.d(p) + 1.6; d.max(-1.6 - d) })
         .and(&bx([-60.0, -60.0, zs - 8.0], [60.0, 60.0, zs + 0.5]))
-        .minus(&bosses_lo.offset(0.3))
+        .minus(&union(boss_pts.iter().map(|c| cylinder([c[0], c[1], zs - 9.0], [c[0], c[1], zs + 1.0], BOSS_LO_R + 1.0)).collect()))
         .minus(&body_clear)
         // Row D's idler mounts (TAB, idler centres near hand z -219) stay whole on the elbow piece.
         .minus(&union(idlers(a).iter().filter(|i| i.centre[2] < zs).map(|i| sphere(i.centre, 8.0)).collect()))
@@ -1602,7 +1638,7 @@ fn wrist_and_forearm(m: &Model, homes: &BTreeMap<String, Pose>, tendons: &[Tendo
         let hub_top = add(PRO_A, scale(pro_axis(), RACE_Z - SEAM_Z + 6.5));
         fe.fasteners.push(Fastener { kind: "ISO 4762 M3x8 (frame hub on the PRO output, face spline lock)".into(), at: homes["radius"].inverse().point(hub_top), dir: homes["radius"].inverse().vector(scale(pro_axis(), -1.0)), length_mm: 8.0, into: "unit_PRO".into() });
         for c in &boss_pts {
-            fe.fasteners.push(Fastener { kind: "ISO 4762 M3x10 (frame joint flange: elbow boss into the distal boss, tapped 2.5)".into(), at: homes["radius"].inverse().point([c[0], c[1], zs - 7.0]), dir: homes["radius"].inverse().vector([0.0, 0.0, 1.0]), length_mm: 10.0, into: "forearm_frame".into() });
+            fe.fasteners.push(Fastener { kind: "ISO 4762 M3x12 (frame joint flange: elbow boss into a heat-set insert in the distal boss)".into(), at: homes["radius"].inverse().point([c[0], c[1], zs - 7.0]), dir: homes["radius"].inverse().vector([0.0, 0.0, 1.0]), length_mm: 12.0, into: "forearm_frame".into() });
         }
         out.push(fe);
     }
@@ -1640,11 +1676,20 @@ fn wrist_and_forearm(m: &Model, homes: &BTreeMap<String, Pose>, tendons: &[Tendo
     // Round neck under the cap lip (it turns inside the cap with pronation): r 40..42 about
     // the pronation axis, joined to the oval by a 2 mm shoulder.
     let pfn = pro_frame();
-    let neck_tube = tube([0.0, 0.0, SLEEVE_Z[0] - SEAM_Z], [0.0, 0.0, lip_l + 1.6], NECK_R - SKIN_T, NECK_R).at(pfn);
+    // The neck starts 0.7 mm above the seam (was 1.4): room for the flush rim screws below.
+    let neck_tube = tube([0.0, 0.0, NECK_START], [0.0, 0.0, lip_l + 1.6], NECK_R - SKIN_T, NECK_R).at(pfn);
     let shoulder = sleeve_outer.and(&bx([-60.0, -60.0, lip_l + 0.6], [60.0, 60.0, lip_l + 2.6]).at(pfn)).minus(&cylinder([0.0, 0.0, -20.0], [0.0, 0.0, 40.0], NECK_R - SKIN_T).at(pfn));
-    // Rounded (k 1.0) where the oval skin stops on the shoulder: a sharp edge here meshed as
-    // a torn, spiky rim in the photos (VF-4 review).
-    sleeve = sleeve.smooth_and(&half_space(add(PRO_A, scale(pax, lip_l + 0.6)), scale(pax, -1.0)), 2.0).smooth_union(&shoulder, 1.5).union(&neck_tube);
+    // The skin runs to the shoulder's lower face, 0.6 mm over the cap lip, its edge rounded
+    // 0.6 (VF-4 renders: a 2 mm rounding here left a groove and a step between the sleeve
+    // end and the cap; a sharp edge had meshed as a torn rim before).
+    sleeve = sleeve.smooth_and(&half_space(add(PRO_A, scale(pax, lip_l + 0.6)), scale(pax, -1.0)), 0.6).smooth_union(&shoulder, 1.5).union(&neck_tube);
+    // Rim screws: countersunk M2.5, flush with the neck under the cap lip (VF-4 renders: the
+    // ISO 7380 heads stood proud at the seam).
+    for s in [1.0, -1.0] {
+        let at = pfn.point([0.0, s * NECK_R, RIM_SCREW_AX]);
+        let d = pfn.vector([0.0, -s, 0.0]);
+        sleeve = sleeve.minus(&cylinder(sub(at, scale(d, 0.5)), add(at, scale(d, 1.5)), 2.45)).minus(&cylinder(at, add(at, scale(d, 3.0)), 1.4));
+    }
     // Wrist lip (hooks the frame's distal flange) is the end ring; Voronoi cooling over the
     // dorsal muscle bank.
     let region = {
@@ -1689,9 +1734,8 @@ fn wrist_and_forearm(m: &Model, homes: &BTreeMap<String, Pose>, tendons: &[Tendo
         se.order = 69;
         se.group = "forearm";
         for s in [1.0, -1.0] {
-            let sc = section(-270.0);
-            let pt = [sc.x0, sc.y0 + s * (sc.b - 2.4), -270.0];
-            se.fasteners.push(Fastener { kind: "ISO 7380 M3x6 (sleeve rim into a frame insert, under the cap lip)".into(), at: homes["radius"].inverse().point(pt), dir: homes["radius"].inverse().vector([0.0, -s, 0.0]), length_mm: 6.0, into: "forearm_frame_elbow".into() });
+            let pt = pfn.point([0.0, s * NECK_R, RIM_SCREW_AX]);
+            se.fasteners.push(Fastener { kind: "ISO 7046 M2.5x6 countersunk (sleeve neck into a frame insert, flush, under the cap lip)".into(), at: homes["radius"].inverse().point(pt), dir: homes["radius"].inverse().vector(pfn.vector([0.0, -s, 0.0])), length_mm: 6.0, into: "forearm_frame_elbow".into() });
         }
         out.push(se);
     }
@@ -1742,17 +1786,23 @@ fn wrist_and_forearm(m: &Model, homes: &BTreeMap<String, Pose>, tendons: &[Tendo
     cap = cap.minus(&cap_side.offset(-wall).and(&slab(end_z - 1.0, end_z + PLATE_T)));
     let ledge = cap_side.offset(-wall + 0.2).minus(&cap_side.offset(-wall - 4.0)).and(&slab(end_z + PLATE_T, end_z + PLATE_T + LEDGE_T));
     cap = cap.union(&ledge);
+    // FEA VF-4 (7e0462dd, SF 0.65 to 0.83): the insert hole broke into the end plate's
+    // pocket under the ledge. Each screw now has a full ring of OD 9 over the whole depth,
+    // from the end face through the plate zone to the boss top; the insert M3 x 5.7 goes in
+    // from the end face, the plate is notched round the rings and clamped by the washers.
+    let rings = union(plate_screws(&cs).iter().map(|xy| cylinder([xy[0], xy[1], end_z], [xy[0], xy[1], end_z + PLATE_T + 5.0], PLATE_RING_R)).collect());
     for xy in plate_screws(&cs) {
         let c0 = [xy[0], xy[1], end_z + PLATE_T];
-        // Boss 11 mm across, 5 tall, blended into the ledge (FEA: 300 N preload on the
+        // Boss 12.4 mm across, 5 tall, blended into the ledge (FEA: 300 N preload on the
         // 8 mm boss gave SF 0.17 to 0.26 at its root).
         cap = cap.smooth_union(&cylinder(c0, add(c0, [0.0, 0.0, 5.0]), 6.2).and(&cap_side.offset(-0.5)), 1.5);
-        // FEA VF-4 (dc53ed5a, SF 0.70 to 0.79): the boss was open on most of its turn by the
-        // insert hole; a full ring of OD 9 (2.5 mm wall round the 4 mm hole) out to the skin.
-        cap = cap.union(&cylinder(sub(c0, [0.0, 0.0, 0.0]), add(c0, [0.0, 0.0, 5.0]), 4.5).and(&cap_outer));
-        // (The blend must not creep into the end plate's pocket.)
-        cap = cap.minus(&cap_side.offset(-wall).and(&slab(end_z - 1.0, end_z + PLATE_T)));
-        cap = cap.minus(&cylinder(sub(c0, [0.0, 0.0, 0.5]), add(c0, [0.0, 0.0, 4.6]), 2.0));
+    }
+    cap = cap.union(&rings.and(&cap_outer));
+    // (The blends must not creep into the end plate's pocket; the rings stay.)
+    cap = cap.minus(&cap_side.offset(-wall).and(&slab(end_z - 1.0, end_z + PLATE_T)).minus(&rings));
+    for xy in plate_screws(&cs) {
+        let e0 = [xy[0], xy[1], end_z];
+        cap = cap.minus(&cylinder(sub(e0, [0.0, 0.0, 0.5]), add(e0, [0.0, 0.0, PLATE_INSERT_L + 0.3]), 2.0)).minus(&cylinder(e0, add(e0, [0.0, 0.0, 9.5]), 1.6));
     }
     let cap_groove = Shape::new(Aabb::new([-RACE_R - 4.0, -RACE_R - 4.0, -4.0], [RACE_R + 4.0, RACE_R + 4.0, 4.0]), |p| {
         let r = (p[0] * p[0] + p[1] * p[1]).sqrt();
@@ -1820,7 +1870,7 @@ fn wrist_and_forearm(m: &Model, homes: &BTreeMap<String, Pose>, tendons: &[Tendo
     cp.group = "forearm";
     cp.fasteners.push(Fastener { kind: "ISO 4762 M3x6 (PRO unit mount)".into(), at: sub(pro.base, scale(pro.axis, 2.6)), dir: pro.axis, length_mm: 6.0, into: "unit_PRO".into() });
     for xy in plate_screws(&cs) {
-        cp.fasteners.push(Fastener { kind: "ISO 7380 M3x8 (aluminium end plate into a ledge insert)".into(), at: [xy[0], xy[1], end_z], dir: [0.0, 0.0, 1.0], length_mm: 8.0, into: "elbow_cap".into() });
+        cp.fasteners.push(Fastener { kind: "ISO 7380 M3x10 with a 3.2 x 12 x 1 washer (aluminium end plate, clamped at its notch, into an insert in the cap ring)".into(), at: [xy[0], xy[1], end_z - 1.0], dir: [0.0, 0.0, 1.0], length_mm: 10.0, into: "elbow_cap".into() });
     }
     cp.fasteners.push(Fastener { kind: "ISO 4026 M6x6 set screw (ball loading plug, into an M6 insert)".into(), at: load.point([RACE_R + 8.0, 0.0, 0.0]), dir: load.vector([-1.0, 0.0, 0.0]), length_mm: 6.0, into: "elbow_cap".into() });
     out.push(cp);

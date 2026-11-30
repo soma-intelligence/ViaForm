@@ -173,6 +173,26 @@
     },
     {
       "group": "bought",
+      "item": "insert_m3_flange_1",
+      "order": 5
+    },
+    {
+      "group": "bought",
+      "item": "insert_m3_flange_2",
+      "order": 5
+    },
+    {
+      "group": "bought",
+      "item": "insert_m3_flange_3",
+      "order": 5
+    },
+    {
+      "group": "bought",
+      "item": "insert_m3_flange_4",
+      "order": 5
+    },
+    {
+      "group": "bought",
       "item": "insert_m3_sleeve_1",
       "order": 5
     },
@@ -824,6 +844,26 @@
     {
       "group": "bought",
       "item": "pin_ring_slip_anchor",
+      "order": 30
+    },
+    {
+      "group": "bought",
+      "item": "washer_m3_plate_1",
+      "order": 30
+    },
+    {
+      "group": "bought",
+      "item": "washer_m3_plate_2",
+      "order": 30
+    },
+    {
+      "group": "bought",
+      "item": "washer_m3_plate_3",
+      "order": 30
+    },
+    {
+      "group": "bought",
+      "item": "washer_m3_plate_4",
       "order": 30
     },
     {
@@ -2973,9 +3013,9 @@
         1.0
       ],
       "com_link_mm": [
-        22.000173344551314,
-        0.00019195885713187646,
-        -421.0152359271606
+        17.999997624264413,
+        0.0002523840887271461,
+        -421.014675835048
       ],
       "count": 1,
       "kind": "gland",
@@ -2994,15 +3034,15 @@
         1.0
       ],
       "com_link_mm": [
-        -1.5911371394363238,
-        -0.0010794245995427623,
-        -411.4998870856156
+        -1.5899227706979642,
+        -0.0006059277341070318,
+        -411.49770127236695
       ],
       "count": 1,
       "kind": "board",
       "length_mm": 5.0,
       "link": "elbow",
-      "mass_g": 61.662081047231716,
+      "mass_g": 53.88717776140965,
       "mass_source": "5 mm 5052 aluminium, waterjet or laser cut from the CAD outline (2.68 g/cm3)",
       "name": "end_plate_al",
       "spec": "elbow cap end plate: M20 gland hole, 1/4-20 PEM nut, 4 x M3, 16 x 5 mm intake holes (314 mm2)"
@@ -3036,18 +3076,39 @@
         1.0
       ],
       "com_link_mm": [
-        42.999984367273164,
-        0.0001009904144812019,
-        -407.00008180880457
+        23.75800695659049,
+        23.75819921339131,
+        -411.15012866337736
       ],
       "count": 1,
       "kind": "insert",
-      "length_mm": 4.0,
+      "length_mm": 5.7,
       "link": "elbow",
-      "mass_g": 0.4,
-      "mass_source": "M3 x 4 brass heat-set insert",
+      "mass_g": 0.5,
+      "mass_source": "M3 x 5.7 brass heat-set insert",
       "name": "insert_m3_plate_1",
-      "spec": "M3 heat-set insert (end plate)"
+      "spec": "M3 heat-set insert (end plate screw, in the cap ring, pressed from the end face)"
+    },
+    {
+      "assembly_order_hint": 30,
+      "axis_link": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "com_link_mm": [
+        23.758810493481498,
+        23.75884067120801,
+        -414.49999837467305
+      ],
+      "count": 1,
+      "kind": "insert",
+      "length_mm": 1.0,
+      "link": "elbow",
+      "mass_g": 0.8,
+      "mass_source": "M3 large washer 3.2 x 12 x 1 mm, stainless",
+      "name": "washer_m3_plate_1",
+      "spec": "end plate washer: bears on the cap ring and the plate's notch edge"
     },
     {
       "assembly_order_hint": 2,
@@ -3057,18 +3118,39 @@
         1.0
       ],
       "com_link_mm": [
-        -42.99997275898312,
-        -0.0000555689713604552,
-        -406.9999022940552
+        -23.759120878532663,
+        23.758392328568323,
+        -411.15009516524935
       ],
       "count": 1,
       "kind": "insert",
-      "length_mm": 4.0,
+      "length_mm": 5.7,
       "link": "elbow",
-      "mass_g": 0.4,
-      "mass_source": "M3 x 4 brass heat-set insert",
+      "mass_g": 0.5,
+      "mass_source": "M3 x 5.7 brass heat-set insert",
       "name": "insert_m3_plate_2",
-      "spec": "M3 heat-set insert (end plate)"
+      "spec": "M3 heat-set insert (end plate screw, in the cap ring, pressed from the end face)"
+    },
+    {
+      "assembly_order_hint": 30,
+      "axis_link": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "com_link_mm": [
+        -23.758753235453835,
+        23.758780657598273,
+        -414.50000479195984
+      ],
+      "count": 1,
+      "kind": "insert",
+      "length_mm": 1.0,
+      "link": "elbow",
+      "mass_g": 0.8,
+      "mass_source": "M3 large washer 3.2 x 12 x 1 mm, stainless",
+      "name": "washer_m3_plate_2",
+      "spec": "end plate washer: bears on the cap ring and the plate's notch edge"
     },
     {
       "assembly_order_hint": 2,
@@ -3078,18 +3160,39 @@
         1.0
       ],
       "com_link_mm": [
-        5.084962346308159e-6,
-        33.00002882298467,
-        -407.0000574985929
+        -23.759459797348782,
+        -23.759472392498914,
+        -411.15002913401554
       ],
       "count": 1,
       "kind": "insert",
-      "length_mm": 4.0,
+      "length_mm": 5.7,
       "link": "elbow",
-      "mass_g": 0.4,
-      "mass_source": "M3 x 4 brass heat-set insert",
+      "mass_g": 0.5,
+      "mass_source": "M3 x 5.7 brass heat-set insert",
       "name": "insert_m3_plate_3",
-      "spec": "M3 heat-set insert (end plate)"
+      "spec": "M3 heat-set insert (end plate screw, in the cap ring, pressed from the end face)"
+    },
+    {
+      "assembly_order_hint": 30,
+      "axis_link": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "com_link_mm": [
+        -23.758951659460767,
+        -23.758722411163568,
+        -414.50000318373776
+      ],
+      "count": 1,
+      "kind": "insert",
+      "length_mm": 1.0,
+      "link": "elbow",
+      "mass_g": 0.8,
+      "mass_source": "M3 large washer 3.2 x 12 x 1 mm, stainless",
+      "name": "washer_m3_plate_3",
+      "spec": "end plate washer: bears on the cap ring and the plate's notch edge"
     },
     {
       "assembly_order_hint": 2,
@@ -3099,18 +3202,39 @@
         1.0
       ],
       "com_link_mm": [
-        2.533921069297884e-6,
-        -33.00026023560357,
-        -407.000046016135
+        23.75838627204289,
+        -23.759098707951818,
+        -411.15022709481826
       ],
       "count": 1,
       "kind": "insert",
-      "length_mm": 4.0,
+      "length_mm": 5.7,
       "link": "elbow",
-      "mass_g": 0.4,
-      "mass_source": "M3 x 4 brass heat-set insert",
+      "mass_g": 0.5,
+      "mass_source": "M3 x 5.7 brass heat-set insert",
       "name": "insert_m3_plate_4",
-      "spec": "M3 heat-set insert (end plate)"
+      "spec": "M3 heat-set insert (end plate screw, in the cap ring, pressed from the end face)"
+    },
+    {
+      "assembly_order_hint": 30,
+      "axis_link": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "com_link_mm": [
+        23.75876102258706,
+        -23.75874270824964,
+        -414.4999999665393
+      ],
+      "count": 1,
+      "kind": "insert",
+      "length_mm": 1.0,
+      "link": "elbow",
+      "mass_g": 0.8,
+      "mass_source": "M3 large washer 3.2 x 12 x 1 mm, stainless",
+      "name": "washer_m3_plate_4",
+      "spec": "end plate washer: bears on the cap ring and the plate's notch edge"
     },
     {
       "assembly_order_hint": 28,
@@ -3372,9 +3496,9 @@
         1.0
       ],
       "com_link_mm": [
-        -0.0010085111679817565,
-        -0.00045263242056668425,
-        -389.9995917455026
+        -0.0007736363652248784,
+        -0.00024649056875618845,
+        -389.94877708561484
       ],
       "count": 1,
       "kind": "board",
@@ -3655,35 +3779,56 @@
     {
       "assembly_order_hint": 5,
       "axis_link": [
-        0.0,
-        -1.0,
-        0.0
+        -0.0004785674888422495,
+        -0.9999401808531669,
+        0.010927290995231364
       ],
       "com_link_mm": [
-        -0.00029056390831506507,
-        35.78638093949937,
-        3.9999770112617274
+        -0.12292076366902521,
+        34.02938164217783,
+        2.82557054190118
       ],
       "count": 1,
       "kind": "insert",
       "length_mm": 4.0,
       "link": "radius",
-      "mass_g": 0.4,
-      "mass_source": "M3 x 4 brass heat-set insert",
+      "mass_g": 0.3,
+      "mass_source": "M2.5 x 4 brass heat-set insert",
       "name": "insert_m3_sleeve_1",
-      "spec": "M3 heat-set insert"
+      "spec": "M2.5 heat-set insert (sleeve neck screw)"
+    },
+    {
+      "assembly_order_hint": 5,
+      "axis_link": [
+        0.0004785674888422495,
+        0.9999401808531669,
+        -0.010927290995231364
+      ],
+      "com_link_mm": [
+        -0.1553698198766656,
+        -33.96630738547952,
+        3.5682076937727762
+      ],
+      "count": 1,
+      "kind": "insert",
+      "length_mm": 4.0,
+      "link": "radius",
+      "mass_g": 0.3,
+      "mass_source": "M2.5 x 4 brass heat-set insert",
+      "name": "insert_m3_sleeve_2",
+      "spec": "M2.5 heat-set insert (sleeve neck screw)"
     },
     {
       "assembly_order_hint": 5,
       "axis_link": [
         0.0,
-        1.0,
-        0.0
+        0.0,
+        1.0
       ],
       "com_link_mm": [
-        0.00018572601939888955,
-        -35.82171415126166,
-        4.000109076780097
+        30.38797405847422,
+        21.277516328643188,
+        60.99980914087548
       ],
       "count": 1,
       "kind": "insert",
@@ -3691,8 +3836,71 @@
       "link": "radius",
       "mass_g": 0.4,
       "mass_source": "M3 x 4 brass heat-set insert",
-      "name": "insert_m3_sleeve_2",
-      "spec": "M3 heat-set insert"
+      "name": "insert_m3_flange_1",
+      "spec": "M3 heat-set insert (frame joint flange, distal boss)"
+    },
+    {
+      "assembly_order_hint": 5,
+      "axis_link": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "com_link_mm": [
+        -30.38803793131086,
+        21.277760103152705,
+        60.999936654883285
+      ],
+      "count": 1,
+      "kind": "insert",
+      "length_mm": 4.0,
+      "link": "radius",
+      "mass_g": 0.4,
+      "mass_source": "M3 x 4 brass heat-set insert",
+      "name": "insert_m3_flange_2",
+      "spec": "M3 heat-set insert (frame joint flange, distal boss)"
+    },
+    {
+      "assembly_order_hint": 5,
+      "axis_link": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "com_link_mm": [
+        -28.83473398569301,
+        -20.190537289437856,
+        61.00015463245661
+      ],
+      "count": 1,
+      "kind": "insert",
+      "length_mm": 4.0,
+      "link": "radius",
+      "mass_g": 0.4,
+      "mass_source": "M3 x 4 brass heat-set insert",
+      "name": "insert_m3_flange_3",
+      "spec": "M3 heat-set insert (frame joint flange, distal boss)"
+    },
+    {
+      "assembly_order_hint": 5,
+      "axis_link": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "com_link_mm": [
+        28.834740647451387,
+        -20.190193064483278,
+        61.000096978866765
+      ],
+      "count": 1,
+      "kind": "insert",
+      "length_mm": 4.0,
+      "link": "radius",
+      "mass_g": 0.4,
+      "mass_source": "M3 x 4 brass heat-set insert",
+      "name": "insert_m3_flange_4",
+      "spec": "M3 heat-set insert (frame joint flange, distal boss)"
     },
     {
       "assembly_order_hint": 5,
@@ -3744,18 +3952,18 @@
         1.0
       ],
       "com_link_mm": [
-        30.387898458404806,
-        21.277919392395926,
-        53.72665696090241
+        30.387446367836194,
+        21.27801903300467,
+        54.56469802379381
       ],
       "count": 1,
       "kind": "screw",
-      "length_mm": 10.0,
+      "length_mm": 12.0,
       "link": "radius",
-      "mass_g": 0.9,
+      "mass_g": 1.01,
       "mass_source": "ISO steel screw, catalogue mass",
       "name": "screw_forearm_frame_elbow_3",
-      "spec": "ISO 4762 M3x10 (frame joint flange: elbow boss into the distal boss, tapped 2.5)"
+      "spec": "ISO 4762 M3x12 (frame joint flange: elbow boss into a heat-set insert in the distal boss)"
     },
     {
       "assembly_order_hint": 5,
@@ -3765,18 +3973,18 @@
         1.0
       ],
       "com_link_mm": [
-        -30.387917236079296,
-        21.27704904485616,
-        53.72539242238461
+        -30.387715846944143,
+        21.277120731578577,
+        54.564601889899905
       ],
       "count": 1,
       "kind": "screw",
-      "length_mm": 10.0,
+      "length_mm": 12.0,
       "link": "radius",
-      "mass_g": 0.9,
+      "mass_g": 1.01,
       "mass_source": "ISO steel screw, catalogue mass",
       "name": "screw_forearm_frame_elbow_4",
-      "spec": "ISO 4762 M3x10 (frame joint flange: elbow boss into the distal boss, tapped 2.5)"
+      "spec": "ISO 4762 M3x12 (frame joint flange: elbow boss into a heat-set insert in the distal boss)"
     },
     {
       "assembly_order_hint": 5,
@@ -3786,18 +3994,18 @@
         1.0
       ],
       "com_link_mm": [
-        -28.835091721813097,
-        -20.191026814421676,
-        53.72608508470328
+        -28.834640522136944,
+        -20.190402325551567,
+        54.565226195849
       ],
       "count": 1,
       "kind": "screw",
-      "length_mm": 10.0,
+      "length_mm": 12.0,
       "link": "radius",
-      "mass_g": 0.9,
+      "mass_g": 1.01,
       "mass_source": "ISO steel screw, catalogue mass",
       "name": "screw_forearm_frame_elbow_5",
-      "spec": "ISO 4762 M3x10 (frame joint flange: elbow boss into the distal boss, tapped 2.5)"
+      "spec": "ISO 4762 M3x12 (frame joint flange: elbow boss into a heat-set insert in the distal boss)"
     },
     {
       "assembly_order_hint": 5,
@@ -3807,18 +4015,18 @@
         1.0
       ],
       "com_link_mm": [
-        28.8349569245477,
-        -20.190585837319333,
-        53.72536555745619
+        28.834826580006002,
+        -20.19047127315038,
+        54.56177764842272
       ],
       "count": 1,
       "kind": "screw",
-      "length_mm": 10.0,
+      "length_mm": 12.0,
       "link": "radius",
-      "mass_g": 0.9,
+      "mass_g": 1.01,
       "mass_source": "ISO steel screw, catalogue mass",
       "name": "screw_forearm_frame_elbow_6",
-      "spec": "ISO 4762 M3x10 (frame joint flange: elbow boss into the distal boss, tapped 2.5)"
+      "spec": "ISO 4762 M3x12 (frame joint flange: elbow boss into a heat-set insert in the distal boss)"
     },
     {
       "assembly_order_hint": 6,
@@ -4033,14 +4241,14 @@
     {
       "assembly_order_hint": 70,
       "axis_link": [
-        0.0,
-        -1.0,
-        0.0
+        -0.0004785674888422495,
+        -0.9999401808531669,
+        0.010927290995231364
       ],
       "com_link_mm": [
-        0.000637937385633589,
-        39.41447517427231,
-        4.000196474960472
+        -0.1223010152966756,
+        35.90979708686103,
+        2.804535646002379
       ],
       "count": 1,
       "kind": "screw",
@@ -4049,19 +4257,19 @@
       "mass_g": 0.6799999999999999,
       "mass_source": "ISO steel screw, catalogue mass",
       "name": "screw_forearm_sleeve_elbow_1",
-      "spec": "ISO 7380 M3x6 (sleeve rim into a frame insert, under the cap lip)"
+      "spec": "ISO 7046 M2.5x6 countersunk (sleeve neck into a frame insert, flush, under the cap lip)"
     },
     {
       "assembly_order_hint": 70,
       "axis_link": [
-        0.0,
-        1.0,
-        0.0
+        0.0004785674888422495,
+        0.9999401808531669,
+        -0.010927290995231364
       ],
       "com_link_mm": [
-        -0.0006365691632036735,
-        -39.44940626226249,
-        4.000131882400456
+        -0.1585682013988827,
+        -35.84119148275647,
+        3.5884052974656515
       ],
       "count": 1,
       "kind": "screw",
@@ -4070,7 +4278,7 @@
       "mass_g": 0.6799999999999999,
       "mass_source": "ISO steel screw, catalogue mass",
       "name": "screw_forearm_sleeve_elbow_2",
-      "spec": "ISO 7380 M3x6 (sleeve rim into a frame insert, under the cap lip)"
+      "spec": "ISO 7046 M2.5x6 countersunk (sleeve neck into a frame insert, flush, under the cap lip)"
     },
     {
       "assembly_order_hint": 2,
@@ -4101,18 +4309,18 @@
         1.0
       ],
       "com_link_mm": [
-        42.9990307130079,
-        -0.00039255130821955317,
-        -413.07598130241695
+        23.75785405942,
+        23.758444899455295,
+        -413.2726351372165
       ],
       "count": 1,
       "kind": "screw",
-      "length_mm": 8.0,
+      "length_mm": 10.0,
       "link": "elbow",
-      "mass_g": 0.79,
+      "mass_g": 0.9,
       "mass_source": "ISO steel screw, catalogue mass",
       "name": "screw_elbow_cap_2",
-      "spec": "ISO 7380 M3x8 (aluminium end plate into a ledge insert)"
+      "spec": "ISO 7380 M3x10 with a 3.2 x 12 x 1 washer (aluminium end plate, clamped at its notch, into an insert in the cap ring)"
     },
     {
       "assembly_order_hint": 2,
@@ -4122,18 +4330,18 @@
         1.0
       ],
       "com_link_mm": [
-        -43.0005668898744,
-        -0.0007052913758996572,
-        -413.07491188459363
+        -23.75923872466956,
+        23.75804145661315,
+        -413.2743232125916
       ],
       "count": 1,
       "kind": "screw",
-      "length_mm": 8.0,
+      "length_mm": 10.0,
       "link": "elbow",
-      "mass_g": 0.79,
+      "mass_g": 0.9,
       "mass_source": "ISO steel screw, catalogue mass",
       "name": "screw_elbow_cap_3",
-      "spec": "ISO 7380 M3x8 (aluminium end plate into a ledge insert)"
+      "spec": "ISO 7380 M3x10 with a 3.2 x 12 x 1 washer (aluminium end plate, clamped at its notch, into an insert in the cap ring)"
     },
     {
       "assembly_order_hint": 2,
@@ -4143,18 +4351,18 @@
         1.0
       ],
       "com_link_mm": [
-        0.0003931256439805363,
-        32.999465826730386,
-        -413.077764150208
+        -23.758950251361753,
+        -23.759421830255167,
+        -413.27428107088707
       ],
       "count": 1,
       "kind": "screw",
-      "length_mm": 8.0,
+      "length_mm": 10.0,
       "link": "elbow",
-      "mass_g": 0.79,
+      "mass_g": 0.9,
       "mass_source": "ISO steel screw, catalogue mass",
       "name": "screw_elbow_cap_4",
-      "spec": "ISO 7380 M3x8 (aluminium end plate into a ledge insert)"
+      "spec": "ISO 7380 M3x10 with a 3.2 x 12 x 1 washer (aluminium end plate, clamped at its notch, into an insert in the cap ring)"
     },
     {
       "assembly_order_hint": 2,
@@ -4164,18 +4372,18 @@
         1.0
       ],
       "com_link_mm": [
-        -0.0005028126593602533,
-        -33.00072632985923,
-        -413.0755600337427
+        23.758570253784033,
+        -23.7590600003058,
+        -413.27460378449274
       ],
       "count": 1,
       "kind": "screw",
-      "length_mm": 8.0,
+      "length_mm": 10.0,
       "link": "elbow",
-      "mass_g": 0.79,
+      "mass_g": 0.9,
       "mass_source": "ISO steel screw, catalogue mass",
       "name": "screw_elbow_cap_5",
-      "spec": "ISO 7380 M3x8 (aluminium end plate into a ledge insert)"
+      "spec": "ISO 7380 M3x10 with a 3.2 x 12 x 1 washer (aluminium end plate, clamped at its notch, into an insert in the cap ring)"
     },
     {
       "assembly_order_hint": 2,
@@ -5436,9 +5644,9 @@
     {
       "assembly_order_hint": 2,
       "centre_link_mm": [
-        43.0,
-        -0.0,
-        -407.0
+        23.759,
+        23.759,
+        -411.15
       ],
       "insertion_direction_link": [
         0.0,
@@ -5446,17 +5654,17 @@
         1.0
       ],
       "kind": "insert",
-      "length_mm": 4.0,
+      "length_mm": 5.7,
       "link": "elbow",
       "name": "insert_m3_plate_1",
-      "spec": "M3 heat-set insert (end plate)"
+      "spec": "M3 heat-set insert (end plate screw, in the cap ring, pressed from the end face)"
     },
     {
-      "assembly_order_hint": 2,
+      "assembly_order_hint": 30,
       "centre_link_mm": [
-        -43.0,
-        0.0,
-        -407.0
+        23.759,
+        23.759,
+        -414.5
       ],
       "insertion_direction_link": [
         0.0,
@@ -5464,17 +5672,35 @@
         1.0
       ],
       "kind": "insert",
-      "length_mm": 4.0,
+      "length_mm": 1.0,
+      "link": "elbow",
+      "name": "washer_m3_plate_1",
+      "spec": "end plate washer: bears on the cap ring and the plate's notch edge"
+    },
+    {
+      "assembly_order_hint": 2,
+      "centre_link_mm": [
+        -23.759,
+        23.759,
+        -411.15
+      ],
+      "insertion_direction_link": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "kind": "insert",
+      "length_mm": 5.7,
       "link": "elbow",
       "name": "insert_m3_plate_2",
-      "spec": "M3 heat-set insert (end plate)"
+      "spec": "M3 heat-set insert (end plate screw, in the cap ring, pressed from the end face)"
     },
     {
-      "assembly_order_hint": 2,
+      "assembly_order_hint": 30,
       "centre_link_mm": [
-        0.0,
-        33.0,
-        -407.0
+        -23.759,
+        23.759,
+        -414.5
       ],
       "insertion_direction_link": [
         0.0,
@@ -5482,17 +5708,35 @@
         1.0
       ],
       "kind": "insert",
-      "length_mm": 4.0,
+      "length_mm": 1.0,
+      "link": "elbow",
+      "name": "washer_m3_plate_2",
+      "spec": "end plate washer: bears on the cap ring and the plate's notch edge"
+    },
+    {
+      "assembly_order_hint": 2,
+      "centre_link_mm": [
+        -23.759,
+        -23.759,
+        -411.15
+      ],
+      "insertion_direction_link": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "kind": "insert",
+      "length_mm": 5.7,
       "link": "elbow",
       "name": "insert_m3_plate_3",
-      "spec": "M3 heat-set insert (end plate)"
+      "spec": "M3 heat-set insert (end plate screw, in the cap ring, pressed from the end face)"
     },
     {
-      "assembly_order_hint": 2,
+      "assembly_order_hint": 30,
       "centre_link_mm": [
-        0.0,
-        -33.0,
-        -407.0
+        -23.759,
+        -23.759,
+        -414.5
       ],
       "insertion_direction_link": [
         0.0,
@@ -5500,10 +5744,46 @@
         1.0
       ],
       "kind": "insert",
-      "length_mm": 4.0,
+      "length_mm": 1.0,
+      "link": "elbow",
+      "name": "washer_m3_plate_3",
+      "spec": "end plate washer: bears on the cap ring and the plate's notch edge"
+    },
+    {
+      "assembly_order_hint": 2,
+      "centre_link_mm": [
+        23.759,
+        -23.759,
+        -411.15
+      ],
+      "insertion_direction_link": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "kind": "insert",
+      "length_mm": 5.7,
       "link": "elbow",
       "name": "insert_m3_plate_4",
-      "spec": "M3 heat-set insert (end plate)"
+      "spec": "M3 heat-set insert (end plate screw, in the cap ring, pressed from the end face)"
+    },
+    {
+      "assembly_order_hint": 30,
+      "centre_link_mm": [
+        23.759,
+        -23.759,
+        -414.5
+      ],
+      "insertion_direction_link": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "kind": "insert",
+      "length_mm": 1.0,
+      "link": "elbow",
+      "name": "washer_m3_plate_4",
+      "spec": "end plate washer: bears on the cap ring and the plate's notch edge"
     },
     {
       "assembly_order_hint": 4,
@@ -5526,38 +5806,110 @@
     {
       "assembly_order_hint": 5,
       "centre_link_mm": [
-        0.0,
-        35.786,
-        4.0
+        -0.119,
+        34.034,
+        2.828
       ],
       "insertion_direction_link": [
-        0.0,
-        -1.0,
-        0.0
+        -0.0004785674888422495,
+        -0.9999401808531669,
+        0.010927290995231364
       ],
       "kind": "insert",
       "length_mm": 4.0,
       "link": "radius",
       "name": "insert_m3_sleeve_1",
-      "spec": "M3 heat-set insert"
+      "spec": "M2.5 heat-set insert (sleeve neck screw)"
     },
     {
       "assembly_order_hint": 5,
       "centre_link_mm": [
-        -0.0,
-        -35.821,
-        4.0
+        -0.151,
+        -33.966,
+        3.571
       ],
       "insertion_direction_link": [
-        0.0,
-        1.0,
-        0.0
+        0.0004785674888422495,
+        0.9999401808531669,
+        -0.010927290995231364
       ],
       "kind": "insert",
       "length_mm": 4.0,
       "link": "radius",
       "name": "insert_m3_sleeve_2",
-      "spec": "M3 heat-set insert"
+      "spec": "M2.5 heat-set insert (sleeve neck screw)"
+    },
+    {
+      "assembly_order_hint": 5,
+      "centre_link_mm": [
+        30.388,
+        21.278,
+        61.0
+      ],
+      "insertion_direction_link": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "kind": "insert",
+      "length_mm": 4.0,
+      "link": "radius",
+      "name": "insert_m3_flange_1",
+      "spec": "M3 heat-set insert (frame joint flange, distal boss)"
+    },
+    {
+      "assembly_order_hint": 5,
+      "centre_link_mm": [
+        -30.388,
+        21.278,
+        61.0
+      ],
+      "insertion_direction_link": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "kind": "insert",
+      "length_mm": 4.0,
+      "link": "radius",
+      "name": "insert_m3_flange_2",
+      "spec": "M3 heat-set insert (frame joint flange, distal boss)"
+    },
+    {
+      "assembly_order_hint": 5,
+      "centre_link_mm": [
+        -28.835,
+        -20.19,
+        61.0
+      ],
+      "insertion_direction_link": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "kind": "insert",
+      "length_mm": 4.0,
+      "link": "radius",
+      "name": "insert_m3_flange_3",
+      "spec": "M3 heat-set insert (frame joint flange, distal boss)"
+    },
+    {
+      "assembly_order_hint": 5,
+      "centre_link_mm": [
+        28.835,
+        -20.19,
+        61.0
+      ],
+      "insertion_direction_link": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "kind": "insert",
+      "length_mm": 4.0,
+      "link": "radius",
+      "name": "insert_m3_flange_4",
+      "spec": "M3 heat-set insert (frame joint flange, distal boss)"
     },
     {
       "assembly_order_hint": 5,
@@ -5600,7 +5952,7 @@
       "centre_link_mm": [
         30.388,
         21.278,
-        55.5
+        56.5
       ],
       "insertion_direction_link": [
         0.0,
@@ -5608,17 +5960,17 @@
         1.0
       ],
       "kind": "screw",
-      "length_mm": 10.0,
+      "length_mm": 12.0,
       "link": "radius",
       "name": "screw_forearm_frame_elbow_3",
-      "spec": "ISO 4762 M3x10 (frame joint flange: elbow boss into the distal boss, tapped 2.5)"
+      "spec": "ISO 4762 M3x12 (frame joint flange: elbow boss into a heat-set insert in the distal boss)"
     },
     {
       "assembly_order_hint": 5,
       "centre_link_mm": [
         -30.388,
         21.278,
-        55.5
+        56.5
       ],
       "insertion_direction_link": [
         0.0,
@@ -5626,17 +5978,17 @@
         1.0
       ],
       "kind": "screw",
-      "length_mm": 10.0,
+      "length_mm": 12.0,
       "link": "radius",
       "name": "screw_forearm_frame_elbow_4",
-      "spec": "ISO 4762 M3x10 (frame joint flange: elbow boss into the distal boss, tapped 2.5)"
+      "spec": "ISO 4762 M3x12 (frame joint flange: elbow boss into a heat-set insert in the distal boss)"
     },
     {
       "assembly_order_hint": 5,
       "centre_link_mm": [
         -28.835,
         -20.19,
-        55.5
+        56.5
       ],
       "insertion_direction_link": [
         0.0,
@@ -5644,17 +5996,17 @@
         1.0
       ],
       "kind": "screw",
-      "length_mm": 10.0,
+      "length_mm": 12.0,
       "link": "radius",
       "name": "screw_forearm_frame_elbow_5",
-      "spec": "ISO 4762 M3x10 (frame joint flange: elbow boss into the distal boss, tapped 2.5)"
+      "spec": "ISO 4762 M3x12 (frame joint flange: elbow boss into a heat-set insert in the distal boss)"
     },
     {
       "assembly_order_hint": 5,
       "centre_link_mm": [
         28.835,
         -20.19,
-        55.5
+        56.5
       ],
       "insertion_direction_link": [
         0.0,
@@ -5662,10 +6014,10 @@
         1.0
       ],
       "kind": "screw",
-      "length_mm": 10.0,
+      "length_mm": 12.0,
       "link": "radius",
       "name": "screw_forearm_frame_elbow_6",
-      "spec": "ISO 4762 M3x10 (frame joint flange: elbow boss into the distal boss, tapped 2.5)"
+      "spec": "ISO 4762 M3x12 (frame joint flange: elbow boss into a heat-set insert in the distal boss)"
     },
     {
       "assembly_order_hint": 6,
@@ -5850,38 +6202,38 @@
     {
       "assembly_order_hint": 70,
       "centre_link_mm": [
-        -0.0,
-        38.086,
-        4.0
+        -0.115,
+        35.038,
+        2.784
       ],
       "insertion_direction_link": [
-        0.0,
-        -1.0,
-        0.0
+        -0.0004785674888422495,
+        -0.9999401808531669,
+        0.010927290995231364
       ],
       "kind": "screw",
       "length_mm": 6.0,
       "link": "radius",
       "name": "screw_forearm_sleeve_elbow_1",
-      "spec": "ISO 7380 M3x6 (sleeve rim into a frame insert, under the cap lip)"
+      "spec": "ISO 7046 M2.5x6 countersunk (sleeve neck into a frame insert, flush, under the cap lip)"
     },
     {
       "assembly_order_hint": 70,
       "centre_link_mm": [
-        0.0,
-        -38.122,
-        4.0
+        -0.153,
+        -34.969,
+        3.601
       ],
       "insertion_direction_link": [
-        0.0,
-        1.0,
-        0.0
+        0.0004785674888422495,
+        0.9999401808531669,
+        -0.010927290995231364
       ],
       "kind": "screw",
       "length_mm": 6.0,
       "link": "radius",
       "name": "screw_forearm_sleeve_elbow_2",
-      "spec": "ISO 7380 M3x6 (sleeve rim into a frame insert, under the cap lip)"
+      "spec": "ISO 7046 M2.5x6 countersunk (sleeve neck into a frame insert, flush, under the cap lip)"
     },
     {
       "assembly_order_hint": 2,
@@ -5904,8 +6256,8 @@
     {
       "assembly_order_hint": 2,
       "centre_link_mm": [
-        43.0,
-        0.0,
+        23.759,
+        23.759,
         -411.5
       ],
       "insertion_direction_link": [
@@ -5914,16 +6266,16 @@
         1.0
       ],
       "kind": "screw",
-      "length_mm": 8.0,
+      "length_mm": 10.0,
       "link": "elbow",
       "name": "screw_elbow_cap_2",
-      "spec": "ISO 7380 M3x8 (aluminium end plate into a ledge insert)"
+      "spec": "ISO 7380 M3x10 with a 3.2 x 12 x 1 washer (aluminium end plate, clamped at its notch, into an insert in the cap ring)"
     },
     {
       "assembly_order_hint": 2,
       "centre_link_mm": [
-        -43.0,
-        0.0,
+        -23.759,
+        23.759,
         -411.5
       ],
       "insertion_direction_link": [
@@ -5932,16 +6284,16 @@
         1.0
       ],
       "kind": "screw",
-      "length_mm": 8.0,
+      "length_mm": 10.0,
       "link": "elbow",
       "name": "screw_elbow_cap_3",
-      "spec": "ISO 7380 M3x8 (aluminium end plate into a ledge insert)"
+      "spec": "ISO 7380 M3x10 with a 3.2 x 12 x 1 washer (aluminium end plate, clamped at its notch, into an insert in the cap ring)"
     },
     {
       "assembly_order_hint": 2,
       "centre_link_mm": [
-        -0.0,
-        33.0,
+        -23.759,
+        -23.759,
         -411.5
       ],
       "insertion_direction_link": [
@@ -5950,16 +6302,16 @@
         1.0
       ],
       "kind": "screw",
-      "length_mm": 8.0,
+      "length_mm": 10.0,
       "link": "elbow",
       "name": "screw_elbow_cap_4",
-      "spec": "ISO 7380 M3x8 (aluminium end plate into a ledge insert)"
+      "spec": "ISO 7380 M3x10 with a 3.2 x 12 x 1 washer (aluminium end plate, clamped at its notch, into an insert in the cap ring)"
     },
     {
       "assembly_order_hint": 2,
       "centre_link_mm": [
-        0.0,
-        -33.0,
+        23.759,
+        -23.759,
         -411.5
       ],
       "insertion_direction_link": [
@@ -5968,10 +6320,10 @@
         1.0
       ],
       "kind": "screw",
-      "length_mm": 8.0,
+      "length_mm": 10.0,
       "link": "elbow",
       "name": "screw_elbow_cap_5",
-      "spec": "ISO 7380 M3x8 (aluminium end plate into a ledge insert)"
+      "spec": "ISO 7380 M3x10 with a 3.2 x 12 x 1 washer (aluminium end plate, clamped at its notch, into an insert in the cap ring)"
     },
     {
       "assembly_order_hint": 2,
@@ -8383,6 +8735,41 @@
       "why": "screw in its insert"
     },
     {
+      "a": "washer_m3_plate_1",
+      "b": "elbow_cap",
+      "why": "heat-set insert in its boss"
+    },
+    {
+      "a": "screw_elbow_cap_1",
+      "b": "washer_m3_plate_1",
+      "why": "screw in its insert"
+    },
+    {
+      "a": "screw_elbow_cap_2",
+      "b": "washer_m3_plate_1",
+      "why": "screw in its insert"
+    },
+    {
+      "a": "screw_elbow_cap_3",
+      "b": "washer_m3_plate_1",
+      "why": "screw in its insert"
+    },
+    {
+      "a": "screw_elbow_cap_4",
+      "b": "washer_m3_plate_1",
+      "why": "screw in its insert"
+    },
+    {
+      "a": "screw_elbow_cap_5",
+      "b": "washer_m3_plate_1",
+      "why": "screw in its insert"
+    },
+    {
+      "a": "screw_elbow_cap_6",
+      "b": "washer_m3_plate_1",
+      "why": "screw in its insert"
+    },
+    {
       "a": "insert_m3_plate_2",
       "b": "elbow_cap",
       "why": "heat-set insert in its boss"
@@ -8415,6 +8802,41 @@
     {
       "a": "screw_elbow_cap_6",
       "b": "insert_m3_plate_2",
+      "why": "screw in its insert"
+    },
+    {
+      "a": "washer_m3_plate_2",
+      "b": "elbow_cap",
+      "why": "heat-set insert in its boss"
+    },
+    {
+      "a": "screw_elbow_cap_1",
+      "b": "washer_m3_plate_2",
+      "why": "screw in its insert"
+    },
+    {
+      "a": "screw_elbow_cap_2",
+      "b": "washer_m3_plate_2",
+      "why": "screw in its insert"
+    },
+    {
+      "a": "screw_elbow_cap_3",
+      "b": "washer_m3_plate_2",
+      "why": "screw in its insert"
+    },
+    {
+      "a": "screw_elbow_cap_4",
+      "b": "washer_m3_plate_2",
+      "why": "screw in its insert"
+    },
+    {
+      "a": "screw_elbow_cap_5",
+      "b": "washer_m3_plate_2",
+      "why": "screw in its insert"
+    },
+    {
+      "a": "screw_elbow_cap_6",
+      "b": "washer_m3_plate_2",
       "why": "screw in its insert"
     },
     {
@@ -8453,6 +8875,41 @@
       "why": "screw in its insert"
     },
     {
+      "a": "washer_m3_plate_3",
+      "b": "elbow_cap",
+      "why": "heat-set insert in its boss"
+    },
+    {
+      "a": "screw_elbow_cap_1",
+      "b": "washer_m3_plate_3",
+      "why": "screw in its insert"
+    },
+    {
+      "a": "screw_elbow_cap_2",
+      "b": "washer_m3_plate_3",
+      "why": "screw in its insert"
+    },
+    {
+      "a": "screw_elbow_cap_3",
+      "b": "washer_m3_plate_3",
+      "why": "screw in its insert"
+    },
+    {
+      "a": "screw_elbow_cap_4",
+      "b": "washer_m3_plate_3",
+      "why": "screw in its insert"
+    },
+    {
+      "a": "screw_elbow_cap_5",
+      "b": "washer_m3_plate_3",
+      "why": "screw in its insert"
+    },
+    {
+      "a": "screw_elbow_cap_6",
+      "b": "washer_m3_plate_3",
+      "why": "screw in its insert"
+    },
+    {
       "a": "insert_m3_plate_4",
       "b": "elbow_cap",
       "why": "heat-set insert in its boss"
@@ -8485,6 +8942,41 @@
     {
       "a": "screw_elbow_cap_6",
       "b": "insert_m3_plate_4",
+      "why": "screw in its insert"
+    },
+    {
+      "a": "washer_m3_plate_4",
+      "b": "elbow_cap",
+      "why": "heat-set insert in its boss"
+    },
+    {
+      "a": "screw_elbow_cap_1",
+      "b": "washer_m3_plate_4",
+      "why": "screw in its insert"
+    },
+    {
+      "a": "screw_elbow_cap_2",
+      "b": "washer_m3_plate_4",
+      "why": "screw in its insert"
+    },
+    {
+      "a": "screw_elbow_cap_3",
+      "b": "washer_m3_plate_4",
+      "why": "screw in its insert"
+    },
+    {
+      "a": "screw_elbow_cap_4",
+      "b": "washer_m3_plate_4",
+      "why": "screw in its insert"
+    },
+    {
+      "a": "screw_elbow_cap_5",
+      "b": "washer_m3_plate_4",
+      "why": "screw in its insert"
+    },
+    {
+      "a": "screw_elbow_cap_6",
+      "b": "washer_m3_plate_4",
       "why": "screw in its insert"
     },
     {
@@ -8681,6 +9173,166 @@
       "a": "screw_forearm_sleeve_elbow_2",
       "b": "insert_m3_sleeve_2",
       "why": "screw in its insert"
+    },
+    {
+      "a": "insert_m3_flange_1",
+      "b": "forearm_frame_elbow",
+      "why": "heat-set insert in its boss"
+    },
+    {
+      "a": "insert_m3_flange_1",
+      "b": "forearm_frame",
+      "why": "heat-set insert in its boss"
+    },
+    {
+      "a": "insert_m3_flange_1",
+      "b": "forearm_sleeve_elbow",
+      "why": "heat-set insert in its boss"
+    },
+    {
+      "a": "insert_m3_flange_1",
+      "b": "forearm_sleeve",
+      "why": "heat-set insert in its boss"
+    },
+    {
+      "a": "insert_m3_flange_1",
+      "b": "wrist_skin",
+      "why": "heat-set insert in its boss"
+    },
+    {
+      "a": "insert_m3_flange_1",
+      "b": "spool_single",
+      "why": "heat-set insert in its boss"
+    },
+    {
+      "a": "insert_m3_flange_1",
+      "b": "spool_loop",
+      "why": "heat-set insert in its boss"
+    },
+    {
+      "a": "insert_m3_flange_1",
+      "b": "spool_wrist",
+      "why": "heat-set insert in its boss"
+    },
+    {
+      "a": "insert_m3_flange_2",
+      "b": "forearm_frame_elbow",
+      "why": "heat-set insert in its boss"
+    },
+    {
+      "a": "insert_m3_flange_2",
+      "b": "forearm_frame",
+      "why": "heat-set insert in its boss"
+    },
+    {
+      "a": "insert_m3_flange_2",
+      "b": "forearm_sleeve_elbow",
+      "why": "heat-set insert in its boss"
+    },
+    {
+      "a": "insert_m3_flange_2",
+      "b": "forearm_sleeve",
+      "why": "heat-set insert in its boss"
+    },
+    {
+      "a": "insert_m3_flange_2",
+      "b": "wrist_skin",
+      "why": "heat-set insert in its boss"
+    },
+    {
+      "a": "insert_m3_flange_2",
+      "b": "spool_single",
+      "why": "heat-set insert in its boss"
+    },
+    {
+      "a": "insert_m3_flange_2",
+      "b": "spool_loop",
+      "why": "heat-set insert in its boss"
+    },
+    {
+      "a": "insert_m3_flange_2",
+      "b": "spool_wrist",
+      "why": "heat-set insert in its boss"
+    },
+    {
+      "a": "insert_m3_flange_3",
+      "b": "forearm_frame_elbow",
+      "why": "heat-set insert in its boss"
+    },
+    {
+      "a": "insert_m3_flange_3",
+      "b": "forearm_frame",
+      "why": "heat-set insert in its boss"
+    },
+    {
+      "a": "insert_m3_flange_3",
+      "b": "forearm_sleeve_elbow",
+      "why": "heat-set insert in its boss"
+    },
+    {
+      "a": "insert_m3_flange_3",
+      "b": "forearm_sleeve",
+      "why": "heat-set insert in its boss"
+    },
+    {
+      "a": "insert_m3_flange_3",
+      "b": "wrist_skin",
+      "why": "heat-set insert in its boss"
+    },
+    {
+      "a": "insert_m3_flange_3",
+      "b": "spool_single",
+      "why": "heat-set insert in its boss"
+    },
+    {
+      "a": "insert_m3_flange_3",
+      "b": "spool_loop",
+      "why": "heat-set insert in its boss"
+    },
+    {
+      "a": "insert_m3_flange_3",
+      "b": "spool_wrist",
+      "why": "heat-set insert in its boss"
+    },
+    {
+      "a": "insert_m3_flange_4",
+      "b": "forearm_frame_elbow",
+      "why": "heat-set insert in its boss"
+    },
+    {
+      "a": "insert_m3_flange_4",
+      "b": "forearm_frame",
+      "why": "heat-set insert in its boss"
+    },
+    {
+      "a": "insert_m3_flange_4",
+      "b": "forearm_sleeve_elbow",
+      "why": "heat-set insert in its boss"
+    },
+    {
+      "a": "insert_m3_flange_4",
+      "b": "forearm_sleeve",
+      "why": "heat-set insert in its boss"
+    },
+    {
+      "a": "insert_m3_flange_4",
+      "b": "wrist_skin",
+      "why": "heat-set insert in its boss"
+    },
+    {
+      "a": "insert_m3_flange_4",
+      "b": "spool_single",
+      "why": "heat-set insert in its boss"
+    },
+    {
+      "a": "insert_m3_flange_4",
+      "b": "spool_loop",
+      "why": "heat-set insert in its boss"
+    },
+    {
+      "a": "insert_m3_flange_4",
+      "b": "spool_wrist",
+      "why": "heat-set insert in its boss"
     },
     {
       "a": "spool_single",
@@ -9950,9 +10602,9 @@
   "links": [
     {
       "com_m": [
-        -0.000647319509539934,
-        0.00002162155615790644,
-        -0.3505043000300051
+        -0.0006904270314812811,
+        0.000015189528106151284,
+        -0.3502049433445953
       ],
       "frame_at_home_hand_m": {
         "origin": [
@@ -9979,14 +10631,14 @@
         ]
       },
       "inertia_about_com_kg_m2": {
-        "ixx": 0.0018222232192091985,
-        "ixy": 3.939300327395721e-7,
-        "ixz": 0.000029857933529199214,
-        "iyy": 0.0018984873976984518,
-        "iyz": 1.4727824748900933e-7,
-        "izz": 0.0005560189857992424
+        "ixx": 0.0018200896066547477,
+        "ixy": 3.317419147163821e-7,
+        "ixz": 0.00002794211396215125,
+        "iyy": 0.001814817512498931,
+        "iyz": 3.955012246898486e-7,
+        "izz": 0.0005007836176256825
       },
-      "mass_kg": 0.6388563391322685,
+      "mass_kg": 0.6313610491945432,
       "name": "elbow",
       "parent": null,
       "parts": [
@@ -9997,9 +10649,13 @@
         "end_plate_al",
         "nut_quarter20_pem",
         "insert_m3_plate_1",
+        "washer_m3_plate_1",
         "insert_m3_plate_2",
+        "washer_m3_plate_2",
         "insert_m3_plate_3",
+        "washer_m3_plate_3",
         "insert_m3_plate_4",
+        "washer_m3_plate_4",
         "driver_stack_01",
         "driver_stack_02",
         "driver_stack_03",
@@ -10027,9 +10683,9 @@
     },
     {
       "com_m": [
-        -0.000374076786080918,
-        0.0013796873246250242,
-        0.11825142372469878
+        -0.00038111010618149886,
+        0.0014115769205265284,
+        0.11824220933609693
       ],
       "frame_at_home_hand_m": {
         "origin": [
@@ -10056,14 +10712,14 @@
         ]
       },
       "inertia_about_com_kg_m2": {
-        "ixx": 0.005621375530107734,
-        "ixy": 4.787794862776465e-7,
-        "ixz": 0.00003154377089864988,
-        "iyy": 0.005815773446258503,
-        "iyz": 0.00014616097526670197,
-        "izz": 0.0009647284954962114
+        "ixx": 0.005681675948370598,
+        "ixy": 6.751670296464065e-7,
+        "ixz": 0.00003315590055408398,
+        "iyy": 0.005878186352994946,
+        "iyz": 0.00013957000477084948,
+        "izz": 0.0009709238677669577
       },
-      "mass_kg": 1.1232003345296462,
+      "mass_kg": 1.1291664653816949,
       "name": "radius",
       "parent": "elbow",
       "parts": [
@@ -10139,6 +10795,10 @@
         "lead_TAB",
         "insert_m3_sleeve_1",
         "insert_m3_sleeve_2",
+        "insert_m3_flange_1",
+        "insert_m3_flange_2",
+        "insert_m3_flange_3",
+        "insert_m3_flange_4",
         "screw_forearm_frame_elbow_1",
         "screw_forearm_frame_elbow_2",
         "screw_forearm_frame_elbow_3",
@@ -11114,9 +11774,9 @@
     },
     {
       "com_m": [
-        -0.00011937030564444441,
-        0.00029057160113317844,
-        0.014513747265435242
+        -0.00011881303362655949,
+        0.00033046037215121423,
+        0.014573296170337787
       ],
       "frame_at_home_hand_m": {
         "origin": [
@@ -11143,14 +11803,14 @@
         ]
       },
       "inertia_about_com_kg_m2": {
-        "ixx": 1.5216146288111544e-6,
-        "ixy": -2.5778362142433663e-10,
-        "ixz": 1.6612108493454738e-8,
-        "iyy": 1.6652014177567559e-6,
-        "iyz": 2.9100841728077448e-9,
-        "izz": 4.214990383745934e-7
+        "ixx": 1.528235238602871e-6,
+        "ixy": -3.0832542414755207e-10,
+        "ixz": 1.6487392981771047e-8,
+        "iyy": 1.668344306650655e-6,
+        "iyz": -1.8189367297335656e-9,
+        "izz": 4.2388640960890225e-7
       },
-      "mass_kg": 0.009260386788974919,
+      "mass_kg": 0.009285424863712838,
       "name": "thumb_proximal",
       "parent": "thumb_metacarpal",
       "parts": [
@@ -12718,15 +13378,15 @@
         0.6520260960324467,
         0.2350505413001535,
         -0.7208420167603935,
-        -77.67505758137074,
+        -77.22356716662296,
         -0.2949989198253707,
         -0.7971714102817972,
         -0.5267764041139229,
-        72.674106907408,
+        72.47418656650964,
         -0.6984537260223838,
         0.5561195785654696,
         -0.4504369067268061,
-        89.02044483912897
+        88.54305902126826
       ],
       "link": "thumb_proximal",
       "link_to_hand": [
@@ -12994,11 +13654,11 @@
         0.0,
         1.0,
         0.0,
-        -127.93824052320896,
+        -127.93800618526052,
         0.0,
         0.0,
         1.0,
-        -282.44125592542196
+        -282.4408454688893
       ],
       "link": "radius",
       "link_to_hand": [
@@ -13024,15 +13684,15 @@
         1.0,
         0.0,
         0.0,
-        -128.00402754492666,
+        -128.0026127715784,
         0.0,
         1.0,
         0.0,
-        -126.69890640206823,
+        -126.71188806147852,
         0.0,
         0.0,
         1.0,
-        -223.021291432376
+        -223.0142479664256
       ],
       "link": "radius",
       "link_to_hand": [
@@ -13058,15 +13718,15 @@
         1.0,
         0.0,
         0.0,
-        -127.99351249597825,
+        -127.99525293699838,
         0.0,
         1.0,
         0.0,
-        -127.34512396735275,
+        -127.39874220579391,
         0.0,
         0.0,
         1.0,
-        -274.30700875903267
+        -275.0095644589177
       ],
       "link": "radius",
       "link_to_hand": [
@@ -13092,15 +13752,15 @@
         1.0,
         0.0,
         0.0,
-        -128.00519138506752,
+        -127.997279607557,
         0.0,
         1.0,
         0.0,
-        -126.42464896981733,
+        -126.43570531384398,
         0.0,
         0.0,
         1.0,
-        -215.01930871713955
+        -215.01885750289603
       ],
       "link": "radius",
       "link_to_hand": [
@@ -13126,15 +13786,15 @@
         1.0,
         0.0,
         0.0,
-        -131.90279694550898,
+        -131.90942859315777,
         0.0,
         1.0,
         0.0,
-        -128.00880962033602,
+        -126.28350769648256,
         0.0,
         0.0,
         1.0,
-        -22.00364393898471
+        -22.00150289198055
       ],
       "link": "radius",
       "link_to_hand": [
@@ -13160,15 +13820,15 @@
         1.0,
         0.0,
         0.0,
-        -128.00211459141372,
+        -127.80355780489528,
         0.0,
         1.0,
         0.0,
-        -127.86644386458774,
+        -127.42757975073091,
         0.0,
         0.0,
         1.0,
-        -413.9758996045034
+        -414.0082650295502
       ],
       "link": "elbow",
       "link_to_hand": [
@@ -14452,15 +15112,15 @@
         0.630891776502047,
         -0.21131558108595921,
         -0.7465395445201778,
-        -32.01401238052254,
+        -31.576910158602985,
         -0.6137408733428001,
         -0.7245663619798505,
         -0.3135693343994293,
-        91.28636448305298,
+        90.86644654272408,
         -0.4746553557377269,
         0.6560101464745707,
         -0.5868159685897311,
-        34.615130201001044
+        34.29214486481451
       ],
       "link": "thumb_proximal",
       "link_to_hand": [
@@ -14728,11 +15388,11 @@
         0.0,
         1.0,
         0.0,
-        -127.93824052320896,
+        -127.93800618526052,
         0.0,
         0.0,
         1.0,
-        -282.44125592542196
+        -282.4408454688893
       ],
       "link": "radius",
       "link_to_hand": [
@@ -14758,15 +15418,15 @@
         1.0,
         0.0,
         0.0,
-        -128.00402754492666,
+        -128.0026127715784,
         0.0,
         1.0,
         0.0,
-        -126.69890640206823,
+        -126.71188806147852,
         0.0,
         0.0,
         1.0,
-        -223.021291432376
+        -223.0142479664256
       ],
       "link": "radius",
       "link_to_hand": [
@@ -14792,15 +15452,15 @@
         1.0,
         0.0,
         0.0,
-        -127.99351249597825,
+        -127.99525293699838,
         0.0,
         1.0,
         0.0,
-        -127.34512396735275,
+        -127.39874220579391,
         0.0,
         0.0,
         1.0,
-        -274.30700875903267
+        -275.0095644589177
       ],
       "link": "radius",
       "link_to_hand": [
@@ -14826,15 +15486,15 @@
         1.0,
         0.0,
         0.0,
-        -128.00519138506752,
+        -127.997279607557,
         0.0,
         1.0,
         0.0,
-        -126.42464896981733,
+        -126.43570531384398,
         0.0,
         0.0,
         1.0,
-        -215.01930871713955
+        -215.01885750289603
       ],
       "link": "radius",
       "link_to_hand": [
@@ -14860,15 +15520,15 @@
         1.0,
         0.0,
         0.0,
-        -131.90279694550898,
+        -131.90942859315777,
         0.0,
         1.0,
         0.0,
-        -128.00880962033602,
+        -126.28350769648256,
         0.0,
         0.0,
         1.0,
-        -22.00364393898471
+        -22.00150289198055
       ],
       "link": "radius",
       "link_to_hand": [
@@ -14894,15 +15554,15 @@
         1.0,
         0.0,
         0.0,
-        -128.00211459141372,
+        -127.80355780489528,
         0.0,
         1.0,
         0.0,
-        -127.86644386458774,
+        -127.42757975073091,
         0.0,
         0.0,
         1.0,
-        -413.9758996045034
+        -414.0082650295502
       ],
       "link": "elbow",
       "link_to_hand": [
@@ -17383,9 +18043,9 @@
       "assembled": true,
       "assembly_order_hint": 41,
       "com_link_mm": [
-        -0.1806764324663775,
-        1.362317920171696,
-        15.621061210461736
+        -0.17958832604809966,
+        1.4180327938515225,
+        15.706236983571578
       ],
       "copies": 1,
       "files": {
@@ -17395,17 +18055,17 @@
       "flexible": false,
       "group": "thumb",
       "inertia_about_com_kg_m2": [
-        1.118310372472023e-6,
-        1.1913885509302572e-6,
-        2.748241167179166e-7,
-        -1.4367090016490127e-9,
-        1.5385803861761404e-8,
-        -1.9609650674837805e-8
+        1.1229558018736977e-6,
+        1.1933265062764723e-6,
+        2.764426894000982e-7,
+        -1.5025993339563865e-9,
+        1.5234882798807404e-8,
+        -2.335843997104892e-8
       ],
       "link": "thumb_proximal",
       "look": "Shell",
-      "mass_g": 6.141173909011722,
-      "mass_g_solid": 8.984247857156522,
+      "mass_g": 6.1662119837496405,
+      "mass_g_solid": 9.052883082787238,
       "material": "PETG",
       "name": "thumb_proximal",
       "places_in_link": [
@@ -17436,9 +18096,9 @@
       ],
       "print_note": "on its side: MCP pin vertical, IP pin 7 deg off (drill it)",
       "print_size_mm": [
-        18.075339261179778,
-        50.70196863661985,
-        20.786708904893327
+        19.460955033820056,
+        50.701989407994,
+        20.79181665660802
       ],
       "print_to_bed": [
         [
@@ -17457,7 +18117,7 @@
           0.0
         ]
       ],
-      "volume_mm3": 7074.210911146867
+      "volume_mm3": 7128.254395895463
     },
     {
       "assembled": true,
@@ -18023,9 +18683,9 @@
       "assembled": true,
       "assembly_order_hint": 4,
       "com_link_mm": [
-        -0.2448125659380835,
-        1.7938316521964746,
-        21.265345065152914
+        -0.23590885026924105,
+        1.7634797646565827,
+        22.042450217545916
       ],
       "copies": 1,
       "files": {
@@ -18035,17 +18695,17 @@
       "flexible": false,
       "group": "forearm",
       "inertia_about_com_kg_m2": [
-        0.00006825440704051646,
-        0.00007563359525859139,
-        0.00008346045115759665,
-        -1.132166426895583e-7,
-        -8.675954532197077e-7,
-        -1.8035958187775143e-6
+        0.00007097660360713058,
+        0.0000791243317683329,
+        0.00008572810933287786,
+        -1.1983585771253386e-7,
+        -8.898802825689487e-7,
+        -1.7256843510385133e-6
       ],
       "link": "radius",
       "look": "Mech",
-      "mass_g": 74.79192339028936,
-      "mass_g_solid": 74.79192339028936,
+      "mass_g": 76.55503244182277,
+      "mass_g_solid": 76.55503244182277,
       "material": "PETG",
       "name": "forearm_frame_elbow",
       "places_in_link": [
@@ -18077,8 +18737,8 @@
       "print_note": "standing, elbow end (race ring) down; row D cradle (TAB) open to the side; the spigot socket prints as a straight wall",
       "print_size_mm": [
         88.26570932383365,
-        77.41965724727129,
-        67.46944019625909
+        77.41892292766221,
+        67.46902973972641
       ],
       "print_to_bed": [
         [
@@ -18097,15 +18757,15 @@
           1.0
         ]
       ],
-      "volume_mm3": 58891.27826007035
+      "volume_mm3": 60279.55310379746
     },
     {
       "assembled": true,
       "assembly_order_hint": 5,
       "com_link_mm": [
-        -0.8264377396695944,
-        1.344490113720548,
-        146.9480481251198
+        -0.8250633670897873,
+        1.3387077033200931,
+        146.80638687024538
       ],
       "copies": 1,
       "files": {
@@ -18115,17 +18775,17 @@
       "flexible": false,
       "group": "forearm",
       "inertia_about_com_kg_m2": [
-        0.00065691648983993,
-        0.0006871768217724637,
-        0.00015627045267785114,
-        -1.291072110223488e-7,
-        0.000013519950825368617,
-        6.203677115731788e-6
+        0.0006580490017300132,
+        0.0006883734399018819,
+        0.0001565427042783067,
+        -1.2735836211821717e-7,
+        0.000013523501759712432,
+        6.139213785539882e-6
       ],
       "link": "radius",
       "look": "Mech",
-      "mass_g": 146.89101445822396,
-      "mass_g_solid": 146.89101445822396,
+      "mass_g": 147.24461607600722,
+      "mass_g_solid": 147.24461607600722,
       "material": "PETG",
       "name": "forearm_frame",
       "places_in_link": [
@@ -18156,9 +18816,9 @@
       ],
       "print_note": "standing, wrist end up, split face (spigot) down on the bed; unit windows open to the sides; drill the fork pin holes 2.9",
       "print_size_mm": [
-        88.35635984636025,
-        71.4226637534841,
-        220.12204589593725
+        88.35918939305677,
+        71.43039041582236,
+        220.11424797639538
       ],
       "print_to_bed": [
         [
@@ -18177,15 +18837,15 @@
           1.0
         ]
       ],
-      "volume_mm3": 115662.21610883776
+      "volume_mm3": 115940.64257953325
     },
     {
       "assembled": true,
       "assembly_order_hint": 69,
       "com_link_mm": [
-        -0.3829306552307859,
-        0.7477510165826484,
-        30.88287649987923
+        -0.3828061274795187,
+        0.7467638094592706,
+        30.618889473201495
       ],
       "copies": 1,
       "files": {
@@ -18195,17 +18855,17 @@
       "flexible": false,
       "group": "forearm",
       "inertia_about_com_kg_m2": [
-        0.0000553399735509662,
-        0.00006396643576482543,
-        0.00008872641359128635,
-        -1.1604676743588084e-8,
-        -6.522067830912526e-7,
-        -2.1797505009538458e-7
+        0.00005595168807510242,
+        0.00006468285690440015,
+        0.00008932406218214451,
+        -1.1522278454373548e-8,
+        -6.70326819657778e-7,
+        -2.22770419261453e-7
       ],
       "link": "radius",
       "look": "Shell",
-      "mass_g": 48.138181851562585,
-      "mass_g_solid": 48.138181851562585,
+      "mass_g": 48.5525795021539,
+      "mass_g_solid": 48.5525795021539,
       "material": "PETG",
       "name": "forearm_sleeve_elbow",
       "places_in_link": [
@@ -18236,9 +18896,9 @@
       ],
       "print_note": "standing, elbow end down; the lap (inner 0.8 mm of the wall, 6 mm) up",
       "print_size_mm": [
-        97.69618305089288,
-        85.67337234040323,
-        65.32716545331505
+        97.6781573354382,
+        85.77286753653894,
+        66.01873283787077
       ],
       "print_to_bed": [
         [
@@ -18257,15 +18917,15 @@
           1.0
         ]
       ],
-      "volume_mm3": 37904.080198080774
+      "volume_mm3": 38230.3775607511
     },
     {
       "assembled": true,
       "assembly_order_hint": 70,
       "com_link_mm": [
-        -0.6552094600956148,
-        -3.6640836802437415,
-        155.26838382251995
+        -0.6499920538284869,
+        -3.6653458102680534,
+        155.2688280252321
       ],
       "copies": 1,
       "files": {
@@ -18275,17 +18935,17 @@
       "flexible": false,
       "group": "forearm",
       "inertia_about_com_kg_m2": [
-        0.00043636130946112753,
-        0.0004868801330303776,
-        0.00017944835714011817,
-        4.4116374229645876e-7,
-        4.305602997908304e-6,
-        -0.00002025350926936777
+        0.00043625067415017384,
+        0.00048676261374622795,
+        0.00017943340058587936,
+        4.377869131145886e-7,
+        4.329136473101466e-6,
+        -0.000020261314666297198
       ],
       "link": "radius",
       "look": "Shell",
-      "mass_g": 118.81186978361164,
-      "mass_g_solid": 118.81186978361164,
+      "mass_g": 118.80231493950984,
+      "mass_g_solid": 118.80231493950984,
       "material": "PETG",
       "name": "forearm_sleeve",
       "places_in_link": [
@@ -18316,9 +18976,9 @@
       ],
       "print_note": "standing, split end down (the widest section); a thin tapered tube, no support; Voronoi only on the dorsal bank; slides over the elbow piece's lap",
       "print_size_mm": [
-        100.11717857062614,
-        85.15258486385775,
-        201.0311175601634
+        100.12148668077359,
+        85.16835013724182,
+        201.02327942310257
       ],
       "print_to_bed": [
         [
@@ -18337,15 +18997,15 @@
           1.0
         ]
       ],
-      "volume_mm3": 93552.65337292255
+      "volume_mm3": 93545.12987362979
     },
     {
       "assembled": true,
       "assembly_order_hint": 75,
       "com_link_mm": [
-        -2.4185789253506353,
-        -0.011469742064914964,
-        271.41076196713266
+        -2.612902422507004,
+        1.2281829162911782,
+        271.7236948534319
       ],
       "copies": 1,
       "files": {
@@ -18355,17 +19015,17 @@
       "flexible": true,
       "group": "wrist",
       "inertia_about_com_kg_m2": [
-        7.803055589206042e-6,
-        0.000012465552955308952,
-        0.000012054675826371657,
-        3.942030051254508e-10,
-        1.861507732725511e-7,
-        -1.6131507830133703e-9
+        8.699321772013384e-6,
+        0.000012833262861859118,
+        0.000013186445625670666,
+        1.2238495957004066e-7,
+        2.156559759357358e-7,
+        -2.231829766153071e-7
       ],
       "link": "radius",
       "look": "Shell",
-      "mass_g": 32.62684775669266,
-      "mass_g_solid": 97.79064273850449,
+      "mass_g": 34.23142513293488,
+      "mass_g_solid": 103.76551530095858,
       "material": "TPU 95A",
       "name": "wrist_skin",
       "places_in_link": [
@@ -18396,9 +19056,9 @@
       ],
       "print_note": "standing, 2 walls, no infill: a soft sleeve with three creases; bends with the wrist",
       "print_size_mm": [
-        67.7592518190943,
-        44.1212404898172,
-        38.00776305391881
+        67.74598852379671,
+        47.571844337524084,
+        38.00488226171868
       ],
       "print_to_bed": [
         [
@@ -18417,15 +19077,15 @@
           1.0
         ]
       ],
-      "volume_mm3": 80818.7130070285
+      "volume_mm3": 85756.62421566826
     },
     {
       "assembled": true,
       "assembly_order_hint": 1,
       "com_link_mm": [
-        0.24686109262960254,
-        0.16501550183974906,
-        -334.1418698989923
+        0.260819372646154,
+        0.14042813076271055,
+        -333.93747961347754
       ],
       "copies": 1,
       "files": {
@@ -18435,17 +19095,17 @@
       "flexible": false,
       "group": "forearm",
       "inertia_about_com_kg_m2": [
-        0.00039158003753468287,
-        0.00040765222427235784,
-        0.00023149205490005336,
-        3.942808778021571e-7,
-        -2.5511389103888202e-6,
-        -1.8884781641730377e-7
+        0.0003919037181832305,
+        0.0003796483350852014,
+        0.0002092242416306478,
+        3.3134969250424645e-7,
+        -2.531679268616657e-6,
+        -1.221869026664319e-8
       ],
       "link": "elbow",
       "look": "Shell",
-      "mass_g": 153.22544280854714,
-      "mass_g_solid": 156.4009291784476,
+      "mass_g": 149.46505615664364,
+      "mass_g_solid": 153.51370123847775,
       "material": "PETG",
       "name": "elbow_cap",
       "places_in_link": [
@@ -18476,9 +19136,9 @@
       ],
       "print_note": "open end down (the plate pocket on the bed), lip up; support only inside: under the race groove and under the PRO spider, pulled out through the open end",
       "print_size_mm": [
-        95.32339367740306,
-        84.26733252011744,
-        147.234974885094
+        84.23382981710466,
+        85.04670438375551,
+        147.2756089698472
       ],
       "print_to_bed": [
         [
@@ -18497,7 +19157,7 @@
           1.0
         ]
       ],
-      "volume_mm3": 123150.3379357855
+      "volume_mm3": 120876.93010903758
     },
     {
       "assembled": true,
@@ -19005,8 +19665,8 @@
         "spool_loop_01",
         "spool_loop_02",
         "fit_coupon",
-        "thumb_metacarpal",
         "thumb_proximal",
+        "thumb_metacarpal",
         "index_proximal",
         "middle_proximal",
         "ring_proximal",
