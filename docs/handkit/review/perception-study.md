@@ -74,7 +74,8 @@ Le gel glissant et le recalage de l'instant de fermeture ne gagnent rien au-del�
 à 100 ms, EKF 12,6 ms). Plan miss : part des lancers sous 10 mm 25,8 puis 28,3 %, part
 au-delà de 40 mm 20,9 puis 15,9 %. La prise sous 10 mm passe de 57 à 69 %.
 
-Choix : `HK5_EST=fit HK5_ROLL=1` avec tca9, sans réentraînement.
+Choix : `HK5_EST=fit HK5_ROLL=1` avec tca9, sans réentraînement (défaut de la sim depuis le
+2026-11-29).
 
 ## Matériel, si l'on veut plus (ajustement par lots, held-out 2000)
 
@@ -109,11 +110,29 @@ au monde : les masses du manchon et du cadre n'y entrent pas.
 | d420e8f4 | 32,05 % | 41,40 % |
 | 8b44301f | 32,05 % | 41,40 % |
 | dc53ed5a | 32,40 % | 41,30 % |
+| 7e0462dd | 30,80 % | 40,15 % |
+
+7e0462dd (CANDIDATE du 2026-11-29, tendons identiques à dc53ed5a) : sur les mêmes lancers,
+BallFit perd 1,15 point contre dc53ed5a (IC 95 % apparié 0,4 à 1,9), l'EKF 1,6 point :
+c'est la CAD (sièges de cordon, bossages), pas le bruit.
+
+## Défaut depuis le 2026-11-29
+
+BallFit avec gel glissant est le défaut de la sim (`hk5/catch.py`, commit 6bfe091) ;
+`HK5_EST=ekf` rend l'EKF et son gel fixe (`HK5_ROLL` 0 sauf s'il est donné). Doc :
+`docs/handkit/sim/estimator.md`. Held-out 2000 depuis 1e9 sur 7e0462dd, tca9 : défaut
+40,15 % (IC 95 % 38,0 à 42,3), EKF 30,80 % (28,8 à 32,9), écart apparié +9,35 points (+7,5
+à +11,2).
+
+Réentraînement court avec BallFit (tca9 a été entraînée avec l'EKF) : tbf7, CEM 8
+itérations depuis tca9 sur 7e0462dd (recette de tpcf), held-out 41,15 % (39,0 à 43,3),
++1,00 point sur tca9, IC 95 % apparié -0,25 à +2,25. L'intervalle contient zéro : pas
+gardé, tca9 reste. tpcf (entraînée sur d420e8f4) : 39,00 % sur 7e0462dd.
 
 ## Fichiers et drapeaux
 
 `hk5/vision.py` (`BallFit`, `HK5_CAM_DT`, `HK5_FIT_SC`, `HK5_FIT_SKD`, `HK5_FIT_ITERS`),
 `hk5/catch.py` (`HK5_EST`, `HK5_FREEZE_S`, `HK5_ROLL`, `HK5_ROLL_STEP`), `hk5/throws.py`
 (`HK5_SENSE_NOISE`, `_NOISE_X`, `_LAT`, `_DROP`, après tous les tirages). Sans drapeau, le
-modèle est inchangé. Pour en faire le défaut : `HK5_EST=fit` et `HK5_ROLL=1` dans
-`params.py` ou `catch.py`, décision laissée au coordinateur.
+modèle est inchangé, sauf `HK5_EST` et `HK5_ROLL` dont le défaut est BallFit avec gel
+glissant depuis le 2026-11-29 (`HK5_EST=ekf` pour l'ancien).
