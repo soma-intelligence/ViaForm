@@ -541,13 +541,16 @@ pub struct Refine {
     /// Cubes per case at most.
     pub boxes: usize,
     /// Also solve each cube at a second voxel, 1.5 times finer (down to half the smallest voxel,
-    /// else 1.5 times coarser), and report both (a convergence check).
+    /// else 1.5 times coarser), and report both (a convergence check). A checked cube whose two
+    /// figures differ by more than `agree` (a share) is not used: the stress there depends on
+    /// the voxel (a sharp corner, a knife edge), and the part grid's figure stands.
     pub check: bool,
+    pub agree: f64,
 }
 
 impl Default for Refine {
     fn default() -> Self {
-        Self { wall_voxels: 6.0, below: 1.5, half_box: 6.0, half_walls: 3.0, max_cells: 2_000_000, min_voxel: 0.1, boxes: 2, check: false }
+        Self { wall_voxels: 6.0, below: 1.5, half_box: 6.0, half_walls: 3.0, max_cells: 2_000_000, min_voxel: 0.1, boxes: 2, check: false, agree: 0.10 }
     }
 }
 
@@ -579,6 +582,9 @@ pub struct Submodel {
     pub finer_voxel: Option<f64>,
     pub finer_safety_factor: Option<f64>,
     pub finer_critical_at: Option<[f64; 3]>,
+    /// Checked: whether the two figures agree within `Refine::agree` (the cube is used only
+    /// then); unchecked: none (the cube is used).
+    pub converged: Option<bool>,
     /// Loads of the case inside the cube, and those only partly inside (scaled).
     pub loads_inside: usize,
     pub loads_scaled: Vec<String>,
@@ -1656,7 +1662,10 @@ impl<'a> Context<'a> {
         let g = &self.grid;
         let target = self.options.safety_target;
         let coarse = sv.res.safety_factor;
+        // Boxes the cubes judged (their figure replaces the part grid's there) and boxes tried
+        // (the next cube goes elsewhere).
         let mut judged_boxes: Vec<([f64; 3], [f64; 3])> = Vec::new();
+        let mut tried: Vec<([f64; 3], [f64; 3])> = Vec::new();
         let mut subs: Vec<Submodel> = Vec::new();
         let mut note = String::new();
         let outside = |boxes: &[([f64; 3], [f64; 3])], e: usize| {
@@ -1668,7 +1677,7 @@ impl<'a> Context<'a> {
             (0..g.elements()).filter(|&e| sv.judged[e] && outside(boxes, e)).map(|e| (e, sv.per[e].1.max(sv.per[e].2))).max_by(|a, b| a.1.total_cmp(&b.1))
         };
         for _ in 0..rf.boxes.max(1) {
-            let Some((e, ut)) = worst(&judged_boxes) else { break };
+            let Some((e, ut)) = worst(&tried) else { break };
             let sf_c = if ut > 1.0 / SF_CAP { 1.0 / ut } else { SF_CAP };
             if sf_c >= rf.below * target {
                 break;
@@ -1705,12 +1714,23 @@ impl<'a> Context<'a> {
                                     sm.finer_voxel = Some(hf2);
                                     sm.finer_safety_factor = Some(s2.safety_factor);
                                     sm.finer_critical_at = Some(s2.critical_at);
+                                    let ok = (s2.safety_factor / sm.safety_factor - 1.0).abs() <= rf.agree;
+                                    sm.converged = Some(ok);
+                                    if ok {
+                                        sm.safety_factor = sm.safety_factor.min(s2.safety_factor);
+                                    }
                                 }
-                                Err(why) => sm.warnings.push(format!("finer check not solved: {why}")),
+                                Err(why) => {
+                                    sm.converged = Some(false);
+                                    sm.warnings.push(format!("finer check not solved: {why}"));
+                                }
                             }
                         }
                     }
-                    judged_boxes.push((sm.judged_min, sm.judged_max));
+                    tried.push((sm.judged_min, sm.judged_max));
+                    if sm.converged != Some(false) {
+                        judged_boxes.push((sm.judged_min, sm.judged_max));
+                    }
                     subs.push(sm);
                 }
                 Err(why) => {
@@ -1719,7 +1739,19 @@ impl<'a> Context<'a> {
                 }
             }
         }
-        if subs.is_empty() {
+        let used = subs.iter().filter(|s| s.converged != Some(false)).count();
+        if used == 0 {
+            if !subs.is_empty() {
+                note = format!(
+                    "{} cube(s) at {}: SF {} not converged (second voxel {}); the coarse figure {:.2} stands",
+                    subs.len(),
+                    subs.iter().map(|s| format!("{:.2} mm", s.voxel)).collect::<Vec<_>>().join(", "),
+                    subs.iter().map(|s| format!("{:.2}", s.safety_factor)).collect::<Vec<_>>().join(", "),
+                    subs.iter().map(|s| s.finer_safety_factor.map(|f| format!("{f:.2}")).unwrap_or_else(|| "not solved".into())).collect::<Vec<_>>().join(", "),
+                    coarse
+                );
+                sv.res.submodels = subs;
+            }
             if !note.is_empty() {
                 sv.res.refine_note = Some(note);
             }
@@ -1737,7 +1769,7 @@ impl<'a> Context<'a> {
         }
         let vm_rest = (0..g.elements()).filter(|&e| sv.judged[e] && outside(&judged_boxes, e)).map(|e| sv.per[e].0).fold(0.0, f64::max);
         vm = vm.max(vm_rest);
-        for sm in &subs {
+        for sm in subs.iter().filter(|s| s.converged != Some(false)) {
             vm = vm.max(sm.max_von_mises);
             if sm.safety_factor < sf {
                 sf = sm.safety_factor;
@@ -1756,7 +1788,7 @@ impl<'a> Context<'a> {
             "{} cube(s) at {}: SF {} (coarse {:.2} on {:.2} mm voxels){}",
             subs.len(),
             subs.iter().map(|s| format!("{:.2} mm", s.voxel)).collect::<Vec<_>>().join(", "),
-            subs.iter().map(|s| format!("{:.2}", s.safety_factor)).collect::<Vec<_>>().join(", "),
+            subs.iter().map(|s| if s.converged == Some(false) { format!("{:.2} (not converged, not used)", s.safety_factor) } else { format!("{:.2}", s.safety_factor) }).collect::<Vec<_>>().join(", "),
             coarse,
             g.h,
             if note.is_empty() { String::new() } else { format!("; {note}") }
@@ -2115,6 +2147,24 @@ impl<'a> Context<'a> {
         let jh = (0..3).map(|a| 0.5 * (jmax[a] - jmin[a])).fold(f64::INFINITY, f64::min);
         let sv = ctx.solve_full(&case_f, &prep_f, Some(&f_cut), Some((jmin, jmax)), false)?;
         let mut warnings = sv.res.warnings.clone();
+        // The 3-2-1 holds are statically determinate: when the cut faces and the loads inside
+        // balance, they take nothing. A cube whose holds take a fair share of the load (its cut
+        // faces do not carry what the part carries there, for example a flap cut off from the
+        // patch that holds its load) is not judged: the part grid's figure stands.
+        if !extra.is_empty() {
+            let mut f = ctx.forces(&case_f, &prep_f).0;
+            for (a, b) in f.iter_mut().zip(&f_cut) {
+                *a += b;
+            }
+            let op_f = Operator::with_elasticity(grid, &ctx.d, self.material.nu_xy.clamp(-0.99, 0.499), vec![false; grid.dofs()]);
+            let mut ku = vec![0.0; grid.dofs()];
+            op_f.apply(&prep_f.young, &sv.u, &mut ku);
+            let held: f64 = extra.iter().map(|&d| (ku[d] - f[d]).abs()).sum();
+            let total: f64 = f.iter().map(|x| x.abs()).sum();
+            if total > 0.0 && held > 0.25 * total {
+                return Err(format!("the cube's holds take {:.0} % of its load (its cut faces do not balance it)", 100.0 * held / total));
+            }
+        }
         if lost > 0.01 * moved {
             warnings.push(format!("{:.0} % of the cut-face force found no fine material near it", 100.0 * lost / moved));
         }

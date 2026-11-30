@@ -339,7 +339,8 @@ fn a_screw_head_bears_only_on_a_ring_round_the_hole() {
 /// and at the strip's edges the stress runs a little over the beam's, so the fine figure must
 /// lie between 15 % under and 10 % over the beam's (the part grid's two voxels give twice it),
 /// and the cube solved again at voxels 1.5 times finer must agree with it within 10 % (the
-/// refinement converges).
+/// refinement converges, and the cube is used; one that does not agree is left out and the
+/// part grid's figure stands).
 #[test]
 fn a_thin_wall_is_solved_again_at_a_finer_voxel_and_converges() {
     let t = |_x: f64| 1.2;
@@ -373,6 +374,7 @@ fn a_thin_wall_is_solved_again_at_a_finer_voxel_and_converges() {
     assert!(s.coarse_safety_factor / expect > 1.5, "the part grid alone overstates it: {}", s.coarse_safety_factor);
     let f = s.finer_safety_factor.expect("finer check");
     assert!((f / s.safety_factor - 1.0).abs() < 0.10, "finer {f} vs fine {}", s.safety_factor);
+    assert_eq!(s.converged, Some(true));
     assert!((c.safety_factor - s.safety_factor).abs() < 1e-9 || c.safety_factor < s.safety_factor);
 }
 
