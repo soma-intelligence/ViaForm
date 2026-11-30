@@ -18,7 +18,7 @@ use serde_json::{Value, json};
 use crate::EngineError;
 use crate::acoustics as ac;
 use crate::geometry::{Shape, voxelize};
-use crate::motion::{Body, Motion, Sample, shape_bounds};
+use crate::motion::{Body, Motion, Sample, WallModel, shape_bounds};
 use crate::solver::{BodyLoad, Collision, Config, Face, Profile, Solver};
 use crate::thermal::{Thermal, ThermalConfig, ThermalFace};
 use crate::units::Units;
@@ -393,6 +393,9 @@ pub enum MotionSpec {
         spin_up_s: Option<f64>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         spin_up_revolutions: Option<f64>,
+        /// Wall model: `bounce_back` [default] or `psm` (partially saturated cells, CPU only).
+        #[serde(default, skip_serializing_if = "is_bounce_back")]
+        wall: WallModel,
     },
     /// Steady translation at `velocity` (m/s), ramped over `ramp_s`; `center` is the torque
     /// reference point (default the body's centre).
@@ -402,6 +405,8 @@ pub enum MotionSpec {
         ramp_s: f64,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         center: Option<[f64; 3]>,
+        #[serde(default, skip_serializing_if = "is_bounce_back")]
+        wall: WallModel,
     },
     /// Sampled schedule about `axis` through `center`: `samples` of angle (degrees) and
     /// displacement of the centre (case units) at times (s), or `rpm` samples `[t_s, rpm]`
@@ -415,7 +420,25 @@ pub enum MotionSpec {
         samples: Vec<ScheduleSample>,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         rpm: Vec<[f64; 2]>,
+        #[serde(default, skip_serializing_if = "is_bounce_back")]
+        wall: WallModel,
     },
+}
+
+fn is_bounce_back(w: &WallModel) -> bool {
+    *w == WallModel::BounceBack
+}
+
+impl MotionSpec {
+    /// Wall model of the body (bounce-back for a fixed body).
+    pub fn wall(&self) -> WallModel {
+        match self {
+            MotionSpec::Fixed => WallModel::BounceBack,
+            MotionSpec::Rotation { wall, .. }
+            | MotionSpec::Translation { wall, .. }
+            | MotionSpec::Schedule { wall, .. } => *wall,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -997,6 +1020,8 @@ struct BodyPlan {
     /// Voxelised once as a static solid (fixed, and loads not needed per body or a heated
     /// body).
     static_solid: bool,
+    /// Wall model of a moving body.
+    wall: WallModel,
 }
 
 #[derive(Clone, Debug)]
@@ -1229,6 +1254,7 @@ fn motion_info(m: &MotionSpec, ls: f64) -> Result<MotionInfo, String> {
             velocity,
             spin_up_s,
             spin_up_revolutions,
+            ..
         } => {
             if !rpm.is_finite() || !finite(axis) || !finite(center) || !finite(velocity) {
                 return Err("rotation values must be finite".into());
@@ -1265,6 +1291,7 @@ fn motion_info(m: &MotionSpec, ls: f64) -> Result<MotionInfo, String> {
             velocity,
             ramp_s,
             center,
+            ..
         } => {
             if !finite(velocity) || !ramp_s.is_finite() || *ramp_s < 0.0 {
                 return Err("translation values must be finite, ramp zero or positive".into());
@@ -1289,6 +1316,7 @@ fn motion_info(m: &MotionSpec, ls: f64) -> Result<MotionInfo, String> {
             center,
             samples,
             rpm,
+            ..
         } => {
             if norm(*axis) == 0.0 || !finite(axis) || !finite(center) {
                 return Err("schedule axis must be finite and not zero".into());
@@ -1579,6 +1607,7 @@ fn resolve(case: &Case) -> Result<Plan, (Vec<Issue>, Vec<Issue>)> {
             loads: b.outputs.loads,
             temperature_c: b.temperature_c,
             static_solid: false,
+            wall: b.motion.wall(),
         });
     }
 
@@ -1922,7 +1951,8 @@ fn resolve(case: &Case) -> Result<Plan, (Vec<Issue>, Vec<Issue>)> {
     }
 
     // Backend.
-    let gpu_supported = !thermal_on;
+    let psm_on = bodies.iter().any(|b| b.wall == WallModel::Psm);
+    let gpu_supported = !thermal_on && !psm_on;
     let on_gpu = if refinement.is_some() { BackendChoice::GpuRefined } else { BackendChoice::Gpu };
     let backend = match case.run.backend {
         BackendSpec::Cpu => {
@@ -1936,10 +1966,15 @@ fn resolve(case: &Case) -> Result<Plan, (Vec<Issue>, Vec<Issue>)> {
                 }
                 if refinement.is_some() { BackendChoice::CpuRefined } else { BackendChoice::Cpu }
             } else if !gpu_supported {
-                if explicit {
+                if thermal_on && explicit {
                     warns.push(Issue::new(
                         "gpu_unsupported",
                         "the GPU backend has no temperature yet: running on the CPU",
+                    ).at("run.backend"));
+                } else if psm_on {
+                    warns.push(Issue::new(
+                        "gpu_unsupported",
+                        "a body uses motion.wall \"psm\", which runs on the CPU only: running on the CPU",
                     ).at("run.backend"));
                 }
                 if refinement.is_some() { BackendChoice::CpuRefined } else { BackendChoice::Cpu }
@@ -2846,7 +2881,7 @@ fn cell_of(plan_origin: [f64; 3], h: f64, p: [f64; 3]) -> [f64; 3] {
 }
 
 fn lattice_body(b: &BodyPlan, plan: &Plan) -> Body {
-    let mut body = Body::shapes(b.shapes.clone(), lattice_motion(&run_motion(b), plan.h0, plan.origin, plan.units.dt)).on_grid(plan.h0, plan.origin);
+    let mut body = Body::shapes(b.shapes.clone(), lattice_motion(&run_motion(b), plan.h0, plan.origin, plan.units.dt)).on_grid(plan.h0, plan.origin).with_wall(b.wall);
     if let Some((lo, hi)) = b.bounds {
         body = body.with_bounds(lo, hi);
     }
@@ -3043,7 +3078,7 @@ impl CpuRefined {
         }
         let mut nbodies = 0;
         for b in plan.bodies.iter().filter(|b| !b.static_solid) {
-            let mut body = Body::shapes(b.shapes.clone(), run_motion(b));
+            let mut body = Body::shapes(b.shapes.clone(), run_motion(b)).with_wall(b.wall);
             if let Some((lo, hi)) = b.bounds {
                 body = body.with_bounds(lo, hi);
             }

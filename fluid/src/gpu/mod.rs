@@ -1404,6 +1404,12 @@ impl GpuSolver {
         vox: Option<MeshVox>,
         st: RigidState,
     ) -> Result<usize, EngineError> {
+        if body.wall == crate::motion::WallModel::Psm {
+            return Err(EngineError::new(
+                "not_available",
+                "partially saturated walls (wall psm) run on the CPU solver only",
+            ));
+        }
         let g = self.grid_info();
         let first = self.movers.slots.is_empty();
         self.sync_owner();

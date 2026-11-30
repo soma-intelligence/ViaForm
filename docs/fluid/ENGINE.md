@@ -535,7 +535,8 @@ Galilean-invariant torque, not the refill; the Galilean and momentum tests check
   absolute size when the viscosity is tripled, so it comes from the discrete link set changing
   as cells flip (Bouzidi links with `q` near 0 or 1 swap for links one cell over), not from the
   flow. Remedies, not done: finer voxels across the blades, a quadratic interpolated
-  bounce-back, an immersed-boundary or partially saturated cell treatment, or for FW-H a
+  bounce-back, an immersed-boundary or partially saturated cell treatment (the latter now
+  exists as `WallModel::Psm`, see "Partially saturated walls" below), or for FW-H a
   low-pass of the loads above the resolved acoustic band (a lattice wave needs about ten steps
   per period anyway).
 - A body must be smaller than the box minus four cells along every periodic axis it is not
@@ -575,6 +576,159 @@ References for this section:
 - C. Peng, Y. Teng, B. Hwang, Z. Guo, L.-P. Wang, Implementation issues and benchmarking of lattice Boltzmann refilling schemes for moving immersed boundary problems, Comput. Fluids (2016): a comparison of equilibrium, extrapolation and equilibrium plus non-equilibrium refills.
 - R. A. Brownlee, A. N. Gorban, J. Levesley, Stability and stabilization of the lattice Boltzmann method, Phys. Rev. E 75 (2007) 036711 (non-equilibrium limiters, the idea behind the thermal limiter).
 - M. Bouzidi, M. Firdaouss, P. Lallemand (2001) and A. J. C. Ladd (1994), as above.
+
+### Partially saturated walls (`WallModel::Psm`, 2026-11-29)
+
+Why: under bounce-back a moving body is re-voxelized every step, so cells flip between solid
+and fluid; each flip refills or removes a cell and emits a pressure pulse, the loads jitter
+by about 50 % per step on prop5 and every FW-H surface hears 90 to 104 dB of numerical noise
+(spec `2026-11-29-fluid-general-module-design.md`, "moving-wall noise"). The partially
+saturated method (PSM) of Noble and Torczynski (1998) gives every cell a solid fraction
+`eps` in [0, 1] instead, which a moving wall changes smoothly.
+
+API: `Body::with_wall(WallModel::Psm)` (`motion::WallModel`, default `BounceBack`, which is
+unchanged), `Body::with_psm_samples(n)` (sub-samples per axis, default 4, 1 to 16),
+`Solver::psm_fraction(i)` and `Solver::psm_cell_count()`. Case API: `motion.wall: "psm"`
+(`CASE.md`). Bounce-back and PSM bodies can share a solver; static solids and bounce-back
+cells keep priority over PSM cells, the lower body index wins between PSM bodies.
+
+Solid fraction. Each step, at the mid-step pose, every cell centre of the body's sweep box
+is tested with the body's `contains` through the inverse pose (the same test the bounce-back
+path uses: primitives, unions, `Shape::Mesh` with its winding number and BVH). A cell whose
+3 x 3 x 3 neighbourhood of centres is mixed, or that touches such a cell, is in the surface
+band; away from it `eps` is 0 or 1 from the centre. In the band, with `n` sub-samples per
+axis (`Body::with_psm_samples`, default 4):
+
+- `PsmFraction::Lines` (default): for each axis, `n x n` segments cross the cell at the
+  transverse offsets `(s + 1/2) / n - 1/2`; each is tested at `n + 1` points and every
+  interval that changes state is bisected 10 times, so its covered length is known to
+  `1 / (1024 n)` (`PSM_BISECT`). The axis estimate is the mean covered length. The three
+  estimates are averaged with weights `W_a^2`, where `W_a` sums `4 s (1 - s)` over the
+  crossings of axis `a` at the position `s` in [0, 1] along the segment: a crossing near a
+  segment end (a segment almost parallel to the wall, about to gain or lose it) weighs almost
+  nothing, so the weights themselves change smoothly as the wall moves. The fraction is then
+  continuous in the pose to the bisection resolution: it moves with the wall instead of
+  stepping.
+- `PsmFraction::Points`: the share of the `n^3` sub-points inside (64 at the default), the
+  textbook estimate. It steps by `1 / n^3` whenever a sub-point crosses the wall, and with the
+  `B` weighting below these steps are amplified near `eps = 1`
+  (`dB / deps = (tau - 1/2)(tau + 1/2) / ((1 - eps) + tau - 1/2)^2`, 11 at `tau = 0.6` and 51
+  at `tau = 0.52` when `eps = 1`): the measurements below show it removes only part of the
+  noise.
+
+On a periodic axis whose window is the whole period (a 2D case with one cell along z) the
+neighbourhood test wraps, so a 2D body has a real interior. Cells with `eps = 1` outside the
+band (the deep interior) are set to `f_eq(rho, u_s)` instead of the operator below, which
+holds the fluid inside at the body velocity without carrying its non-equilibrium around.
+
+The local body velocity `u_s = v + omega x (x - p)` is taken at the cell centre, the lever
+arm is `x - p`. The cells are listed in index order; a dense per-cell index (4 bytes a cell,
+allocated with the first PSM body) finds them in the pass.
+
+Collision. With `B = eps (tau - 1/2) / ((1 - eps) + (tau - 1/2))` (Noble and Torczynski's
+second weighting, `tau` the molecular relaxation time) and `f*` the post-streaming
+populations of the cell,
+
+`f_i = (1 - B) f_i^fluid + B f_i^s`, `f_i^s = f_eq,i(rho, u_s) + f*_opp(i) - f_eq,opp(i)(rho, u)`,
+
+where `f^fluid` is the cell's normal collision (BGK or regularized, LES, Guo forcing) and
+`rho`, `u` are the fluid density and velocity of the cell. `Body::with_psm_weighting`
+selects `PsmWeighting::Tau` (this `B`, default) or `PsmWeighting::Linear` (`B = eps`, Noble
+and Torczynski's first weighting, smoother in `eps` but with a viscosity-dependent effective
+wall position). This is the paper's own solid
+operator, `Omega^s_i = f*_opp(i) - f_eq,opp(i)(rho, u) + f_eq,i(rho, u_s) - f*_i` (the
+bounce-back of the non-equilibrium part around the solid velocity), written as
+`f* + Omega^s`. Chosen over the superposition variant `Omega^s_i = f_eq,i(rho, u_s) - f*_i +
+(1 - 1/tau)(f*_i - f_eq,i(rho, u))` (Holdych 2003) because it is the operator the B weighting
+was derived for, it reduces to a bounce-back of the non-equilibrium in a fully covered cell
+(no-slip at `u_s` without relaxing the stress), and it is the one the DEM-LBM literature
+validated for moving bodies (Strack and Cook 2007; Owen, Leonardi and Feng 2011;
+Galindo-Torres 2013); Kruger et al. (2017) present both. Both conserve mass exactly.
+
+Loads. The momentum the solid term gives the fluid in a cell is `B sum_i c_i (f_i^s - f*_i)`;
+its opposite is the cell's force on the body, torque `(x - p) x F`, summed over all cells of
+the body per plane and then in z order (deterministic). Every cell stays fluid, so this is
+exactly minus the fluid's momentum change: `force` and `exchange_force` are the same number,
+`covered` and `refilled` are 0. The loads therefore include the inertia of the fluid carried
+inside the body (it is held at `u_s` with `B = 1`): zero in steady translation and steady
+rotation, `m_inside a` while the body accelerates (a spin-up ramp). Guo forcing in a PSM cell
+is weighted by `1 - B`, so a uniform body force does not act on the fluid inside a body.
+
+Cost: one inside test per cell of the sweep box, plus in the surface band `3 n^2 (n + 1)` tests
+and 10 per crossing (`Lines`, about 240 + 480 = 720 at `n = 4` for a band cell the wall
+crosses) or `n^3` (`Points`, 64), every step; two equilibria per PSM cell in the pass. No cell
+kind ever changes. For a mesh body every test is a winding number, so a large rotor on the
+CPU spends most of its step in the fraction; a cheaper estimate (a signed distance per cell,
+or reusing the previous step's crossings) is the obvious next optimisation.
+
+GPU: not ported. `GpuSolver::add_body` rejects a PSM body (`not_available`); the case API runs
+any case with a PSM body on the CPU (`gpu_unsupported` warning when the GPU is built in). The
+multigrid hierarchy (CPU) takes PSM bodies through `Solver::add_body` on their level; the
+interface check only sees solid cells, so a PSM body relies on its envelope to stay clear of
+the level interfaces.
+
+Validation (2026-11-29, `cargo test --release -p viaform-fluid --test psm`, CPU, 2D lattices,
+all against interpolated bounce-back on the same case; the machine was shared, so no timings):
+
+| check | target | bounce-back | PSM (Lines, Tau, default) | other PSM variants |
+|---|---|---|---|---|
+| Taylor-Couette torque / analytic, R2 = 16 / 32, tau 0.8, 12000 steps | within 2 % | +0.30 % / +0.05 % | -1.95 % / -0.65 % | case API (mm units, R1 = 8, R2 = 16 cells, 4157 steps): -1.3 % |
+| spinning 24-sided prism r = 10, tip 0.04, tau 0.6: probe pressure rms, band 0.05 to 0.5 per step | 30 dB under bounce-back | 2.65e-6 (0.24 cells flipping per step) | 8.83e-8, 29.6 dB under | Points: 11.8 dB |
+| same, rms about a quadratic trend / second difference | | 5.75e-6 / 4.36e-7 | 23.4 dB / 27.1 dB under | Points: 11.2 / 7.3 dB |
+| rotating plate 24 x 2.5, tip 0.04, tau 0.6: axis torque step jitter (std of step differences over mean) | 10x lower | 13.58 % | 1.73 %, 7.9x (second differences 17.4x) | Points 2.9x; Linear 17.2x |
+| same at tau 0.52 + Smagorinsky 0.14 | | 37.84 % | 7.42 %, 5.1x (second differences 9.7x) | Points 2.0x; Linear 17.2x |
+| plate mean axis torque against bounce-back, tau 0.6 / 0.52 | | | -4.0 % / -1.7 % | Linear +5.4 % / +14.7 % |
+| Galilean: cylinder D = 10 moving at U through rest against fixed in a stream at -U, impulse over 2750 steps, tau 0.65 | a few % | (motion.rs tests) | -0.039 %, worst 250-step window 0.25 % | fixed PSM against fixed bounce-back drag -0.54 % |
+| momentum balance: impulse on the body against the fluid's momentum change | exact | | residual 1.4e-12 | bitwise identical on 1, 3, 7 threads |
+
+Two of the four targets are missed by a small margin with the default and are guarded at the
+level reached (silence at 27 dB, plate jitter at 5x and 3x): the silence gap is 29.6 dB
+instead of 30, the plate jitter 7.9x instead of 10x. What remains on the plate is not step
+noise: the step differences have a lag-1 autocorrelation of +0.68, the second differences
+fall 17x, and 8 sub-samples per axis change little (1.59 %): it is a smooth modulation of
+the load at the cell-passing frequency, the residual lattice anisotropy of a diffuse wall.
+`PsmWeighting::Linear` removes more of it (17x at both viscosities) because `B = eps` is not
+steep near `eps = 1`, but it moves the effective wall with `tau`, visible as a 5 % to 15 %
+shift of the mean torque, so it stays an option, not the default.
+
+Limits and open problems:
+
+- Interior drift. The fluid inside a rotating PSM body slowly loses mass to the outside
+  (Taylor-Couette R2 = 16: mean density inside 0.9992 at 1000 steps, 0.9884 at 21000; the
+  same without the outer wall, 0.9927 at 11000 steps), total mass is conserved. The torque
+  follows on a time scale of about 5e4 steps (R2 = 16, ratio 0.984 at 1000 steps, 0.980 at
+  21000, 0.977 at 51000, relative change still 1.7e-4 per 5000 steps), so a PSM case never
+  reaches a 1e-10 steady criterion; the regularized and BGK collisions behave the same, and
+  setting the deep interior to equilibrium does not stop it. The superposition operator does
+  not drift but gives a torque 9 % low (0.907 at R2 = 16). Not understood yet; for the test a
+  fixed run of 12000 steps is used.
+- Thin bodies. A partially saturated wall is a diffuse, slightly permeable wall about one cell
+  thick: the plate above is 2.5 cells thick and its PSM torque is 4 % under bounce-back at
+  tau 0.6. A part 2 to 3 cells thick (a propeller blade at 0.3 mm) has no interior with `eps =
+  1` and lets some flow through; expect a few percent on loads and a thicker effective
+  section. Resolve blades with at least 4 to 5 cells of thickness before trusting PSM loads
+  beyond that level.
+- `B` (Tau weighting) is steep near `eps = 1` at low `tau` (`dB / deps` 51 at `tau = 0.52`), so
+  any noise in `eps` is amplified there: the Points estimate is not good enough at low
+  viscosity, use Lines.
+- Cost (see above), CPU only.
+
+References for PSM:
+
+- D. R. Noble, J. R. Torczynski, A lattice-Boltzmann method for partially saturated
+  computational cells, Int. J. Mod. Phys. C 9 (1998) 1189-1201.
+- D. R. Holdych, Lattice Boltzmann methods for diffuse and mobile interfaces, PhD thesis,
+  University of Illinois at Urbana-Champaign (2003).
+- O. E. Strack, B. K. Cook, Three-dimensional immersed boundary conditions for moving solids
+  in the lattice-Boltzmann method, Int. J. Numer. Meth. Fluids 55 (2007) 103-125.
+- D. R. J. Owen, C. R. Leonardi, Y. T. Feng, An efficient framework for fluid-structure
+  interaction using the lattice Boltzmann method and immersed moving boundaries, Int. J.
+  Numer. Meth. Eng. 87 (2011) 66-95.
+- S. A. Galindo-Torres, A coupled discrete element lattice Boltzmann method for the
+  simulation of fluid-solid interaction with particles of general shapes, Comput. Methods
+  Appl. Mech. Engrg. 265 (2013) 107-119.
+- T. Kruger, H. Kusumaatmaja, A. Kuzmin, O. Shardt, G. Silva, E. M. Viggen, The Lattice
+  Boltzmann Method: Principles and Practice, Springer (2017), section 11.
 
 ## Aeroacoustics (VF-49)
 

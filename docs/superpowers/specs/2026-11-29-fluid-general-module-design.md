@@ -81,5 +81,15 @@ radiate nothing (noise floor at least 30 dB under today's), Taylor-Couette torqu
 within 3 dB. Until then the module reports loads (thrust, power) and flags far-field levels of
 moving voxelized walls as a noise floor, not a prediction.
 
+Result, 2026-11-29 (CPU only; numbers and method in `docs/fluid/ENGINE.md`, "Partially
+saturated walls"): `motion.wall: "psm"` is in. Taylor-Couette torque -0.65 % at R2 = 32 and
+-1.95 % at R2 = 16 (bounce-back +0.05 % and +0.30 %); the spinning faceted cylinder is 29.6 dB
+quieter than bounce-back in the band above the facet harmonics (target 30 dB); the rotating
+plate's per-step torque jitter falls 7.9x at tau 0.6 and 5.1x at tau 0.52 with LES (target
+10x; 17x with the linear weighting, which shifts the mean torque by 5 to 15 %); a moving body
+matches the fixed body in a stream to 0.04 %. Open: a slow mass drift out of the interior of
+a rotating PSM body (torque relaxes on about 5e4 steps), thin parts of 2 to 3 cells, the GPU
+port, and the Gutin tone check of a rotating plate.
+
 Also found: hover loads keep rising for about 8 revolutions while the wake settles. The
 `not_stationary` check now flags such windows, and the propeller bench averages the last 40 %.

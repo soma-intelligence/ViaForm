@@ -160,6 +160,17 @@ Not yet: thermal on a refined grid, inside-out bodies on a refined grid (`not_av
   - `translation {velocity, ramp_s [0], center?}`.
   - `schedule {axis, center, samples: [{t_s, angle_deg, displacement}]}` or
     `schedule {axis, center, rpm: [[t_s, rpm], ...]}` (an rpm log, integrated to angles).
+  - `wall` on any moving motion (`rotation`, `translation`, `schedule`): `"bounce_back"`
+    [default, re-voxelized every step with interpolated bounce-back and refill] or `"psm"`
+    (partially saturated cells, Noble and Torczynski 1998: each cell near the body gets a
+    solid fraction from 4 x 4 x 4 sub-samples of the geometry and the collision blends fluid
+    and solid operators, so a moving wall changes the fraction smoothly and no cell flips).
+    PSM removes most of the step jitter of the loads and the pressure pulses of flipping
+    cells (measured in `docs/fluid/ENGINE.md`, "Partially saturated walls"), but it is a
+    diffuse wall: thin parts (a blade two to three cells thick) are partly permeable and their
+    loads come out lower than with bounce-back. CPU only: a case with a PSM body runs on the
+    CPU whatever `run.backend` says, with the warning `gpu_unsupported` when the GPU is built
+    in.
 - `outputs`:
   - `loads` [true]: false drops the body from the reports (and a fixed one joins the static
     solids).
@@ -252,7 +263,8 @@ cells wide.
 - `collision`: `"regularized"` [default] or `"bgk"`.
 - `backend`: `"auto"` [the GPU when built in, found, and the case has no thermal (a refined
   case runs on the GPU hierarchy); else the CPU], `"cpu"`, `"gpu"` (falls back to the CPU with
-  the warning `gpu_unavailable` or `gpu_unsupported`).
+  the warning `gpu_unavailable` or `gpu_unsupported`). A case with a thermal field or a body
+  on `motion.wall: "psm"` runs on the CPU.
 - `convergence {tolerance, check_every [100]}`: stop when the relative velocity change between
   two checks falls under `tolerance`.
 - `averaging`: one of `last_fraction` [0.5], `from_s`, `last_revolutions`.
@@ -445,6 +457,7 @@ threads, measured MLUPS.
 ## Limits and next steps
 
 - The GPU backends have no temperature yet; such cases run on the CPU.
+- `motion.wall: "psm"` is not ported to the GPU yet; such cases run on the CPU.
 - Thermal: CPU, uniform grid, fixed bodies; above a cell Peclet number of about 10 (forced air
   convection on millimetre cells is 50 to 200) fronts are bounded by the limiter but about 2
   cells wide.
@@ -455,6 +468,7 @@ threads, measured MLUPS.
   steady loading tone of a low tip Mach rotor (0.03 in the test) is far below it (Bessel
   factor `J_B(B M)`). Measured on prop5 (0.3 and 0.5 mm, `docs/fluid/runs/`): 97 to 104 dB
   at 1 m on permeable surfaces and 90 dB on the blades, against 54 dBA from the BEMT, so
-  far-field levels of moving voxelized walls are a noise floor, not a prediction. A partially
-  saturated wall model is planned (spec `2026-11-29-fluid-general-module-design.md`).
+  far-field levels of moving voxelized walls are a noise floor, not a prediction.
+  `motion.wall: "psm"` (2026-11-29, CPU) is the partially saturated wall model meant to lower
+  that floor; see its measured gains and limits in `ENGINE.md`.
 - The GPU backend steps one at a time during the inlet ramp (the face is set every step).

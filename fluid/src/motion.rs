@@ -568,12 +568,68 @@ pub fn shape_bounds(s: &Shape) -> Option<([f64; 3], [f64; 3])> {
     }
 }
 
+/// How the solver represents the wall of a body.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum WallModel {
+    /// Re-voxelized every step: cells inside are solid, links into them take Bouzidi's
+    /// interpolated bounce-back with the moving-wall term, uncovered cells are refilled. The
+    /// default.
+    #[default]
+    BounceBack,
+    /// Partially saturated cells (Noble and Torczynski 1998): every cell keeps its populations
+    /// and gets a solid fraction from the sub-cell overlap of the body; the collision blends the
+    /// fluid operator with a solid operator at the local body velocity. No cell ever flips.
+    /// CPU only.
+    Psm,
+}
+
+/// Default sub-samples per axis and cell for the PSM solid fraction (4 x 4 x 4 points).
+pub const PSM_SAMPLES: usize = 4;
+
+/// The PSM weight `B(eps)` of the solid collision (Noble and Torczynski 1998 give both).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PsmWeighting {
+    /// `B = eps (tau - 1/2) / ((1 - eps) + (tau - 1/2))`, the paper's second form, which keeps
+    /// the effective wall independent of the viscosity. The default.
+    #[default]
+    Tau,
+    /// `B = eps`, the paper's first form: no steep rise near `eps = 1` at low `tau`, so less
+    /// load fluctuation as a wall crosses cells, but a viscosity-dependent wall.
+    Linear,
+}
+
+/// How the PSM solid fraction of a cell near the surface is measured, with `n` the
+/// sub-samples per axis ([`Body::psm_samples`]).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PsmFraction {
+    /// Covered length of `n x n` segments across the cell along each axis (inside test at
+    /// `n + 1` points per segment, crossings refined by bisection), the three axes weighted by
+    /// the square of their crossing counts. Continuous in the pose: the fraction moves with
+    /// the wall instead of stepping by `1 / n^3`. About seven times the inside tests of
+    /// `Points`. The default.
+    #[default]
+    Lines,
+    /// Share of `n^3` sub-points inside: steps of `1 / n^3` as the wall moves.
+    Points,
+}
+
 /// A rigid body: geometry plus motion.
 #[derive(Clone)]
 pub struct Body {
     geometry: Arc<dyn BodyGeometry>,
     /// The prescribed motion.
     pub motion: Motion,
+    /// Wall model (default [`WallModel::BounceBack`]).
+    pub wall: WallModel,
+    /// PSM sub-samples per axis and cell.
+    pub psm_samples: usize,
+    /// PSM solid fraction estimator.
+    pub psm_fraction: PsmFraction,
+    /// PSM weight of the solid collision.
+    pub psm_weighting: PsmWeighting,
     /// Bounding box in the geometry's frame and units; `None` sweeps the whole domain every
     /// step (correct, slow on big grids).
     pub bounds: Option<([f64; 3], [f64; 3])>,
@@ -586,6 +642,10 @@ impl fmt::Debug for Body {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Body")
             .field("motion", &self.motion)
+            .field("wall", &self.wall)
+            .field("psm_samples", &self.psm_samples)
+            .field("psm_fraction", &self.psm_fraction)
+            .field("psm_weighting", &self.psm_weighting)
             .field("bounds", &self.bounds)
             .field("h", &self.h)
             .field("origin", &self.origin)
@@ -604,6 +664,10 @@ impl Body {
         Body {
             geometry,
             motion,
+            wall: WallModel::BounceBack,
+            psm_samples: PSM_SAMPLES,
+            psm_fraction: PsmFraction::Lines,
+            psm_weighting: PsmWeighting::Tau,
             bounds: None,
             h: 1.0,
             origin: [-0.5; 3],
@@ -638,6 +702,30 @@ impl Body {
     pub fn on_grid(mut self, h: f64, origin: [f64; 3]) -> Body {
         self.h = h;
         self.origin = origin;
+        self
+    }
+
+    /// Sets the wall model.
+    pub fn with_wall(mut self, wall: WallModel) -> Body {
+        self.wall = wall;
+        self
+    }
+
+    /// Sets the PSM sub-samples per axis and cell (1 to 16).
+    pub fn with_psm_samples(mut self, n: usize) -> Body {
+        self.psm_samples = n;
+        self
+    }
+
+    /// Sets the PSM solid fraction estimator.
+    pub fn with_psm_fraction(mut self, f: PsmFraction) -> Body {
+        self.psm_fraction = f;
+        self
+    }
+
+    /// Sets the PSM weight of the solid collision.
+    pub fn with_psm_weighting(mut self, w: PsmWeighting) -> Body {
+        self.psm_weighting = w;
         self
     }
 
@@ -685,6 +773,12 @@ impl Body {
     pub fn validate(&self) -> Result<(), EngineError> {
         if !(self.h > 0.0 && self.h.is_finite()) || self.origin.iter().any(|v| !v.is_finite()) {
             return Err(EngineError::new("bad_parameter", "bad body grid map"));
+        }
+        if !(1..=16).contains(&self.psm_samples) {
+            return Err(EngineError::new(
+                "bad_parameter",
+                "psm_samples must be between 1 and 16",
+            ));
         }
         self.motion.validate()
     }

@@ -21,7 +21,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::EngineError;
 use crate::lattice::{C, CF, CS2, OPP, Q, W, equilibrium};
-use crate::motion::{Body, RigidState};
+use crate::motion::{Body, PsmFraction, PsmWeighting, RigidState, WallModel};
 
 /// Cell kind: fluid whose 18 neighbours are all fluid inside the domain (or across a periodic
 /// face), so the fast pull applies.
@@ -145,6 +145,26 @@ struct MovingLink {
     body: u32,
 }
 
+/// No PSM cell at this index.
+const NO_PSM: u32 = u32::MAX;
+
+/// One partially saturated cell of the current step (Noble and Torczynski 1998).
+#[derive(Clone, Copy, Debug)]
+struct PsmCell {
+    cell: usize,
+    /// Solid fraction from the sub-cell overlap.
+    eps: f64,
+    /// Weight `B = eps (tau - 1/2) / ((1 - eps) + (tau - 1/2))`.
+    b: f64,
+    /// Body velocity at the cell centre.
+    u: [f64; 3],
+    /// Cell centre minus the body's reference point (unwrapped coordinates).
+    r: [f64; 3],
+    body: u32,
+    /// Fully covered and away from the surface band (two cells or more inside the wall).
+    deep: bool,
+}
+
 /// Loads on one body during the last step, lattice units. Torques are about the body's reference
 /// point (its motion centre) at mid-step.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -253,6 +273,10 @@ pub struct Solver {
     mlinks: Vec<MovingLink>,
     body_stats: Vec<BodyStat>,
     refill: Refill,
+    /// Per cell: index into `psm`, or `NO_PSM` (empty while there is no PSM body).
+    psm_index: Vec<u32>,
+    /// Partially saturated cells of the current step, in cell order.
+    psm: Vec<PsmCell>,
 }
 
 /// Read-only view used by the parallel pass.
@@ -279,6 +303,8 @@ struct Pass<'a> {
     sponge: Option<(usize, f64)>,
     links: &'a [(u64, f64)],
     mlinks: &'a [MovingLink],
+    psm_index: &'a [u32],
+    psm: &'a [PsmCell],
 }
 
 #[derive(Clone, Copy)]
@@ -640,6 +666,42 @@ impl<'a> Pass<'a> {
                         }
                     }
                 }
+                if !self.psm_index.is_empty() && self.psm_index[cell] != NO_PSM {
+                    // Partially saturated cell (Noble and Torczynski 1998): the fluid
+                    // collision weighted by 1 - B plus the solid collision weighted by B,
+                    // f = (1 - B) f_fluid + B f_s, with the solid state the bounce-back of the
+                    // non-equilibrium around the body velocity,
+                    // f_s,i = f_eq,i(rho, u_s) + f_opp(i) - f_eq,opp(i)(rho, u).
+                    let p = &self.psm[self.psm_index[cell] as usize];
+                    let mut ef = [0.0; Q];
+                    let mut es = [0.0; Q];
+                    equilibrium(rho, u, &mut ef);
+                    equilibrium(rho, p.u, &mut es);
+                    let b = p.b;
+                    let mut dm = [0.0; 3];
+                    for q in 0..Q {
+                        // Deep inside the body the cell is set to the equilibrium at the body
+                        // velocity (same mass and momentum as the solid operator with B = 1):
+                        // the bounce-back of the non-equilibrium never relaxes, and there the
+                        // trapped fluid drifts in density for tens of thousands of steps.
+                        let fs = if p.deep { es[q] } else { es[q] + pre[OPP[q]] - ef[OPP[q]] };
+                        // Momentum the solid term gives the fluid: B (f_s - f_pre).
+                        let d = b * (fs - pre[q]);
+                        for a in 0..3 {
+                            dm[a] += d * CF[q][a];
+                        }
+                        f[q] = (1.0 - b) * f[q] + b * fs;
+                    }
+                    let fl = [-dm[0], -dm[1], -dm[2]];
+                    let t = cross(p.r, fl);
+                    let s = &mut bstat[p.body as usize];
+                    for a in 0..3 {
+                        s[a] += fl[a];
+                        s[3 + a] += t[a];
+                        s[6 + a] += fl[a];
+                        s[9 + a] += t[a];
+                    }
+                }
                 if let Some(por) = self.porosity {
                     let ns = por[cell];
                     if ns > 0.0 {
@@ -861,6 +923,8 @@ impl Solver {
             mlinks: Vec::new(),
             body_stats: vec![[0.0; 12]; nz],
             refill: Refill::default(),
+            psm_index: Vec::new(),
+            psm: Vec::new(),
             cfg,
         };
         s.init(|_, _, _| (1.0, [0.0; 3]));
@@ -1156,6 +1220,8 @@ impl Solver {
             sponge: self.sponge,
             links: &self.links,
             mlinks: &self.mlinks,
+            psm_index: &self.psm_index,
+            psm: &self.psm,
         };
         let nxny = nx * ny;
         let nb = self.bodies.len().max(1);
@@ -1520,6 +1586,22 @@ impl Solver {
         let b = self.bodies.len();
         let st = body.motion.state(self.steps as f64 + 0.5);
         let reg = self.region_for(&body, &st);
+        if body.wall == WallModel::Psm {
+            // Partially saturated: no cell is ever solid; the solid fractions are built at
+            // the start of every step.
+            if self.psm_index.is_empty() {
+                self.psm_index = vec![NO_PSM; self.solid.len()];
+            }
+            self.bodies.push(BodySlot {
+                body,
+                state: st,
+                region: reg,
+                load: BodyLoad::default(),
+                pending: [0.0; 12],
+            });
+            self.body_stats = vec![[0.0; 12]; self.nz * self.bodies.len()];
+            return Ok(b);
+        }
         let inside = self.inside(&body, &st, &reg);
         let dims = self.dims();
         let periodic = self.periodic_axes();
@@ -1662,12 +1744,26 @@ impl Solver {
         let regions: Vec<Region> = (0..nb)
             .map(|b| self.region_for(&self.bodies[b].body, &states[b]))
             .collect();
+        let psm_body: Vec<bool> = self
+            .bodies
+            .iter()
+            .map(|s| s.body.wall == WallModel::Psm)
+            .collect();
         let insides: Vec<Vec<bool>> = (0..nb)
-            .map(|b| self.inside(&self.bodies[b].body, &states[b], &regions[b]))
+            .map(|b| {
+                if psm_body[b] {
+                    Vec::new()
+                } else {
+                    self.inside(&self.bodies[b].body, &states[b], &regions[b])
+                }
+            })
             .collect();
 
         // 1. Flag the cells each body owned in the previous step.
         for b in 0..nb {
+            if psm_body[b] {
+                continue;
+            }
             let reg = self.bodies[b].region;
             let tag = (b + 1) as u16;
             for k in 0..reg.len() {
@@ -1719,6 +1815,9 @@ impl Solver {
         // 3. Cells still flagged were uncovered.
         let mut fresh: Vec<(usize, usize, [i64; 3])> = Vec::new();
         for b in 0..nb {
+            if psm_body[b] {
+                continue;
+            }
             let reg = self.bodies[b].region;
             let tag = (b + 1) as u16 | OLD;
             for k in 0..reg.len() {
@@ -1878,6 +1977,9 @@ impl Solver {
         // the lever arm at the wall point.
         let mut mlinks = Vec::new();
         for b in 0..nb {
+            if psm_body[b] {
+                continue;
+            }
             let reg = regions[b];
             let st = states[b];
             let body = &self.bodies[b].body;
@@ -1929,6 +2031,11 @@ impl Solver {
         mlinks.sort_unstable_by_key(|l| l.key);
         self.mlinks = mlinks;
 
+        // 6. Partially saturated cells of the PSM bodies.
+        if psm_body.iter().any(|p| *p) {
+            self.update_psm(&psm_body, &states, &regions);
+        }
+
         for (b, slot) in self.bodies.iter_mut().enumerate() {
             slot.state = states[b];
             slot.region = regions[b];
@@ -1936,6 +2043,228 @@ impl Solver {
             slot.load.covered = counts[b].0;
             slot.load.refilled = counts[b].1;
         }
+    }
+}
+
+/// Share of the `n^3` sub-points of a cell inside (`inside` takes an offset from the centre).
+fn psm_points(n: usize, inside: &dyn Fn([f64; 3]) -> bool) -> f64 {
+    let off = |s: usize| (s as f64 + 0.5) / n as f64 - 0.5;
+    let mut c = 0usize;
+    for z in 0..n {
+        for y in 0..n {
+            for x in 0..n {
+                if inside([off(x), off(y), off(z)]) {
+                    c += 1;
+                }
+            }
+        }
+    }
+    c as f64 / (n * n * n) as f64
+}
+
+/// Bisection steps on a segment interval that changes state (resolution `1 / (n 2^steps)`).
+const PSM_BISECT: usize = 10;
+
+/// Covered length of the `n x n` segments across the cell along each axis. The axes are
+/// weighted by the square of their crossing count, each crossing at the position `s` in [0, 1]
+/// along its segment counted as `4 s (1 - s)`, so a crossing that leaves through a segment end
+/// fades out instead of switching the weights (segments parallel to the wall say little).
+fn psm_lines(n: usize, inside: &dyn Fn([f64; 3]) -> bool) -> f64 {
+    let off = |s: usize| (s as f64 + 0.5) / n as f64 - 0.5;
+    let h = 1.0 / n as f64;
+    let mut est = [0.0f64; 3];
+    let mut cross = [0.0f64; 3];
+    for a in 0..3 {
+        let (b, c) = ((a + 1) % 3, (a + 2) % 3);
+        let mut sum = 0.0;
+        for j in 0..n {
+            for l in 0..n {
+                let at = |t: f64| {
+                    let mut o = [0.0; 3];
+                    o[a] = t;
+                    o[b] = off(j);
+                    o[c] = off(l);
+                    inside(o)
+                };
+                let mut t0 = -0.5;
+                let mut s0 = at(t0);
+                for k in 1..=n {
+                    let t1 = -0.5 + k as f64 * h;
+                    let s1 = at(t1);
+                    if s0 == s1 {
+                        if s0 {
+                            sum += h;
+                        }
+                    } else {
+                        // Bisect for the crossing; the inside part is on the side of the
+                        // inside end.
+                        let (mut lo, mut hi) = (t0, t1);
+                        for _ in 0..PSM_BISECT {
+                            let m = 0.5 * (lo + hi);
+                            if at(m) == s0 {
+                                lo = m;
+                            } else {
+                                hi = m;
+                            }
+                        }
+                        let x = 0.5 * (lo + hi);
+                        sum += if s0 { x - t0 } else { t1 - x };
+                        let u = x + 0.5;
+                        cross[a] += 4.0 * u * (1.0 - u);
+                    }
+                    t0 = t1;
+                    s0 = s1;
+                }
+            }
+        }
+        est[a] = sum / (n * n) as f64;
+    }
+    let w: [f64; 3] = cross.map(|c| c * c);
+    let ws = w[0] + w[1] + w[2];
+    if ws == 0.0 {
+        return (est[0] + est[1] + est[2]) / 3.0;
+    }
+    (w[0] * est[0] + w[1] * est[1] + w[2] * est[2]) / ws
+}
+
+/// Partially saturated bodies (`WallModel::Psm`).
+impl Solver {
+    /// Solid fractions, body velocities and weights of the PSM bodies at the mid-step pose.
+    ///
+    /// The cell centres of the sweep box are tested first (one inside test per cell). A cell
+    /// whose 3 x 3 x 3 neighbourhood is mixed, or that touches such a cell, is in the surface
+    /// band: its fraction is the share of `n^3` sub-points (`n = Body::psm_samples`, at
+    /// `(s + 1/2) / n - 1/2` per axis) inside the body. Elsewhere the fraction is 0 or 1 from
+    /// the centre. Where bodies overlap the lower index wins; static solids and cells owned by
+    /// a bounce-back body are left out.
+    fn update_psm(&mut self, psm_body: &[bool], states: &[RigidState], regions: &[Region]) {
+        for c in &self.psm {
+            self.psm_index[c.cell] = NO_PSM;
+        }
+        let dims = self.dims();
+        let periodic = self.periodic_axes();
+        let t1 = self.cfg.tau - 0.5;
+        let mut cells: Vec<PsmCell> = Vec::new();
+        for b in 0..self.bodies.len() {
+            if !psm_body[b] {
+                continue;
+            }
+            let reg = regions[b];
+            let st = states[b];
+            let body = &self.bodies[b].body;
+            let len = reg.len();
+            if len == 0 {
+                continue;
+            }
+            let w = [0, 1, 2].map(|a| (reg.hi[a] - reg.lo[a] + 1) as i64);
+            // A window that is one full period of a periodic axis wraps onto itself (a 2D case
+            // one cell thick); elsewhere the margins put everything outside it in the fluid.
+            let wraps = [0, 1, 2].map(|a| periodic[a] && w[a] == dims[a] as i64);
+            let centre = self.inside(body, &st, &reg);
+            let at = |v: &[bool], k: usize, d: [i64; 3]| -> bool {
+                let mut p = [
+                    k as i64 % w[0] + d[0],
+                    (k as i64 / w[0]) % w[1] + d[1],
+                    k as i64 / (w[0] * w[1]) + d[2],
+                ];
+                for a in 0..3 {
+                    if p[a] < 0 || p[a] >= w[a] {
+                        if !wraps[a] {
+                            return false;
+                        }
+                        p[a] = p[a].rem_euclid(w[a]);
+                    }
+                }
+                v[((p[2] * w[1] + p[1]) * w[0] + p[0]) as usize]
+            };
+            let around = |v: &[bool], k: usize, f: &dyn Fn(bool) -> bool| -> bool {
+                for dz in -1..=1 {
+                    for dy in -1..=1 {
+                        for dx in -1..=1 {
+                            if f(at(v, k, [dx, dy, dz])) {
+                                return true;
+                            }
+                        }
+                    }
+                }
+                false
+            };
+            let mixed: Vec<bool> = (0..len)
+                .into_par_iter()
+                .map(|k| {
+                    let c = centre[k];
+                    around(&centre, k, &|v| v != c)
+                })
+                .collect();
+            let band: Vec<bool> = (0..len)
+                .into_par_iter()
+                .map(|k| mixed[k] || around(&mixed, k, &|v| v))
+                .collect();
+            let n = body.psm_samples.max(1);
+            let mode = body.psm_fraction;
+            let weighting = body.psm_weighting;
+            let eps: Vec<f64> = (0..len)
+                .into_par_iter()
+                .map(|k| {
+                    if !band[k] {
+                        return if centre[k] { 1.0 } else { 0.0 };
+                    }
+                    let p = f64x(reg.at(k));
+                    let ins = |o: [f64; 3]| body.contains(st.to_body([p[0] + o[0], p[1] + o[1], p[2] + o[2]]));
+                    match mode {
+                        PsmFraction::Points => psm_points(n, &ins),
+                        PsmFraction::Lines => psm_lines(n, &ins),
+                    }
+                })
+                .collect();
+            for (k, &e) in eps.iter().enumerate() {
+                if e <= 0.0 {
+                    continue;
+                }
+                let u = reg.at(k);
+                let Some(i) = wrap_cell(dims, periodic, u) else {
+                    continue;
+                };
+                if self.solid[i]
+                    || (!self.owner.is_empty() && self.owner[i] != 0)
+                    || self.psm_index[i] != NO_PSM
+                {
+                    continue;
+                }
+                let p = f64x(u);
+                self.psm_index[i] = 0;
+                cells.push(PsmCell {
+                    cell: i,
+                    eps: e,
+                    b: match weighting {
+                        PsmWeighting::Tau => e * t1 / ((1.0 - e) + t1),
+                        PsmWeighting::Linear => e,
+                    },
+                    u: st.velocity_at(p),
+                    r: sub(p, st.position),
+                    body: b as u32,
+                    deep: e >= 1.0 && !band[k],
+                });
+            }
+        }
+        cells.sort_unstable_by_key(|c| c.cell);
+        for (k, c) in cells.iter().enumerate() {
+            self.psm_index[c.cell] = k as u32;
+        }
+        self.psm = cells;
+    }
+
+    /// Solid fraction of cell `i` from the PSM bodies in the last step (0 without any).
+    pub fn psm_fraction(&self, i: usize) -> f64 {
+        match self.psm_index.get(i) {
+            Some(&k) if k != NO_PSM => self.psm[k as usize].eps,
+            _ => 0.0,
+        }
+    }
+
+    /// Number of cells with a non-zero PSM solid fraction in the last step.
+    pub fn psm_cell_count(&self) -> usize {
+        self.psm.len()
     }
 }
 
@@ -2079,6 +2408,8 @@ impl Solver {
             sponge: self.sponge,
             links: &self.links,
             mlinks: &self.mlinks,
+            psm_index: &self.psm_index,
+            psm: &self.psm,
         };
         let nb = self.bodies.len().max(1);
         let dims = [nx, ny, nz];
