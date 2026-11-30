@@ -60,3 +60,26 @@ Phase 1 in parallel: mesh, moving bodies, acoustics, GPU core. Phase 2: refineme
 moving-body solver), facade. Phase 3: app Fluid workspace and propeller bench. Phase 4: the
 propeller study rerun in the app, prop6 improvements from the literature review (duct, tripped
 transition, annoyance objective, phase sync) using this module.
+
+## Finding and decision, 2026-11-29: moving-wall noise
+
+The first prop5 and Gemfan 51466 runs (0.3 mm and 0.5 mm, `docs/fluid/runs/`) give far-field
+levels of 97 to 104 dB at 1 m on every FW-H surface: closed cylinder, cylinder open on the wake
+side, and the blades themselves (solid surface, 90 dB, nearly all broadband). The BEMT predicts
+54 dBA for prop5. Opening the wake cap made it louder, so the wake crossing the cap is not the
+cause. The common source is the moving wall itself: the blade is re-voxelized each step, cells
+flip between solid and fluid, each flip refills a cell and emits a pressure pulse, and the
+loads jitter by about 50 % per step. That is numerical sound radiated in the lattice, which
+every surface picks up.
+
+Decision: add a partially saturated wall model for moving bodies (Noble and Torczynski 1998,
+solid fraction per cell from the sub-cell overlap of the mesh, so a moving wall changes the
+fraction smoothly instead of flipping cells), as `motion.wall: "psm"` beside the current
+interpolated bounce-back, CPU first, then GPU. Validation: an axisymmetric rotating cylinder must
+radiate nothing (noise floor at least 30 dB under today's), Taylor-Couette torque kept within
+2 %, per-step load jitter of a rotating plate down by 10x, the Gutin tone of a rotating plate
+within 3 dB. Until then the module reports loads (thrust, power) and flags far-field levels of
+moving voxelized walls as a noise floor, not a prediction.
+
+Also found: hover loads keep rising for about 8 revolutions while the wake settles. The
+`not_stationary` check now flags such windows, and the propeller bench averages the last 40 %.

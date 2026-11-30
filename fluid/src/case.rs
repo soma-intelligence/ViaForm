@@ -512,6 +512,11 @@ pub struct AcousticsSpec {
     /// Return the observer pressure histories (f32 base64, default true).
     #[serde(default = "yes")]
     pub signals: bool,
+    /// With several surfaces: `false` (default) adds them up at each observer (surfaces that
+    /// enclose different sources); `true` reports each surface on its own, observer entries
+    /// tagged `surface` (one run comparing FW-H surfaces around the same source).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub separate: bool,
 }
 
 /// An FW-H surface.
@@ -544,6 +549,11 @@ pub enum SurfaceSpec {
         n_axial: Option<usize>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         n_rings: Option<usize>,
+        /// End caps kept: `both` (closed, the default), `end` (only the `+axis` cap, open on
+        /// the `-axis` side), `start` (only the `-axis` cap) or `none`. Open the side a wake
+        /// or jet leaves through.
+        #[serde(default, skip_serializing_if = "CylinderCaps::is_both")]
+        caps: CylinderCaps,
     },
     /// The wall of a body (loading noise and the thickness noise of its motion).
     Solid {
@@ -551,6 +561,34 @@ pub enum SurfaceSpec {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         max_panels: Option<usize>,
     },
+}
+
+/// End caps of a permeable cylinder.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CylinderCaps {
+    #[default]
+    Both,
+    /// Only the cap on the `+axis` side.
+    End,
+    /// Only the cap on the `-axis` side.
+    Start,
+    None,
+}
+
+impl CylinderCaps {
+    fn is_both(&self) -> bool {
+        *self == CylinderCaps::Both
+    }
+    /// `[-axis cap, +axis cap]` kept.
+    pub fn kept(self) -> [bool; 2] {
+        match self {
+            CylinderCaps::Both => [true, true],
+            CylinderCaps::End => [false, true],
+            CylinderCaps::Start => [true, false],
+            CylinderCaps::None => [false, false],
+        }
+    }
 }
 
 /// Where an observer is fixed.
@@ -971,6 +1009,7 @@ struct AcPlan {
     harmonics: usize,
     psycho: bool,
     signals: bool,
+    separate: bool,
     /// Why no far-field signal can be computed (record too short), found before the run.
     skip: Option<String>,
 }
@@ -2030,7 +2069,7 @@ fn resolve(case: &Case) -> Result<Plan, (Vec<Issue>, Vec<Issue>)> {
                     let p = ac::permeable_box(center.map(|v| v * ls), half.map(|v| v * ls), n);
                     surfaces.push((name.clone().unwrap_or(format!("surface {si}")), p, None));
                 }
-                SurfaceSpec::PermeableCylinder { name, center, axis, radius, length, n_theta, n_axial, n_rings } => {
+                SurfaceSpec::PermeableCylinder { name, center, axis, radius, length, n_theta, n_axial, n_rings, caps } => {
                     if !(*radius > 0.0 && *length > 0.0) || norm(*axis) == 0.0 {
                         errs.push(Issue::new("bad_surface", "cylinder radius, length and axis must be positive").at(&path));
                         continue;
@@ -2052,7 +2091,7 @@ fn resolve(case: &Case) -> Result<Plan, (Vec<Issue>, Vec<Issue>)> {
                     let nt = n_theta.unwrap_or(((2.0 * std::f64::consts::PI * radius / finest).round() as usize).clamp(12, 96));
                     let na = n_axial.unwrap_or(((length / finest).round() as usize).clamp(2, 32));
                     let nr = n_rings.unwrap_or(((radius / finest).round() as usize).clamp(2, 16));
-                    let p = ac::permeable_cylinder(center.map(|v| v * ls), *axis, radius * ls, length * ls, nt, na, nr);
+                    let p = ac::permeable_cylinder_caps(center.map(|v| v * ls), *axis, radius * ls, length * ls, nt, na, nr, caps.kept());
                     surfaces.push((name.clone().unwrap_or(format!("surface {si}")), p, None));
                 }
                 SurfaceSpec::Solid { body, max_panels } => match bodies.iter().position(|b| &b.name == body) {
@@ -2172,7 +2211,7 @@ fn resolve(case: &Case) -> Result<Plan, (Vec<Issue>, Vec<Issue>)> {
         } else if samples < 64 {
             warns.push(Issue::new("short_acoustic_record", format!("only {samples} acoustic samples: lengthen the run or sample more often")).at("acoustics").with(json!({"samples": samples})));
         }
-        AcPlan { surfaces, observers, every, start, bpf, harmonics, psycho: a.psychoacoustics, signals: a.signals, skip }
+        AcPlan { surfaces, observers, every, start, bpf, harmonics, psycho: a.psychoacoustics, signals: a.signals, separate: a.separate, skip }
     });
 
     // Thermal.
@@ -3456,7 +3495,32 @@ impl Blocks {
     fn column(&self, i: usize) -> Vec<f64> {
         self.means.iter().map(|b| b[i]).collect()
     }
+    /// Means of component `i` over the first and second halves of the complete blocks, and
+    /// the standard error of their difference (from the block scatter in each half). `None`
+    /// under 4 blocks.
+    fn halves(&self, i: usize) -> Option<(f64, f64, f64)> {
+        let nb = self.means.len();
+        if nb < 4 {
+            return None;
+        }
+        let h = nb / 2;
+        let part = |b: &[Vec<f64>]| {
+            let n = b.len() as f64;
+            let m = b.iter().map(|x| x[i]).sum::<f64>() / n;
+            let var = b.iter().map(|x| (x[i] - m).powi(2)).sum::<f64>() / (n - 1.0);
+            (m, var / n)
+        };
+        let ((m1, v1), (m2, v2)) = (part(&self.means[..h]), part(&self.means[nb - h..]));
+        Some((m1, m2, (v1 + v2).sqrt()))
+    }
 }
+
+/// A mean whose two halves of the averaging window differ by more than this many standard
+/// errors of the difference, and by more than [`DRIFT_FLOOR`] of the mean, is flagged
+/// `not_stationary`: the flow was still settling (a hover wake takes several revolutions).
+pub const DRIFT_SIGMAS: f64 = 3.0;
+/// Relative drift under which a mean is never flagged.
+pub const DRIFT_FLOOR: f64 = 0.02;
 
 /// Everything a run returns.
 #[derive(Clone, Debug, Serialize)]
@@ -4133,6 +4197,48 @@ fn run_plan(plan: &Plan, mut ctl: RunControl<'_>) -> Result<CaseResult, EngineEr
                 });
             }
         }
+        // Stationarity: thrust, power and axis torque when given, else the force components.
+        if in_window {
+            let mut picks: Vec<(usize, &str)> = vec![];
+            if b.thrust_dir.is_some() {
+                picks.push((7, "thrust_n"));
+            }
+            if b.omega != 0.0 {
+                picks.push((8, "power_w"));
+            }
+            if picks.is_empty() {
+                picks = vec![(0, "force_x_n"), (1, "force_y_n"), (2, "force_z_n")];
+            }
+            let mut drift = serde_json::Map::new();
+            let mut moving = vec![];
+            for (i, key) in picks {
+                let Some((m1, m2, se)) = wblk[r].halves(i) else { continue };
+                let mean = st[i].mean;
+                let rel = if mean != 0.0 { (m2 - m1) / mean.abs() } else { 0.0 };
+                let flagged = (m2 - m1).abs() > DRIFT_SIGMAS * se && rel.abs() > DRIFT_FLOOR;
+                drift.insert(key.into(), json!({"first_half": m1, "second_half": m2, "sem_difference": se, "relative": rel, "stationary": !flagged}));
+                if flagged {
+                    moving.push(format!("{key} {:+.1} %", 100.0 * rel));
+                }
+            }
+            if !drift.is_empty() {
+                o["stationarity"] = Value::Object(drift.clone());
+            }
+            if !moving.is_empty() {
+                warnings.push(
+                    Issue::new(
+                        "not_stationary",
+                        format!(
+                            "{}: the second half of the averaging window differs from the first ({}): the flow was still settling; run longer or average a later window",
+                            b.name,
+                            moving.join(", ")
+                        ),
+                    )
+                    .at(&format!("bodies[{bi}]"))
+                    .with(Value::Object(drift)),
+                );
+            }
+        }
         if let Some(rf) = &b.reference {
             let v = rf.velocity.unwrap_or(norm(plan.free_stream).max(1e-30));
             let area = rf.area * plan.ls * plan.ls;
@@ -4307,6 +4413,7 @@ fn acoustics_results(plan: &Plan, a: &AcPlan, rec: AcRec, warnings: &mut Vec<Iss
         })
         .collect();
     let mut per_obs: Vec<Option<ac::Signal>> = vec![None; observers.len()];
+    let mut per_surface: Vec<(String, Vec<Option<ac::Signal>>)> = vec![];
     let mut surfaces_out = vec![];
     let medium_json = json!({"rho0": medium.rho0, "c0": medium.c0, "flight_ms": medium.flight});
     let note = "density on permeable surfaces is rho0 + p'/c0^2 (the lattice's own sound speed differs from the fluid's)";
@@ -4331,6 +4438,10 @@ fn acoustics_results(plan: &Plan, a: &AcPlan, rec: AcRec, warnings: &mut Vec<Iss
         }
         match ac::fwh(s, &medium, &observers, None) {
             Ok(sig) => {
+                if a.separate {
+                    per_surface.push((a.surfaces[si].0.clone(), sig.into_iter().map(Some).collect()));
+                    continue;
+                }
                 for (o, g) in sig.into_iter().enumerate() {
                     per_obs[o] = Some(match per_obs[o].take() {
                         None => g,
@@ -4341,11 +4452,12 @@ fn acoustics_results(plan: &Plan, a: &AcPlan, rec: AcRec, warnings: &mut Vec<Iss
             Err(e) => warnings.push(Issue::new("acoustics_failed", format!("{}: {e}", a.surfaces[si].0)).at("acoustics")),
         }
     }
-    let obs_out: Vec<Value> = a
-        .observers
-        .iter()
-        .zip(per_obs)
-        .map(|((name, pos, frame), sig)| {
+    let groups: Vec<(Option<String>, Vec<Option<ac::Signal>>)> =
+        if a.separate { per_surface.into_iter().map(|(n, v)| (Some(n), v)).collect() } else { vec![(None, per_obs)] };
+    let obs_out: Vec<Value> = groups
+        .into_iter()
+        .flat_map(|(surface, sigs)| a.observers.iter().zip(sigs).map(move |(o, sig)| (surface.clone(), o, sig)))
+        .map(|(surface, (name, pos, frame), sig)| {
             let Some(sig) = sig else { return json!({"name": name, "error": "no signal"}) };
             let p = sig.total();
             let fs = sig.fs();
@@ -4356,6 +4468,9 @@ fn acoustics_results(plan: &Plan, a: &AcPlan, rec: AcRec, warnings: &mut Vec<Iss
                 "loading_oaspl_db": ac::oaspl(&sig.loading),
                 "samples": p.len(), "fs_hz": fs, "t0_s": sig.t0,
             });
+            if let Some(sn) = &surface {
+                o["surface"] = json!(sn);
+            }
             // Spectra need a few segments' worth of samples; a short signal keeps the levels.
             if p.len() >= 32 {
                 let nseg = p.len().clamp(16, 1 << 12);

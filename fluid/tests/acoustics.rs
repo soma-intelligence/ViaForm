@@ -352,6 +352,30 @@ fn helper_surfaces_are_closed() {
 }
 
 #[test]
+fn open_cylinder_drops_only_the_chosen_cap() {
+    let (r, l) = (0.35, 0.3);
+    let ez = [0.0, 0.0, 1.0];
+    let full = permeable_cylinder([0.0; 3], ez, r, l, 48, 6, 3);
+    for (caps, missing) in [([false, true], 1.0), ([true, false], -1.0)] {
+        let p = permeable_cylinder_caps([0.0; 3], ez, r, l, 48, 6, 3, caps);
+        assert_eq!(p.len(), full.len() - 48 * 3);
+        let mut s = [0.0; 3];
+        for q in &p {
+            for (si, ni) in s.iter_mut().zip(q.normal) {
+                *si += ni * q.area;
+            }
+        }
+        // The open cap's outward normal is missing from the sum: -n of the dropped cap.
+        let want = missing * PI * r * r;
+        assert!(s[0].abs() < 1e-12 && s[1].abs() < 1e-12 && (s[2] - want).abs() < 1e-9, "{s:?}");
+        // The kept cap is on the expected side.
+        let ends: Vec<f64> = p.iter().filter(|q| q.normal[2].abs() > 0.5).map(|q| q.centroid[2]).collect();
+        assert!(ends.iter().all(|z| (z * missing - 0.5 * l).abs() < 1e-12));
+    }
+    assert_eq!(permeable_cylinder_caps([0.0; 3], ez, r, l, 48, 6, 3, [false, false]).len(), 48 * 6);
+}
+
+#[test]
 fn fft_matches_a_direct_dft() {
     for n in [1usize, 2, 12, 64, 100, 127] {
         let x: Vec<f64> = (0..n).map(|i| ((i * 7 + 3) % 11) as f64 - 5.0 + 0.1 * i as f64).collect();

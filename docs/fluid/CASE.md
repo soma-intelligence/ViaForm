@@ -188,7 +188,10 @@ Ffowcs Williams and Hawkings, Farassat 1A (`viaform_fluid::acoustics`).
 ```
 
 - Surfaces: `permeable_box {center, half, panels?}`, `permeable_cylinder {center, axis, radius,
-  length, n_theta?, n_axial?, n_rings?}` (panel counts default from the cell size), and
+  length, n_theta?, n_axial?, n_rings?, caps?}` (panel counts default from the cell size;
+  `caps` `both` [closed], `end` keeps only the `+axis` cap, `start` only the `-axis` cap,
+  `none`: open the end a wake or jet leaves through, since FW-H counts the turbulent flux
+  crossing a cap as sound), and
   `solid {body, max_panels [20000]}` on a body's wall (boxes, cylinders and spheres as panel
   sets, meshes as triangles or, above `max_panels`, triangles clustered per cell and per
   dominant normal direction). Several surfaces add up at each observer.
@@ -401,8 +404,12 @@ threads, measured MLUPS.
   `blades` [2], `axis` and `thrust_direction` (along x, y or z) [+z]. The box is 4 D across and
   6 D along the axis, with 4 D of wake opposite the thrust and 2 D ahead, far-field faces, auto
   refinement (`levels` [2], margin 12, finest cell `D / cells_per_diameter` [32]), 4 revolutions
-  averaged over the last 2.5. FW-H on a permeable cylinder of radius 0.6 D and length 0.6 D
-  (record placed by the engine), observers at `observer_distance_m` [1] and
+  averaged over the last 2.5. FW-H surface by `fwh` (record placed by the engine):
+  `open_cylinder` [default], radius 0.6 D, from 0.3 D ahead of the disc to 1.2 D down the
+  wake, open where the wake leaves (`caps: "end"`), so the wake's turbulent flux is not
+  counted as sound; `closed_cylinder`, the closed 0.6 D by 0.6 D cylinder, whose downstream
+  cap the wake crosses (kept for comparison); `solid`, on the blades (loading and thickness
+  noise only, no broadband from the wake). Observers at `observer_distance_m` [1] and
   `observer_angles_deg` [135, 90] from the thrust direction. `slice` [true]: a `mid plane`
   probe through the hub holding the rotor axis and the observers' radial direction (normal y
   for a z axis, z for x, x for y; velocity, pressure, vorticity) and `run.live` every 2 s.
@@ -446,5 +453,8 @@ threads, measured MLUPS.
   (`lattice_body`). Correct, slower on large grids.
 - FW-H on permeable surfaces sees the broadband pressure noise of moving staircase walls; the
   steady loading tone of a low tip Mach rotor (0.03 in the test) is far below it (Bessel
-  factor `J_B(B M)`). Interpolated moving walls would lower that floor.
+  factor `J_B(B M)`). Measured on prop5 (0.3 and 0.5 mm, `docs/fluid/runs/`): 97 to 104 dB
+  at 1 m on permeable surfaces and 90 dB on the blades, against 54 dBA from the BEMT, so
+  far-field levels of moving voxelized walls are a noise floor, not a prediction. A partially
+  saturated wall model is planned (spec `2026-11-29-fluid-general-module-design.md`).
 - The GPU backend steps one at a time during the inlet ramp (the face is set every step).

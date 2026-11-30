@@ -304,6 +304,17 @@ pub fn permeable_box(center: [f64; 3], half: [f64; 3], n: [usize; 3]) -> Vec<Pan
 /// cap (annular sectors, centroid at the sector's area centroid). Side panels sit on the true
 /// surface with the true area (midpoint rule).
 pub fn permeable_cylinder(center: [f64; 3], axis: [f64; 3], radius: f64, length: f64, n_theta: usize, n_axial: usize, n_rings: usize) -> Vec<Panel> {
+    permeable_cylinder_caps(center, axis, radius, length, n_theta, n_axial, n_rings, [true, true])
+}
+
+/// As [`permeable_cylinder`], with each end cap kept or left open: `caps[0]` is the cap on
+/// the `-axis` side, `caps[1]` the one on the `+axis` side. An open end lets a jet or a wake
+/// leave the surface without crossing it: the turbulent flux of a wake through a cap is not
+/// sound but FW-H counts it as such (the end-cap problem of permeable surfaces), so the cap a
+/// wake leaves through is the one to open, with the side long enough that the rays to the
+/// observers cross the side.
+#[allow(clippy::too_many_arguments)]
+pub fn permeable_cylinder_caps(center: [f64; 3], axis: [f64; 3], radius: f64, length: f64, n_theta: usize, n_axial: usize, n_rings: usize, caps: [bool; 2]) -> Vec<Panel> {
     let ez = scale(axis, 1.0 / norm(axis));
     let trial = if ez[0].abs() < 0.9 { [1.0, 0.0, 0.0] } else { [0.0, 1.0, 0.0] };
     let ex = {
@@ -331,7 +342,10 @@ pub fn permeable_cylinder(center: [f64; 3], axis: [f64; 3], radius: f64, length:
             let (r1, r2) = (ir as f64 * dr, (ir + 1) as f64 * dr);
             let area = 0.5 * (r2 * r2 - r1 * r1) * dth;
             let rc = 2.0 / 3.0 * (r2.powi(3) - r1.powi(3)) / (r2 * r2 - r1 * r1) * sinc;
-            for side in [-1.0, 1.0] {
+            for (side, keep) in [(-1.0, caps[0]), (1.0, caps[1])] {
+                if !keep {
+                    continue;
+                }
                 let p = add(center, add(scale(er, rc), scale(ez, side * 0.5 * length)));
                 out.push(Panel { centroid: p, normal: scale(ez, side), area });
             }

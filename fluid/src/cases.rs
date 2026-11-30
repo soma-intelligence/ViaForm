@@ -394,6 +394,9 @@ fn propeller_one(p: &Value) -> Result<Value, EngineError> {
         Some(m) => m.clone(),
         None => test_rotor(d, blades, 20.0),
     };
+    // A hover wake takes several revolutions to settle: average the last 40 % of the run
+    // (at most what follows a 1.5 revolution start).
+    let averaged = (0.4 * revs).min(revs - 1.5).max(0.5).min(revs);
     let geometry = json!({"type": "mesh", "mesh": mesh, "transform": p.get("transform").cloned().unwrap_or(json!({}))});
     // Domain: 4 D across, 6 D along the axis; the wake (opposite the thrust) gets 4 D, 2 D ahead.
     let mut size = [4.0 * d; 3];
@@ -433,7 +436,7 @@ fn propeller_one(p: &Value) -> Result<Value, EngineError> {
             "outputs": {"thrust_direction": thrust, "rotor": {"diameter": d, "blades": blades}}
         }],
         "run": {"duration": {"revolutions": revs}, "mach": 0.1, "les": "auto", "backend": p_str(p, "backend", "auto")?,
-                "averaging": {"last_revolutions": (revs - 1.5).max(0.5).min(revs)}}
+                "averaging": {"last_revolutions": averaged}}
     });
     if p.get("slice").and_then(Value::as_bool).unwrap_or(true) {
         // The plane holding the rotor axis and the observers' radial direction, through the hub.
@@ -445,8 +448,32 @@ fn propeller_one(p: &Value) -> Result<Value, EngineError> {
         case.as_object_mut().map(|o| o.remove("refinement"));
     }
     if p.get("acoustics").and_then(Value::as_bool).unwrap_or(true) {
+        // `open_cylinder` (default): 0.3 D ahead of the disc, 1.2 D down the wake, open where the
+        // wake leaves, so the wake's turbulent flux is not counted as sound and the rays to
+        // observers down to about 25 deg off the wake axis still cross the side.
+        // `closed_cylinder`: the closed 0.6 D cylinder (the wake crosses its downstream cap).
+        // `solid`: FW-H on the blades themselves (loading and thickness noise only).
+        let tn = (thrust[0] * thrust[0] + thrust[1] * thrust[1] + thrust[2] * thrust[2]).sqrt();
+        let t = thrust.map(|v| v / tn);
+        // `all`: the three in one run, each reported on its own (`separate`).
+        let one = |k: &str| -> Result<Value, EngineError> {
+            Ok(match k {
+                "open_cylinder" => json!({"type": "permeable_cylinder", "name": "FW-H open cylinder",
+                    "center": t.map(|v| -0.45 * d * v), "axis": thrust, "radius": 0.6 * d, "length": 1.5 * d, "caps": "end"}),
+                "closed_cylinder" => json!({"type": "permeable_cylinder", "name": "FW-H cylinder", "center": [0, 0, 0], "axis": thrust, "radius": 0.6 * d, "length": 0.6 * d}),
+                "solid" => json!({"type": "solid", "body": name}),
+                other => return Err(EngineError::new("bad_params", format!("fwh: {other} (expected open_cylinder, closed_cylinder, solid or all)"))),
+            })
+        };
+        let kind = p_str(p, "fwh", "open_cylinder")?;
+        let surfaces = if kind == "all" {
+            vec![one("open_cylinder")?, one("closed_cylinder")?, one("solid")?]
+        } else {
+            vec![one(&kind)?]
+        };
         case["acoustics"] = json!({
-            "surfaces": [{"type": "permeable_cylinder", "name": "FW-H cylinder", "center": [0, 0, 0], "axis": thrust, "radius": 0.6 * d, "length": 0.6 * d}],
+            "surfaces": surfaces,
+            "separate": kind == "all",
             "observers": observers,
             "harmonics": 5
         });
