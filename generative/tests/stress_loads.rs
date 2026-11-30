@@ -394,3 +394,35 @@ fn a_torque_on_a_lopsided_target_puts_no_net_force() {
     let a = r.report.cases[0].applied;
     assert!(a.iter().all(|x| x.abs() < 1e-6), "net force {a:?}");
 }
+
+/// A load inside a refined cube: the elements next to a load are not judged on the part grid
+/// (the nodal forces there are not the stress), and the cube leaves out the same width round
+/// it. A 1.2 mm strip held at both ends and pressed at its middle by 250 N on a 0.7 x 2 mm
+/// patch (a cord): the beam moment is P L / 8 at the middle and at the ends; no cube may fall
+/// far under the beam's figure.
+#[test]
+fn a_load_inside_a_refined_cube_keeps_the_part_grid_band() {
+    let mesh = shape([-26.0, -3.0, -2.0], [26.0, 3.0, 2.0], 0.1, |p| {
+        p[1].abs() <= 3.0 && ((p[0].abs() <= 20.5 && p[2].abs() <= 0.6) || (p[0].abs() >= 20.0 && p[0].abs() <= 26.0 && p[2].abs() <= 2.0))
+    });
+    let hold = |x0: f64, x1: f64| Fixture { name: format!("end {x0}"), target: Target::Region { region: Region::Box { min: [x0, -4.0, -3.0], max: [x1, 4.0, 3.0] } }, fix: [true; 3], optional: false };
+    let setup = Setup::Cases {
+        fixtures: vec![hold(-27.0, -19.5), hold(19.5, 27.0)],
+        cases: vec![Case {
+            name: "press".into(),
+            loads: vec![Load::Force { target: Target::Region { region: Region::Box { min: [-0.35, -1.0, 0.3], max: [0.35, 1.0, 1.0] } }, force: [0.0, 0.0, -250.0] }],
+            ..Default::default()
+        }],
+    };
+    let opts = Options { voxel: Some(0.6), refine: Some(stress::Refine { wall_voxels: 6.0, boxes: 3, ..stress::Refine::default() }), ..Options::default() };
+    let r = stress::stress_test(&mesh, &iso_material(), &setup, &opts).unwrap();
+    let c = &r.report.cases[0];
+    println!("{:?} SF {:.3} {:?}", c.refine_note, c.safety_factor, c.ill_posed);
+    assert!(!c.submodels.is_empty(), "{:?}", c.refine_note);
+    // The beam: P L / 8 over 39 mm of strip between the holds, 6 M / (b t^2).
+    let beam = 500.0 / (6.0 * (250.0 * 39.0 / 8.0) / (6.0 * 1.44));
+    for s in &c.submodels {
+        println!("cube at {:?}: SF {:.3} at {:?}, loads inside {}, beam {beam:.3}", s.center, s.safety_factor, s.critical_at, s.loads_inside);
+        assert!(s.safety_factor > 0.6 * beam, "cube at {:?}: SF {} against the beam's {beam}", s.center, s.safety_factor);
+    }
+}

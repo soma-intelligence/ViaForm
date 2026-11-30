@@ -1855,7 +1855,11 @@ impl<'a> Context<'a> {
         let origin: [f64; 3] = std::array::from_fn(|a| g.origin[a] + lo[a] as f64 * hc);
         let grid = Grid { n, h: hf, origin };
         let vox = voxelize::voxelize_on(self.mesh, grid)?;
-        let ctx = Context::new(self.mesh, &vox, self.options, self.material, true);
+        // The band left unjudged round loads and holds keeps the part grid's width (its rings
+        // of part voxels in fine voxels): the contact under a cord or a pin is not what the
+        // cube is for, and a one-fine-voxel band would read its nodal forces as stress.
+        let local = Options { exclude_layers: self.options.exclude_layers.max(1) * m, ..self.options.clone() };
+        let ctx = Context::new(self.mesh, &vox, &local, self.material, true);
         let (labels, npieces) = voxelize::pieces(&grid, &vox.solid);
         let mat = voxelize::material_nodes(&grid, &vox.solid);
         // A cut node: a fine node on a face of the cube with part material just across that
