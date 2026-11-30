@@ -61,6 +61,18 @@ fn one() -> f64 {
     1.0
 }
 
+/// Absorbing layer (sponge) in front of the pressure faces, see [`Solver::set_absorbing_layer`].
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Sponge {
+    /// Thickness, cells from the face.
+    pub cells: usize,
+    /// Relaxation rate per step at the face (quadratic ramp to zero at `cells`).
+    pub strength: f64,
+    /// Weight of the exponential time average that is the target velocity, per step
+    /// (`1 / filter steps`); 0 keeps the cell's own velocity (density only).
+    pub alpha: f64,
+}
+
 /// Inlet profile.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -275,7 +287,10 @@ pub struct Solver {
     pub torque_center: [f64; 3],
     steps: u64,
     reflect: [[usize; Q]; 8],
-    sponge: Option<(usize, f64)>,
+    sponge: Option<Sponge>,
+    /// Per cell, the time-averaged velocity the absorbing layer relaxes toward (empty unless
+    /// the layer relaxes the velocity).
+    mean: Vec<[f64; 3]>,
     links: Vec<(u64, f64)>,
     bodies: Vec<BodySlot>,
     /// Per cell: 0, or 1 + the index of the body covering it (empty while there is no body).
@@ -310,7 +325,7 @@ struct Pass<'a> {
     reflect: &'a [[usize; Q]; 8],
     center: [f64; 3],
     col: Col,
-    sponge: Option<(usize, f64)>,
+    sponge: Option<Sponge>,
     links: &'a [(u64, f64)],
     mlinks: &'a [MovingLink],
     psm_index: &'a [u32],
@@ -579,14 +594,18 @@ impl<'a> Pass<'a> {
         (self.kind[self.cell(a, b, d)] != SOLID).then_some((a, b, d))
     }
 
-    fn outlet_distance(&self, x: usize, y: usize, z: usize) -> usize {
+    /// Cells to the nearest pressure face and that face's density.
+    fn outlet_distance(&self, x: usize, y: usize, z: usize) -> (usize, f64) {
         let p = [x, y, z];
         let n = [self.nx, self.ny, self.nz];
-        let mut d = usize::MAX;
+        let mut d = (usize::MAX, 1.0);
         for fi in 0..6 {
-            if let Face::Pressure { .. } = self.faces[fi] {
+            if let Face::Pressure { density } = self.faces[fi] {
                 let a = fi / 2;
-                d = d.min(if fi % 2 == 0 { p[a] } else { n[a] - 1 - p[a] });
+                let v = if fi % 2 == 0 { p[a] } else { n[a] - 1 - p[a] };
+                if v < d.0 {
+                    d = (v, density);
+                }
             }
         }
         d
@@ -597,6 +616,7 @@ impl<'a> Pass<'a> {
         z: usize,
         dst: &mut [f64],
         mac: &mut [[f64; 4]],
+        mean: &mut [[f64; 3]],
         stat: &mut PlaneStat,
         bstat: &mut [BodyStat],
     ) {
@@ -662,17 +682,33 @@ impl<'a> Pass<'a> {
                     }
                     None => collide(&mut f, &self.col),
                 };
-                if let Some((cells, strength)) = self.sponge {
-                    // Density sponge in front of pressure outlets: relaxes rho toward 1 at
-                    // fixed velocity, which absorbs the acoustic waves an outlet reflects.
-                    let d = self.outlet_distance(x, y, z);
-                    if d < cells {
-                        let xi = 1.0 - d as f64 / cells as f64;
-                        let k = strength * xi * xi * (1.0 - rho);
+                if let Some(sp) = self.sponge {
+                    // Absorbing layer in front of pressure faces (Xu and Sagaut 2013):
+                    // f += sigma(d) (f_eq(rho_t, u_t) - f_eq(rho, u)), with rho_t the face's
+                    // density and u_t the cell's velocity averaged in time by an exponential
+                    // filter (as in selective frequency damping, Akervik et al. 2006), so the
+                    // waves and eddies are damped and the mean outflow passes. Without the
+                    // filter u_t = u and only the density relaxes.
+                    let (d, rho_t) = self.outlet_distance(x, y, z);
+                    if d < sp.cells {
+                        let xi = 1.0 - d as f64 / sp.cells as f64;
+                        let s = sp.strength * xi * xi;
+                        let ut = if sp.alpha > 0.0 {
+                            let m = &mut mean[c];
+                            let t = *m;
+                            for a in 0..3 {
+                                m[a] += sp.alpha * (u[a] - t[a]);
+                            }
+                            t
+                        } else {
+                            u
+                        };
+                        let mut et = [0.0; Q];
                         let mut e = [0.0; Q];
-                        equilibrium(1.0, u, &mut e);
+                        equilibrium(rho_t, ut, &mut et);
+                        equilibrium(rho, u, &mut e);
                         for q in 0..Q {
-                            f[q] += k * e[q];
+                            f[q] += s * (et[q] - e[q]);
                         }
                     }
                 }
@@ -932,6 +968,7 @@ impl Solver {
             steps: 0,
             reflect,
             sponge: None,
+            mean: Vec::new(),
             links: Vec::new(),
             bodies: Vec::new(),
             owner: Vec::new(),
@@ -1011,6 +1048,12 @@ impl Solver {
             ));
         }
         self.cfg.faces[i] = face;
+        if let Some(sp) = self.sponge
+            && sp.alpha > 0.0
+            && self.mean.is_empty()
+        {
+            self.set_absorbing_layer(sp.cells, sp.strength, Some(1.0 / sp.alpha));
+        }
         Ok(())
     }
 
@@ -1019,7 +1062,44 @@ impl Solver {
     /// a velocity inlet and a pressure outlet otherwise reflect back and forth for thousands of
     /// steps at low viscosity; `cells = 0` turns it off.
     pub fn set_sponge(&mut self, cells: usize, strength: f64) {
-        self.sponge = (cells > 0 && strength > 0.0).then_some((cells, strength.min(1.0)));
+        self.set_absorbing_layer(cells, strength, None);
+    }
+
+    /// Absorbing layer of `cells` cells in front of every pressure face (outlets and far
+    /// field): after the collision, `f += sigma(d) (f_eq(rho_t, u_t) - f_eq(rho, u))` with
+    /// `sigma = strength (1 - d / cells)^2` at `d` cells from the face (Xu and Sagaut 2013),
+    /// `rho_t` that face's density and `u_t` the cell's velocity low-pass filtered in time,
+    /// `u_t += (u - u_t) / filter_steps` every step (the target of selective frequency damping,
+    /// Akervik et al. 2006). Waves and eddies faster than the filter are absorbed, the mean
+    /// outflow passes. `filter_steps = None` relaxes the density only ([`Solver::set_sponge`]);
+    /// `cells = 0` turns the layer off. The average starts from the current velocity field and
+    /// restarts with [`Solver::init`].
+    pub fn set_absorbing_layer(&mut self, cells: usize, strength: f64, filter_steps: Option<f64>) {
+        let alpha = filter_steps.filter(|t| *t >= 1.0).map_or(0.0, |t| 1.0 / t);
+        self.sponge = (cells > 0 && strength > 0.0).then_some(Sponge {
+            cells,
+            strength: strength.min(1.0),
+            alpha,
+        });
+        let has_face = self.cfg.faces.iter().any(|f| matches!(f, Face::Pressure { .. }));
+        if self.sponge.is_some() && alpha > 0.0 && has_face {
+            if self.mean.is_empty() {
+                self.mean = self.mac.iter().map(|m| [m[1], m[2], m[3]]).collect();
+            }
+        } else {
+            self.mean = Vec::new();
+        }
+    }
+
+    /// The absorbing layer in use.
+    pub fn sponge(&self) -> Option<Sponge> {
+        self.sponge
+    }
+
+    /// The time-averaged velocity field of the absorbing layer (empty without velocity
+    /// relaxation; only cells inside the layer are kept up to date).
+    pub fn sponge_mean(&self) -> &[[f64; 3]] {
+        &self.mean
     }
 
     /// Wall distances for interpolated bounce-back (Bouzidi, Firdaouss and Lallemand 2001).
@@ -1152,6 +1232,9 @@ impl Solver {
                     }
                 }
             });
+        if !self.mean.is_empty() {
+            self.mean = self.mac.iter().map(|m| [m[1], m[2], m[3]]).collect();
+        }
     }
 
     fn periodic_axes(&self) -> [bool; 3] {
@@ -1240,14 +1323,20 @@ impl Solver {
         };
         let nxny = nx * ny;
         let nb = self.bodies.len().max(1);
+        let means: Vec<&mut [[f64; 3]]> = if self.mean.is_empty() {
+            (0..nz).map(|_| &mut [][..]).collect()
+        } else {
+            self.mean.chunks_mut(nxny).collect()
+        };
         self.f2
             .par_chunks_mut(Q * nxny)
             .zip(self.mac.par_chunks_mut(nxny))
+            .zip(means.into_par_iter())
             .zip(self.stats.par_iter_mut())
             .zip(self.body_stats.par_chunks_mut(nb))
             .enumerate()
-            .for_each(|(z, (((dst, mac), stat), bstat))| {
-                pass.plane(z, dst, mac, stat, bstat);
+            .for_each(|(z, ((((dst, mac), mean), stat), bstat))| {
+                pass.plane(z, dst, mac, mean, stat, bstat);
             });
         std::mem::swap(&mut self.f, &mut self.f2);
         self.steps += 1;

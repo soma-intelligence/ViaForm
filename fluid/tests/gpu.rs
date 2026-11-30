@@ -478,6 +478,47 @@ fn gpu_matches_cpu_on_a_3d_block() {
     }
 }
 
+/// The absorbing layer with a filtered velocity target (VF-49) on the 3D block, with the
+/// outlet at a non-unit density so the face density reaches the target: CPU f64 against GPU f32.
+#[test]
+fn gpu_absorbing_layer_matches_cpu() {
+    let steps = 400;
+    let (mut cfg, mask, _, _, _) = block(Collision::Regularized, false, false);
+    cfg.faces[1] = Face::Pressure { density: 1.002 };
+    cfg.faces[2] = Face::Pressure { density: 1.0 };
+    let mut cpu = Solver::new(cfg.clone()).unwrap();
+    let mut gpu = GpuSolver::with_context(ctx(), cfg).unwrap();
+    cpu.set_solid_mask(&mask).unwrap();
+    gpu.set_solid_mask(&mask).unwrap();
+    let init = |x: usize, y: usize, z: usize| {
+        (
+            1.0 + 1e-3 * (z as f64 * 0.3).sin() * (y as f64 * 0.2).cos(),
+            [0.03 + 5e-3 * (x as f64 * 0.2).cos(), 2e-3 * (z as f64 * 0.4).sin(), 0.0],
+        )
+    };
+    cpu.init(init);
+    gpu.init(init);
+    cpu.set_absorbing_layer(8, 0.1, Some(40.0));
+    gpu.set_absorbing_layer(8, 0.1, Some(40.0));
+    cpu.run(steps);
+    gpu.run(steps);
+    let (du, dr, umax) = max_diff(cpu.macroscopic(), &gpu.macroscopic().unwrap());
+    let rf = cpu.force();
+    let ef = rel3(rf, gpu.force().unwrap());
+    println!("absorbing layer, CPU vs GPU after {steps} steps: max |du| / umax {du:.3e} (umax {umax:.4}), max |drho| {dr:.3e}, force rel {ef:.3e}");
+    assert!(du < 1e-4, "velocity difference {du}");
+    assert!(dr < 1e-5, "density difference {dr}");
+    assert!(ef < 1e-3, "force difference {ef}");
+    // The layer did act: without it the field differs by far more than the tolerance.
+    let mut bare = Solver::new(cpu.config().clone()).unwrap();
+    bare.set_solid_mask(&mask).unwrap();
+    bare.init(init);
+    bare.run(steps);
+    let (dl, _, _) = max_diff(cpu.macroscopic(), bare.macroscopic());
+    println!("  layer against no layer (CPU): max |du| / umax {dl:.3e}");
+    assert!(dl > 100.0 * du.max(1e-6), "{dl}");
+}
+
 #[test]
 fn gpu_periodic_box_is_bitwise_repeatable() {
     let run = || {

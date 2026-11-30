@@ -55,7 +55,7 @@ use crate::EngineError;
 use crate::lattice::{C, CF, CS2, Q, W};
 use crate::motion::{Body, Motion, RigidState};
 use crate::solver::{
-    BULK, BodyLoad, Collision, Config, EDGE, Face, Profile, Refill, SOLID, Solver,
+    BULK, BodyLoad, Collision, Config, EDGE, Face, Profile, Refill, SOLID, Solver, Sponge,
 };
 
 mod bodies;
@@ -167,7 +167,11 @@ pub struct GpuSolver {
     porosity: Option<Vec<f64>>,
     force_field: Option<Vec<[f64; 3]>>,
     links: Vec<(u64, f64)>,
-    sponge: Option<(usize, f64)>,
+    sponge: Option<Sponge>,
+    /// Per cell, the time-averaged velocity of the absorbing layer in `.yzw` (16-byte
+    /// placeholder unless the layer relaxes the velocity).
+    mean_buf: wgpu::Buffer,
+    mean_on: bool,
     /// Mask, porosity or links changed: kinds, slots and their buffers are rebuilt before the
     /// next step.
     dirty: bool,
@@ -399,6 +403,8 @@ impl GpuSolver {
             force_field: None,
             links: Vec::new(),
             sponge: None,
+            mean_buf: storage(d, "fluid sponge mean", 16, none),
+            mean_on: false,
             dirty: true,
             steps: 0,
             reduced: RefCell::new(None),
@@ -534,6 +540,12 @@ impl GpuSolver {
             ));
         }
         self.cfg.faces[i] = face;
+        if let Some(sp) = self.sponge
+            && sp.alpha > 0.0
+            && !self.mean_on
+        {
+            self.set_absorbing_layer(sp.cells, sp.strength, Some(1.0 / sp.alpha));
+        }
         Ok(())
     }
 
@@ -551,7 +563,38 @@ impl GpuSolver {
 
     /// Density sponge in front of pressure outlets, as [`Solver::set_sponge`].
     pub fn set_sponge(&mut self, cells: usize, strength: f64) {
-        self.sponge = (cells > 0 && strength > 0.0).then_some((cells, strength.min(1.0)));
+        self.set_absorbing_layer(cells, strength, None);
+    }
+
+    /// Absorbing layer in front of the pressure faces, as [`Solver::set_absorbing_layer`]. The
+    /// time average starts from the current velocity field (the device's macroscopic field).
+    pub fn set_absorbing_layer(&mut self, cells: usize, strength: f64, filter_steps: Option<f64>) {
+        let alpha = filter_steps.filter(|t| *t >= 1.0).map_or(0.0, |t| 1.0 / t);
+        self.sponge = (cells > 0 && strength > 0.0).then_some(Sponge {
+            cells,
+            strength: strength.min(1.0),
+            alpha,
+        });
+        let has_face = self.cfg.faces.iter().any(|f| matches!(f, Face::Pressure { .. }));
+        let want = self.sponge.is_some() && alpha > 0.0 && has_face;
+        if want && !self.mean_on {
+            let d = &self.ctx.device;
+            self.mean_buf = storage(d, "fluid sponge mean", (self.n * 16) as u64, wgpu::BufferUsages::empty());
+            let mut enc = d.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("fluid sponge mean") });
+            enc.copy_buffer_to_buffer(&self.mac, 0, &self.mean_buf, 0, (self.n * 16) as u64);
+            self.ctx.queue.submit([enc.finish()]);
+            self.mean_on = true;
+            self.binds = None;
+        } else if !want && self.mean_on {
+            self.mean_buf = storage(&self.ctx.device, "fluid sponge mean", 16, wgpu::BufferUsages::empty());
+            self.mean_on = false;
+            self.binds = None;
+        }
+    }
+
+    /// The absorbing layer in use.
+    pub fn sponge(&self) -> Option<Sponge> {
+        self.sponge
     }
 
     /// Wall distances for interpolated bounce-back, exactly as [`Solver::set_wall_distance`]
@@ -686,6 +729,9 @@ impl GpuSolver {
         let q = &self.ctx.queue;
         q.write_buffer(&self.pops[self.cur], 0, bytemuck::cast_slice(&h));
         q.write_buffer(&self.mac, 0, bytemuck::cast_slice(&mac));
+        if self.mean_on {
+            q.write_buffer(&self.mean_buf, 0, bytemuck::cast_slice(&mac));
+        }
         q.submit([]);
         self.reduced.replace(None);
     }
@@ -1084,7 +1130,7 @@ impl GpuSolver {
         w[3] = self.n as u32;
         w[4] = grid(groups).0;
         w[5] = flags;
-        w[6] = self.sponge.map_or(0, |s| s.0 as u32);
+        w[6] = self.sponge.map_or(0, |s| s.cells as u32);
         w[7] = (0..3).map(|a| u32::from(periodic[a]) << a).sum();
         for (fi, face) in self.cfg.faces.iter().enumerate() {
             let (kind, prio) = face_code(face);
@@ -1112,7 +1158,8 @@ impl GpuSolver {
         }
         w[56] = f(self.cfg.tau);
         w[57] = f(smag.unwrap_or(0.0));
-        w[58] = f(self.sponge.map_or(0.0, |s| s.1));
+        w[58] = f(self.sponge.map_or(0.0, |s| s.strength));
+        w[59] = f(if self.mean_on { self.sponge.map_or(0.0, |s| s.alpha) } else { 0.0 });
         let g = self.cfg.body_force;
         w[60..63].copy_from_slice(&[f(g[0]), f(g[1]), f(g[2])]);
         let c = self.torque_center;
@@ -1186,6 +1233,10 @@ impl GpuSolver {
                         wgpu::BindGroupEntry {
                             binding: 13,
                             resource: self.gb.lout.as_entire_binding(),
+                        },
+                        wgpu::BindGroupEntry {
+                            binding: 14,
+                            resource: self.mean_buf.as_entire_binding(),
                         },
                     ],
                 })

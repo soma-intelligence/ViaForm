@@ -1206,8 +1206,18 @@ impl Hierarchy {
 
     /// Outlet sponge of `cells` level 0 cells (more on finer levels touching an outlet).
     pub fn set_sponge(&mut self, cells: usize, strength: f64) {
+        self.set_absorbing_layer(cells, strength, None);
+    }
+
+    /// Absorbing layer of `cells` level 0 cells in front of the pressure faces, as
+    /// [`Solver::set_absorbing_layer`]: every level that touches such a face gets the same
+    /// physical thickness (`cells << l`) and filter time (`filter_steps << l` of its steps).
+    /// The per-step rate `strength` is kept on every level, so finer levels, which take more
+    /// steps, absorb at least as hard as level 0.
+    pub fn set_absorbing_layer(&mut self, cells: usize, strength: f64, filter_steps: Option<f64>) {
         for (l, lv) in self.levels.iter_mut().enumerate() {
-            lv.solver.set_sponge(cells << l, strength);
+            let k = (1u64 << l) as f64;
+            lv.solver.set_absorbing_layer(cells << l, strength, filter_steps.map(|t| t * k));
         }
     }
 

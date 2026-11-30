@@ -50,7 +50,7 @@ struct Params {
     face: array<vec4<u32>, 6>,
     // per face: velocity xyz, density
     facev: array<vec4<f32>, 6>,
-    // tau, Smagorinsky constant, sponge strength, unused
+    // tau, Smagorinsky constant, sponge strength, sponge filter weight (0: density only)
     col: vec4<f32>,
     // uniform body force
     force: vec4<f32>,
@@ -90,6 +90,8 @@ struct BodyState {
 @group(0) @binding(12) var<storage, read> links: array<vec2<u32>>;
 // Per link, four vec4: Galilean-invariant force and torque, plain exchange force and torque.
 @group(0) @binding(13) var<storage, read_write> lout: array<vec4<f32>>;
+// Per cell: time-averaged velocity in yzw, the absorbing layer's target (placeholder when off).
+@group(0) @binding(14) var<storage, read_write> mean: array<vec4<f32>>;
 
 fn wrap(v: i32, n: i32) -> i32 {
     var r = v;
@@ -410,8 +412,9 @@ fn collide(f: ptr<function, array<f32, 19>>, fo: vec3<f32>, has_force: bool) -> 
     return vec4<f32>(d, u);
 }
 
-fn outlet_distance(p: vec3<i32>, nd: vec3<i32>) -> u32 {
-    var d = 0xffffffffu;
+// Cells to the nearest pressure face (x) and that face's index (y, 6 for none).
+fn outlet_distance(p: vec3<i32>, nd: vec3<i32>) -> vec2<u32> {
+    var d = vec2<u32>(0xffffffffu, 6u);
     for (var fi = 0u; fi < 6u; fi++) {
         if P.face[fi].x == PRESSURE {
             let a = fi / 2u;
@@ -419,7 +422,9 @@ fn outlet_distance(p: vec3<i32>, nd: vec3<i32>) -> u32 {
             if fi % 2u == 1u {
                 v = nd[a] - 1 - p[a];
             }
-            d = min(d, u32(v));
+            if u32(v) < d.x {
+                d = vec2<u32>(u32(v), fi);
+            }
         }
     }
     return d;
@@ -487,16 +492,35 @@ fn step(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_index) 
     }
     let m = collide(&f, fo, has_force);
     if (flags & F_SPONGE) != 0u {
-        let dist = outlet_distance(p, nd);
+        // Absorbing layer (`Pass::plane`): f += s (f_eq(rho_t, u_t) - f_eq(rho, u)), written as
+        // s w_q ((rho_t - rho) + rho_t P(u_t) - rho P(u)) with P the velocity terms, so the
+        // density difference is not lost to f32 rounding.
+        let od = outlet_distance(p, nd);
         let cells = P.ctl.z;
-        if dist < cells {
-            let xi = 1.0 - f32(dist) / f32(cells);
-            let ks = P.col.z * xi * xi * (-m.x);
+        if od.x < cells {
+            let xi = 1.0 - f32(od.x) / f32(cells);
+            let s = P.col.z * xi * xi;
             let u = m.yzw;
+            var ut = u;
+            let alpha = P.col.w;
+            if alpha > 0.0 {
+                let t = mean[cell];
+                ut = t.yzw;
+                mean[cell] = vec4<f32>(0.0, t.yzw + alpha * (u - t.yzw));
+            }
+            let dt = P.facev[od.y].w - 1.0;
+            let rt = 1.0 + dt;
+            let rho = 1.0 + m.x;
+            let dr = dt - m.x;
             let uu = 1.5 * dot(u, u);
+            let tt = 1.5 * dot(ut, ut);
             for (var q = 0u; q < 19u; q++) {
-                let cu = dot(cvec(q), u);
-                f[q] += ks * WQ[q] * (1.0 + 3.0 * cu + 4.5 * cu * cu - uu);
+                let c = cvec(q);
+                let cu = dot(c, u);
+                let ct = dot(c, ut);
+                let pu = 3.0 * cu + 4.5 * cu * cu - uu;
+                let pt = 3.0 * ct + 4.5 * ct * ct - tt;
+                f[q] += s * WQ[q] * (dr + rt * pt - rho * pu);
             }
         }
     }

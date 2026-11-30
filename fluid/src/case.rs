@@ -181,6 +181,72 @@ pub struct DomainSpec {
     /// Velocity of the fluid at the start, m/s.
     #[serde(default)]
     pub initial_velocity: [f64; 3],
+    /// Absorbing layer in front of the outlet and far-field faces (on by default).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sponge: Option<SpongeSpec>,
+}
+
+/// Absorbing layer (sponge) in front of the outlet and far-field faces: after every collision
+/// the cells of the layer are relaxed toward the face's density and a target velocity,
+/// `f += sigma(d) (f_eq(rho_t, u_t) - f_eq(rho, u))` (Xu and Sagaut 2013), with `sigma` rising
+/// quadratically from zero at the inner edge to `strength` at the face. With `velocity: "mean"`
+/// the target is the cell's own velocity averaged in time over `filter_s` (an exponential
+/// filter, the target of selective frequency damping, Akervik et al. 2006): sound waves and
+/// eddies that reach the face are absorbed while the mean outflow (a jet, a wake) passes
+/// unblocked. `velocity: "none"` relaxes the density only.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SpongeSpec {
+    /// A length in case units, or a percentage of the shortest non-periodic domain edge
+    /// (`"10%"`). Default `min(n / 8, 24)` level 0 cells; 0 turns the layer off.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub thickness: Option<Thickness>,
+    /// Relaxation rate per step at the face (0 to 1, default 0.1).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub strength: Option<f64>,
+    #[serde(default)]
+    pub velocity: SpongeVelocity,
+    /// Time constant `T` of the velocity average, s. Default `10 / strength` level 0 steps
+    /// ([`SPONGE_INERTIA`]): the layer dissipates a fluctuation of angular frequency `w` at
+    /// `sigma (w T)^2 / (1 + (w T)^2)` per step and, for the slow part (`w T << 1`), adds inertia
+    /// `sigma T` instead. Keeping `sigma T` near 10 leaves a developing jet unblocked (2 % in
+    /// `tests/sponge.rs`; 30 % low at 40, 45 % at 200), while sound (`w T > 1`) is absorbed at
+    /// the full rate and eddies that take hundreds of steps to cross the layer still lose most
+    /// of their energy on the way.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub filter_s: Option<f64>,
+}
+
+/// Default `strength x filter steps` of the sponge's velocity average (see
+/// [`SpongeSpec::filter_s`]).
+pub const SPONGE_INERTIA: f64 = 10.0;
+
+/// A sponge thickness: a length, or a percentage string.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum Thickness {
+    Length(f64),
+    Percent(String),
+}
+
+/// Target velocity of the sponge.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SpongeVelocity {
+    /// The cell's velocity averaged in time.
+    #[default]
+    Mean,
+    /// The cell's own velocity: only the density relaxes.
+    None,
+}
+
+/// Level 0 layer of a plan.
+#[derive(Clone, Copy, Debug, Default)]
+struct SpongePlan {
+    cells: usize,
+    strength: f64,
+    /// Filter time, level 0 steps (`None`: density only).
+    filter_steps: Option<f64>,
 }
 
 /// Conditions on the six faces; a face left out takes `default` (slip when none).
@@ -1072,7 +1138,7 @@ struct Plan {
     record_every: u64,
     progress_every: u64,
     ramp: u64,
-    sponge: usize,
+    sponge: SpongePlan,
     convergence: Option<(f64, u64)>,
     backend: BackendChoice,
     acoustics: Option<AcPlan>,
@@ -2030,7 +2096,42 @@ fn resolve(case: &Case) -> Result<Plan, (Vec<Issue>, Vec<Issue>)> {
     } else {
         0
     };
-    let sponge = case.run.sponge_cells.unwrap_or((dims.iter().copied().max().unwrap_or(8) / 8).min(24));
+    let sponge = {
+        let sp = d.sponge.clone().unwrap_or(SpongeSpec { thickness: None, strength: None, velocity: SpongeVelocity::Mean, filter_s: None });
+        let default_cells = (dims.iter().copied().max().unwrap_or(8) / 8).min(24);
+        let shortest = (0..3).filter(|&a| !periodic[a]).map(|a| size[a]).fold(f64::INFINITY, f64::min);
+        let cells = match (&case.run.sponge_cells, &sp.thickness) {
+            (Some(c), _) => *c,
+            (None, None) => default_cells,
+            (None, Some(Thickness::Length(l))) if *l >= 0.0 && l.is_finite() => (l / h0).round() as usize,
+            (None, Some(Thickness::Percent(t))) => match t.trim().strip_suffix('%').and_then(|v| v.trim().parse::<f64>().ok()) {
+                Some(p) if (0.0..=50.0).contains(&p) && shortest.is_finite() => (p / 100.0 * shortest / h0).round() as usize,
+                _ => {
+                    errs.push(Issue::new("bad_domain", "sponge thickness: a length, or a percentage from 0% to 50% such as \"10%\"").at("domain.sponge.thickness"));
+                    default_cells
+                }
+            },
+            (None, Some(_)) => {
+                errs.push(Issue::new("bad_domain", "sponge thickness must be zero or positive").at("domain.sponge.thickness"));
+                default_cells
+            }
+        };
+        let strength = sp.strength.unwrap_or(0.1);
+        if !(strength > 0.0 && strength <= 1.0) {
+            errs.push(Issue::new("bad_domain", "sponge strength must be in (0, 1]").at("domain.sponge.strength"));
+        }
+        if sp.filter_s.is_some_and(|t| !(t > 0.0 && t.is_finite())) {
+            errs.push(Issue::new("bad_domain", "sponge filter_s must be positive").at("domain.sponge.filter_s"));
+        }
+        let filter_steps = match sp.velocity {
+            SpongeVelocity::None => None,
+            SpongeVelocity::Mean => Some(match sp.filter_s {
+                Some(t) => (t / dt).max(1.0),
+                None => SPONGE_INERTIA / strength.max(1e-6),
+            }),
+        };
+        SpongePlan { cells, strength: strength.clamp(0.0, 1.0), filter_steps }
+    };
 
     // Lattice config (level 0).
     let lat_faces: Vec<Face> = faces
@@ -2543,6 +2644,12 @@ impl Plan {
             "backend": self.backend.name(),
             "static_bodies": self.bodies.iter().filter(|b| b.static_solid).map(|b| b.name.clone()).collect::<Vec<_>>(),
             "acoustic_sample_every": self.acoustics.as_ref().map(|a| a.every),
+            "sponge": (self.sponge.cells > 0 && self.faces.iter().any(|f| matches!(f, FaceSpec::Outlet { .. } | FaceSpec::FarField))).then(|| json!({
+                "cells": self.sponge.cells,
+                "thickness": self.sponge.cells as f64 * self.h0,
+                "strength": self.sponge.strength,
+                "filter_s": self.sponge.filter_steps.map(|t| t * self.units.dt),
+            })),
             "blade_passing_hz": self.acoustics.as_ref().and_then(|a| a.bpf),
         })
     }
@@ -2902,7 +3009,7 @@ struct CpuUniform {
 impl CpuUniform {
     fn new(plan: &Plan) -> Result<CpuUniform, EngineError> {
         let mut s = Solver::new(plan.cfg.clone())?;
-        s.set_sponge(plan.sponge, 0.1);
+        s.set_absorbing_layer(plan.sponge.cells, plan.sponge.strength, plan.sponge.filter_steps);
         let (mask, normal, inv) = static_geometry(plan);
         s.set_solid_mask(&mask)?;
         if !normal.is_empty() || !inv.is_empty() {
@@ -3065,7 +3172,7 @@ impl CpuRefined {
     fn new(plan: &Plan) -> Result<CpuRefined, EngineError> {
         let rp = plan.refinement.as_ref().ok_or_else(|| EngineError::new("bad_refinement", "no refinement plan"))?;
         let mut hi = crate::multigrid::Hierarchy::from_plan(rp, plan.cfg.clone(), plan.units.dt)?;
-        hi.set_sponge(plan.sponge, 0.1);
+        hi.set_absorbing_layer(plan.sponge.cells, plan.sponge.strength, plan.sponge.filter_steps);
         let u0 = plan.case.domain.initial_velocity.map(|v| plan.units.velocity_to_lattice(v));
         hi.init(|_| (1.0, u0));
         if let Some(b) = plan.bodies.iter().find(|b| b.static_solid && b.loads) {
@@ -3153,7 +3260,7 @@ impl Gpu {
     fn new(plan: &Plan) -> Result<Gpu, EngineError> {
         use crate::gpu::{GpuSolver, MeshBody};
         let mut s = GpuSolver::new(plan.cfg.clone())?;
-        s.set_sponge(plan.sponge, 0.1);
+        s.set_absorbing_layer(plan.sponge.cells, plan.sponge.strength, plan.sponge.filter_steps);
         let (mask, normal, inv) = static_geometry(plan);
         s.set_solid_mask(&mask)?;
         if !normal.is_empty() || !inv.is_empty() {
@@ -3298,7 +3405,7 @@ impl GpuRefined {
         let rp = plan.refinement.as_ref().ok_or_else(|| EngineError::new("bad_refinement", "no refinement plan"))?;
         let ctx = crate::gpu::GpuContext::new()?;
         let mut hi = crate::gpu::GpuHierarchy::from_plan(&ctx, rp, plan.cfg.clone(), plan.units.dt)?;
-        hi.set_sponge(plan.sponge, 0.1);
+        hi.set_absorbing_layer(plan.sponge.cells, plan.sponge.strength, plan.sponge.filter_steps);
         let u0 = plan.case.domain.initial_velocity.map(|v| plan.units.velocity_to_lattice(v));
         hi.init(|_| (1.0, u0));
         if let Some(b) = plan.bodies.iter().find(|b| b.static_solid && b.loads) {

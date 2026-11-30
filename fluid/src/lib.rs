@@ -28,7 +28,7 @@ pub mod units;
 use serde::Serialize;
 
 pub use facade::call;
-pub use solver::{Collision, Config, Face, Profile, Solver};
+pub use solver::{Collision, Config, Face, Profile, Solver, Sponge};
 pub use thermal::{Thermal, ThermalConfig, ThermalFace};
 pub use units::{Fluid, Units};
 

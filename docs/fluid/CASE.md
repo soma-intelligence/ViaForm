@@ -114,12 +114,29 @@ The resolved values are in `summary.fluid`.
   - `{"type": "inlet", "velocity": [u, v, w], "profile": "uniform" | "parabolic"}`: velocity
     inlet (parabolic: `velocity` is the peak, the profile spans every non-periodic transverse
     axis). Ramped from rest over `run.inlet_ramp_s`.
-  - `{"type": "outlet", "pressure": 0}`: pressure outlet (gauge Pa), with an absorbing sponge.
-  - `"far_field"`: open boundary at the reference pressure with a sponge, for bodies in still
-    or slowly moving fluid (a bench rotor).
+  - `{"type": "outlet", "pressure": 0}`: pressure outlet (gauge Pa), with an absorbing layer.
+  - `"far_field"`: open boundary at the reference pressure with an absorbing layer, for bodies
+    in still or slowly moving fluid (a bench rotor).
   - `"slip"`, `{"type": "wall", "velocity": [..]}` (moving lid), `"periodic"` (both faces of an
     axis, else `bad_face`).
 - `initial_velocity [0, 0, 0]` m/s.
+- `sponge`: the absorbing layer lining every `outlet` and `far_field` face (on by default; see
+  ENGINE.md, Absorbing layer). After each collision the layer's cells are relaxed toward the
+  face's density and a target velocity, `f += sigma(d) (f_eq(rho_t, u_t) - f_eq(rho, u))`
+  (Xu and Sagaut 2013), `sigma` rising as `(1 - d / thickness)^2` to `strength` at the face.
+  - `thickness`: a length in case units (`200`) or a percentage of the shortest non-periodic
+    edge (`"10%"`) [`min(n / 8, 24)` level 0 cells]; `0` turns the layer off. `run.sponge_cells`,
+    when given, overrides it in level 0 cells.
+  - `strength` [0.1]: relaxation per level 0 step at the face.
+  - `velocity` [`"mean"`]: the target velocity is the cell's own velocity averaged in time
+    (exponential filter, time constant `filter_s`), as in selective frequency damping (Akervik
+    et al. 2006), so sound and passing eddies are absorbed and the mean outflow, a jet or a
+    wake, passes. `"none"`: the density only (the sponge before 2026-11-30).
+  - `filter_s` [`10 / strength` level 0 steps, 100 at the default strength]: longer averages
+    absorb slower eddies and sound better but make the layer resist a developing outflow (it
+    adds inertia `strength x filter steps` to the slow part of the flow): in `tests/sponge.rs` a
+    jet reaches the face 2 % off a long box's at 100 steps, 30 % low at 400 and 45 % low at 2000.
+  The resolved layer is reported in `summary.sponge {cells, thickness, strength, filter_s}`.
 
 ### refinement
 
@@ -282,7 +299,7 @@ cells wide.
   out.
 - `record_every` (load series) [about 2000 points], `progress_every` [about 200 reports, at
   most 500 steps apart], `max_cells` [50e6], `max_memory_gb` [24], `inlet_ramp_s` [the smaller
-  of one flow-through and a quarter of the run], `sponge_cells` [`min(n / 8, 24)`].
+  of one flow-through and a quarter of the run], `sponge_cells` [`min(n / 8, 24)`, prefer `domain.sponge.thickness`].
 
 ## Validation
 
@@ -413,8 +430,12 @@ threads, measured MLUPS.
 
 - `propeller_bench`: a propeller on a static thrust bench. Mesh in mm with the hub at the
   origin (default a built-in test rotor of pitched plates), `rpm` [6000], `diameter_mm` [127],
-  `blades` [2], `axis` and `thrust_direction` (along x, y or z) [+z]. The box is 4 D across and
-  6 D along the axis, with 4 D of wake opposite the thrust and 2 D ahead, far-field faces, auto
+  `blades` [2], `axis` and `thrust_direction` (along x, y or z) [+z]. The box is 7 D across and
+  14 D along the axis, with 11 D of wake opposite the thrust and 3 D ahead, far-field faces
+  lined with a 1.5 D absorbing layer (`domain.sponge`, velocity target `mean`; the old 4 D by 6 D
+  box let the hover jet stagnate 4 D down and recirculate into the rotor, see
+  `docs/fluid/runs/prop5_0p5mm_sponge/README.md`; the extra volume is level 0 cells, 0.2 % more
+  cell updates at 5 levels), auto
   refinement (`levels` [2], margin 12, finest cell `D / cells_per_diameter` [32]), 4 revolutions
   averaged over the last 2.5. FW-H surface by `fwh` (record placed by the engine):
   `open_cylinder` [default], radius 0.6 D, from 0.3 D ahead of the disc to 1.2 D down the

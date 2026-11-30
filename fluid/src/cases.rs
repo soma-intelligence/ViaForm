@@ -398,11 +398,16 @@ fn propeller_one(p: &Value) -> Result<Value, EngineError> {
     // (at most what follows a 1.5 revolution start).
     let averaged = (0.4 * revs).min(revs - 1.5).max(0.5).min(revs);
     let geometry = json!({"type": "mesh", "mesh": mesh, "transform": p.get("transform").cloned().unwrap_or(json!({}))});
-    // Domain: 4 D across, 6 D along the axis; the wake (opposite the thrust) gets 4 D, 2 D ahead.
-    let mut size = [4.0 * d; 3];
-    size[ai] = 6.0 * d;
-    let mut origin = [-2.0 * d; 3];
-    origin[ai] = if sign > 0.0 { -4.0 * d } else { -2.0 * d };
+    // Domain: 7 D across and 14 D along the axis, the wake (opposite the thrust) 11 D long and
+    // 3 D ahead, so the hover jet and its starting vortex leave through a far-field face well
+    // away from the rotor instead of stagnating and recirculating into it (a 4 D by 6 D box
+    // did, after about 9 revolutions). The extra volume is level 0 cells, about 2 % of the
+    // cost at 5 levels. A 1.5 D absorbing layer lines every face (see `domain.sponge`).
+    let (across, wake, ahead) = (7.0, 11.0, 3.0);
+    let mut size = [across * d; 3];
+    size[ai] = (wake + ahead) * d;
+    let mut origin = [-0.5 * across * d; 3];
+    origin[ai] = if sign > 0.0 { -wake * d } else { -ahead * d };
     let finest = d / cpd;
     // Snap the domain to whole coarse cells.
     let coarse = finest * (1u64 << levels) as f64;
@@ -427,7 +432,8 @@ fn propeller_one(p: &Value) -> Result<Value, EngineError> {
         "template": "propeller_bench",
         "units": "mm",
         "fluid": p.get("fluid").cloned().unwrap_or(json!("air")),
-        "domain": {"size": size, "origin": origin, "cell": finest, "faces": {"default": "far_field"}},
+        "domain": {"size": size, "origin": origin, "cell": finest, "faces": {"default": "far_field"},
+                   "sponge": {"thickness": 1.5 * d, "velocity": "mean"}},
         "refinement": {"type": "auto", "levels": levels, "margin_cells": 12},
         "bodies": [{
             "name": name,

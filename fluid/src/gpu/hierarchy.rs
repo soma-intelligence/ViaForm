@@ -665,8 +665,15 @@ impl GpuHierarchy {
 
     /// Outlet sponge of `cells` level 0 cells (more on finer levels touching an outlet).
     pub fn set_sponge(&mut self, cells: usize, strength: f64) {
+        self.set_absorbing_layer(cells, strength, None);
+    }
+
+    /// Absorbing layer in front of the pressure faces, as
+    /// [`crate::multigrid::Hierarchy::set_absorbing_layer`].
+    pub fn set_absorbing_layer(&mut self, cells: usize, strength: f64, filter_steps: Option<f64>) {
         for (l, lv) in self.levels.iter_mut().enumerate() {
-            lv.solver.set_sponge(cells << l, strength);
+            let k = (1u64 << l) as f64;
+            lv.solver.set_absorbing_layer(cells << l, strength, filter_steps.map(|t| t * k));
         }
     }
 

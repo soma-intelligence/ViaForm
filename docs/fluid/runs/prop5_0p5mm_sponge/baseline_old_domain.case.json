@@ -1,0 +1,125 @@
+{
+  "acoustics": {
+    "harmonics": 5,
+    "observers": [
+      {
+        "frame": "domain",
+        "name": "1 m at 135 deg",
+        "position": [
+          707.1067811865476,
+          0.0,
+          -707.1067811865474
+        ]
+      },
+      {
+        "frame": "domain",
+        "name": "1 m at 90 deg",
+        "position": [
+          1000.0,
+          0.0,
+          6.123233995736766e-14
+        ]
+      }
+    ],
+    "separate": false,
+    "surfaces": [
+      {
+        "body": "prop5",
+        "type": "solid"
+      }
+    ]
+  },
+  "bodies": [
+    {
+      "geometry": {
+        "mesh": {
+          "path": "docs/generative/prop5/prop5.stl"
+        },
+        "transform": {},
+        "type": "mesh"
+      },
+      "motion": {
+        "axis": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "center": [
+          0,
+          0,
+          0
+        ],
+        "rpm": 10917.0,
+        "spin_up_revolutions": 1.0,
+        "type": "rotation"
+      },
+      "name": "prop5",
+      "outputs": {
+        "rotor": {
+          "blades": 4,
+          "diameter": 131.8
+        },
+        "thrust_direction": [
+          0.0,
+          0.0,
+          1.0
+        ]
+      }
+    }
+  ],
+  "domain": {
+    "cell": 0.49924242424242427,
+    "faces": {
+      "default": "far_field"
+    },
+    "origin": [
+      -263.6,
+      -263.6,
+      -531.1939393939394
+    ],
+    "size": [
+      527.2,
+      527.2,
+      798.7878787878789
+    ],
+    "sponge": {
+      "velocity": "none"
+    }
+  },
+  "fluid": "air",
+  "name": "prop5",
+  "probes": [
+    {
+      "at": 0.0,
+      "axis": "y",
+      "name": "mid plane",
+      "quantities": [
+        "velocity",
+        "pressure",
+        "vorticity"
+      ],
+      "type": "plane"
+    }
+  ],
+  "refinement": {
+    "levels": 5,
+    "margin_cells": 12,
+    "type": "auto"
+  },
+  "run": {
+    "averaging": {
+      "last_revolutions": 6.4
+    },
+    "backend": "auto",
+    "duration": {
+      "revolutions": 16.0
+    },
+    "les": "auto",
+    "live": {
+      "every_s": 2.0
+    },
+    "mach": 0.1
+  },
+  "template": "propeller_bench",
+  "units": "mm"
+}
