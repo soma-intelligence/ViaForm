@@ -137,6 +137,27 @@ Tests (`generative/tests/stress_loads.rs`):
 - a 1.2 mm strip bent as a cantilever (L 0.57 mm, so the wall is under 4 L), voxel 0.1 mm: the
   TCD over the peak is 0.80, the linear bending profile gives 0.82 (the point at t / 8).
 
+## Critical distance on a92a2dc6 (primary cases under SF 2 only)
+
+The 176 primary cases under SF 2 on a92a2dc6 (25 entries) were solved again with the critical
+distance, same snapshot, same params (: before, worst voxel, TCD per case).
+174 stay under SF 2 (24 entries); 2 pass: elbow_cap screw preload (1.68 before, 3.15 by TCD in
+a 0.26 mm cube) and one little_proximal case (1.59 to 2.08).
+
+Why so few move: on the part grid the voxel (0.3 to 0.8 mm) is coarser than L / 2 (0.29 mm for
+PETG), so the TCD point lies inside the surface voxel and the figure is the peak. The TCD acts
+in the thin-wall cubes (0.10 to 0.15 mm), where it makes some converge that did not
+(thumb_metacarpal epl 0.42 coarse to 0.18 fine, little_middle 0.96 to 0.62, palm 0.22, spool_wrist
+1.83): there the fine figure is lower, a real thin wall, not a voxel artefact.
+
+Real part defects (resolved wall of 6 voxels or more, or a converged cube), worst first:
+thumb_metacarpal 0.18 (epl site), palm 0.22, the four proximal phalanges 0.38 to 0.53 and
+thumb_proximal 0.54 (fdp/epl site, 8 mm walls), the distal phalanges 0.54 to 0.58 (fdp end),
+little_middle 0.62, carpus 0.86, thumb_trapezium 1.05, spool_wrist 1.83; wrist_skin 0.64 is TPU
+(strain screen). Still unresolved (the cubes do not agree even by TCD: a contact or a screw
+thread): forearm_frame_elbow 0.036 (set screw), the frame joint and forearm_frame (0.07, at the
+opp_opponens site), thumb_distal, middle_middle, index_middle, ring_middle, forearm_sleeve.
+
 ## Run of 2026-11-30 on the CAD CANDIDATE a92a2dc6 (final, against 7e0462dd)
 
 Input: `assembly.json` sha256
