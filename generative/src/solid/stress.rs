@@ -540,7 +540,8 @@ pub struct Refine {
     pub min_voxel: f64,
     /// Cubes per case at most.
     pub boxes: usize,
-    /// Also solve each cube at voxels 1.5 times finer and report both (a convergence check).
+    /// Also solve each cube at a second voxel, 1.5 times finer (down to the smallest voxel over
+    /// 1.5, else 1.5 times coarser), and report both (a convergence check).
     pub check: bool,
 }
 
@@ -573,7 +574,8 @@ pub struct Submodel {
     pub mode: String,
     pub critical_at: [f64; 3],
     pub max_von_mises: f64,
-    /// The same cube at voxels 1.5 times finer, when checked.
+    /// The same cube at the second voxel (1.5 times finer, or coarser at the smallest voxel),
+    /// when checked.
     pub finer_voxel: Option<f64>,
     pub finer_safety_factor: Option<f64>,
     pub finer_critical_at: Option<[f64; 3]>,
@@ -1690,8 +1692,14 @@ impl<'a> Context<'a> {
                     sm.wall_voxels = nv;
                     sm.coarse_safety_factor = sf_c;
                     if rf.check {
-                        let hf2 = (hf / 1.5).max(rf.min_voxel);
-                        if hf2 < hf {
+                        // The second resolution: 1.5 times finer (the check may pass the
+                        // smallest voxel by as much), or 1.5 times coarser past that (the cube's
+                        // voxel is the part's over a whole number m).
+                        let m1 = (g.h / sm.voxel).round().max(1.0);
+                        let up = (1.5 * m1).ceil();
+                        let m2 = if g.h / up >= rf.min_voxel / 1.5 - 1e-9 { up } else { (m1 / 1.5).floor().max(2.0).min(m1 - 1.0) };
+                        let hf2 = g.h / m2;
+                        if m2 >= 2.0 && (m2 - m1).abs() >= 1.0 {
                             match self.submodel(case, fixtures, prep, &sv.u, c, half, hf2, rf) {
                                 Ok(s2) => {
                                     sm.finer_voxel = Some(hf2);

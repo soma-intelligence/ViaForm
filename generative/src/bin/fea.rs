@@ -19,7 +19,8 @@
 //! an assembly, AutoParams for one part). `--case NAME`: only the cases whose name contains
 //! NAME. `--refine`: thin walls under the target are solved again in a cube round the critical
 //! point at a finer voxel (a submodel, `Options::refine`; the assembly params may also turn it
-//! on); `--refine-check` also solves each cube at voxels 1.5 times finer and reports both.
+//! on); `--refine-check` also solves each cube at a second voxel (1.5 times finer, or coarser
+//! at the smallest voxel) and reports both.
 //!
 //! Exit codes: 0 every part keeps the safety target; 1 some part is under it or has an ill-posed
 //! case (a case's `ill_posed` says why: held on one pin it turns about, or a solve that does not

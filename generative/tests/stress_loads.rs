@@ -335,11 +335,11 @@ fn a_screw_head_bears_only_on_a_ring_round_the_hole() {
 /// again in a cube round its critical point at a finer voxel, driven by the forces the rest of
 /// the part puts on the cube's cut faces. A strip 6 mm wide and 1.2 mm thick between two end
 /// blocks, held on one block and its root, bent by a moment of 600 N mm on the other: the beam
-/// stress is 6 M / (b t^2) = 417 MPa, read at the voxel centres half a voxel in. The governing
-/// point is the edge of the hold, where the clamp's Poisson constraint raises the stress a
-/// little over the beam's, so the fine figure must lie between 15 % under and 10 % over the
-/// beam's (the part grid's two voxels give twice that), and the cube solved again at voxels 1.5
-/// times finer must agree with it within 10 % (the refinement converges).
+/// stress is 6 M / (b t^2) = 417 MPa, read at the voxel centres half a voxel in. Near the hold
+/// and at the strip's edges the stress runs a little over the beam's, so the fine figure must
+/// lie between 15 % under and 10 % over the beam's (the part grid's two voxels give twice it),
+/// and the cube solved again at voxels 1.5 times finer must agree with it within 10 % (the
+/// refinement converges).
 #[test]
 fn a_thin_wall_is_solved_again_at_a_finer_voxel_and_converges() {
     let t = |_x: f64| 1.2;
