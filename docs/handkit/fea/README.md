@@ -140,7 +140,7 @@ Tests (`generative/tests/stress_loads.rs`):
 ## Critical distance on a92a2dc6 (primary cases under SF 2 only)
 
 The 176 primary cases under SF 2 on a92a2dc6 (25 entries) were solved again with the critical
-distance, same snapshot, same params (: before, worst voxel, TCD per case).
+distance, same snapshot, same params (`tcd_a92a2dc6.json`: before, worst voxel, TCD per case).
 174 stay under SF 2 (24 entries); 2 pass: elbow_cap screw preload (1.68 before, 3.15 by TCD in
 a 0.26 mm cube) and one little_proximal case (1.59 to 2.08).
 
