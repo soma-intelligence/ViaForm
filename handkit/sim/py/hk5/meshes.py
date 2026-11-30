@@ -208,7 +208,7 @@ def load_parts(cad_a=None):
                 continue
             tri, _ = got
             pieces = decompose(tri, cell)
-            tmp = cp + ".tmp.npz"
+            tmp = f"{cp}.{os.getpid()}.tmp.npz"  # one per process: workers build the cache together
             np.savez(tmp, n=len(pieces), **{f"p{i}": q for i, q in enumerate(pieces)})
             os.replace(tmp, cp)
         out[part] = {"link": link, "material": mat, "pieces": pieces, "stl": stl, "sha": sha}
