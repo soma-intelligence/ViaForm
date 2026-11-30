@@ -137,3 +137,25 @@ Coordinates are in the palm frame (x radial, y dorsal, z distal, mm; the pad fac
    contact, velocity factor about 0.8). Ask: TPU 85A pads 4 to 5 mm thick on the palmar
    faces of every proximal and middle phalanx (as the tip pads). Check: a tpu part in
    assembly.json on each of those links, 4 mm minimum thickness in the STL.
+
+## 2026-11-30, catch loss since 7e0462dd: thumb proximal cord seats proud of the pad
+
+Held-out 2000 from 1e9, tca9, BallFit default: dc53ed5a 41.30 %, 7e0462dd 40.15 %,
+e4c3ee5b 39.95 % (e4c3ee5b against dc53ed5a: -1.35 points, paired 95 % -0.6 to -2.1, same
+throws, so not noise). Tendons are identical. Of the hand parts only thumb_proximal.stl
+and little_proximal.stl changed (little_proximal: under 0.1 mm, no effect).
+
+21. **thumb_proximal: the R 6 cord edge seats (pp_in) stand 1.7 mm proud of the TPU pad.**
+   In the thumb_proximal link frame (mm, pad on -y), two PETG ridges about 4 mm wide
+   (x -2 to +2) reach y -9.6 at z 8 to 14 (MCP end) and y -9.4 at z 26 to 31 (IP end);
+   the thumb_proximal_pad face is at y -7.9 there (dc53ed5a: PETG -7.95, flush). The
+   ball now meets rigid PETG first: first contact on thumb_proximal 154 to 329 throws of
+   2000, on the pad 139 to 60; 23 of the 42 throws lost against dc53ed5a touch
+   thumb_proximal first (bounce 17, drop 12, penetration 10, slip 3). Swapping in the
+   dc53ed5a thumb_proximal.stl on e4c3ee5b (everything else e4c3ee5b) wins back 27 of
+   the 42 lost throws and keeps 9 of the 15 won: net +21 of the 27 lost, about 1.05 of
+   the 1.35 points. Ask: keep the cord seats at or below the pad face (y -7.9 or more
+   dorsal, 0.5 mm under it is better), e.g. sink the R 6 seat into the phalanx or
+   carry the pad over it; the seat radius itself is not the problem. Check: no
+   thumb_proximal vertex more palmar than the thumb_proximal_pad face for x within the
+   pad width, and the hk5 held-out back to 41 % or more.

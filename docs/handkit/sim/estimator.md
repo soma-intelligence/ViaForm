@@ -44,3 +44,12 @@ to +2.25). The interval holds zero: not kept, tca9 stays the policy. The study's
 | tca9 (kept) | 40.15 % | 38.0 to 42.3 | `e7e0_fit_tca9` |
 | tbf7 (retrained on 7e0462dd) | 41.15 % | 39.0 to 43.3 | `e7e0_fit_tbf7` |
 | tpcf (retrained on d420e8f4) | 39.00 % | 36.9 to 41.2 | `e7e0_fit_tpcf` |
+
+## Held-out, CAD e4c3ee5b (CANDIDATE, snapshot `runs/cad_snap/e4c3ee5b29bb`)
+
+tca9, BallFit default, 2000 throws from 1e9: **39.95 %** (95 %: 37.8 to 42.1), run
+`e4c3_fit_tca9`; against dc53ed5a -1.35 points (paired 95 %: 0.6 to 2.1), against
+7e0462dd -0.20 (paired -0.6 to +0.2). The loss since dc53ed5a is the thumb_proximal cord
+seats standing 1.7 mm proud of the pad (paired lost throws, first contact, and a swap of
+the dc53ed5a thumb_proximal.stl that wins back a net 21 of 27 throws): CAD request in
+`docs/handkit/sim/cad_requests.md`, item 21.

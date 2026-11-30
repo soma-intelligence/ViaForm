@@ -111,10 +111,14 @@ au monde : les masses du manchon et du cadre n'y entrent pas.
 | 8b44301f | 32,05 % | 41,40 % |
 | dc53ed5a | 32,40 % | 41,30 % |
 | 7e0462dd | 30,80 % | 40,15 % |
+| e4c3ee5b | | 39,95 % |
 
 7e0462dd (CANDIDATE du 2026-11-29, tendons identiques à dc53ed5a) : sur les mêmes lancers,
 BallFit perd 1,15 point contre dc53ed5a (IC 95 % apparié 0,4 à 1,9), l'EKF 1,6 point :
-c'est la CAD (sièges de cordon, bossages), pas le bruit.
+c'est la CAD, pas le bruit. e4c3ee5b : 39,95 %, -1,35 point (IC apparié 0,6 à 2,1). Cause
+isolée : les sièges de cordon R 6 de thumb_proximal dépassent le coussinet de 1,7 mm (le
+PETG est touché en premier sur 329 lancers au lieu de 154) ; remettre le STL dc53ed5a de
+cette pièce regagne 21 des 27 lancers perdus nets. Demande CAD : cad_requests.md, item 21.
 
 ## Défaut depuis le 2026-11-29
 
