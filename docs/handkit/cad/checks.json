@@ -1938,10 +1938,10 @@
     "scope": "handkit",
     "tendons": [
       {
-        "excursion_mm": 38.42,
-        "full_stroke_ms_no_load": 12.24,
-        "length_max_mm": 327.59,
-        "length_min_mm": 289.17,
+        "excursion_mm": 35.27,
+        "full_stroke_ms_no_load": 11.23,
+        "length_max_mm": 323.97,
+        "length_min_mm": 288.7,
         "moment_arms_home": [
           {
             "joint": "wrist_flex",
@@ -1965,14 +1965,14 @@
         "peak_pull_n": 90.94,
         "pull_ok": true,
         "spool_ok": true,
-        "spool_turns": 0.72,
+        "spool_turns": 0.66,
         "tendon": "fdp_index",
         "unit": "FDP2"
       },
       {
-        "excursion_mm": 40.19,
-        "full_stroke_ms_no_load": 12.8,
-        "length_max_mm": 337.37,
+        "excursion_mm": 34.5,
+        "full_stroke_ms_no_load": 10.99,
+        "length_max_mm": 331.68,
         "length_min_mm": 297.18,
         "moment_arms_home": [
           {
@@ -1997,14 +1997,14 @@
         "peak_pull_n": 90.94,
         "pull_ok": true,
         "spool_ok": true,
-        "spool_turns": 0.75,
+        "spool_turns": 0.65,
         "tendon": "fdp_middle",
         "unit": "FDP3"
       },
       {
-        "excursion_mm": 37.94,
-        "full_stroke_ms_no_load": 12.08,
-        "length_max_mm": 349.56,
+        "excursion_mm": 36.38,
+        "full_stroke_ms_no_load": 11.59,
+        "length_max_mm": 348.0,
         "length_min_mm": 311.62,
         "moment_arms_home": [
           {
@@ -2029,14 +2029,14 @@
         "peak_pull_n": 90.94,
         "pull_ok": true,
         "spool_ok": true,
-        "spool_turns": 0.71,
+        "spool_turns": 0.68,
         "tendon": "fdp_ring",
         "unit": "FDP4"
       },
       {
-        "excursion_mm": 45.29,
-        "full_stroke_ms_no_load": 14.42,
-        "length_max_mm": 364.6,
+        "excursion_mm": 39.0,
+        "full_stroke_ms_no_load": 12.42,
+        "length_max_mm": 358.32,
         "length_min_mm": 319.32,
         "moment_arms_home": [
           {
@@ -2061,7 +2061,7 @@
         "peak_pull_n": 90.94,
         "pull_ok": true,
         "spool_ok": true,
-        "spool_turns": 0.85,
+        "spool_turns": 0.73,
         "tendon": "fdp_little",
         "unit": "FDP5"
       },
@@ -2122,9 +2122,9 @@
         "unit": "EDC"
       },
       {
-        "excursion_mm": 29.72,
-        "full_stroke_ms_no_load": 9.46,
-        "length_max_mm": 239.93,
+        "excursion_mm": 23.54,
+        "full_stroke_ms_no_load": 7.5,
+        "length_max_mm": 233.75,
         "length_min_mm": 210.21,
         "moment_arms_home": [
           {
@@ -2148,12 +2148,12 @@
             "moment_arm_mm": 5.45
           }
         ],
-        "path_inside_parts_mm": 3.83,
-        "path_inside_where": "thumb_proximal at power_grasp [11.4, -93.19, 61.35]",
+        "path_inside_parts_mm": 2.01,
+        "path_inside_where": "thumb_proximal at home [28.96, -83.62, 78.1]",
         "peak_pull_n": 90.94,
         "pull_ok": true,
         "spool_ok": true,
-        "spool_turns": 0.56,
+        "spool_turns": 0.44,
         "tendon": "fpl",
         "unit": "FPL"
       },
@@ -2194,10 +2194,10 @@
         "unit": "EPL"
       },
       {
-        "excursion_mm": 34.3,
-        "full_stroke_ms_no_load": 10.92,
-        "length_max_mm": 195.71,
-        "length_min_mm": 161.41,
+        "excursion_mm": 30.43,
+        "full_stroke_ms_no_load": 9.69,
+        "length_max_mm": 189.46,
+        "length_min_mm": 159.03,
         "moment_arms_home": [
           {
             "joint": "wrist_flex",
@@ -2221,7 +2221,7 @@
         "peak_pull_n": 90.94,
         "pull_ok": true,
         "spool_ok": true,
-        "spool_turns": 0.64,
+        "spool_turns": 0.57,
         "tendon": "opp_opponens",
         "unit": "OPP"
       },

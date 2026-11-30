@@ -86,14 +86,14 @@ Tendons (excursion over 88 poses, spool radius 8.5 mm):
 
 | tendon | unit | excursion mm | spool turns | peak pull N | full stroke ms | path inside parts mm |
 |---|---|---|---|---|---|---|
-| fdp_index | FDP2 | 38.4 | 0.72 | 91 | 12 | 2.88 |
-| fdp_middle | FDP3 | 40.2 | 0.75 | 91 | 13 | 1.31 |
-| fdp_ring | FDP4 | 37.9 | 0.71 | 91 | 12 | 1.31 |
-| fdp_little | FDP5 | 45.3 | 0.85 | 91 | 14 | 1.67 |
+| fdp_index | FDP2 | 35.3 | 0.66 | 91 | 11 | 2.88 |
+| fdp_middle | FDP3 | 34.5 | 0.65 | 91 | 11 | 1.31 |
+| fdp_ring | FDP4 | 36.4 | 0.68 | 91 | 12 | 1.31 |
+| fdp_little | FDP5 | 39.0 | 0.73 | 91 | 12 | 1.67 |
 | edc | EDC | 49.3 | 0.92 | 91 | 16 | 2.07 |
-| fpl | FPL | 29.7 | 0.56 | 91 | 9 | 3.83 |
+| fpl | FPL | 23.5 | 0.44 | 91 | 8 | 2.01 |
 | epl | EPL | 57.1 | 1.07 | 91 | 18 | 1.81 |
-| opp_opponens | OPP | 34.3 | 0.64 | 91 | 11 | 0.40 |
+| opp_opponens | OPP | 30.4 | 0.57 | 91 | 10 | 0.40 |
 | opp_reposition | OPP | 37.2 | 0.70 | 91 | 12 | 1.82 |
 | tab_abductor | TAB | 26.1 | 0.49 | 91 | 8 | 1.40 |
 | tab_adductor | TAB | 31.7 | 0.59 | 91 | 10 | 2.10 |
@@ -176,7 +176,7 @@ Hand frame: +Z distal, +Y dorsal, +X radial; with right-handed axes this is a LE
 - Unit length: the layout fits the 44.0 mm units in actuator.json (12 units, OPP and TAB in the forearm); it would not fit the earlier 53 mm draft (fit table above).
 - Cooling: two 25 mm fans give about 2.3 W/K, not the 5.5 W/K of actuator.json's two 40 mm fans (estimate above), and they now also pull the drivers' heat; the hub's thermal model must use the lower figure until it is measured.
 - Elbow cap length: the drivers' envelope makes the arm end about 82 mm past the human elbow (actuator.json counted 65 mm without PRO in the cap).
-- FEA: results.json is `CAD CANDIDATE 7e0462dd, 2026-11-29 (load model VF-4, contact at every site)` (41 parts under SF 2 of 44), run on the export before this one. The R5 FEA run had not written a part when this README was made.
+- FEA: results.json is `CANDIDATE 7e0462dd` (40 parts under SF 2 of 44), run on the export before this one. The R5 FEA run had not written a part when this README was made.
 - Tendon `path inside parts` (table above) is reported, not gated: it samples the tendon centreline against printed parts, so a path in a 1.15 mm channel reads up to about 1.2 mm; larger values at the power grasp are the tendon of one digit under another digit's pad.
 - STEP is a planar B-rep from the meshes (no exact surfaces): good for placement and measurement, not for CAD editing.
 - Printed masses are estimates (skin plus infill); weigh the first prints.

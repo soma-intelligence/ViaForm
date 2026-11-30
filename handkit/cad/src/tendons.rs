@@ -154,8 +154,13 @@ fn wrap_segment(p: V3, q: V3, c: V3, ax: V3, r: f64, side: V3) -> (Vec<V3>, f64)
     let l2 = dx * dx + dy * dy;
     let t = if l2 > 1e-12 { (-(px * dx + py * dy) / l2).clamp(0.0, 1.0) } else { 0.0 };
     let (cx, cy) = (px + t * dx, py + t * dy);
-    // Signed offset of the chord's closest point along the side direction (e1).
-    let need = (t > 0.0 && t < 1.0) && (cx < r || (cx * cx + cy * cy).sqrt() < r);
+    // The chord needs the wrap when it cuts the cylinder, or when it passes on the far side
+    // of the axis (cx < 0: the side keeps the tendon from jumping across, a forced wrap). A
+    // chord that clears the cylinder on the side is free. The test was cx < r (the chord's
+    // closest point within r along the side direction), so a chord clearing the cylinder was
+    // sent round the side point and the path doubled back (sim item 21: FPL +13.3 mm at
+    // thumb_mcp 60 deg, 20.6 mm for a 7.8 mm chord; FDP about +11 mm in the power grasp).
+    let need = (t > 0.0 && t < 1.0) && (cx < 0.0 || (cx * cx + cy * cy).sqrt() < r);
     if !need {
         return (vec![], 0.0);
     }
@@ -193,6 +198,29 @@ fn wrap_segment(p: V3, q: V3, c: V3, ax: V3, r: f64, side: V3) -> (Vec<V3>, f64)
     if sense * da < 0.0 {
         return (vec![], 0.0);
     }
+    // The path must leave p tangent to the circle in the arc's own sense and reach q the same
+    // way: for a sense s the tangent point from p is at its angle + s acos(r / dp), the one
+    // toward q at its angle - s acos(r / dq). Picking each point alone as the one nearer the
+    // side can mix the two senses, and the path then doubles back (sim item 21: the OPP
+    // strand jumped 15 mm at thumb_cmc_flex 40 deg as its redirect pin crossed the side
+    // line). Then the shorter of the two consistent wraps is taken.
+    let tau = std::f64::consts::TAU;
+    let (alp, alq) = ((r / dp).acos(), (r / dq).acos());
+    let same = |x: f64, y: f64| (x - y).rem_euclid(tau).min((y - x).rem_euclid(tau)) < 1e-9;
+    let sg = da.signum();
+    let (a1, da, t1, t2) = if same(a1, ap + sg * alp) && same(a2, aq - sg * alq) {
+        (a1, da, t1, t2)
+    } else {
+        let arc_of = |s: f64| {
+            let b1 = ap + s * alp;
+            let b2 = aq - s * alq;
+            (b1, s * (s * (b2 - b1)).rem_euclid(tau))
+        };
+        let (ccw, cw) = (arc_of(1.0), arc_of(-1.0));
+        let (b1, d) = if ccw.1.abs() <= cw.1.abs() { ccw } else { cw };
+        let b2 = b1 + d;
+        (b1, d, (r * b1.cos(), r * b1.sin()), (r * b2.cos(), r * b2.sin()))
+    };
     let l_in = ((t1.0 - px).powi(2) + (t1.1 - py).powi(2)).sqrt();
     let l_arc = da.abs() * r;
     let l_out = ((qx - t2.0).powi(2) + (qy - t2.1).powi(2)).sqrt();
@@ -377,4 +405,104 @@ pub fn site_legs(tendons: &[Tendon], poses: &std::collections::BTreeMap<String, 
         }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Length of the path p, wrap points, q.
+    fn path_len(p: V3, seg: &[V3], q: V3) -> f64 {
+        let mut pts = vec![p];
+        pts.extend_from_slice(seg);
+        pts.push(q);
+        pts.windows(2).map(|w| norm(sub(w[1], w[0]))).sum()
+    }
+
+    /// A tiny deterministic generator (no crate dependency).
+    fn lcg(s: &mut u64) -> f64 {
+        *s = s.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        ((*s >> 11) as f64) / ((1u64 << 53) as f64)
+    }
+
+    /// A wrapped path is never longer than the free path plus the arc it lays on the
+    /// cylinder, and a chord that clears the cylinder on its side is not wrapped (sim item 21:
+    /// the FPL at thumb_mcp 60 deg doubled back, 20.6 mm for a 7.8 mm chord). Chords that
+    /// cross to the far side of the axis are forced round the side and left out here.
+    #[test]
+    fn wrap_never_longer_than_free_path_plus_arc() {
+        let (c, ax, side) = ([0.0; 3], [1.0, 0.0, 0.0], [0.0, -1.0, 0.0]);
+        let mut s = 7u64;
+        let (mut wrapped, mut clear) = (0, 0);
+        for _ in 0..20000 {
+            let r = 2.0 + 6.0 * lcg(&mut s);
+            let pt = |s: &mut u64| {
+                let a = std::f64::consts::TAU * lcg(s);
+                let d = r * (1.02 + 2.0 * lcg(s));
+                [8.0 * (lcg(s) - 0.5), d * a.cos(), d * a.sin()]
+            };
+            let (p, q) = (pt(&mut s), pt(&mut s));
+            // The chord's closest point to the axis, in the plane square to it.
+            let (p2, q2) = ([p[1], p[2]], [q[1], q[2]]);
+            let d = [q2[0] - p2[0], q2[1] - p2[1]];
+            let t = (-(p2[0] * d[0] + p2[1] * d[1]) / (d[0] * d[0] + d[1] * d[1])).clamp(0.0, 1.0);
+            let k = [p2[0] + t * d[0], p2[1] + t * d[1]];
+            if -k[0] < 0.0 && t > 0.0 && t < 1.0 {
+                continue; // far side: a forced wrap
+            }
+            let (seg, da) = wrap_segment(p, q, c, ax, r, side);
+            let free = norm(sub(q, p));
+            let len = path_len(p, &seg, q);
+            assert!(len <= free + da * r + 1e-6, "p {p:?} q {q:?} r {r}: wrapped {len} > free {free} + arc {}", da * r);
+            if (k[0] * k[0] + k[1] * k[1]).sqrt() >= r {
+                assert!(seg.is_empty(), "p {p:?} q {q:?} r {r}: a chord clear of the cylinder wrapped");
+                clear += 1;
+            } else if !seg.is_empty() {
+                wrapped += 1;
+            }
+        }
+        assert!(wrapped > 1000 && clear > 1000, "the sample must exercise both cases ({wrapped} wrapped, {clear} clear)");
+    }
+
+    /// Every tendon of the hand, every joint swept alone from home over its range in 1 deg
+    /// steps: the length moves at most 60 mm per rad (the largest moment arm, the wrist
+    /// loops, is under 45 mm), so no path jumps round a wrap.
+    #[test]
+    fn hand_tendon_lengths_have_no_jumps() {
+        let h = crate::parts::build();
+        let mut bad = Vec::new();
+        for j in h.model.joints.iter().filter(|j| j.coupled.is_none() && j.passive.is_none()) {
+            let n = ((j.limits[1] - j.limits[0]).abs().ceil() as usize).max(2);
+            for t in &h.tendons {
+                let mut last: Option<f64> = None;
+                for k in 0..=n {
+                    let a = j.limits[0] + (j.limits[1] - j.limits[0]) * k as f64 / n as f64;
+                    let mut q = zero();
+                    q.insert(j.name.clone(), a);
+                    let l = t.length(&h.model, &q);
+                    if let Some(l0) = last {
+                        let step = ((j.limits[1] - j.limits[0]) / n as f64).to_radians().abs();
+                        if (l - l0).abs() > 60.0 * step + 1e-6 {
+                            bad.push(format!("{} over {} at {a:.1} deg: {l0:.2} to {l:.2} mm", t.name, j.name));
+                        }
+                    }
+                    last = Some(l);
+                }
+            }
+        }
+        assert!(bad.is_empty(), "{}", bad.join("\n"));
+    }
+
+    /// The case the CAD hit: the chord passes 8.6 mm from the axis on the side of a 7.5 mm
+    /// wrap (FPL from mc_out to pp_in at thumb_mcp 60 deg): no wrap, the free path.
+    #[test]
+    fn chord_clear_on_the_side_is_not_wrapped() {
+        let (c, ax, side) = ([0.0; 3], [1.0, 0.0, 0.0], [0.0, -1.0, 0.0]);
+        let th = 60f64.to_radians();
+        let (y, z) = (-6.5, -8.5);
+        let p = [0.0, th.cos() * y + th.sin() * z, -th.sin() * y + th.cos() * z];
+        let q = [0.0, -5.2, 7.0];
+        let (seg, da) = wrap_segment(p, q, c, ax, 7.5, side);
+        assert!(seg.is_empty() && da == 0.0, "wrapped {da} rad");
+    }
 }

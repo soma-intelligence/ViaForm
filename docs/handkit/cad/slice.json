@@ -8,11 +8,11 @@
    "material": "PETG",
    "returncode": 0,
    "sliced": "plates/plate_petg_01.gcode.3mf",
-   "time_s": 52347.0,
+   "time_s": 52336.0,
    "time_h": 14.54,
-   "grams": 223.55,
-   "support_features": 5436,
-   "support_mm3": 50292.4
+   "grams": 223.52,
+   "support_features": 5443,
+   "support_mm3": 50253.0
   },
   {
    "plate": "plates/plate_petg_02.3mf",
@@ -30,7 +30,7 @@
    "material": "PETG",
    "returncode": 0,
    "sliced": "plates/plate_petg_03.gcode.3mf",
-   "time_s": 23753.0,
+   "time_s": 23754.0,
    "time_h": 6.6,
    "grams": 178.79,
    "support_features": 1244,
@@ -52,11 +52,11 @@
    "material": "PETG",
    "returncode": 0,
    "sliced": "plates/plate_petg_05.gcode.3mf",
-   "time_s": 40098.0,
+   "time_s": 40095.0,
    "time_h": 11.14,
-   "grams": 211.89,
-   "support_features": 2142,
-   "support_mm3": 34308.2
+   "grams": 211.88,
+   "support_features": 2136,
+   "support_mm3": 34293.7
   },
   {
    "plate": "plates/plate_petg_06.3mf",
@@ -85,5 +85,5 @@
  "total_grams": 875.3,
  "petg_grams": 794.1,
  "tpu_grams": 81.2,
- "support_mm3_total": 126663.9
+ "support_mm3_total": 126610.0
 }
