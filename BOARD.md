@@ -36,6 +36,8 @@
   Reste : bloc plein sain au voxel 2,5 (modes vers 430 Hz, déplacements de l'ordre du µm). Au voxel 4 mm (12 itérations) et au voxel 3,12, le cadre se détache du support au seuillage (environ 0,3 g de reste). Essais faits : maintien 3-2-1 sur les bosses (insuffisant), puis plaque de plancher pleine sous le stack reliant les 4 bosses, support au centre (garde 6,2 g, le reste du cadre se détache encore). Cause probable : avec l'inertia relief, les charges s'équilibrent sans passer par le cadre. Relire le résultat de l'optimisation voxel 3,12 (30 itérations, lancée) et le champ de densité brut à la dernière itération. Dire si le détachement vient de la grille grossière ou apparaît aussi au maillage réel. Long run sur le Mac seulement après un check grossier. Rien commité.
 - VF-49 P1 Module fluide généraliste : corps mobiles, maillage, raffinement, acoustique, GPU, app `since:2026-11-29`
   Reste : PSM CPU commité 0728ca3 (2/4 contrôles OK, silence 29,6 dB, jitter 7,9x). Dérive de masse intérieure PSM corrigée en 82fc3a6 (atténuation 2 % par pas, valeur de balayage à valider contre une référence). Raffinement du maillage commité eb1ed9f. Run prop5 0,3 mm 16 tours invalide (bfdebd3) : le sillage recircule dans un domaine de 4 D. Agrandir le domaine, puis étude de convergence courte avant tout nouveau 16 tours. Restent : portage GPU PSM (compile, pas validé), run rapport vs BEMT à refaire, passe 0,19 mm, prop6.
+- VF-51 P2 Optimiser la forme et le bruit de l'hélice drone5 avec le solveur fluide `since:2026-11-30`
+  Reste : agent de diagnostic de l'oscillation de poussée prop5 (a4d51322462a11c66) sans rapport rendu. Cause supposée : frontières entre zones de maillage, non confirmée. Banc relancé avec une correction, sans chiffres. Lire le fichier de sortie de l'agent avant de compter dessus. Comparaison hélice avec poussée et bruit à livrer à Quentin, pas faite.
 
 ## Blocked
 
@@ -54,7 +56,6 @@
 - VF-19 P0 Apple Pencil Pro : pincement, rotation, survol
 - VF-50 P2 Stabiliser deux tests de timing de viaform-generative
   Reste : deux tests échouent sous charge dans la suite complète `cargo test --release --workspace`, mais passent seuls (2/2, 0,78 s). Cause probable : charge machine (load ~960), pas le code. Isoler ou rendre les seuils robustes.
-- VF-51 P2 Optimiser la forme et le bruit de l'hélice drone5 avec le solveur fluide
 
 ## Later
 - VF-17 P3 Sélection GPU par rendu des identifiants
