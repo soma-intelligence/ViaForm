@@ -1,0 +1,146 @@
+{
+  "airwires_left": 0,
+  "date": "2026-11-27",
+  "drc": [],
+  "erc": [],
+  "gerbers": [
+    {
+      "check": {
+        "errors": [],
+        "hits": 0,
+        "ok": true,
+        "tools": 0
+      },
+      "file": "HandKit_ENC-NPTH.drl"
+    },
+    {
+      "check": {
+        "errors": [],
+        "hits": 4,
+        "ok": true,
+        "tools": 1
+      },
+      "file": "HandKit_ENC-PTH.drl"
+    },
+    {
+      "check": {
+        "apertures": 2,
+        "errors": [],
+        "flashes": 4,
+        "ok": true,
+        "operations": 302,
+        "regions": 4
+      },
+      "file": "HandKit_ENC.GBL"
+    },
+    {
+      "check": {
+        "apertures": 0,
+        "errors": [],
+        "flashes": 0,
+        "ok": true,
+        "operations": 0,
+        "regions": 0
+      },
+      "file": "HandKit_ENC.GBO"
+    },
+    {
+      "check": {
+        "apertures": 0,
+        "errors": [],
+        "flashes": 0,
+        "ok": true,
+        "operations": 0,
+        "regions": 0
+      },
+      "file": "HandKit_ENC.GBP"
+    },
+    {
+      "check": {
+        "apertures": 0,
+        "errors": [],
+        "flashes": 0,
+        "ok": true,
+        "operations": 0,
+        "regions": 0
+      },
+      "file": "HandKit_ENC.GBS"
+    },
+    {
+      "check": {
+        "apertures": 1,
+        "errors": [],
+        "flashes": 0,
+        "ok": true,
+        "operations": 152,
+        "regions": 0
+      },
+      "file": "HandKit_ENC.GKO"
+    },
+    {
+      "check": {
+        "apertures": 4,
+        "errors": [],
+        "flashes": 18,
+        "ok": true,
+        "operations": 1177,
+        "regions": 27
+      },
+      "file": "HandKit_ENC.GTL"
+    },
+    {
+      "check": {
+        "apertures": 2,
+        "errors": [],
+        "flashes": 0,
+        "ok": true,
+        "operations": 63,
+        "regions": 0
+      },
+      "file": "HandKit_ENC.GTO"
+    },
+    {
+      "check": {
+        "apertures": 2,
+        "errors": [],
+        "flashes": 14,
+        "ok": true,
+        "operations": 88,
+        "regions": 2
+      },
+      "file": "HandKit_ENC.GTP"
+    },
+    {
+      "check": {
+        "apertures": 2,
+        "errors": [],
+        "flashes": 14,
+        "ok": true,
+        "operations": 88,
+        "regions": 2
+      },
+      "file": "HandKit_ENC.GTS"
+    }
+  ],
+  "placement_problems": [],
+  "route": {
+    "connections": 8,
+    "failed": [],
+    "ripups": 0,
+    "routed": 8,
+    "vias": 4
+  },
+  "route_seconds": 0.9,
+  "stats": {
+    "assembled_parts_bottom": 0,
+    "assembled_parts_top": 2,
+    "board": "round 30 mm, 2 layers, 0.8 mm, 1 oz copper (order note: 0.8 mm thickness)",
+    "components": 3,
+    "nets": 5,
+    "pads": 16,
+    "track_length_mm": 57.7,
+    "tracks": 40,
+    "vias": 4,
+    "zones": 2
+  }
+}

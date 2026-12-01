@@ -1,0 +1,89 @@
+{
+  "encoder_chip_centre": null,
+  "frame": "board top view, origin at the bounding box corner, +x right, +y down; the circle centre is (15, 15)",
+  "mass_g_estimate": 3.0,
+  "max_part_height_bottom": 2.3,
+  "max_part_height_top": 3.0,
+  "mounting_holes": [
+    {
+      "drill": 3.2,
+      "screw": "M2.5 or M3 through both discs onto the cap's driver rail (stack of HK-MD-L and HK-MD-P, 12.5 mm)",
+      "standoff_on_top_mm": 0.0,
+      "x": 7.0,
+      "y": 7.0
+    },
+    {
+      "drill": 3.2,
+      "screw": "M2.5 or M3 through both discs onto the cap's driver rail (stack of HK-MD-L and HK-MD-P, 12.5 mm)",
+      "standoff_on_top_mm": 0.0,
+      "x": 23.0,
+      "y": 7.0
+    },
+    {
+      "drill": 3.2,
+      "screw": "M2.5 or M3 through both discs onto the cap's driver rail (stack of HK-MD-L and HK-MD-P, 12.5 mm)",
+      "standoff_on_top_mm": 0.0,
+      "x": 7.0,
+      "y": 23.0
+    },
+    {
+      "drill": 3.2,
+      "screw": "M2.5 or M3 through both discs onto the cap's driver rail (stack of HK-MD-L and HK-MD-P, 12.5 mm)",
+      "standoff_on_top_mm": 0.0,
+      "x": 23.0,
+      "y": 23.0
+    }
+  ],
+  "name": "HK-MD muscle driver stack half (12 stacks per hand, in the elbow cap)",
+  "outline": {
+    "diameter": 30.0,
+    "shape": "circle",
+    "thickness": 1.6
+  },
+  "solder_pads": [
+    {
+      "ref": "J8",
+      "side": "top",
+      "what": "B2B 1x13 1.27",
+      "x": 15.0,
+      "y": 3.5
+    },
+    {
+      "ref": "J1",
+      "side": "bottom",
+      "what": "12V",
+      "x": 15.0,
+      "y": 17.4
+    },
+    {
+      "ref": "J2",
+      "side": "bottom",
+      "what": "GND",
+      "x": 15.0,
+      "y": 20.6
+    },
+    {
+      "ref": "J3",
+      "side": "bottom",
+      "what": "PHASE A",
+      "x": 27.6,
+      "y": 14.8
+    },
+    {
+      "ref": "J4",
+      "side": "bottom",
+      "what": "PHASE B",
+      "x": 2.4,
+      "y": 14.8
+    },
+    {
+      "ref": "J5",
+      "side": "bottom",
+      "what": "PHASE C",
+      "x": 15.0,
+      "y": 27.6
+    }
+  ],
+  "stack_height_mm": 6.8999999999999995,
+  "units": "mm"
+}

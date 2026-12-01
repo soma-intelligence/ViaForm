@@ -1,0 +1,89 @@
+{
+ "printer": "Bambu Lab A1, 0.4 mm nozzle, 0.20 mm Standard, textured PEI",
+ "petg": "Bambu PETG Basic, 3 walls, 15 % gyroid, tree supports (40 deg)",
+ "tpu": "Bambu TPU 95A, 3 walls, 20 % gyroid, tree supports (40 deg)",
+ "plates": [
+  {
+   "plate": "plates/plate_petg_01.3mf",
+   "material": "PETG",
+   "returncode": 0,
+   "sliced": "plates/plate_petg_01.gcode.3mf",
+   "time_s": 54758.0,
+   "time_h": 15.21,
+   "grams": 231.92,
+   "support_features": 5553,
+   "support_mm3": 51831.7
+  },
+  {
+   "plate": "plates/plate_petg_02.3mf",
+   "material": "PETG",
+   "returncode": 0,
+   "sliced": "plates/plate_petg_02.gcode.3mf",
+   "time_s": 17940.0,
+   "time_h": 4.98,
+   "grams": 124.42,
+   "support_features": 720,
+   "support_mm3": 8322.8
+  },
+  {
+   "plate": "plates/plate_petg_03.3mf",
+   "material": "PETG",
+   "returncode": 0,
+   "sliced": "plates/plate_petg_03.gcode.3mf",
+   "time_s": 23043.0,
+   "time_h": 6.4,
+   "grams": 171.95,
+   "support_features": 1219,
+   "support_mm3": 18631.5
+  },
+  {
+   "plate": "plates/plate_petg_04.3mf",
+   "material": "PETG",
+   "returncode": 0,
+   "sliced": "plates/plate_petg_04.gcode.3mf",
+   "time_s": 6382.0,
+   "time_h": 1.77,
+   "grams": 46.97,
+   "support_features": 267,
+   "support_mm3": 3059.5
+  },
+  {
+   "plate": "plates/plate_petg_05.3mf",
+   "material": "PETG",
+   "returncode": 0,
+   "sliced": "plates/plate_petg_05.gcode.3mf",
+   "time_s": 40062.0,
+   "time_h": 11.13,
+   "grams": 211.67,
+   "support_features": 2133,
+   "support_mm3": 34216.7
+  },
+  {
+   "plate": "plates/plate_petg_06.3mf",
+   "material": "PETG",
+   "returncode": 0,
+   "sliced": "plates/plate_petg_06.gcode.3mf",
+   "time_s": 2352.0,
+   "time_h": 0.65,
+   "grams": 8.5,
+   "support_features": 194,
+   "support_mm3": 1672.5
+  },
+  {
+   "plate": "plates/plate_tpu_01.3mf",
+   "material": "TPU",
+   "returncode": 0,
+   "sliced": "plates/plate_tpu_01.gcode.3mf",
+   "time_s": 23421.0,
+   "time_h": 6.51,
+   "grams": 81.15,
+   "support_features": 845,
+   "support_mm3": 9404.0
+  }
+ ],
+ "total_hours": 46.66,
+ "total_grams": 876.6,
+ "petg_grams": 795.4,
+ "tpu_grams": 81.2,
+ "support_mm3_total": 127138.7
+}

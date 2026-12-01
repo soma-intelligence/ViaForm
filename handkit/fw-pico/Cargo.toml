@@ -1,0 +1,38 @@
+[package]
+name = "handkit-fw-pico"
+version = "0.2.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+description = "HandKit firmware for the Raspberry Pi Pico 2 (RP2350A): servo bus, FSRs, USB host link."
+
+# Not a member of the ViaForm workspace (listed in its `exclude`): it builds for
+# thumbv8m.main-none-eabihf only, with its own Cargo.lock and target directory.
+[workspace]
+
+[dependencies]
+handkit-fw-core = { path = "../fw-core" }
+embassy-rp = { version = "0.10.0", features = ["rp235xa", "time-driver", "critical-section-impl", "unstable-pac", "executor-thread"] }
+# No platform feature: the multicore-ready thread executor comes from embassy-rp.
+embassy-executor = "0.10.0"
+embassy-time = "0.5.1"
+embassy-usb = "0.6.0"
+embassy-sync = "0.8.0"
+embassy-futures = "0.1.2"
+cortex-m = { version = "0.7.7", features = ["inline-asm"] }
+cortex-m-rt = "0.7.5"
+panic-halt = "1.0.0"
+static_cell = "2.1.0"
+portable-atomic = { version = "1.10", features = ["critical-section"] }
+
+[profile.release]
+opt-level = "s"
+lto = "fat"
+codegen-units = 1
+debug = 2
+panic = "abort"
+incremental = false
+
+[profile.dev]
+opt-level = 1
+panic = "abort"

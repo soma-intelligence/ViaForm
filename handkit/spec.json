@@ -1,0 +1,282 @@
+{
+  "actuator": {
+    "cont_nm": 0.05352941176470589,
+    "enc_l": 4.899999999999994,
+    "motor_d": 31.0,
+    "motor_l": 19.1,
+    "motor_mass_g": 31.6,
+    "no_load_rpm": 21165.73502012688,
+    "peak_nm": 0.15156862745098038,
+    "ratio": 6.0,
+    "source": "handkit/actuator.json (sha256 1a54d64a6f3d)",
+    "spool_r": 8.5,
+    "spool_r_wrist": 6.0,
+    "spool_w": 9.0,
+    "stage_l": 11.0,
+    "unit_mass_g": 51.1
+  },
+  "assembly_sha256": "53b210eb4f5bcf3110001a3be2ff3554d807e7164b2c6de15fcb5340c77525d2",
+  "bought_mass_g": 1170.0321499627528,
+  "checks": {
+    "ball_contact": true,
+    "counts": true,
+    "dfm_bed": true,
+    "forearm_sections": true,
+    "mesh_health": true,
+    "opposition": true,
+    "pin_fits": true,
+    "rom_collisions": true,
+    "static_interference": true,
+    "tendons": true
+  },
+  "forearm_length_mm": 265.0,
+  "hand_length_mm": 190.0,
+  "joints": [
+    {
+      "coupled_to": null,
+      "limits_deg": [
+        -80.0,
+        80.0
+      ],
+      "name": "forearm_pro",
+      "passive": null
+    },
+    {
+      "coupled_to": null,
+      "limits_deg": [
+        -60.0,
+        70.0
+      ],
+      "name": "wrist_flex",
+      "passive": null
+    },
+    {
+      "coupled_to": null,
+      "limits_deg": [
+        -20.0,
+        30.0
+      ],
+      "name": "wrist_dev",
+      "passive": null
+    },
+    {
+      "coupled_to": null,
+      "limits_deg": [
+        -3.0,
+        20.0
+      ],
+      "name": "index_abd",
+      "passive": 0.05
+    },
+    {
+      "coupled_to": null,
+      "limits_deg": [
+        -10.0,
+        90.0
+      ],
+      "name": "index_mcp",
+      "passive": null
+    },
+    {
+      "coupled_to": null,
+      "limits_deg": [
+        0.0,
+        105.0
+      ],
+      "name": "index_pip",
+      "passive": null
+    },
+    {
+      "coupled_to": "index_pip",
+      "limits_deg": [
+        0.0,
+        80.0
+      ],
+      "name": "index_dip",
+      "passive": null
+    },
+    {
+      "coupled_to": null,
+      "limits_deg": [
+        -5.0,
+        5.0
+      ],
+      "name": "middle_abd",
+      "passive": 0.05
+    },
+    {
+      "coupled_to": null,
+      "limits_deg": [
+        -10.0,
+        90.0
+      ],
+      "name": "middle_mcp",
+      "passive": null
+    },
+    {
+      "coupled_to": null,
+      "limits_deg": [
+        0.0,
+        105.0
+      ],
+      "name": "middle_pip",
+      "passive": null
+    },
+    {
+      "coupled_to": "middle_pip",
+      "limits_deg": [
+        0.0,
+        80.0
+      ],
+      "name": "middle_dip",
+      "passive": null
+    },
+    {
+      "coupled_to": null,
+      "limits_deg": [
+        -3.0,
+        6.0
+      ],
+      "name": "ring_abd",
+      "passive": 0.05
+    },
+    {
+      "coupled_to": null,
+      "limits_deg": [
+        -10.0,
+        90.0
+      ],
+      "name": "ring_mcp",
+      "passive": null
+    },
+    {
+      "coupled_to": null,
+      "limits_deg": [
+        0.0,
+        105.0
+      ],
+      "name": "ring_pip",
+      "passive": null
+    },
+    {
+      "coupled_to": "ring_pip",
+      "limits_deg": [
+        0.0,
+        80.0
+      ],
+      "name": "ring_dip",
+      "passive": null
+    },
+    {
+      "coupled_to": null,
+      "limits_deg": [
+        -3.0,
+        25.0
+      ],
+      "name": "little_abd",
+      "passive": 0.05
+    },
+    {
+      "coupled_to": null,
+      "limits_deg": [
+        -10.0,
+        90.0
+      ],
+      "name": "little_mcp",
+      "passive": null
+    },
+    {
+      "coupled_to": null,
+      "limits_deg": [
+        0.0,
+        105.0
+      ],
+      "name": "little_pip",
+      "passive": null
+    },
+    {
+      "coupled_to": "little_pip",
+      "limits_deg": [
+        0.0,
+        80.0
+      ],
+      "name": "little_dip",
+      "passive": null
+    },
+    {
+      "coupled_to": null,
+      "limits_deg": [
+        -65.0,
+        20.0
+      ],
+      "name": "thumb_cmc_abd",
+      "passive": null
+    },
+    {
+      "coupled_to": null,
+      "limits_deg": [
+        -15.0,
+        60.0
+      ],
+      "name": "thumb_cmc_flex",
+      "passive": null
+    },
+    {
+      "coupled_to": null,
+      "limits_deg": [
+        -10.0,
+        60.0
+      ],
+      "name": "thumb_mcp",
+      "passive": null
+    },
+    {
+      "coupled_to": null,
+      "limits_deg": [
+        -10.0,
+        80.0
+      ],
+      "name": "thumb_ip",
+      "passive": null
+    }
+  ],
+  "muscle_units": {
+    "actuator": {
+      "cont_nm": 0.05352941176470589,
+      "enc_l": 4.899999999999994,
+      "motor_d": 31.0,
+      "motor_l": 19.1,
+      "motor_mass_g": 31.6,
+      "no_load_rpm": 21165.73502012688,
+      "peak_nm": 0.15156862745098038,
+      "ratio": 6.0,
+      "source": "handkit/actuator.json (sha256 1a54d64a6f3d)",
+      "spool_r": 8.5,
+      "spool_r_wrist": 6.0,
+      "spool_w": 9.0,
+      "stage_l": 11.0,
+      "unit_mass_g": 51.1
+    },
+    "continuous_pull_n": 32.11764705882353,
+    "no_load_tendon_speed_mm_s": 3139.9999999999995,
+    "peak_pull_n": 90.94117647058822,
+    "pro_no_load_deg_s": 21165.73502012688,
+    "pro_output_peak_nm": 0.7729999999999999
+  },
+  "printed_mass_g": 699.0883587900269,
+  "revision": "R5",
+  "series_elastic_n_per_mm": 5.7,
+  "source": "handkit/cad",
+  "tendon": {
+    "break_at_termination_n": 756.5,
+    "diameter_mm": 0.7,
+    "impact_design_n": 170.0,
+    "line_break_n": 890.0,
+    "material": "UHMWPE 12-strand braid, 200 lb class",
+    "safety_factor_impact": 4.45,
+    "termination": "spliced eye or 3+ turns round a 3 mm pin, no bare knots",
+    "termination_efficiency": 0.85
+  },
+  "tendon_peak_n": 110.0,
+  "total_mass_g": 1869.1205087527796
+}

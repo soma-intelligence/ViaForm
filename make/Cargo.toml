@@ -1,0 +1,30 @@
+[package]
+name = "viaform-make"
+description = "The manufacturing bundle of a ViaForm project: parts, board, drawings, BOM, assembly guide, checks and a reproducible manifest"
+version.workspace = true
+edition.workspace = true
+license = "MIT OR Apache-2.0"
+publish = false
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+zip = { version = "9", default-features = false, features = ["deflate"] }
+sha2 = "0.10"
+# The project the bundle is built from.
+viaform-core.workspace = true
+viaform-bom.workspace = true
+viaform-drawing.workspace = true
+solidcraft-engine.workspace = true
+# The point type of the 3MF writer's meshes; the rev engines/solidcraft/Cargo.toml pins, so the
+# graph holds one copy.
+solidcore-record = { git = "https://github.com/tangency-labs/solidcore", rev = "f5e8e9a29e0c9b7cf6c4040a5bc8878382b3c62f" }
+# The printability checks Generate's maps paint.
+viaform-generative.workspace = true
+# The board files and their checks.
+viaform-pcb.workspace = true
+# The cover render of the assembly guide.
+png = "0.18"
+
+[dev-dependencies]
+lopdf = { version = "0.47", default-features = false }

@@ -1,0 +1,17 @@
+[package]
+name = "viaform-gdt"
+description = "ViaForm tier 2: GD&T and tolerances on the model (MBD), ISO 286 fits, semantic checks, evaluation on measured points, tolerance stack-ups"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+
+[[bin]]
+name = "viaform-gdt"
+path = "src/bin/viaform-gdt.rs"
+
+# Monte Carlo and minimum zone searches run many evaluations: optimise tests a little.

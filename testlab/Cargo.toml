@@ -1,0 +1,25 @@
+[package]
+name = "viaform-testlab"
+description = "ViaForm physical test loop: tap-test signal identification, model updating with uncertainty, test.* commands"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[lib]
+name = "viaform_testlab"
+path = "src/lib.rs"
+
+[[bin]]
+name = "testlab"
+path = "src/main.rs"
+
+[dependencies]
+viaform-measure = { path = "../measure" }
+rustfft = "6"
+serde = { version = "1", features = ["derive"] }
+# Exact float parsing: a record read back gives the same fingerprint.
+serde_json = { version = "1", features = ["float_roundtrip"] }
+sha2 = "0.10"
+
+# Signal fits and eigen-solves are heavy in debug builds; keep tests quick.

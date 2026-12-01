@@ -1,0 +1,42 @@
+{
+  "handkit_hand.xml": [
+    "servo index_abd: backlash 1.000 deg is not modelled in MuJoCo",
+    "servo index_mcp: backlash 0.500 deg is not modelled in MuJoCo",
+    "servo index_pip: backlash 0.500 deg is not modelled in MuJoCo",
+    "servo middle_abd: backlash 1.000 deg is not modelled in MuJoCo",
+    "servo middle_mcp: backlash 0.500 deg is not modelled in MuJoCo",
+    "servo middle_pip: backlash 0.500 deg is not modelled in MuJoCo",
+    "servo ring_abd: backlash 1.000 deg is not modelled in MuJoCo",
+    "servo ring_mcp: backlash 0.500 deg is not modelled in MuJoCo",
+    "servo ring_pip: backlash 0.500 deg is not modelled in MuJoCo",
+    "servo little_abd: backlash 1.000 deg is not modelled in MuJoCo",
+    "servo little_mcp: backlash 0.500 deg is not modelled in MuJoCo",
+    "servo little_pip: backlash 0.500 deg is not modelled in MuJoCo",
+    "servo thumb_cmc_flex: backlash 0.500 deg is not modelled in MuJoCo",
+    "servo thumb_cmc_abd: backlash 1.000 deg is not modelled in MuJoCo",
+    "servo thumb_mcp: backlash 0.500 deg is not modelled in MuJoCo",
+    "servo thumb_ip: backlash 0.500 deg is not modelled in MuJoCo",
+    "servo wrist_flex: backlash 0.500 deg is not modelled in MuJoCo",
+    "servo wrist_dev: backlash 0.500 deg is not modelled in MuJoCo"
+  ],
+  "handkit_stand_scene.xml": [
+    "servo index_abd: backlash 1.000 deg is not modelled in MuJoCo",
+    "servo index_mcp: backlash 0.500 deg is not modelled in MuJoCo",
+    "servo index_pip: backlash 0.500 deg is not modelled in MuJoCo",
+    "servo middle_abd: backlash 1.000 deg is not modelled in MuJoCo",
+    "servo middle_mcp: backlash 0.500 deg is not modelled in MuJoCo",
+    "servo middle_pip: backlash 0.500 deg is not modelled in MuJoCo",
+    "servo ring_abd: backlash 1.000 deg is not modelled in MuJoCo",
+    "servo ring_mcp: backlash 0.500 deg is not modelled in MuJoCo",
+    "servo ring_pip: backlash 0.500 deg is not modelled in MuJoCo",
+    "servo little_abd: backlash 1.000 deg is not modelled in MuJoCo",
+    "servo little_mcp: backlash 0.500 deg is not modelled in MuJoCo",
+    "servo little_pip: backlash 0.500 deg is not modelled in MuJoCo",
+    "servo thumb_cmc_flex: backlash 0.500 deg is not modelled in MuJoCo",
+    "servo thumb_cmc_abd: backlash 1.000 deg is not modelled in MuJoCo",
+    "servo thumb_mcp: backlash 0.500 deg is not modelled in MuJoCo",
+    "servo thumb_ip: backlash 0.500 deg is not modelled in MuJoCo",
+    "servo wrist_flex: backlash 0.500 deg is not modelled in MuJoCo",
+    "servo wrist_dev: backlash 0.500 deg is not modelled in MuJoCo"
+  ]
+}

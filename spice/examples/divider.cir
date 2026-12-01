@@ -1,0 +1,9 @@
+Resistive divider
+* 12 V across 10k + 4.7k: v(out) = 12 * 4.7 / 14.7
+V1 in 0 DC 12
+R1 in out 10k
+R2 out 0 4.7k
+.op
+.dc V1 0 12 1
+.meas dc vout_max MAX v(out)
+.end

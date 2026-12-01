@@ -1,0 +1,220 @@
+{
+  "name": "",
+  "material": "PETG",
+  "build": [
+    0.0,
+    0.0,
+    1.0
+  ],
+  "voxel": 0.5347566388241763,
+  "grid": [
+    185,
+    163,
+    126
+  ],
+  "elements": 249719,
+  "fill": 0.998876,
+  "mesh_mm3": 38230.37547087975,
+  "open_columns": 0,
+  "pieces": 1,
+  "floating_mm3": 0.0,
+  "bores": [],
+  "inferred": [
+    {
+      "case": "all",
+      "kind": "fixture",
+      "what": "forearm_pro held on its wall: axis (-0.0, 0.0, 1.0) through (126.6, 127.7, 33.0), radius 1.50 mm, length 71.2 mm",
+      "rule": "rule 1 (assembly pin (no bore found there: radius and length assumed))"
+    },
+    {
+      "case": "all",
+      "kind": "fixture",
+      "what": "surface within 0.6 mm of forearm_frame_elbow held (2231698 points sampled on it)",
+      "rule": "rule 1c (the part rests on another part of its link)"
+    },
+    {
+      "case": "all",
+      "kind": "fixture",
+      "what": "surface within 0.6 mm of forearm_frame held (551373 points sampled on it)",
+      "rule": "rule 1c (the part rests on another part of its link)"
+    },
+    {
+      "case": "all but preloads",
+      "kind": "fixture",
+      "what": "screw_forearm_sleeve_elbow_1 hole wall held (from (127.9, 165.4, 3.8) along (-0.0, -1.0, 0.0), 6.0 mm, radius 1.10 mm)",
+      "rule": "rule 1d (secondary hold: a screw that fastens the part, with fewer than two pins)"
+    },
+    {
+      "case": "all but preloads",
+      "kind": "fixture",
+      "what": "screw_forearm_sleeve_elbow_2 hole wall held (from (127.8, 89.4, 4.6) along (0.0, 1.0, -0.0), 6.0 mm, radius 1.10 mm)",
+      "rule": "rule 1d (secondary hold: a screw that fastens the part, with fewer than two pins)"
+    },
+    {
+      "case": "press 20 N",
+      "kind": "load",
+      "what": "20 N on a 2 mm patch at (173.3, 145.5, 65.8) toward (-0.9, -0.4, -0.0)",
+      "rule": "rule 4 (farthest surface point from the support, across the part)"
+    },
+    {
+      "case": "screw_forearm_sleeve_elbow_1 preload",
+      "kind": "load",
+      "what": "300 N preload, hole at (127.9, 165.4, 3.8) along (-0.0, -1.0, 0.0) (6.0 mm, wall radius 1.10 mm, ring round the hole from 1.9 to 2.2 mm along it): a middle member: the far face pushed back, the face toward the head held",
+      "rule": "rule 6 (assembly fastener, reacted on the clamped face)"
+    },
+    {
+      "case": "screw_forearm_sleeve_elbow_2 preload",
+      "kind": "load",
+      "what": "300 N preload, hole at (127.8, 89.4, 4.6) along (0.0, 1.0, -0.0) (6.0 mm, wall radius 1.10 mm, ring round the hole from 1.7 to 1.9 mm along it): a middle member: the far face pushed back, the face toward the head held",
+      "rule": "rule 6 (assembly fastener, reacted on the clamped face)"
+    }
+  ],
+  "cases": [
+    {
+      "name": "press 20 N",
+      "note": "press",
+      "max_von_mises": 0.0,
+      "max_von_mises_raw": 0.0,
+      "von_mises_at": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "max_interlayer": 0.0,
+      "utilisation": 0.0,
+      "safety_factor": 999.0,
+      "mode": "",
+      "critical_at": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "max_displacement": 0.0,
+      "displacement_at": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "applied": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "requested": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "iterations": 0,
+      "residual": 0.0,
+      "warnings": [
+        "ill posed: not solved: fixture \"forearm_pro\" lands on no surface of the part"
+      ],
+      "rigid_share": 0.0,
+      "rigid_rotation_deg": 0.0,
+      "pivot_share": 0.0,
+      "ill_posed": "not solved: fixture \"forearm_pro\" lands on no surface of the part"
+    },
+    {
+      "name": "screw_forearm_sleeve_elbow_1 preload",
+      "note": "screw preload",
+      "max_von_mises": 0.0,
+      "max_von_mises_raw": 0.0,
+      "von_mises_at": [
+        91.72770020182126,
+        116.39682690881197,
+        0.267378319412071
+      ],
+      "max_interlayer": 0.0,
+      "utilisation": 0.0,
+      "safety_factor": 999.0,
+      "mode": "in_layer",
+      "critical_at": [
+        91.72770020182126,
+        116.39682690881197,
+        0.267378319412071
+      ],
+      "max_displacement": 0.0,
+      "displacement_at": [
+        78.62616255062895,
+        84.57880689877348,
+        -0.5347566388241934
+      ],
+      "applied": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "requested": [
+        0.14357024665267484,
+        299.98205425595006,
+        -3.278187298569409
+      ],
+      "iterations": 0,
+      "residual": 0.0,
+      "warnings": [
+        "100 % of the load lands on held nodes and is carried straight to the fixture",
+        "ill posed: 100 % of the load lands on held nodes and goes straight into the fixture: the case is not judged (move the hold off the loaded face)"
+      ],
+      "rigid_share": 0.0,
+      "rigid_rotation_deg": 0.0,
+      "pivot_share": 0.0,
+      "ill_posed": "100 % of the load lands on held nodes and goes straight into the fixture: the case is not judged (move the hold off the loaded face)"
+    },
+    {
+      "name": "screw_forearm_sleeve_elbow_2 preload",
+      "note": "screw preload",
+      "max_von_mises": 0.0,
+      "max_von_mises_raw": 0.0,
+      "von_mises_at": [
+        91.72770020182126,
+        116.39682690881197,
+        0.267378319412071
+      ],
+      "max_interlayer": 0.0,
+      "utilisation": 0.0,
+      "safety_factor": 999.0,
+      "mode": "in_layer",
+      "critical_at": [
+        91.72770020182126,
+        116.39682690881197,
+        0.267378319412071
+      ],
+      "max_displacement": 0.0,
+      "displacement_at": [
+        78.62616255062895,
+        84.57880689877348,
+        -0.5347566388241934
+      ],
+      "applied": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "requested": [
+        -0.14357024665267484,
+        -299.98205425595006,
+        3.278187298569409
+      ],
+      "iterations": 0,
+      "residual": 0.0,
+      "warnings": [
+        "100 % of the load lands on held nodes and is carried straight to the fixture",
+        "ill posed: 100 % of the load lands on held nodes and goes straight into the fixture: the case is not judged (move the hold off the loaded face)"
+      ],
+      "rigid_share": 0.0,
+      "rigid_rotation_deg": 0.0,
+      "pivot_share": 0.0,
+      "ill_posed": "100 % of the load lands on held nodes and goes straight into the fixture: the case is not judged (move the hold off the loaded face)"
+    }
+  ],
+  "min_safety_factor": 999.0,
+  "governing_case": "press 20 N",
+  "safety_target": 2.0,
+  "passed": false,
+  "seconds": 1.103755375,
+  "warnings": [
+    "3 ill-posed case(s), failed: press 20 N, screw_forearm_sleeve_elbow_1 preload, screw_forearm_sleeve_elbow_2 preload"
+  ],
+  "infill_fraction": 0.11773233114020158
+}

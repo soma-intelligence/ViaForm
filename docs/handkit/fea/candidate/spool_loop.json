@@ -1,0 +1,476 @@
+{
+  "name": "",
+  "material": "PETG",
+  "build": [
+    0.0,
+    0.0,
+    1.0
+  ],
+  "voxel": 0.3,
+  "grid": [
+    72,
+    72,
+    33
+  ],
+  "elements": 78716,
+  "fill": 0.9723836494912868,
+  "mesh_mm3": 2185.6928601297345,
+  "open_columns": 0,
+  "pieces": 1,
+  "floating_mm3": 0.0,
+  "bores": [],
+  "inferred": [
+    {
+      "case": "all",
+      "kind": "fixture",
+      "what": "bed face held (z = 0.00 mm)",
+      "rule": "rule 1 fallback: no pin and no bore, the part is held on the face it is printed on (a guess)"
+    },
+    {
+      "case": "tendon opp_opponens 139 N (home)",
+      "kind": "skipped",
+      "what": "opp_opponens at opp_opponens_idler: 207 N takes no load here: the part does not ring the bought pin (it passes by the part)",
+      "rule": "rule 3 (a pin held by another part)"
+    },
+    {
+      "case": "tendon opp_opponens 139 N (power_grasp)",
+      "kind": "skipped",
+      "what": "opp_opponens at opp_opponens_idler: 207 N takes no load here: the part does not ring the bought pin (it passes by the part)",
+      "rule": "rule 3 (a pin held by another part)"
+    },
+    {
+      "case": "tendon opp_opponens 139 N (home)",
+      "kind": "load",
+      "what": "opp_opponens at opp_opponens_spool: 139 N toward (-0.7, 0.7, -0.0) at (133.7, 134.3, 4.5): the cord ends there, its knot bears on a 2.0 mm patch of the face",
+      "rule": "rule 3 (assembly anchor or tendon site)"
+    },
+    {
+      "case": "tendon opp_reposition 139 N (home)",
+      "kind": "load",
+      "what": "opp_reposition at opp_reposition_spool: 139 N toward (0.5, 0.8, -0.0) at (120.8, 132.5, 4.5): the cord ends there, its knot bears on a 2.0 mm patch of the face",
+      "rule": "rule 3 (assembly anchor or tendon site)"
+    },
+    {
+      "case": "tendon opp_opponens 139 N (power_grasp)",
+      "kind": "load",
+      "what": "opp_opponens at opp_opponens_spool: 139 N toward (-0.7, 0.7, -0.0) at (133.7, 134.3, 4.5): the cord ends there, its knot bears on a 2.0 mm patch of the face",
+      "rule": "rule 3 (assembly anchor or tendon site)"
+    },
+    {
+      "case": "tendon opp_reposition 139 N (power_grasp)",
+      "kind": "load",
+      "what": "opp_reposition at opp_reposition_spool: 139 N toward (0.5, 0.8, -0.0) at (120.8, 132.5, 4.5): the cord ends there, its knot bears on a 2.0 mm patch of the face",
+      "rule": "rule 3 (assembly anchor or tendon site)"
+    },
+    {
+      "case": "press 20 N",
+      "kind": "load",
+      "what": "20 N on a 2 mm patch at (119.6, 121.4, 9.0) toward (0.6, -0.8, 0.0)",
+      "rule": "rule 4 (farthest surface point from the support, across the part)"
+    }
+  ],
+  "cases": [
+    {
+      "name": "tendon opp_opponens 139 N (home)",
+      "note": "tendon or cable at peak force",
+      "max_von_mises": 18.183679259621343,
+      "max_von_mises_raw": 23.937584631100698,
+      "von_mises_at": [
+        132.05001525878907,
+        135.95001525878905,
+        4.35
+      ],
+      "max_interlayer": 0.3052307827890394,
+      "utilisation": 0.40408176132491874,
+      "safety_factor": 2.47474668671301,
+      "mode": "in_layer",
+      "critical_at": [
+        132.05001525878907,
+        135.95001525878905,
+        4.35
+      ],
+      "max_displacement": 0.06791961505141998,
+      "displacement_at": [
+        135.20001525878905,
+        135.80001525878907,
+        4.5
+      ],
+      "applied": [
+        -102.7049179034625,
+        93.20950790971041,
+        -5.396987462694673
+      ],
+      "requested": [
+        -102.70491790346301,
+        93.20950790971081,
+        -5.396987462694671
+      ],
+      "iterations": 30,
+      "residual": 7.904417475469106e-7,
+      "warnings": [],
+      "rigid_share": 0.8006005303149679,
+      "rigid_rotation_deg": 0.06841317648483371,
+      "pivot_share": 0.0,
+      "ill_posed": null,
+      "submodels": [
+        {
+          "center": [
+            132.05001525878907,
+            134.30001525878907,
+            4.6499999999999995
+          ],
+          "half": 4.5,
+          "voxel": 0.09999999999999999,
+          "judged_half": 3.9375,
+          "judged_min": [
+            127.43751525878906,
+            130.92501525878907,
+            -0.3
+          ],
+          "judged_max": [
+            136.66251525878909,
+            138.80001525878907,
+            9.599999999999998
+          ],
+          "wall_mm": 0.5249999999999999,
+          "wall_voxels": 1.7499999999999998,
+          "coarse_safety_factor": 2.47474668671301,
+          "safety_factor": 2.039751863827726,
+          "mode": "in_layer",
+          "critical_at": [
+            131.75001525878906,
+            135.65001525878907,
+            4.1499999999999995
+          ],
+          "max_von_mises": 22.06150698916612,
+          "finer_voxel": 0.06,
+          "finer_safety_factor": 1.519288518384119,
+          "finer_critical_at": [
+            131.75001525878906,
+            135.65001525878904,
+            4.109999999999999
+          ],
+          "converged": false,
+          "loads_inside": 1,
+          "loads_scaled": [],
+          "warnings": []
+        }
+      ],
+      "refine_note": "1 cube(s) at 0.10 mm: SF 2.04 not converged (second voxel 1.52); the coarse figure 2.47 stands"
+    },
+    {
+      "name": "tendon opp_reposition 139 N (home)",
+      "note": "tendon or cable at peak force",
+      "max_von_mises": 19.379562670424875,
+      "max_von_mises_raw": 25.00729874241164,
+      "von_mises_at": [
+        119.75001525878906,
+        130.55001525878907,
+        4.35
+      ],
+      "max_interlayer": 0.2863662532959352,
+      "utilisation": 0.4306569482316639,
+      "safety_factor": 2.3220338232231854,
+      "mode": "in_layer",
+      "critical_at": [
+        119.75001525878906,
+        130.55001525878907,
+        4.35
+      ],
+      "max_displacement": 0.06808597458119407,
+      "displacement_at": [
+        119.30001525878906,
+        133.70001525878905,
+        4.2
+      ],
+      "applied": [
+        73.14016723430629,
+        117.90237284360187,
+        -3.87122910535019
+      ],
+      "requested": [
+        73.1401672343064,
+        117.90237284360134,
+        -3.8712291053501717
+      ],
+      "iterations": 30,
+      "residual": 7.91496948861717e-7,
+      "warnings": [],
+      "rigid_share": 0.8009369539116856,
+      "rigid_rotation_deg": 0.06875488073336335,
+      "pivot_share": 0.0,
+      "ill_posed": null,
+      "submodels": [
+        {
+          "center": [
+            121.55001525878906,
+            130.55001525878907,
+            4.6499999999999995
+          ],
+          "half": 4.35,
+          "voxel": 0.09999999999999999,
+          "judged_half": 3.8062499999999986,
+          "judged_min": [
+            117.20001525878907,
+            125.93751525878906,
+            -0.3
+          ],
+          "judged_max": [
+            124.81251525878906,
+            135.16251525878909,
+            9.599999999999998
+          ],
+          "wall_mm": 0.5249999999999999,
+          "wall_voxels": 1.7499999999999998,
+          "coarse_safety_factor": 2.3220338232231854,
+          "safety_factor": 2.2331383880135594,
+          "mode": "in_layer",
+          "critical_at": [
+            122.45001525878907,
+            134.35001525878906,
+            4.05
+          ],
+          "max_von_mises": 20.151012692065535,
+          "finer_voxel": 0.06,
+          "finer_safety_factor": 1.5465637670422183,
+          "finer_critical_at": [
+            119.81001525878906,
+            130.37001525878907,
+            4.109999999999999
+          ],
+          "converged": false,
+          "loads_inside": 1,
+          "loads_scaled": [],
+          "warnings": []
+        }
+      ],
+      "refine_note": "1 cube(s) at 0.10 mm: SF 2.23 not converged (second voxel 1.55); the coarse figure 2.32 stands"
+    },
+    {
+      "name": "tendon opp_opponens 139 N (power_grasp)",
+      "note": "tendon or cable at peak force",
+      "max_von_mises": 18.183679259621343,
+      "max_von_mises_raw": 23.937584631100698,
+      "von_mises_at": [
+        132.05001525878907,
+        135.95001525878905,
+        4.35
+      ],
+      "max_interlayer": 0.3052307827890394,
+      "utilisation": 0.40408176132491874,
+      "safety_factor": 2.47474668671301,
+      "mode": "in_layer",
+      "critical_at": [
+        132.05001525878907,
+        135.95001525878905,
+        4.35
+      ],
+      "max_displacement": 0.06791961505141998,
+      "displacement_at": [
+        135.20001525878905,
+        135.80001525878907,
+        4.5
+      ],
+      "applied": [
+        -102.7049179034625,
+        93.20950790971041,
+        -5.396987462694673
+      ],
+      "requested": [
+        -102.70491790346301,
+        93.20950790971081,
+        -5.396987462694671
+      ],
+      "iterations": 30,
+      "residual": 7.904417475469106e-7,
+      "warnings": [],
+      "rigid_share": 0.8006005303149679,
+      "rigid_rotation_deg": 0.06841317648483371,
+      "pivot_share": 0.0,
+      "ill_posed": null,
+      "submodels": [
+        {
+          "center": [
+            132.05001525878907,
+            134.30001525878907,
+            4.6499999999999995
+          ],
+          "half": 4.5,
+          "voxel": 0.09999999999999999,
+          "judged_half": 3.9375,
+          "judged_min": [
+            127.43751525878906,
+            130.92501525878907,
+            -0.3
+          ],
+          "judged_max": [
+            136.66251525878909,
+            138.80001525878907,
+            9.599999999999998
+          ],
+          "wall_mm": 0.5249999999999999,
+          "wall_voxels": 1.7499999999999998,
+          "coarse_safety_factor": 2.47474668671301,
+          "safety_factor": 2.039751863827726,
+          "mode": "in_layer",
+          "critical_at": [
+            131.75001525878906,
+            135.65001525878907,
+            4.1499999999999995
+          ],
+          "max_von_mises": 22.06150698916612,
+          "finer_voxel": 0.06,
+          "finer_safety_factor": 1.519288518384119,
+          "finer_critical_at": [
+            131.75001525878906,
+            135.65001525878904,
+            4.109999999999999
+          ],
+          "converged": false,
+          "loads_inside": 1,
+          "loads_scaled": [],
+          "warnings": []
+        }
+      ],
+      "refine_note": "1 cube(s) at 0.10 mm: SF 2.04 not converged (second voxel 1.52); the coarse figure 2.47 stands"
+    },
+    {
+      "name": "tendon opp_reposition 139 N (power_grasp)",
+      "note": "tendon or cable at peak force",
+      "max_von_mises": 19.379562670424875,
+      "max_von_mises_raw": 25.00729874241164,
+      "von_mises_at": [
+        119.75001525878906,
+        130.55001525878907,
+        4.35
+      ],
+      "max_interlayer": 0.2863662532959352,
+      "utilisation": 0.4306569482316639,
+      "safety_factor": 2.3220338232231854,
+      "mode": "in_layer",
+      "critical_at": [
+        119.75001525878906,
+        130.55001525878907,
+        4.35
+      ],
+      "max_displacement": 0.06808597458119407,
+      "displacement_at": [
+        119.30001525878906,
+        133.70001525878905,
+        4.2
+      ],
+      "applied": [
+        73.14016723430629,
+        117.90237284360187,
+        -3.87122910535019
+      ],
+      "requested": [
+        73.1401672343064,
+        117.90237284360134,
+        -3.8712291053501717
+      ],
+      "iterations": 30,
+      "residual": 7.91496948861717e-7,
+      "warnings": [],
+      "rigid_share": 0.8009369539116856,
+      "rigid_rotation_deg": 0.06875488073336335,
+      "pivot_share": 0.0,
+      "ill_posed": null,
+      "submodels": [
+        {
+          "center": [
+            121.55001525878906,
+            130.55001525878907,
+            4.6499999999999995
+          ],
+          "half": 4.35,
+          "voxel": 0.09999999999999999,
+          "judged_half": 3.8062499999999986,
+          "judged_min": [
+            117.20001525878907,
+            125.93751525878906,
+            -0.3
+          ],
+          "judged_max": [
+            124.81251525878906,
+            135.16251525878909,
+            9.599999999999998
+          ],
+          "wall_mm": 0.5249999999999999,
+          "wall_voxels": 1.7499999999999998,
+          "coarse_safety_factor": 2.3220338232231854,
+          "safety_factor": 2.2331383880135594,
+          "mode": "in_layer",
+          "critical_at": [
+            122.45001525878907,
+            134.35001525878906,
+            4.05
+          ],
+          "max_von_mises": 20.151012692065535,
+          "finer_voxel": 0.06,
+          "finer_safety_factor": 1.5465637670422183,
+          "finer_critical_at": [
+            119.81001525878906,
+            130.37001525878907,
+            4.109999999999999
+          ],
+          "converged": false,
+          "loads_inside": 1,
+          "loads_scaled": [],
+          "warnings": []
+        }
+      ],
+      "refine_note": "1 cube(s) at 0.10 mm: SF 2.23 not converged (second voxel 1.55); the coarse figure 2.32 stands"
+    },
+    {
+      "name": "press 20 N",
+      "note": "press",
+      "max_von_mises": 6.507415442263975,
+      "max_von_mises_raw": 7.204116649587437,
+      "von_mises_at": [
+        118.85001525878907,
+        123.35001525878907,
+        8.249999999999998
+      ],
+      "max_interlayer": 0.10248803990305753,
+      "utilisation": 0.14460923205031054,
+      "safety_factor": 6.915187819074325,
+      "mode": "in_layer",
+      "critical_at": [
+        118.85001525878907,
+        123.35001525878907,
+        8.249999999999998
+      ],
+      "max_displacement": 0.022196899964713364,
+      "displacement_at": [
+        119.60001525878907,
+        121.40001525878907,
+        8.999999999999998
+      ],
+      "applied": [
+        12.356388498309933,
+        -15.726400200898924,
+        0.0
+      ],
+      "requested": [
+        12.356388498309979,
+        -15.726400200898896,
+        0.0
+      ],
+      "iterations": 28,
+      "residual": 8.970081224638921e-7,
+      "warnings": [],
+      "rigid_share": 0.7260550879773521,
+      "rigid_rotation_deg": 0.016483024308675234,
+      "pivot_share": 0.0,
+      "ill_posed": null
+    }
+  ],
+  "min_safety_factor": 2.3220338232231854,
+  "governing_case": "tendon opp_reposition 139 N (home)",
+  "safety_target": 2.0,
+  "passed": true,
+  "seconds": 699.906764208,
+  "warnings": [],
+  "infill_fraction": 0.0
+}

@@ -1,0 +1,187 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="1500" viewBox="0 0 1500 1500" font-family="Helvetica, Arial, sans-serif">
+<rect width="100%" height="100%" fill="#fafaf8"/>
+<text x="30" y="40" font-size="22" font-weight="bold" fill="#111">HandKit wiring: power, servo bus, sensors, host</text>
+<text x="30" y="64" font-size="13" fill="#444">Red: 6 V servo power (12 AWG supply, servo leads carry V+ and GND with DATA). Blue: half-duplex bus DATA. Green: FSR. Grey: USB. Servo ids per SPEC section 6.</text>
+<rect x="30" y="110" width="150" height="60" rx="6" fill="#eee" stroke="#333" stroke-width="1.2"/>
+<text x="105" y="132.5" font-size="12" font-weight="bold" text-anchor="middle" dominant-baseline="middle" fill="#111">Mains 100-240 V AC</text>
+<text x="105" y="147.5" font-size="12" font-weight="normal" text-anchor="middle" dominant-baseline="middle" fill="#111">3-wire cord, earth to PSU</text>
+<rect x="30" y="200" width="150" height="60" rx="6" fill="#fff3c4" stroke="#333" stroke-width="1.2"/>
+<text x="105" y="222.5" font-size="12" font-weight="bold" text-anchor="middle" dominant-baseline="middle" fill="#111">Rocker + e-stop NC #1</text>
+<text x="105" y="237.5" font-size="12" font-weight="normal" text-anchor="middle" dominant-baseline="middle" fill="#111">in series, AC live line</text>
+<rect x="30" y="290" width="150" height="60" rx="6" fill="#ffe2d6" stroke="#333" stroke-width="1.2"/>
+<text x="105" y="312.5" font-size="12" font-weight="bold" text-anchor="middle" dominant-baseline="middle" fill="#111">6 V 20 A supply</text>
+<text x="105" y="327.5" font-size="12" font-weight="normal" text-anchor="middle" dominant-baseline="middle" fill="#111">120 W, screw terminals</text>
+<rect x="30" y="380" width="150" height="50" rx="6" fill="#ffe2d6" stroke="#333" stroke-width="1.2"/>
+<text x="105" y="397.5" font-size="12" font-weight="bold" text-anchor="middle" dominant-baseline="middle" fill="#111">20 A ATC fuse, XT60</text>
+<text x="105" y="412.5" font-size="12" font-weight="normal" text-anchor="middle" dominant-baseline="middle" fill="#111">on the 12 AWG + lead</text>
+<polyline points="105,170 105,200" fill="none" stroke="#777" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="105,260 105,290" fill="none" stroke="#777" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="105,350 105,380" fill="none" stroke="#c0392b" stroke-width="3" stroke-linejoin="round"/>
+<rect x="300" y="120" width="360" height="760" rx="10" fill="#dcefe2" stroke="#1d5a32" stroke-width="2.5"/>
+<text x="480" y="144" font-size="16" font-weight="bold" text-anchor="middle" fill="#1d5a32">HandKit carrier board (90 x 60 mm)</text>
+<rect x="320" y="170" width="320" height="44" rx="6" fill="#fff" stroke="#333" stroke-width="1.2"/>
+<text x="480" y="192" font-size="12" font-weight="bold" text-anchor="middle" dominant-baseline="middle" fill="#111">J1 6 V 20 A in: 12 AWG solder holes</text>
+<rect x="320" y="230" width="320" height="44" rx="6" fill="#fff" stroke="#333" stroke-width="1.2"/>
+<text x="480" y="252" font-size="12" font-weight="bold" text-anchor="middle" dominant-baseline="middle" fill="#111">Q1 SQP120P06-07L (heatsink) reverse polarity</text>
+<rect x="320" y="290" width="320" height="44" rx="6" fill="#fff" stroke="#333" stroke-width="1.2"/>
+<text x="480" y="312" font-size="12" font-weight="bold" text-anchor="middle" dominant-baseline="middle" fill="#111">C1 C2 2 x 1000 uF, R1 R25 2 x 5 mOhm shunt (back)</text>
+<rect x="320" y="350" width="320" height="44" rx="6" fill="#fff" stroke="#333" stroke-width="1.2"/>
+<text x="480" y="372" font-size="12" font-weight="bold" text-anchor="middle" dominant-baseline="middle" fill="#111">U5 5 V buck -> D1 -> Pico VSYS</text>
+<rect x="320" y="410" width="320" height="44" rx="6" fill="#fff" stroke="#333" stroke-width="1.2"/>
+<text x="480" y="432" font-size="12" font-weight="bold" text-anchor="middle" dominant-baseline="middle" fill="#111">U1 Raspberry Pi Pico 2 (sockets)</text>
+<rect x="320" y="470" width="320" height="44" rx="6" fill="#fff" stroke="#333" stroke-width="1.2"/>
+<text x="480" y="492" font-size="12" font-weight="bold" text-anchor="middle" dominant-baseline="middle" fill="#111">U2 74HC126: 3 half-duplex gates</text>
+<rect x="320" y="530" width="320" height="44" rx="6" fill="#fff" stroke="#333" stroke-width="1.2"/>
+<text x="480" y="552" font-size="12" font-weight="bold" text-anchor="middle" dominant-baseline="middle" fill="#111">U3 CD4051 FSR mux (select GP3-GP5) -> ADC0 (GP26)</text>
+<rect x="320" y="590" width="320" height="44" rx="6" fill="#fff" stroke="#333" stroke-width="1.2"/>
+<text x="480" y="612" font-size="12" font-weight="bold" text-anchor="middle" dominant-baseline="middle" fill="#111">U4 MCP6002 x40 current amp, 0.1 V/A -> ADC2 (GP28)</text>
+<rect x="320" y="650" width="320" height="44" rx="6" fill="#fff" stroke="#333" stroke-width="1.2"/>
+<text x="480" y="672" font-size="12" font-weight="bold" text-anchor="middle" dominant-baseline="middle" fill="#111">R16/R17 22k/10k rail sense -> ADC1 (GP27)</text>
+<rect x="320" y="710" width="320" height="44" rx="6" fill="#fff" stroke="#333" stroke-width="1.2"/>
+<text x="480" y="732" font-size="12" font-weight="bold" text-anchor="middle" dominant-baseline="middle" fill="#111">D2 power LED, D3 status LED (GP15)</text>
+<rect x="320" y="770" width="320" height="44" rx="6" fill="#fff" stroke="#333" stroke-width="1.2"/>
+<text x="480" y="792" font-size="12" font-weight="bold" text-anchor="middle" dominant-baseline="middle" fill="#111">J25 e-stop input (GP6)</text>
+<polyline points="180,405 250,405 250,192 320,192" fill="none" stroke="#c0392b" stroke-width="3" stroke-linejoin="round"/>
+<text x="215" y="399" font-size="11" text-anchor="middle" fill="#333">+6 V</text>
+<polyline points="30,330 15,330 15,450 270,450 270,202 320,202" fill="none" stroke="#222" stroke-width="3" stroke-linejoin="round"/>
+<text x="20" y="444" font-size="11" fill="#333">GND (XT60)</text>
+<text x="30" y="485" font-size="12" fill="#444">Rocker and e-stop NC #1 switch the supply's</text>
+<text x="30" y="500" font-size="12" fill="#444">AC input, inside a closed box; the 6 V side</text>
+<text x="30" y="515" font-size="12" fill="#444">has no switch. Firmware stops on NC #2.</text>
+<rect x="30" y="560" width="180" height="60" rx="6" fill="#fff3c4" stroke="#333" stroke-width="1.2"/>
+<text x="120" y="582.5" font-size="12" font-weight="bold" text-anchor="middle" dominant-baseline="middle" fill="#111">E-stop NC #2</text>
+<text x="120" y="597.5" font-size="12" font-weight="normal" text-anchor="middle" dominant-baseline="middle" fill="#111">-> J25 (GP6, 10k pull-up)</text>
+<polyline points="210,590 320,792" fill="none" stroke="#b7950b" stroke-width="2" stroke-linejoin="round"/>
+<rect x="30" y="700" width="180" height="60" rx="6" fill="#e8e8e8" stroke="#333" stroke-width="1.2"/>
+<text x="120" y="722.5" font-size="12" font-weight="bold" text-anchor="middle" dominant-baseline="middle" fill="#111">Host computer</text>
+<text x="120" y="737.5" font-size="12" font-weight="normal" text-anchor="middle" dominant-baseline="middle" fill="#111">USB, HandKit protocol</text>
+<polyline points="210,730 250,730 250,432 320,432" fill="none" stroke="#888" stroke-width="3" stroke-linejoin="round"/>
+<text x="230" y="724" font-size="11" text-anchor="middle" fill="#333">USB</text>
+<rect x="30" y="900" width="48" height="60" rx="6" fill="#dff5e1" stroke="#333" stroke-width="1.2"/>
+<text x="54" y="922.5" font-size="12" font-weight="bold" text-anchor="middle" dominant-baseline="middle" fill="#111">FSR</text>
+<text x="54" y="937.5" font-size="12" font-weight="normal" text-anchor="middle" dominant-baseline="middle" fill="#111">thumb</text>
+<polyline points="54,900 54,875 320,875 320,574" fill="none" stroke="#27ae60" stroke-width="1.6" stroke-linejoin="round"/>
+<rect x="82" y="900" width="48" height="60" rx="6" fill="#dff5e1" stroke="#333" stroke-width="1.2"/>
+<text x="106" y="922.5" font-size="12" font-weight="bold" text-anchor="middle" dominant-baseline="middle" fill="#111">FSR</text>
+<text x="106" y="937.5" font-size="12" font-weight="normal" text-anchor="middle" dominant-baseline="middle" fill="#111">index</text>
+<polyline points="106,900 106,875 326,875 326,574" fill="none" stroke="#27ae60" stroke-width="1.6" stroke-linejoin="round"/>
+<rect x="134" y="900" width="48" height="60" rx="6" fill="#dff5e1" stroke="#333" stroke-width="1.2"/>
+<text x="158" y="922.5" font-size="12" font-weight="bold" text-anchor="middle" dominant-baseline="middle" fill="#111">FSR</text>
+<text x="158" y="937.5" font-size="12" font-weight="normal" text-anchor="middle" dominant-baseline="middle" fill="#111">middle</text>
+<polyline points="158,900 158,875 332,875 332,574" fill="none" stroke="#27ae60" stroke-width="1.6" stroke-linejoin="round"/>
+<rect x="186" y="900" width="48" height="60" rx="6" fill="#dff5e1" stroke="#333" stroke-width="1.2"/>
+<text x="210" y="922.5" font-size="12" font-weight="bold" text-anchor="middle" dominant-baseline="middle" fill="#111">FSR</text>
+<text x="210" y="937.5" font-size="12" font-weight="normal" text-anchor="middle" dominant-baseline="middle" fill="#111">ring</text>
+<polyline points="210,900 210,875 338,875 338,574" fill="none" stroke="#27ae60" stroke-width="1.6" stroke-linejoin="round"/>
+<rect x="238" y="900" width="48" height="60" rx="6" fill="#dff5e1" stroke="#333" stroke-width="1.2"/>
+<text x="262" y="922.5" font-size="12" font-weight="bold" text-anchor="middle" dominant-baseline="middle" fill="#111">FSR</text>
+<text x="262" y="937.5" font-size="12" font-weight="normal" text-anchor="middle" dominant-baseline="middle" fill="#111">little</text>
+<polyline points="262,900 262,875 344,875 344,574" fill="none" stroke="#27ae60" stroke-width="1.6" stroke-linejoin="round"/>
+<text x="30" y="980" font-size="12" fill="#444">FSR 400 under each fingertip pad: J20..J24 pin 1 = 3V3, pin 2 = divider node (10k to GND)</text>
+<text x="700" y="115" font-size="13" font-weight="bold" fill="#1b417a">Fingers bus BUS_F: UART0 TX GP0 RX GP1 DIR GP2 (forearm, 8 x STS3215)</text>
+<text x="700" y="478" font-size="13" font-weight="bold" fill="#1b417a">Thumb bus BUS_T: UART1 TX GP8 RX GP9 DIR GP7 (forearm STS3215 + palm SC09)</text>
+<text x="700" y="636" font-size="13" font-weight="bold" fill="#1b417a">Palm cable J18 (thumb bus): one 900 mm 5264 lead through the wrist bore, SC09 chained in the palm</text>
+<text x="700" y="748" font-size="13" font-weight="bold" fill="#1b417a">Wrist bus BUS_W: PIO UART TX GP10 RX GP11 DIR GP12</text>
+<rect x="640" y="138" width="40" height="30" fill="#f2f2f2" stroke="#333"/>
+<text x="660" y="153" font-size="11" text-anchor="middle" dominant-baseline="middle">J10</text>
+<polyline points="680,153 720,153" fill="none" stroke="#2e64b5" stroke-width="2.5" stroke-linejoin="round"/>
+<rect x="720" y="130" width="170" height="46" rx="6" fill="#e3ecfb" stroke="#333" stroke-width="1.2"/>
+<text x="805" y="145.5" font-size="12" font-weight="bold" text-anchor="middle" dominant-baseline="middle" fill="#111">id 2 STS3215</text>
+<text x="805" y="160.5" font-size="12" font-weight="normal" text-anchor="middle" dominant-baseline="middle" fill="#111">index_mcp</text>
+<polyline points="890,153 910,153" fill="none" stroke="#2e64b5" stroke-width="2.5" stroke-linejoin="round"/>
+<rect x="910" y="130" width="170" height="46" rx="6" fill="#e3ecfb" stroke="#333" stroke-width="1.2"/>
+<text x="995" y="145.5" font-size="12" font-weight="bold" text-anchor="middle" dominant-baseline="middle" fill="#111">id 3 STS3215</text>
+<text x="995" y="160.5" font-size="12" font-weight="normal" text-anchor="middle" dominant-baseline="middle" fill="#111">index_pip</text>
+<rect x="640" y="223" width="40" height="30" fill="#f2f2f2" stroke="#333"/>
+<text x="660" y="238" font-size="11" text-anchor="middle" dominant-baseline="middle">J11</text>
+<polyline points="680,238 720,238" fill="none" stroke="#2e64b5" stroke-width="2.5" stroke-linejoin="round"/>
+<rect x="720" y="215" width="170" height="46" rx="6" fill="#e3ecfb" stroke="#333" stroke-width="1.2"/>
+<text x="805" y="230.5" font-size="12" font-weight="bold" text-anchor="middle" dominant-baseline="middle" fill="#111">id 5 STS3215</text>
+<text x="805" y="245.5" font-size="12" font-weight="normal" text-anchor="middle" dominant-baseline="middle" fill="#111">middle_mcp</text>
+<polyline points="890,238 910,238" fill="none" stroke="#2e64b5" stroke-width="2.5" stroke-linejoin="round"/>
+<rect x="910" y="215" width="170" height="46" rx="6" fill="#e3ecfb" stroke="#333" stroke-width="1.2"/>
+<text x="995" y="230.5" font-size="12" font-weight="bold" text-anchor="middle" dominant-baseline="middle" fill="#111">id 6 STS3215</text>
+<text x="995" y="245.5" font-size="12" font-weight="normal" text-anchor="middle" dominant-baseline="middle" fill="#111">middle_pip</text>
+<rect x="640" y="308" width="40" height="30" fill="#f2f2f2" stroke="#333"/>
+<text x="660" y="323" font-size="11" text-anchor="middle" dominant-baseline="middle">J12</text>
+<polyline points="680,323 720,323" fill="none" stroke="#2e64b5" stroke-width="2.5" stroke-linejoin="round"/>
+<rect x="720" y="300" width="170" height="46" rx="6" fill="#e3ecfb" stroke="#333" stroke-width="1.2"/>
+<text x="805" y="315.5" font-size="12" font-weight="bold" text-anchor="middle" dominant-baseline="middle" fill="#111">id 8 STS3215</text>
+<text x="805" y="330.5" font-size="12" font-weight="normal" text-anchor="middle" dominant-baseline="middle" fill="#111">ring_mcp</text>
+<polyline points="890,323 910,323" fill="none" stroke="#2e64b5" stroke-width="2.5" stroke-linejoin="round"/>
+<rect x="910" y="300" width="170" height="46" rx="6" fill="#e3ecfb" stroke="#333" stroke-width="1.2"/>
+<text x="995" y="315.5" font-size="12" font-weight="bold" text-anchor="middle" dominant-baseline="middle" fill="#111">id 9 STS3215</text>
+<text x="995" y="330.5" font-size="12" font-weight="normal" text-anchor="middle" dominant-baseline="middle" fill="#111">ring_pip</text>
+<rect x="640" y="393" width="40" height="30" fill="#f2f2f2" stroke="#333"/>
+<text x="660" y="408" font-size="11" text-anchor="middle" dominant-baseline="middle">J13</text>
+<polyline points="680,408 720,408" fill="none" stroke="#2e64b5" stroke-width="2.5" stroke-linejoin="round"/>
+<rect x="720" y="385" width="170" height="46" rx="6" fill="#e3ecfb" stroke="#333" stroke-width="1.2"/>
+<text x="805" y="400.5" font-size="12" font-weight="bold" text-anchor="middle" dominant-baseline="middle" fill="#111">id 11 STS3215</text>
+<text x="805" y="415.5" font-size="12" font-weight="normal" text-anchor="middle" dominant-baseline="middle" fill="#111">little_mcp</text>
+<polyline points="890,408 910,408" fill="none" stroke="#2e64b5" stroke-width="2.5" stroke-linejoin="round"/>
+<rect x="910" y="385" width="170" height="46" rx="6" fill="#e3ecfb" stroke="#333" stroke-width="1.2"/>
+<text x="995" y="400.5" font-size="12" font-weight="bold" text-anchor="middle" dominant-baseline="middle" fill="#111">id 12 STS3215</text>
+<text x="995" y="415.5" font-size="12" font-weight="normal" text-anchor="middle" dominant-baseline="middle" fill="#111">little_pip</text>
+<rect x="640" y="498" width="40" height="30" fill="#f2f2f2" stroke="#333"/>
+<text x="660" y="513" font-size="11" text-anchor="middle" dominant-baseline="middle">J14</text>
+<polyline points="680,513 720,513" fill="none" stroke="#2e64b5" stroke-width="2.5" stroke-linejoin="round"/>
+<rect x="720" y="490" width="170" height="46" rx="6" fill="#e3ecfb" stroke="#333" stroke-width="1.2"/>
+<text x="805" y="505.5" font-size="12" font-weight="bold" text-anchor="middle" dominant-baseline="middle" fill="#111">id 13 STS3215</text>
+<text x="805" y="520.5" font-size="12" font-weight="normal" text-anchor="middle" dominant-baseline="middle" fill="#111">thumb_cmc_flex</text>
+<rect x="640" y="568" width="40" height="30" fill="#f2f2f2" stroke="#333"/>
+<text x="660" y="583" font-size="11" text-anchor="middle" dominant-baseline="middle">J15</text>
+<polyline points="680,583 720,583" fill="none" stroke="#2e64b5" stroke-width="2.5" stroke-linejoin="round"/>
+<rect x="720" y="560" width="170" height="46" rx="6" fill="#e3ecfb" stroke="#333" stroke-width="1.2"/>
+<text x="805" y="575.5" font-size="12" font-weight="bold" text-anchor="middle" dominant-baseline="middle" fill="#111">id 15 STS3215</text>
+<text x="805" y="590.5" font-size="12" font-weight="normal" text-anchor="middle" dominant-baseline="middle" fill="#111">thumb_mcp</text>
+<polyline points="890,583 910,583" fill="none" stroke="#2e64b5" stroke-width="2.5" stroke-linejoin="round"/>
+<rect x="910" y="560" width="170" height="46" rx="6" fill="#e3ecfb" stroke="#333" stroke-width="1.2"/>
+<text x="995" y="575.5" font-size="12" font-weight="bold" text-anchor="middle" dominant-baseline="middle" fill="#111">id 16 STS3215</text>
+<text x="995" y="590.5" font-size="12" font-weight="normal" text-anchor="middle" dominant-baseline="middle" fill="#111">thumb_ip</text>
+<rect x="640" y="658" width="40" height="30" fill="#f2f2f2" stroke="#333"/>
+<text x="660" y="673" font-size="11" text-anchor="middle" dominant-baseline="middle">J18</text>
+<polyline points="680,673 740,673" fill="none" stroke="#2e64b5" stroke-width="2.5" stroke-linejoin="round"/>
+<rect x="740" y="650" width="140" height="46" rx="6" fill="#fff" stroke="#333" stroke-width="1.2"/>
+<text x="810" y="665.5" font-size="12" font-weight="bold" text-anchor="middle" dominant-baseline="middle" fill="#111">id 1 SC09</text>
+<text x="810" y="680.5" font-size="12" font-weight="normal" text-anchor="middle" dominant-baseline="middle" fill="#111">index_abd</text>
+<polyline points="880,673 890,673" fill="none" stroke="#2e64b5" stroke-width="2.5" stroke-linejoin="round"/>
+<rect x="890" y="650" width="140" height="46" rx="6" fill="#fff" stroke="#333" stroke-width="1.2"/>
+<text x="960" y="665.5" font-size="12" font-weight="bold" text-anchor="middle" dominant-baseline="middle" fill="#111">id 4 SC09</text>
+<text x="960" y="680.5" font-size="12" font-weight="normal" text-anchor="middle" dominant-baseline="middle" fill="#111">middle_abd</text>
+<polyline points="1030,673 1040,673" fill="none" stroke="#2e64b5" stroke-width="2.5" stroke-linejoin="round"/>
+<rect x="1040" y="650" width="140" height="46" rx="6" fill="#fff" stroke="#333" stroke-width="1.2"/>
+<text x="1110" y="665.5" font-size="12" font-weight="bold" text-anchor="middle" dominant-baseline="middle" fill="#111">id 7 SC09</text>
+<text x="1110" y="680.5" font-size="12" font-weight="normal" text-anchor="middle" dominant-baseline="middle" fill="#111">ring_abd</text>
+<polyline points="1180,673 1190,673" fill="none" stroke="#2e64b5" stroke-width="2.5" stroke-linejoin="round"/>
+<rect x="1190" y="650" width="140" height="46" rx="6" fill="#fff" stroke="#333" stroke-width="1.2"/>
+<text x="1260" y="665.5" font-size="12" font-weight="bold" text-anchor="middle" dominant-baseline="middle" fill="#111">id 10 SC09</text>
+<text x="1260" y="680.5" font-size="12" font-weight="normal" text-anchor="middle" dominant-baseline="middle" fill="#111">little_abd</text>
+<polyline points="1330,673 1340,673" fill="none" stroke="#2e64b5" stroke-width="2.5" stroke-linejoin="round"/>
+<rect x="1340" y="650" width="140" height="46" rx="6" fill="#fff" stroke="#333" stroke-width="1.2"/>
+<text x="1410" y="665.5" font-size="12" font-weight="bold" text-anchor="middle" dominant-baseline="middle" fill="#111">id 14 SC09</text>
+<text x="1410" y="680.5" font-size="12" font-weight="normal" text-anchor="middle" dominant-baseline="middle" fill="#111">thumb_cmc_abd</text>
+<rect x="640" y="768" width="40" height="30" fill="#f2f2f2" stroke="#333"/>
+<text x="660" y="783" font-size="11" text-anchor="middle" dominant-baseline="middle">J16</text>
+<polyline points="680,783 720,783" fill="none" stroke="#2e64b5" stroke-width="2.5" stroke-linejoin="round"/>
+<rect x="720" y="760" width="170" height="46" rx="6" fill="#e3ecfb" stroke="#333" stroke-width="1.2"/>
+<text x="805" y="775.5" font-size="12" font-weight="bold" text-anchor="middle" dominant-baseline="middle" fill="#111">id 17 STS3215</text>
+<text x="805" y="790.5" font-size="12" font-weight="normal" text-anchor="middle" dominant-baseline="middle" fill="#111">wrist_flex</text>
+<rect x="640" y="838" width="40" height="30" fill="#f2f2f2" stroke="#333"/>
+<text x="660" y="853" font-size="11" text-anchor="middle" dominant-baseline="middle">J17</text>
+<polyline points="680,853 720,853" fill="none" stroke="#2e64b5" stroke-width="2.5" stroke-linejoin="round"/>
+<rect x="720" y="830" width="170" height="46" rx="6" fill="#e3ecfb" stroke="#333" stroke-width="1.2"/>
+<text x="805" y="845.5" font-size="12" font-weight="bold" text-anchor="middle" dominant-baseline="middle" fill="#111">id 18 STS3215</text>
+<text x="805" y="860.5" font-size="12" font-weight="normal" text-anchor="middle" dominant-baseline="middle" fill="#111">wrist_dev</text>
+<rect x="732" y="644" width="756" height="58" rx="8" fill="none" stroke="#b7950b" stroke-dasharray="6 4"/>
+<rect x="700" y="920" width="170" height="50" rx="6" fill="#e8f4fb" stroke="#333" stroke-width="1.2"/>
+<text x="785" y="937.5" font-size="12" font-weight="bold" text-anchor="middle" dominant-baseline="middle" fill="#111">J26 fan 1</text>
+<text x="785" y="952.5" font-size="12" font-weight="normal" text-anchor="middle" dominant-baseline="middle" fill="#111">PWM GP13, tach GP14</text>
+<rect x="890" y="920" width="170" height="50" rx="6" fill="#e8f4fb" stroke="#333" stroke-width="1.2"/>
+<text x="975" y="937.5" font-size="12" font-weight="bold" text-anchor="middle" dominant-baseline="middle" fill="#111">J27 fan 2</text>
+<text x="975" y="952.5" font-size="12" font-weight="normal" text-anchor="middle" dominant-baseline="middle" fill="#111">PWM GP13, tach GP16</text>
+<text x="1080" y="940" font-size="12" fill="#444">Two 40 mm 5 V 4-pin PWM fans in the servo bay,</text>
+<text x="1080" y="956" font-size="12" fill="#444">powered from the board 5 V (buck), 25 kHz PWM.</text>
+<text x="700" y="1000" font-size="12" fill="#444">Each servo lead is a 3-wire 5264 cable (GND, V+, DATA). Chains use the pass-through boards that ship</text>
+<text x="700" y="1016" font-size="12" fill="#444">with the servos, or 5264 Y leads. Give every servo its id first, one servo on the bus at a time.</text>
+<text x="700" y="1032" font-size="12" fill="#444">At the 110 N tendon cap a finger chain draws 2 x 1.25 A = 2.5 A (5264 rating 3 A); the palm cable about 0.75 A.</text>
+</svg>

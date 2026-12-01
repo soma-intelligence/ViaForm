@@ -1,0 +1,23 @@
+[package]
+name = "viaform-router"
+description = "ViaForm interactive PCB router: walkaround, push and shove, smoothing, differential pairs, interactive length tuning"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[lib]
+name = "viaform_router"
+path = "src/lib.rs"
+
+[[bin]]
+name = "viaform-router"
+path = "src/main.rs"
+
+[dependencies]
+viaform-ecadpro = { path = "../ecadpro" }
+serde = { version = "1", features = ["derive"] }
+# Exact float parsing: numbers read back are the numbers written.
+serde_json = { version = "1", features = ["float_roundtrip"] }
+
+# Interactive timings are measured in tests; keep them close to a release build.

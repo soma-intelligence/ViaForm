@@ -1,0 +1,175 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 640" font-family="Helvetica, Arial, sans-serif" font-size="11">
+<rect width="900" height="640" fill="#ffffff"/>
+<text x="16" y="22" font-size="14" fill="#1d1d1f">Catch rate per condition (%), r5main, 5000 held-out throws</text>
+<text x="16" y="52" fill="#1d1d1f">D_mm</text>
+<line x1="16" y1="64" x2="416" y2="64" stroke="#b3261e" stroke-dasharray="3 3"/>
+<text x="418" y="67" fill="#b3261e" font-size="9">95 %</text>
+<rect x="18.0" y="115.2" width="62.7" height="24.8" fill="#0a7d5a"/>
+<text x="49.3" y="112.2" text-anchor="middle" fill="#1d1d1f" font-size="9">31</text>
+<text x="49.3" y="151.0" text-anchor="middle" fill="#6e6e73" font-size="9">40-50</text>
+<rect x="84.7" y="119.6" width="62.7" height="20.4" fill="#0a7d5a"/>
+<text x="116.0" y="116.6" text-anchor="middle" fill="#1d1d1f" font-size="9">25</text>
+<text x="116.0" y="151.0" text-anchor="middle" fill="#6e6e73" font-size="9">50-60</text>
+<rect x="151.3" y="126.4" width="62.7" height="13.6" fill="#0a7d5a"/>
+<text x="182.7" y="123.4" text-anchor="middle" fill="#1d1d1f" font-size="9">17</text>
+<text x="182.7" y="151.0" text-anchor="middle" fill="#6e6e73" font-size="9">60-70</text>
+<rect x="218.0" y="136.2" width="62.7" height="3.8" fill="#0a7d5a"/>
+<text x="249.3" y="133.2" text-anchor="middle" fill="#1d1d1f" font-size="9">5</text>
+<text x="249.3" y="151.0" text-anchor="middle" fill="#6e6e73" font-size="9">70-80</text>
+<rect x="284.7" y="138.6" width="62.7" height="1.4" fill="#0a7d5a"/>
+<text x="316.0" y="135.6" text-anchor="middle" fill="#1d1d1f" font-size="9">2</text>
+<text x="316.0" y="151.0" text-anchor="middle" fill="#6e6e73" font-size="9">80-90</text>
+<rect x="351.3" y="139.6" width="62.7" height="0.4" fill="#0a7d5a"/>
+<text x="382.7" y="136.6" text-anchor="middle" fill="#1d1d1f" font-size="9">1</text>
+<text x="382.7" y="151.0" text-anchor="middle" fill="#6e6e73" font-size="9">90-100</text>
+<text x="466" y="52" fill="#1d1d1f">mass_g</text>
+<line x1="466" y1="64" x2="866" y2="64" stroke="#b3261e" stroke-dasharray="3 3"/>
+<text x="868" y="67" fill="#b3261e" font-size="9">95 %</text>
+<rect x="468.0" y="132.5" width="62.7" height="7.5" fill="#0a7d5a"/>
+<text x="499.3" y="129.5" text-anchor="middle" fill="#1d1d1f" font-size="9">9</text>
+<text x="499.3" y="151.0" text-anchor="middle" fill="#6e6e73" font-size="9">2-5</text>
+<rect x="534.7" y="124.5" width="62.7" height="15.5" fill="#0a7d5a"/>
+<text x="566.0" y="121.5" text-anchor="middle" fill="#1d1d1f" font-size="9">19</text>
+<text x="566.0" y="151.0" text-anchor="middle" fill="#6e6e73" font-size="9">5-10</text>
+<rect x="601.3" y="123.0" width="62.7" height="17.0" fill="#0a7d5a"/>
+<text x="632.7" y="120.0" text-anchor="middle" fill="#1d1d1f" font-size="9">21</text>
+<text x="632.7" y="151.0" text-anchor="middle" fill="#6e6e73" font-size="9">10-20</text>
+<rect x="668.0" y="127.9" width="62.7" height="12.1" fill="#0a7d5a"/>
+<text x="699.3" y="124.9" text-anchor="middle" fill="#1d1d1f" font-size="9">15</text>
+<text x="699.3" y="151.0" text-anchor="middle" fill="#6e6e73" font-size="9">20-50</text>
+<rect x="734.7" y="133.6" width="62.7" height="6.4" fill="#0a7d5a"/>
+<text x="766.0" y="130.6" text-anchor="middle" fill="#1d1d1f" font-size="9">8</text>
+<text x="766.0" y="151.0" text-anchor="middle" fill="#6e6e73" font-size="9">50-100</text>
+<rect x="801.3" y="136.0" width="62.7" height="4.0" fill="#0a7d5a"/>
+<text x="832.7" y="133.0" text-anchor="middle" fill="#1d1d1f" font-size="9">5</text>
+<text x="832.7" y="151.0" text-anchor="middle" fill="#6e6e73" font-size="9">100-150</text>
+<text x="16" y="172" fill="#1d1d1f">speed_m_s</text>
+<line x1="16" y1="184" x2="416" y2="184" stroke="#b3261e" stroke-dasharray="3 3"/>
+<text x="418" y="187" fill="#b3261e" font-size="9">95 %</text>
+<rect x="18.0" y="244.0" width="53.1" height="16.0" fill="#0a7d5a"/>
+<text x="44.6" y="241.0" text-anchor="middle" fill="#1d1d1f" font-size="9">20</text>
+<text x="44.6" y="271.0" text-anchor="middle" fill="#6e6e73" font-size="9">2-3</text>
+<rect x="75.1" y="248.1" width="53.1" height="11.9" fill="#0a7d5a"/>
+<text x="101.7" y="245.1" text-anchor="middle" fill="#1d1d1f" font-size="9">15</text>
+<text x="101.7" y="271.0" text-anchor="middle" fill="#6e6e73" font-size="9">3-4</text>
+<rect x="132.3" y="247.0" width="53.1" height="13.0" fill="#0a7d5a"/>
+<text x="158.9" y="244.0" text-anchor="middle" fill="#1d1d1f" font-size="9">16</text>
+<text x="158.9" y="271.0" text-anchor="middle" fill="#6e6e73" font-size="9">4-5</text>
+<rect x="189.4" y="250.4" width="53.1" height="9.6" fill="#0a7d5a"/>
+<text x="216.0" y="247.4" text-anchor="middle" fill="#1d1d1f" font-size="9">12</text>
+<text x="216.0" y="271.0" text-anchor="middle" fill="#6e6e73" font-size="9">5-6</text>
+<rect x="246.6" y="251.1" width="53.1" height="8.9" fill="#0a7d5a"/>
+<text x="273.1" y="248.1" text-anchor="middle" fill="#1d1d1f" font-size="9">11</text>
+<text x="273.1" y="271.0" text-anchor="middle" fill="#6e6e73" font-size="9">6-7</text>
+<rect x="303.7" y="251.5" width="53.1" height="8.5" fill="#0a7d5a"/>
+<text x="330.3" y="248.5" text-anchor="middle" fill="#1d1d1f" font-size="9">11</text>
+<text x="330.3" y="271.0" text-anchor="middle" fill="#6e6e73" font-size="9">7-8</text>
+<rect x="360.9" y="252.8" width="53.1" height="7.2" fill="#0a7d5a"/>
+<text x="387.4" y="249.8" text-anchor="middle" fill="#1d1d1f" font-size="9">9</text>
+<text x="387.4" y="271.0" text-anchor="middle" fill="#6e6e73" font-size="9">8-9</text>
+<text x="466" y="172" fill="#1d1d1f">spin_rps</text>
+<line x1="466" y1="184" x2="866" y2="184" stroke="#b3261e" stroke-dasharray="3 3"/>
+<text x="868" y="187" fill="#b3261e" font-size="9">95 %</text>
+<rect x="468.0" y="246.3" width="62.7" height="13.7" fill="#0a7d5a"/>
+<text x="499.3" y="243.3" text-anchor="middle" fill="#1d1d1f" font-size="9">17</text>
+<text x="499.3" y="271.0" text-anchor="middle" fill="#6e6e73" font-size="9">0-5</text>
+<rect x="534.7" y="248.8" width="62.7" height="11.2" fill="#0a7d5a"/>
+<text x="566.0" y="245.8" text-anchor="middle" fill="#1d1d1f" font-size="9">14</text>
+<text x="566.0" y="271.0" text-anchor="middle" fill="#6e6e73" font-size="9">5-10</text>
+<rect x="601.3" y="249.6" width="62.7" height="10.4" fill="#0a7d5a"/>
+<text x="632.7" y="246.6" text-anchor="middle" fill="#1d1d1f" font-size="9">13</text>
+<text x="632.7" y="271.0" text-anchor="middle" fill="#6e6e73" font-size="9">10-15</text>
+<rect x="668.0" y="250.6" width="62.7" height="9.4" fill="#0a7d5a"/>
+<text x="699.3" y="247.6" text-anchor="middle" fill="#1d1d1f" font-size="9">12</text>
+<text x="699.3" y="271.0" text-anchor="middle" fill="#6e6e73" font-size="9">15-20</text>
+<rect x="734.7" y="250.2" width="62.7" height="9.8" fill="#0a7d5a"/>
+<text x="766.0" y="247.2" text-anchor="middle" fill="#1d1d1f" font-size="9">12</text>
+<text x="766.0" y="271.0" text-anchor="middle" fill="#6e6e73" font-size="9">20-25</text>
+<rect x="801.3" y="249.3" width="62.7" height="10.7" fill="#0a7d5a"/>
+<text x="832.7" y="246.3" text-anchor="middle" fill="#1d1d1f" font-size="9">13</text>
+<text x="832.7" y="271.0" text-anchor="middle" fill="#6e6e73" font-size="9">25-30</text>
+<text x="16" y="292" fill="#1d1d1f">restitution</text>
+<line x1="16" y1="304" x2="416" y2="304" stroke="#b3261e" stroke-dasharray="3 3"/>
+<text x="418" y="307" fill="#b3261e" font-size="9">95 %</text>
+<rect x="18.0" y="367.1" width="96.0" height="12.9" fill="#0a7d5a"/>
+<text x="66.0" y="364.1" text-anchor="middle" fill="#1d1d1f" font-size="9">16</text>
+<text x="66.0" y="391.0" text-anchor="middle" fill="#6e6e73" font-size="9">0.3-0.45</text>
+<rect x="118.0" y="367.5" width="96.0" height="12.5" fill="#0a7d5a"/>
+<text x="166.0" y="364.5" text-anchor="middle" fill="#1d1d1f" font-size="9">16</text>
+<text x="166.0" y="391.0" text-anchor="middle" fill="#6e6e73" font-size="9">0.45-0.6</text>
+<rect x="218.0" y="370.2" width="96.0" height="9.8" fill="#0a7d5a"/>
+<text x="266.0" y="367.2" text-anchor="middle" fill="#1d1d1f" font-size="9">12</text>
+<text x="266.0" y="391.0" text-anchor="middle" fill="#6e6e73" font-size="9">0.6-0.75</text>
+<rect x="318.0" y="372.1" width="96.0" height="7.9" fill="#0a7d5a"/>
+<text x="366.0" y="369.1" text-anchor="middle" fill="#1d1d1f" font-size="9">10</text>
+<text x="366.0" y="391.0" text-anchor="middle" fill="#6e6e73" font-size="9">0.75-0.9</text>
+<text x="466" y="292" fill="#1d1d1f">friction</text>
+<line x1="466" y1="304" x2="866" y2="304" stroke="#b3261e" stroke-dasharray="3 3"/>
+<text x="868" y="307" fill="#b3261e" font-size="9">95 %</text>
+<rect x="468.0" y="377.4" width="96.0" height="2.6" fill="#0a7d5a"/>
+<text x="516.0" y="374.4" text-anchor="middle" fill="#1d1d1f" font-size="9">3</text>
+<text x="516.0" y="391.0" text-anchor="middle" fill="#6e6e73" font-size="9">0.3-0.5</text>
+<rect x="568.0" y="372.8" width="96.0" height="7.2" fill="#0a7d5a"/>
+<text x="616.0" y="369.8" text-anchor="middle" fill="#1d1d1f" font-size="9">9</text>
+<text x="616.0" y="391.0" text-anchor="middle" fill="#6e6e73" font-size="9">0.5-0.7</text>
+<rect x="668.0" y="368.0" width="96.0" height="12.0" fill="#0a7d5a"/>
+<text x="716.0" y="365.0" text-anchor="middle" fill="#1d1d1f" font-size="9">15</text>
+<text x="716.0" y="391.0" text-anchor="middle" fill="#6e6e73" font-size="9">0.7-0.9</text>
+<rect x="768.0" y="361.8" width="96.0" height="18.2" fill="#0a7d5a"/>
+<text x="816.0" y="358.8" text-anchor="middle" fill="#1d1d1f" font-size="9">23</text>
+<text x="816.0" y="391.0" text-anchor="middle" fill="#6e6e73" font-size="9">0.9-1.2</text>
+<text x="16" y="412" fill="#1d1d1f">latency_ms</text>
+<line x1="16" y1="424" x2="416" y2="424" stroke="#b3261e" stroke-dasharray="3 3"/>
+<text x="418" y="427" fill="#b3261e" font-size="9">95 %</text>
+<rect x="18.0" y="488.0" width="96.0" height="12.0" fill="#0a7d5a"/>
+<text x="66.0" y="485.0" text-anchor="middle" fill="#1d1d1f" font-size="9">15</text>
+<text x="66.0" y="511.0" text-anchor="middle" fill="#6e6e73" font-size="9">20-30</text>
+<rect x="118.0" y="489.0" width="96.0" height="11.0" fill="#0a7d5a"/>
+<text x="166.0" y="486.0" text-anchor="middle" fill="#1d1d1f" font-size="9">14</text>
+<text x="166.0" y="511.0" text-anchor="middle" fill="#6e6e73" font-size="9">30-40</text>
+<rect x="218.0" y="489.6" width="96.0" height="10.4" fill="#0a7d5a"/>
+<text x="266.0" y="486.6" text-anchor="middle" fill="#1d1d1f" font-size="9">13</text>
+<text x="266.0" y="511.0" text-anchor="middle" fill="#6e6e73" font-size="9">40-50</text>
+<rect x="318.0" y="490.1" width="96.0" height="9.9" fill="#0a7d5a"/>
+<text x="366.0" y="487.1" text-anchor="middle" fill="#1d1d1f" font-size="9">12</text>
+<text x="366.0" y="511.0" text-anchor="middle" fill="#6e6e73" font-size="9">50-60</text>
+<text x="466" y="412" fill="#1d1d1f">cone_deg</text>
+<line x1="466" y1="424" x2="866" y2="424" stroke="#b3261e" stroke-dasharray="3 3"/>
+<text x="868" y="427" fill="#b3261e" font-size="9">95 %</text>
+<rect x="468.0" y="486.9" width="129.3" height="13.1" fill="#0a7d5a"/>
+<text x="532.7" y="483.9" text-anchor="middle" fill="#1d1d1f" font-size="9">16</text>
+<text x="532.7" y="511.0" text-anchor="middle" fill="#6e6e73" font-size="9">0-10</text>
+<rect x="601.3" y="487.9" width="129.3" height="12.1" fill="#0a7d5a"/>
+<text x="666.0" y="484.9" text-anchor="middle" fill="#1d1d1f" font-size="9">15</text>
+<text x="666.0" y="511.0" text-anchor="middle" fill="#6e6e73" font-size="9">10-20</text>
+<rect x="734.7" y="490.2" width="129.3" height="9.8" fill="#0a7d5a"/>
+<text x="799.3" y="487.2" text-anchor="middle" fill="#1d1d1f" font-size="9">12</text>
+<text x="799.3" y="511.0" text-anchor="middle" fill="#6e6e73" font-size="9">20-30</text>
+<text x="16" y="532" fill="#1d1d1f">strength_min</text>
+<line x1="16" y1="544" x2="416" y2="544" stroke="#b3261e" stroke-dasharray="3 3"/>
+<text x="418" y="547" fill="#b3261e" font-size="9">95 %</text>
+<rect x="18.0" y="609.0" width="96.0" height="11.0" fill="#0a7d5a"/>
+<text x="66.0" y="606.0" text-anchor="middle" fill="#1d1d1f" font-size="9">14</text>
+<text x="66.0" y="631.0" text-anchor="middle" fill="#6e6e73" font-size="9">0.8-0.9</text>
+<rect x="118.0" y="611.1" width="96.0" height="8.9" fill="#0a7d5a"/>
+<text x="166.0" y="608.1" text-anchor="middle" fill="#1d1d1f" font-size="9">11</text>
+<text x="166.0" y="631.0" text-anchor="middle" fill="#6e6e73" font-size="9">0.9-1</text>
+<rect x="218.0" y="620.0" width="96.0" height="0.0" fill="#0a7d5a"/>
+<text x="266.0" y="617.0" text-anchor="middle" fill="#1d1d1f" font-size="9">0</text>
+<text x="266.0" y="631.0" text-anchor="middle" fill="#6e6e73" font-size="9">1-1.1</text>
+<text x="466" y="532" fill="#1d1d1f">k_tendon</text>
+<line x1="466" y1="544" x2="866" y2="544" stroke="#b3261e" stroke-dasharray="3 3"/>
+<text x="868" y="547" fill="#b3261e" font-size="9">95 %</text>
+<rect x="468.0" y="608.8" width="96.0" height="11.2" fill="#0a7d5a"/>
+<text x="516.0" y="605.8" text-anchor="middle" fill="#1d1d1f" font-size="9">14</text>
+<text x="516.0" y="631.0" text-anchor="middle" fill="#6e6e73" font-size="9">0.8-0.9</text>
+<rect x="568.0" y="608.7" width="96.0" height="11.3" fill="#0a7d5a"/>
+<text x="616.0" y="605.7" text-anchor="middle" fill="#1d1d1f" font-size="9">14</text>
+<text x="616.0" y="631.0" text-anchor="middle" fill="#6e6e73" font-size="9">0.9-1</text>
+<rect x="668.0" y="609.8" width="96.0" height="10.2" fill="#0a7d5a"/>
+<text x="716.0" y="606.8" text-anchor="middle" fill="#1d1d1f" font-size="9">13</text>
+<text x="716.0" y="631.0" text-anchor="middle" fill="#6e6e73" font-size="9">1-1.1</text>
+<rect x="768.0" y="609.2" width="96.0" height="10.8" fill="#0a7d5a"/>
+<text x="816.0" y="606.2" text-anchor="middle" fill="#1d1d1f" font-size="9">13</text>
+<text x="816.0" y="631.0" text-anchor="middle" fill="#6e6e73" font-size="9">1.1-1.2</text>
+</svg>

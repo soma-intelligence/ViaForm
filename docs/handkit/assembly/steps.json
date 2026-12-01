@@ -1,0 +1,443 @@
+{
+  "hints": [
+    {
+      "group": "bought",
+      "items": [
+        "fan_2507_palmar",
+        "fan_2507_dorsal"
+      ],
+      "order": 1
+    },
+    {
+      "group": "forearm",
+      "items": [
+        "elbow_cap"
+      ],
+      "order": 1
+    },
+    {
+      "group": "bought",
+      "items": [
+        "actuator_PRO",
+        "gland_m20",
+        "insert_m3_plate_1",
+        "insert_m3_plate_2",
+        "insert_m3_plate_3",
+        "insert_m3_plate_4",
+        "screw_elbow_cap_1",
+        "screw_elbow_cap_2",
+        "screw_elbow_cap_3",
+        "screw_elbow_cap_4",
+        "screw_elbow_cap_5",
+        "screw_elbow_cap_6"
+      ],
+      "order": 2
+    },
+    {
+      "group": "bought",
+      "items": [
+        "bearing_race_balls",
+        "lead_bundle_elbow"
+      ],
+      "order": 3
+    },
+    {
+      "group": "bought",
+      "items": [
+        "lead_FDP2",
+        "lead_FDP3",
+        "lead_FDP4",
+        "lead_FDP5",
+        "lead_EDC",
+        "lead_FPL",
+        "lead_EPL",
+        "lead_OPP",
+        "lead_WFX",
+        "lead_WDV",
+        "lead_TAB",
+        "insert_m6_loading"
+      ],
+      "order": 4
+    },
+    {
+      "group": "bought",
+      "items": [
+        "insert_m3_sleeve_1",
+        "insert_m3_sleeve_2"
+      ],
+      "order": 5
+    },
+    {
+      "group": "forearm",
+      "items": [
+        "forearm_frame"
+      ],
+      "order": 5
+    },
+    {
+      "group": "bought",
+      "items": [
+        "actuator_FDP2",
+        "actuator_FDP3",
+        "actuator_FDP4",
+        "actuator_FDP5",
+        "actuator_EDC",
+        "actuator_FPL",
+        "actuator_EPL",
+        "actuator_OPP",
+        "actuator_WFX",
+        "actuator_WDV",
+        "actuator_TAB",
+        "screw_forearm_frame_1",
+        "screw_forearm_frame_2",
+        "screw_forearm_frame_3",
+        "screw_forearm_frame_4",
+        "screw_forearm_frame_5",
+        "screw_forearm_frame_6",
+        "screw_forearm_frame_7",
+        "screw_forearm_frame_8",
+        "screw_forearm_frame_9",
+        "screw_forearm_frame_10",
+        "screw_forearm_frame_11",
+        "screw_forearm_frame_12"
+      ],
+      "order": 6
+    },
+    {
+      "group": "bought",
+      "items": [
+        "bearing_mr63_fdp_index",
+        "pin_idler_fdp_index",
+        "bearing_mr63_fdp_middle",
+        "pin_idler_fdp_middle",
+        "bearing_mr63_fdp_ring",
+        "pin_idler_fdp_ring",
+        "bearing_mr63_fdp_little",
+        "pin_idler_fdp_little",
+        "bearing_mr63_fpl",
+        "pin_idler_fpl",
+        "bearing_mr63_wfx_flexor",
+        "pin_idler_wfx_flexor",
+        "bearing_mr63_wfx_extensor",
+        "pin_idler_wfx_extensor",
+        "bearing_mr63_wdv_radial",
+        "pin_idler_wdv_radial",
+        "bearing_mr63_wdv_ulnar",
+        "pin_idler_wdv_ulnar",
+        "bearing_mr63_edc",
+        "pin_idler_edc",
+        "bearing_mr63_epl",
+        "pin_idler_epl",
+        "bearing_mr63_opp_opponens",
+        "pin_idler_opp_opponens",
+        "bearing_mr63_opp_reposition",
+        "pin_idler_opp_reposition",
+        "bearing_mr63_tab_abductor",
+        "pin_idler_tab_abductor",
+        "bearing_mr63_tab_adductor",
+        "pin_idler_tab_adductor"
+      ],
+      "order": 7
+    },
+    {
+      "group": "units",
+      "items": [
+        "spool_single",
+        "spool_loop",
+        "spool_wrist"
+      ],
+      "order": 8
+    },
+    {
+      "group": "bought",
+      "items": [
+        "spring_sea_fdp_index",
+        "spring_sea_fdp_middle",
+        "spring_sea_fdp_ring",
+        "spring_sea_fdp_little",
+        "spring_sea_fpl",
+        "ring_whiffle_root",
+        "ring_whiffle_radial",
+        "ring_whiffle_ulnar",
+        "screw_spool_single_1",
+        "screw_spool_single_2",
+        "screw_spool_single_3",
+        "screw_spool_single_4",
+        "screw_spool_single_5",
+        "screw_spool_single_6",
+        "screw_spool_single_7",
+        "screw_spool_loop_1",
+        "screw_spool_loop_2",
+        "screw_spool_wrist_1",
+        "screw_spool_wrist_2"
+      ],
+      "order": 9
+    },
+    {
+      "group": "bought",
+      "items": [
+        "pin_carpal_floor",
+        "pin_carpal_roof",
+        "pin_dorsal_carpal"
+      ],
+      "order": 15
+    },
+    {
+      "group": "wrist",
+      "items": [
+        "carpus"
+      ],
+      "order": 15
+    },
+    {
+      "group": "bought",
+      "items": [
+        "pin_wrist_flex_radial",
+        "pin_wrist_flex_ulnar"
+      ],
+      "order": 16
+    },
+    {
+      "group": "palm",
+      "items": [
+        "palm"
+      ],
+      "order": 20
+    },
+    {
+      "group": "bought",
+      "items": [
+        "pin_index_sagittal",
+        "pin_middle_sagittal",
+        "pin_ring_sagittal",
+        "pin_little_sagittal",
+        "pin_opp_opponens_redirect_pin",
+        "pin_opp_reposition_redirect_pin",
+        "pin_wdv_radial_palm_anchor",
+        "pin_wdv_ulnar_palm_anchor"
+      ],
+      "order": 21
+    },
+    {
+      "group": "bought",
+      "items": [
+        "pin_wrist_dev"
+      ],
+      "order": 22
+    },
+    {
+      "group": "bought",
+      "items": [
+        "driver_stack_01",
+        "driver_stack_02",
+        "driver_stack_03",
+        "driver_stack_04",
+        "driver_stack_05",
+        "driver_stack_06",
+        "driver_stack_07",
+        "driver_stack_08",
+        "driver_stack_09",
+        "driver_stack_10",
+        "driver_stack_11",
+        "driver_stack_12"
+      ],
+      "order": 28
+    },
+    {
+      "group": "bought",
+      "items": [
+        "nut_quarter20_pem",
+        "reserve_bank_hub_fuses"
+      ],
+      "order": 29
+    },
+    {
+      "group": "bought",
+      "items": [
+        "pin_index_pip",
+        "pin_index_dip",
+        "pin_index_fdp_anchor",
+        "pin_index_slip_anchor",
+        "pin_middle_pip",
+        "pin_middle_dip",
+        "pin_middle_fdp_anchor",
+        "pin_middle_slip_anchor",
+        "pin_ring_pip",
+        "pin_ring_dip",
+        "pin_ring_fdp_anchor",
+        "pin_ring_slip_anchor",
+        "pin_little_pip",
+        "pin_little_dip",
+        "pin_little_fdp_anchor",
+        "pin_little_slip_anchor",
+        "end_plate_al"
+      ],
+      "order": 30
+    },
+    {
+      "group": "finger",
+      "items": [
+        "index_proximal",
+        "index_middle",
+        "index_distal"
+      ],
+      "order": 30
+    },
+    {
+      "group": "bought",
+      "items": [
+        "pin_index_mcp",
+        "pin_middle_mcp",
+        "pin_ring_mcp",
+        "pin_little_mcp"
+      ],
+      "order": 31
+    },
+    {
+      "group": "finger",
+      "items": [
+        "middle_proximal",
+        "middle_middle",
+        "middle_distal"
+      ],
+      "order": 31
+    },
+    {
+      "group": "finger",
+      "items": [
+        "ring_proximal",
+        "ring_middle",
+        "ring_distal"
+      ],
+      "order": 32
+    },
+    {
+      "group": "finger",
+      "items": [
+        "little_proximal",
+        "little_middle",
+        "little_distal"
+      ],
+      "order": 33
+    },
+    {
+      "group": "bought",
+      "items": [
+        "mcp_ligament"
+      ],
+      "order": 35
+    },
+    {
+      "group": "finger",
+      "items": [
+        "index_tip_pad",
+        "middle_tip_pad",
+        "ring_tip_pad",
+        "little_tip_pad"
+      ],
+      "order": 36
+    },
+    {
+      "group": "bought",
+      "items": [
+        "pin_thumb_cmc_abd"
+      ],
+      "order": 39
+    },
+    {
+      "group": "thumb",
+      "items": [
+        "thumb_trapezium"
+      ],
+      "order": 39
+    },
+    {
+      "group": "bought",
+      "items": [
+        "pin_thumb_cmc",
+        "pin_thumb_epl"
+      ],
+      "order": 40
+    },
+    {
+      "group": "thumb",
+      "items": [
+        "thumb_metacarpal"
+      ],
+      "order": 40
+    },
+    {
+      "group": "bought",
+      "items": [
+        "pin_thumb_mcp"
+      ],
+      "order": 41
+    },
+    {
+      "group": "thumb",
+      "items": [
+        "thumb_proximal"
+      ],
+      "order": 41
+    },
+    {
+      "group": "bought",
+      "items": [
+        "pin_thumb_ip",
+        "pin_thumb_fpl_anchor"
+      ],
+      "order": 42
+    },
+    {
+      "group": "thumb",
+      "items": [
+        "thumb_distal"
+      ],
+      "order": 42
+    },
+    {
+      "group": "thumb",
+      "items": [
+        "thumb_tip_pad"
+      ],
+      "order": 43
+    },
+    {
+      "group": "thumb",
+      "items": [
+        "thenar_pad"
+      ],
+      "order": 44
+    },
+    {
+      "group": "palm",
+      "items": [
+        "palm_pad"
+      ],
+      "order": 60
+    },
+    {
+      "group": "forearm",
+      "items": [
+        "forearm_sleeve"
+      ],
+      "order": 70
+    },
+    {
+      "group": "bought",
+      "items": [
+        "screw_forearm_sleeve_1",
+        "screw_forearm_sleeve_2"
+      ],
+      "order": 71
+    },
+    {
+      "group": "wrist",
+      "items": [
+        "wrist_skin"
+      ],
+      "order": 75
+    }
+  ],
+  "note": "assembly ORDER HINTS from handkit/cad (lower first); viaform-report plans the real order and makes the guide. No glue anywhere."
+}

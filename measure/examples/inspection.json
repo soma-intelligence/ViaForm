@@ -1,0 +1,183 @@
+{
+  "schema": "viaform.measure/1",
+  "id": "5e6f7a8b-9c0d-4e1f-a2b3-c4d5e6f70812",
+  "created_utc": "2026-11-27T10:12:00Z",
+  "producer": {
+    "app": "viaform",
+    "version": "0.9.0",
+    "engine": "inspect 0.1"
+  },
+  "model": {
+    "project": "prj-handkit",
+    "revision": "r14",
+    "anchor": {
+      "type": "body",
+      "body": "Palm"
+    }
+  },
+  "fabrication": {
+    "process": "fdm",
+    "machine": "Bambu Lab A1",
+    "material": {
+      "family": "PETG",
+      "brand": "Bambu",
+      "product": "PETG Basic"
+    },
+    "make_item": "palm.3mf",
+    "settings": {
+      "bed_c": 70,
+      "infill": 0.15,
+      "layer_mm": 0.2,
+      "nozzle_c": 255,
+      "walls": 3
+    }
+  },
+  "instruments": [
+    {
+      "id": "cam",
+      "kind": "iphone_camera",
+      "model": "iPhone 17 Pro",
+      "host": "iPhone18,2"
+    },
+    {
+      "id": "caliper",
+      "kind": "ble_caliper",
+      "model": "Sylvac S_Cal EVO",
+      "serial": "SY-118204",
+      "resolution": {
+        "value": 0.01,
+        "unit": "mm"
+      }
+    }
+  ],
+  "conditions": {
+    "temperature": {
+      "value": 21.5,
+      "unit": "degC"
+    },
+    "humidity": {
+      "value": 48.0,
+      "unit": "%"
+    },
+    "source": "kit hub BME280"
+  },
+  "consent": {
+    "shared_model": true,
+    "notice_version": "2026-11-27",
+    "accepted_utc": "2026-11-20T09:12:00Z",
+    "withheld": [
+      "/fabrication/make_item"
+    ]
+  },
+  "related": [
+    {
+      "role": "scan",
+      "record": "0f5c2b8e-6a1d-4f3e-9b2a-1c7d8e9f0a11"
+    }
+  ],
+  "kind": "inspection",
+  "content": {
+    "scan_record": "0f5c2b8e-6a1d-4f3e-9b2a-1c7d8e9f0a11",
+    "alignment": {
+      "mode": "datums",
+      "transform": [
+        1.0,
+        0.0,
+        0.0,
+        0.4,
+        0.0,
+        1.0,
+        0.0,
+        -0.2,
+        0.0,
+        0.0,
+        1.0,
+        0.05,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "rms": {
+        "value": 0.06,
+        "unit": "mm"
+      },
+      "datums": [
+        "F2:bottom",
+        "F7:side:l1",
+        "F9:side:l2"
+      ],
+      "allow_scale": false
+    },
+    "deviation": {
+      "signed_mean": {
+        "value": -0.21,
+        "unit": "mm"
+      },
+      "std": {
+        "value": 0.14,
+        "unit": "mm"
+      },
+      "p95_abs": {
+        "value": 0.41,
+        "unit": "mm"
+      },
+      "map": {
+        "uri": "inspect/checks/5e6f7a8b/deviation.f32",
+        "media_type": "application/octet-stream",
+        "sha256": "sha256:60be9861750facbfad8758254a2f76c0cfe78d54459a3bc187d49b1401fcd8e8"
+      }
+    },
+    "decision_rule": "iso14253_guard",
+    "characteristics": [
+      {
+        "id": "D1",
+        "kind": "diameter",
+        "target": {
+          "type": "face",
+          "body": "Palm",
+          "persistent_name": "F12:hole"
+        },
+        "nominal": 3.0,
+        "lower": 0.0,
+        "upper": 0.1,
+        "measured": {
+          "value": 2.86,
+          "unit": "mm",
+          "uncertainty": {
+            "standard": 0.01,
+            "k": 2.0,
+            "evaluation": "b"
+          }
+        },
+        "instrument": "caliper",
+        "verdict": "nonconforming"
+      },
+      {
+        "id": "P1",
+        "kind": "flatness",
+        "target": {
+          "type": "face",
+          "body": "Palm",
+          "persistent_name": "F2:bottom"
+        },
+        "nominal": 0.0,
+        "lower": 0.0,
+        "upper": 0.3,
+        "measured": {
+          "value": 0.27,
+          "unit": "mm",
+          "uncertainty": {
+            "standard": 0.06,
+            "k": 2.0,
+            "evaluation": "b"
+          }
+        },
+        "instrument": "cam",
+        "verdict": "indeterminate"
+      }
+    ],
+    "verdict": "nonconforming",
+    "accepted_anyway": false
+  }
+}

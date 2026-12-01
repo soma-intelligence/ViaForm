@@ -1,0 +1,2822 @@
+{
+ "cad": "a92a2dc6",
+ "note": "primary cases under SF 2 on a92a2dc6, solved again with the critical distance (commit fcf5f25)",
+ "cases": [
+  {
+   "part": "forearm_frame_elbow",
+   "case": "screw_forearm_frame_elbow_1 preload",
+   "safety_factor_before": 0.036,
+   "peak_safety_factor": 0.036,
+   "safety_factor_tcd": 0.036,
+   "mode": "in_layer",
+   "location_mm": [
+    131.2,
+    165.1,
+    35.0
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 2,
+   "refine_note": "2 cube(s) at 0.10 mm, 0.10 mm: SF 0.01, 0.04 not converged (second voxel 0.05, 0.05); the coarse figure 0.04 stands"
+  },
+  {
+   "part": "joint_forearm_frame_on_forearm_frame_elbow",
+   "case": "tendon opp_opponens 139 N (power_grasp)",
+   "safety_factor_before": 0.304,
+   "peak_safety_factor": 0.057,
+   "safety_factor_tcd": 0.068,
+   "mode": "interlayer",
+   "location_mm": [
+    108.6,
+    144.6,
+    162.4
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 2,
+   "refine_note": "2 cube(s) at 0.18 mm, 0.29 mm: SF 0.07, 0.55 (not converged, not used) (coarse 0.30 on 0.88 mm voxels)"
+  },
+  {
+   "part": "joint_forearm_frame_on_forearm_frame_elbow",
+   "case": "tendon opp_opponens 139 N (home)",
+   "safety_factor_before": 0.304,
+   "peak_safety_factor": 0.057,
+   "safety_factor_tcd": 0.068,
+   "mode": "interlayer",
+   "location_mm": [
+    108.6,
+    144.6,
+    162.4
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 2,
+   "refine_note": "2 cube(s) at 0.18 mm, 0.29 mm: SF 0.07, 0.55 (not converged, not used) (coarse 0.30 on 0.88 mm voxels)"
+  },
+  {
+   "part": "forearm_frame",
+   "case": "tendon opp_opponens 139 N (power_grasp)",
+   "safety_factor_before": 0.053,
+   "peak_safety_factor": 0.056,
+   "safety_factor_tcd": 0.074,
+   "mode": "interlayer",
+   "location_mm": [
+    108.8,
+    144.7,
+    162.5
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 2,
+   "refine_note": "2 cube(s) at 0.15 mm, 0.13 mm: SF 0.07, 0.01 (not converged, not used) (coarse 0.35 on 0.76 mm voxels)"
+  },
+  {
+   "part": "forearm_frame",
+   "case": "tendon opp_opponens 139 N (home)",
+   "safety_factor_before": 0.053,
+   "peak_safety_factor": 0.056,
+   "safety_factor_tcd": 0.074,
+   "mode": "interlayer",
+   "location_mm": [
+    108.8,
+    144.7,
+    162.5
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 2,
+   "refine_note": "2 cube(s) at 0.15 mm, 0.13 mm: SF 0.07, 0.01 (not converged, not used) (coarse 0.35 on 0.76 mm voxels)"
+  },
+  {
+   "part": "joint_forearm_frame_on_forearm_frame_elbow",
+   "case": "tendon fpl 131 N (home)",
+   "safety_factor_before": 0.316,
+   "peak_safety_factor": 0.074,
+   "safety_factor_tcd": 0.127,
+   "mode": "in_layer",
+   "location_mm": [
+    143.2,
+    107.3,
+    154.9
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 2,
+   "refine_note": "2 cube(s) at 0.18 mm, 0.15 mm: SF 0.13, 0.14 (not converged, not used) (coarse 0.32 on 0.88 mm voxels)"
+  },
+  {
+   "part": "joint_forearm_frame_on_forearm_frame_elbow",
+   "case": "tendon fpl 131 N (power_grasp)",
+   "safety_factor_before": 0.316,
+   "peak_safety_factor": 0.074,
+   "safety_factor_tcd": 0.127,
+   "mode": "in_layer",
+   "location_mm": [
+    143.2,
+    107.3,
+    154.9
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 2,
+   "refine_note": "2 cube(s) at 0.18 mm, 0.15 mm: SF 0.13, 0.14 (not converged, not used) (coarse 0.32 on 0.88 mm voxels)"
+  },
+  {
+   "part": "forearm_frame",
+   "case": "tendon fdp_ring 131 N (home)",
+   "safety_factor_before": 0.136,
+   "peak_safety_factor": 0.136,
+   "safety_factor_tcd": 0.136,
+   "mode": "in_layer",
+   "location_mm": [
+    114.5,
+    146.5,
+    161.9
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 2,
+   "refine_note": "2 cube(s) at 0.09 mm, 0.15 mm: SF 0.00, 0.06 not converged (second voxel 0.01, not solved); the coarse figure 0.14 stands"
+  },
+  {
+   "part": "forearm_frame",
+   "case": "tendon fdp_ring 131 N (power_grasp)",
+   "safety_factor_before": 0.136,
+   "peak_safety_factor": 0.136,
+   "safety_factor_tcd": 0.136,
+   "mode": "in_layer",
+   "location_mm": [
+    114.5,
+    146.5,
+    161.9
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 2,
+   "refine_note": "2 cube(s) at 0.09 mm, 0.15 mm: SF 0.00, 0.06 not converged (second voxel 0.01, not solved); the coarse figure 0.14 stands"
+  },
+  {
+   "part": "joint_forearm_frame_on_forearm_frame_elbow",
+   "case": "tendon fdp_ring 131 N (home)",
+   "safety_factor_before": 0.021,
+   "peak_safety_factor": 0.153,
+   "safety_factor_tcd": 0.153,
+   "mode": "in_layer",
+   "location_mm": [
+    109.7,
+    142.9,
+    161.0
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 2,
+   "refine_note": "2 cube(s) at 0.15 mm, 0.29 mm: SF 0.02, 0.06 not converged (second voxel 0.04, 0.04); the coarse figure 0.15 stands"
+  },
+  {
+   "part": "joint_forearm_frame_on_forearm_frame_elbow",
+   "case": "tendon fdp_ring 131 N (power_grasp)",
+   "safety_factor_before": 0.021,
+   "peak_safety_factor": 0.153,
+   "safety_factor_tcd": 0.153,
+   "mode": "in_layer",
+   "location_mm": [
+    109.7,
+    142.9,
+    161.0
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 2,
+   "refine_note": "2 cube(s) at 0.15 mm, 0.29 mm: SF 0.02, 0.06 not converged (second voxel 0.04, 0.04); the coarse figure 0.15 stands"
+  },
+  {
+   "part": "thumb_metacarpal",
+   "case": "tendon epl 139 N (power_grasp)",
+   "safety_factor_before": 0.415,
+   "peak_safety_factor": 0.185,
+   "safety_factor_tcd": 0.185,
+   "mode": "in_layer",
+   "location_mm": [
+    136.7,
+    109.0,
+    11.4
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 1,
+   "refine_note": "1 cube(s) at 0.12 mm: SF 0.18 (coarse 0.42 on 0.37 mm voxels)"
+  },
+  {
+   "part": "forearm_frame_elbow",
+   "case": "tendon tab_adductor 139 N (home)",
+   "safety_factor_before": 0.554,
+   "peak_safety_factor": 0.118,
+   "safety_factor_tcd": 0.193,
+   "mode": "in_layer",
+   "location_mm": [
+    105.0,
+    151.3,
+    64.1
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 2,
+   "refine_note": "2 cube(s) at 0.12 mm, 0.21 mm: SF 0.25 (not converged, not used), 0.19 (coarse 0.55 on 0.62 mm voxels)"
+  },
+  {
+   "part": "forearm_frame_elbow",
+   "case": "tendon tab_adductor 139 N (power_grasp)",
+   "safety_factor_before": 0.554,
+   "peak_safety_factor": 0.118,
+   "safety_factor_tcd": 0.193,
+   "mode": "in_layer",
+   "location_mm": [
+    105.0,
+    151.3,
+    64.1
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 2,
+   "refine_note": "2 cube(s) at 0.12 mm, 0.21 mm: SF 0.25 (not converged, not used), 0.19 (coarse 0.55 on 0.62 mm voxels)"
+  },
+  {
+   "part": "forearm_frame",
+   "case": "tendon fpl 131 N (home)",
+   "safety_factor_before": 0.195,
+   "peak_safety_factor": 0.195,
+   "safety_factor_tcd": 0.195,
+   "mode": "interlayer",
+   "location_mm": [
+    147.9,
+    110.9,
+    160.4
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 2,
+   "refine_note": "2 cube(s) at 0.15 mm, 0.09 mm: SF 0.13, 0.04 not converged (second voxel 0.06, 0.23); the coarse figure 0.20 stands"
+  },
+  {
+   "part": "forearm_frame",
+   "case": "tendon fpl 131 N (power_grasp)",
+   "safety_factor_before": 0.195,
+   "peak_safety_factor": 0.195,
+   "safety_factor_tcd": 0.195,
+   "mode": "interlayer",
+   "location_mm": [
+    147.9,
+    110.9,
+    160.4
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 2,
+   "refine_note": "2 cube(s) at 0.15 mm, 0.09 mm: SF 0.13, 0.04 not converged (second voxel 0.06, 0.23); the coarse figure 0.20 stands"
+  },
+  {
+   "part": "thumb_metacarpal",
+   "case": "tendon epl 139 N (home)",
+   "safety_factor_before": 0.416,
+   "peak_safety_factor": 0.209,
+   "safety_factor_tcd": 0.209,
+   "mode": "in_layer",
+   "location_mm": [
+    136.5,
+    109.3,
+    11.5
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 1,
+   "refine_note": "1 cube(s) at 0.12 mm: SF 0.21 (coarse 0.42 on 0.37 mm voxels)"
+  },
+  {
+   "part": "palm",
+   "case": "tendon fdp_index 131 N (power_grasp)",
+   "safety_factor_before": 0.218,
+   "peak_safety_factor": 0.218,
+   "safety_factor_tcd": 0.218,
+   "mode": "in_layer",
+   "location_mm": [
+    143.3,
+    155.5,
+    8.2
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 2,
+   "refine_note": "2 cube(s) at 0.29 mm, 0.29 mm: SF 0.30 (not converged, not used), 0.22 (coarse 0.54 on 0.57 mm voxels)"
+  },
+  {
+   "part": "joint_forearm_frame_on_forearm_frame_elbow",
+   "case": "tendon fdp_index 131 N (home)",
+   "safety_factor_before": 0.234,
+   "peak_safety_factor": 0.234,
+   "safety_factor_tcd": 0.234,
+   "mode": "interlayer",
+   "location_mm": [
+    147.4,
+    110.4,
+    165.4
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 0,
+   "refine_note": "wall 1.10 mm (1.2 voxels) at (147.4, 110.4, 165.4): the cube was not solved (the cube's holds take 36 % of its load (its cut faces do not balance it)); the coarse figure stands"
+  },
+  {
+   "part": "joint_forearm_frame_on_forearm_frame_elbow",
+   "case": "tendon fdp_index 131 N (power_grasp)",
+   "safety_factor_before": 0.234,
+   "peak_safety_factor": 0.234,
+   "safety_factor_tcd": 0.234,
+   "mode": "interlayer",
+   "location_mm": [
+    147.4,
+    110.4,
+    165.4
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 0,
+   "refine_note": "wall 1.10 mm (1.2 voxels) at (147.4, 110.4, 165.4): the cube was not solved (the cube's holds take 36 % of its load (its cut faces do not balance it)); the coarse figure stands"
+  },
+  {
+   "part": "forearm_frame",
+   "case": "tendon wfx_extensor 129 N (home)",
+   "safety_factor_before": 0.117,
+   "peak_safety_factor": 0.117,
+   "safety_factor_tcd": 0.236,
+   "mode": "interlayer",
+   "location_mm": [
+    147.8,
+    111.9,
+    163.3
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 2,
+   "refine_note": "2 cube(s) at 0.15 mm, 0.38 mm: SF 0.24, 0.38 (coarse 0.64 on 0.76 mm voxels)"
+  },
+  {
+   "part": "forearm_frame",
+   "case": "tendon wfx_extensor 129 N (power_grasp)",
+   "safety_factor_before": 0.117,
+   "peak_safety_factor": 0.117,
+   "safety_factor_tcd": 0.236,
+   "mode": "interlayer",
+   "location_mm": [
+    147.8,
+    111.9,
+    163.3
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 2,
+   "refine_note": "2 cube(s) at 0.15 mm, 0.38 mm: SF 0.24, 0.38 (coarse 0.64 on 0.76 mm voxels)"
+  },
+  {
+   "part": "thumb_distal",
+   "case": "tendon fpl 131 N (power_grasp)",
+   "safety_factor_before": 0.582,
+   "peak_safety_factor": 0.257,
+   "safety_factor_tcd": 0.257,
+   "mode": "in_layer",
+   "location_mm": [
+    121.6,
+    123.9,
+    14.8
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 2,
+   "refine_note": "2 cube(s) at 0.10 mm, 0.10 mm: SF 0.26, 0.53 (not converged, not used) (coarse 0.65 on 0.30 mm voxels)"
+  },
+  {
+   "part": "thumb_distal",
+   "case": "tendon fpl 131 N (home)",
+   "safety_factor_before": 0.582,
+   "peak_safety_factor": 0.257,
+   "safety_factor_tcd": 0.257,
+   "mode": "in_layer",
+   "location_mm": [
+    121.6,
+    123.9,
+    14.8
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 2,
+   "refine_note": "2 cube(s) at 0.10 mm, 0.10 mm: SF 0.26, 0.53 (not converged, not used) (coarse 0.65 on 0.30 mm voxels)"
+  },
+  {
+   "part": "forearm_frame",
+   "case": "tendon opp_reposition 139 N (power_grasp)",
+   "safety_factor_before": 0.015,
+   "peak_safety_factor": 0.281,
+   "safety_factor_tcd": 0.281,
+   "mode": "in_layer",
+   "location_mm": [
+    109.2,
+    143.5,
+    161.2
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 1,
+   "refine_note": "1 cube(s) at 0.13 mm: SF 0.05 not converged (second voxel 0.04); the coarse figure 0.28 stands"
+  },
+  {
+   "part": "forearm_frame",
+   "case": "tendon opp_reposition 139 N (home)",
+   "safety_factor_before": 0.015,
+   "peak_safety_factor": 0.282,
+   "safety_factor_tcd": 0.282,
+   "mode": "in_layer",
+   "location_mm": [
+    109.2,
+    143.5,
+    161.2
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 1,
+   "refine_note": "1 cube(s) at 0.13 mm: SF 0.05 not converged (second voxel 0.04); the coarse figure 0.28 stands"
+  },
+  {
+   "part": "joint_forearm_frame_on_forearm_frame_elbow",
+   "case": "tendon opp_reposition 139 N (home)",
+   "safety_factor_before": 0.288,
+   "peak_safety_factor": 0.288,
+   "safety_factor_tcd": 0.288,
+   "mode": "interlayer",
+   "location_mm": [
+    108.8,
+    143.7,
+    160.2
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 2,
+   "refine_note": "2 cube(s) at 0.15 mm, 0.44 mm: SF 0.06, 0.09 not converged (second voxel 0.05, 0.08); the coarse figure 0.29 stands"
+  },
+  {
+   "part": "joint_forearm_frame_on_forearm_frame_elbow",
+   "case": "tendon opp_reposition 139 N (power_grasp)",
+   "safety_factor_before": 0.288,
+   "peak_safety_factor": 0.288,
+   "safety_factor_tcd": 0.288,
+   "mode": "interlayer",
+   "location_mm": [
+    108.8,
+    143.7,
+    160.2
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 2,
+   "refine_note": "2 cube(s) at 0.15 mm, 0.44 mm: SF 0.06, 0.09 not converged (second voxel 0.05, 0.08); the coarse figure 0.29 stands"
+  },
+  {
+   "part": "thumb_metacarpal",
+   "case": "tendon fpl 131 N (home)",
+   "safety_factor_before": 0.307,
+   "peak_safety_factor": 0.307,
+   "safety_factor_tcd": 0.307,
+   "mode": "in_layer",
+   "location_mm": [
+    119.5,
+    109.1,
+    12.1
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 1,
+   "refine_note": "1 cube(s) at 0.12 mm: SF 0.16 not converged (second voxel 0.13); the coarse figure 0.31 stands"
+  },
+  {
+   "part": "forearm_frame",
+   "case": "tendon edc 139 N (home)",
+   "safety_factor_before": 0.307,
+   "peak_safety_factor": 0.307,
+   "safety_factor_tcd": 0.307,
+   "mode": "interlayer",
+   "location_mm": [
+    89.3,
+    143.7,
+    9.3
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 2,
+   "refine_note": "2 cube(s) at 0.38 mm, 0.38 mm: SF 0.31, 0.37 (not converged, not used) (coarse 0.69 on 0.76 mm voxels)"
+  },
+  {
+   "part": "forearm_frame",
+   "case": "tendon edc 139 N (power_grasp)",
+   "safety_factor_before": 0.307,
+   "peak_safety_factor": 0.307,
+   "safety_factor_tcd": 0.307,
+   "mode": "interlayer",
+   "location_mm": [
+    89.3,
+    143.7,
+    9.3
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 2,
+   "refine_note": "2 cube(s) at 0.38 mm, 0.38 mm: SF 0.31, 0.37 (not converged, not used) (coarse 0.69 on 0.76 mm voxels)"
+  },
+  {
+   "part": "thumb_metacarpal",
+   "case": "tendon fpl 131 N (power_grasp)",
+   "safety_factor_before": 0.309,
+   "peak_safety_factor": 0.309,
+   "safety_factor_tcd": 0.309,
+   "mode": "in_layer",
+   "location_mm": [
+    119.5,
+    109.1,
+    12.1
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 1,
+   "refine_note": "1 cube(s) at 0.12 mm: SF 0.17 not converged (second voxel 0.15); the coarse figure 0.31 stands"
+  },
+  {
+   "part": "forearm_frame",
+   "case": "tendon fdp_index 131 N (home)",
+   "safety_factor_before": 0.327,
+   "peak_safety_factor": 0.327,
+   "safety_factor_tcd": 0.327,
+   "mode": "in_layer",
+   "location_mm": [
+    145.6,
+    109.3,
+    166.5
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 0,
+   "refine_note": "wall 0.95 mm (1.2 voxels) at (145.6, 109.3, 166.5): the cube was not solved (the cube's holds take 56 % of its load (its cut faces do not balance it)); the coarse figure stands"
+  },
+  {
+   "part": "forearm_frame",
+   "case": "tendon fdp_index 131 N (power_grasp)",
+   "safety_factor_before": 0.327,
+   "peak_safety_factor": 0.327,
+   "safety_factor_tcd": 0.327,
+   "mode": "in_layer",
+   "location_mm": [
+    145.6,
+    109.3,
+    166.5
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 0,
+   "refine_note": "wall 0.95 mm (1.2 voxels) at (145.6, 109.3, 166.5): the cube was not solved (the cube's holds take 56 % of its load (its cut faces do not balance it)); the coarse figure stands"
+  },
+  {
+   "part": "middle_middle",
+   "case": "tendon fdp_middle 131 N (power_grasp)",
+   "safety_factor_before": 0.321,
+   "peak_safety_factor": 0.245,
+   "safety_factor_tcd": 0.339,
+   "mode": "in_layer",
+   "location_mm": [
+    122.6,
+    137.3,
+    9.8
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 2,
+   "refine_note": "2 cube(s) at 0.10 mm, 0.10 mm: SF 0.34, 0.39 (not converged, not used) (coarse 0.48 on 0.30 mm voxels)"
+  },
+  {
+   "part": "middle_proximal",
+   "case": "tendon fdp_middle 131 N (power_grasp)",
+   "safety_factor_before": 0.377,
+   "peak_safety_factor": 0.377,
+   "safety_factor_tcd": 0.377,
+   "mode": "in_layer",
+   "location_mm": [
+    124.9,
+    143.6,
+    10.9
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 0,
+   "refine_note": "wall 8.60 mm at the critical point, 24.0 voxels of 0.36 mm: resolved"
+  },
+  {
+   "part": "index_proximal",
+   "case": "tendon fdp_index 131 N (power_grasp)",
+   "safety_factor_before": 0.394,
+   "peak_safety_factor": 0.394,
+   "safety_factor_tcd": 0.394,
+   "mode": "in_layer",
+   "location_mm": [
+    124.8,
+    142.7,
+    10.7
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 0,
+   "refine_note": "wall 8.44 mm at the critical point, 24.0 voxels of 0.35 mm: resolved"
+  },
+  {
+   "part": "little_proximal",
+   "case": "tendon fdp_little 131 N (power_grasp)",
+   "safety_factor_before": 0.431,
+   "peak_safety_factor": 0.431,
+   "safety_factor_tcd": 0.431,
+   "mode": "in_layer",
+   "location_mm": [
+    125.6,
+    136.9,
+    9.1
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 0,
+   "refine_note": "wall 8.70 mm at the critical point, 29.0 voxels of 0.30 mm: resolved"
+  },
+  {
+   "part": "joint_forearm_frame_on_forearm_frame_elbow",
+   "case": "tendon edc 139 N (home)",
+   "safety_factor_before": 0.443,
+   "peak_safety_factor": 0.443,
+   "safety_factor_tcd": 0.443,
+   "mode": "in_layer",
+   "location_mm": [
+    98.3,
+    154.2,
+    55.0
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 2,
+   "refine_note": "2 cube(s) at 0.44 mm, 0.44 mm: SF 0.46, 0.51 not converged (second voxel 0.27, 0.32); the coarse figure 0.44 stands"
+  },
+  {
+   "part": "joint_forearm_frame_on_forearm_frame_elbow",
+   "case": "tendon edc 139 N (power_grasp)",
+   "safety_factor_before": 0.443,
+   "peak_safety_factor": 0.443,
+   "safety_factor_tcd": 0.443,
+   "mode": "in_layer",
+   "location_mm": [
+    98.3,
+    154.2,
+    55.0
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 2,
+   "refine_note": "2 cube(s) at 0.44 mm, 0.44 mm: SF 0.46, 0.51 not converged (second voxel 0.27, 0.32); the coarse figure 0.44 stands"
+  },
+  {
+   "part": "forearm_frame_elbow",
+   "case": "insert_m3_sleeve_1 preload",
+   "safety_factor_before": 0.447,
+   "peak_safety_factor": 0.447,
+   "safety_factor_tcd": 0.447,
+   "mode": "interlayer",
+   "location_mm": [
+    127.5,
+    159.6,
+    10.8
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 0,
+   "refine_note": "wall 5.26 mm at the critical point, 8.5 voxels of 0.62 mm: resolved"
+  },
+  {
+   "part": "joint_forearm_frame_on_forearm_frame_elbow",
+   "case": "tendon epl 139 N (home)",
+   "safety_factor_before": 0.466,
+   "peak_safety_factor": 0.466,
+   "safety_factor_tcd": 0.466,
+   "mode": "in_layer",
+   "location_mm": [
+    151.8,
+    152.5,
+    107.6
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 2,
+   "refine_note": "2 cube(s) at 0.44 mm, 0.18 mm: SF 0.47, 0.23 not converged (second voxel 0.26, 0.12); the coarse figure 0.47 stands"
+  },
+  {
+   "part": "joint_forearm_frame_on_forearm_frame_elbow",
+   "case": "tendon epl 139 N (power_grasp)",
+   "safety_factor_before": 0.466,
+   "peak_safety_factor": 0.466,
+   "safety_factor_tcd": 0.466,
+   "mode": "in_layer",
+   "location_mm": [
+    151.8,
+    152.5,
+    107.6
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 2,
+   "refine_note": "2 cube(s) at 0.44 mm, 0.18 mm: SF 0.47, 0.23 not converged (second voxel 0.26, 0.12); the coarse figure 0.47 stands"
+  },
+  {
+   "part": "joint_forearm_frame_on_forearm_frame_elbow",
+   "case": "tendon wfx_flexor 129 N (home)",
+   "safety_factor_before": 0.494,
+   "peak_safety_factor": 0.478,
+   "safety_factor_tcd": 0.478,
+   "mode": "interlayer",
+   "location_mm": [
+    146.3,
+    106.7,
+    55.6
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 2,
+   "refine_note": "2 cube(s) at 0.44 mm, 0.44 mm: SF 0.48, 1.15 (not converged, not used) (coarse 0.49 on 0.88 mm voxels)"
+  },
+  {
+   "part": "joint_forearm_frame_on_forearm_frame_elbow",
+   "case": "tendon wfx_flexor 129 N (power_grasp)",
+   "safety_factor_before": 0.494,
+   "peak_safety_factor": 0.478,
+   "safety_factor_tcd": 0.478,
+   "mode": "interlayer",
+   "location_mm": [
+    146.3,
+    106.7,
+    55.6
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 2,
+   "refine_note": "2 cube(s) at 0.44 mm, 0.44 mm: SF 0.48, 1.15 (not converged, not used) (coarse 0.49 on 0.88 mm voxels)"
+  },
+  {
+   "part": "joint_forearm_frame_on_forearm_frame_elbow",
+   "case": "tendon tab_adductor 139 N (home)",
+   "safety_factor_before": 0.496,
+   "peak_safety_factor": 0.496,
+   "safety_factor_tcd": 0.496,
+   "mode": "interlayer",
+   "location_mm": [
+    107.9,
+    144.6,
+    162.8
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 2,
+   "refine_note": "2 cube(s) at 0.18 mm, 0.29 mm: SF 0.12, 0.33 not converged (second voxel 0.04, 0.25); the coarse figure 0.50 stands"
+  },
+  {
+   "part": "joint_forearm_frame_on_forearm_frame_elbow",
+   "case": "tendon tab_adductor 139 N (power_grasp)",
+   "safety_factor_before": 0.497,
+   "peak_safety_factor": 0.497,
+   "safety_factor_tcd": 0.497,
+   "mode": "interlayer",
+   "location_mm": [
+    107.9,
+    144.6,
+    162.8
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 2,
+   "refine_note": "2 cube(s) at 0.18 mm, 0.29 mm: SF 0.12, 0.33 not converged (second voxel 0.04, 0.25); the coarse figure 0.50 stands"
+  },
+  {
+   "part": "forearm_sleeve",
+   "case": "bore 5 bearing along",
+   "safety_factor_before": 1.13,
+   "peak_safety_factor": 0.252,
+   "safety_factor_tcd": 0.5,
+   "mode": "interlayer",
+   "location_mm": [
+    136.4,
+    169.4,
+    29.0
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 2,
+   "refine_note": "2 cube(s) at 0.14 mm, 0.14 mm: SF 0.50, 0.27 (not converged, not used) (coarse 1.13 on 0.72 mm voxels)"
+  },
+  {
+   "part": "forearm_frame",
+   "case": "tendon tab_adductor 139 N (home)",
+   "safety_factor_before": 0.5,
+   "peak_safety_factor": 0.5,
+   "safety_factor_tcd": 0.5,
+   "mode": "in_layer",
+   "location_mm": [
+    109.2,
+    144.2,
+    161.9
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 2,
+   "refine_note": "2 cube(s) at 0.15 mm, 0.09 mm: SF 0.06, 0.00 not converged (second voxel 0.05, 0.02); the coarse figure 0.50 stands"
+  },
+  {
+   "part": "forearm_frame",
+   "case": "tendon tab_adductor 139 N (power_grasp)",
+   "safety_factor_before": 0.5,
+   "peak_safety_factor": 0.5,
+   "safety_factor_tcd": 0.5,
+   "mode": "in_layer",
+   "location_mm": [
+    109.2,
+    144.2,
+    161.9
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 2,
+   "refine_note": "2 cube(s) at 0.15 mm, 0.09 mm: SF 0.06, 0.00 not converged (second voxel 0.05, 0.02); the coarse figure 0.50 stands"
+  },
+  {
+   "part": "joint_forearm_frame_on_forearm_frame_elbow",
+   "case": "tendon wfx_extensor 129 N (home)",
+   "safety_factor_before": 0.504,
+   "peak_safety_factor": 0.504,
+   "safety_factor_tcd": 0.504,
+   "mode": "interlayer",
+   "location_mm": [
+    147.4,
+    111.3,
+    163.7
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 2,
+   "refine_note": "2 cube(s) at 0.18 mm, 0.29 mm: SF 0.31, 0.45 not converged (second voxel 0.24, not solved); the coarse figure 0.50 stands"
+  },
+  {
+   "part": "joint_forearm_frame_on_forearm_frame_elbow",
+   "case": "tendon wfx_extensor 129 N (power_grasp)",
+   "safety_factor_before": 0.504,
+   "peak_safety_factor": 0.504,
+   "safety_factor_tcd": 0.504,
+   "mode": "interlayer",
+   "location_mm": [
+    147.4,
+    111.3,
+    163.7
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 2,
+   "refine_note": "2 cube(s) at 0.18 mm, 0.29 mm: SF 0.31, 0.45 not converged (second voxel 0.24, not solved); the coarse figure 0.50 stands"
+  },
+  {
+   "part": "forearm_frame",
+   "case": "tendon wdv_ulnar 129 N (power_grasp)",
+   "safety_factor_before": 0.51,
+   "peak_safety_factor": 0.449,
+   "safety_factor_tcd": 0.51,
+   "mode": "in_layer",
+   "location_mm": [
+    143.4,
+    146.5,
+    165.0
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 2,
+   "refine_note": "2 cube(s) at 0.09 mm, 0.38 mm: SF 0.21 (not converged, not used), 0.54 (coarse 0.51 on 0.76 mm voxels)"
+  },
+  {
+   "part": "forearm_frame",
+   "case": "tendon wdv_ulnar 129 N (home)",
+   "safety_factor_before": 0.511,
+   "peak_safety_factor": 0.449,
+   "safety_factor_tcd": 0.511,
+   "mode": "in_layer",
+   "location_mm": [
+    143.4,
+    146.5,
+    165.0
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 2,
+   "refine_note": "2 cube(s) at 0.09 mm, 0.38 mm: SF 0.21 (not converged, not used), 0.54 (coarse 0.51 on 0.76 mm voxels)"
+  },
+  {
+   "part": "joint_forearm_frame_on_forearm_frame_elbow",
+   "case": "tendon fdp_middle 131 N (home)",
+   "safety_factor_before": 0.363,
+   "peak_safety_factor": 0.526,
+   "safety_factor_tcd": 0.526,
+   "mode": "interlayer",
+   "location_mm": [
+    109.9,
+    110.6,
+    103.4
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 2,
+   "refine_note": "2 cube(s) at 0.22 mm, 0.44 mm: SF 0.51 (not converged, not used), 0.53 (coarse 0.67 on 0.88 mm voxels)"
+  },
+  {
+   "part": "joint_forearm_frame_on_forearm_frame_elbow",
+   "case": "tendon fdp_middle 131 N (power_grasp)",
+   "safety_factor_before": 0.363,
+   "peak_safety_factor": 0.526,
+   "safety_factor_tcd": 0.526,
+   "mode": "interlayer",
+   "location_mm": [
+    109.9,
+    110.6,
+    103.4
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 2,
+   "refine_note": "2 cube(s) at 0.22 mm, 0.44 mm: SF 0.51 (not converged, not used), 0.53 (coarse 0.67 on 0.88 mm voxels)"
+  },
+  {
+   "part": "ring_proximal",
+   "case": "tendon fdp_ring 131 N (power_grasp)",
+   "safety_factor_before": 0.527,
+   "peak_safety_factor": 0.527,
+   "safety_factor_tcd": 0.527,
+   "mode": "in_layer",
+   "location_mm": [
+    124.8,
+    142.0,
+    10.4
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 0,
+   "refine_note": "wall 8.49 mm at the critical point, 25.0 voxels of 0.34 mm: resolved"
+  },
+  {
+   "part": "joint_forearm_frame_on_forearm_frame_elbow",
+   "case": "tendon wdv_ulnar 129 N (home)",
+   "safety_factor_before": 0.532,
+   "peak_safety_factor": 0.532,
+   "safety_factor_tcd": 0.532,
+   "mode": "interlayer",
+   "location_mm": [
+    143.0,
+    145.5,
+    163.7
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 2,
+   "refine_note": "2 cube(s) at 0.18 mm, 0.18 mm: SF 0.07, 0.45 not converged (second voxel 0.18, 0.40); the coarse figure 0.53 stands"
+  },
+  {
+   "part": "joint_forearm_frame_on_forearm_frame_elbow",
+   "case": "tendon wdv_ulnar 129 N (power_grasp)",
+   "safety_factor_before": 0.532,
+   "peak_safety_factor": 0.532,
+   "safety_factor_tcd": 0.532,
+   "mode": "interlayer",
+   "location_mm": [
+    143.0,
+    145.5,
+    163.7
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 2,
+   "refine_note": "2 cube(s) at 0.18 mm, 0.18 mm: SF 0.07, 0.45 not converged (second voxel 0.18, 0.40); the coarse figure 0.53 stands"
+  },
+  {
+   "part": "joint_forearm_frame_on_forearm_frame_elbow",
+   "case": "tendon fdp_little 131 N (home)",
+   "safety_factor_before": 0.532,
+   "peak_safety_factor": 0.532,
+   "safety_factor_tcd": 0.532,
+   "mode": "interlayer",
+   "location_mm": [
+    106.2,
+    112.2,
+    51.5
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 2,
+   "refine_note": "2 cube(s) at 0.18 mm, 0.18 mm: SF 0.51, 0.35 not converged (second voxel not solved, 0.26); the coarse figure 0.53 stands"
+  },
+  {
+   "part": "joint_forearm_frame_on_forearm_frame_elbow",
+   "case": "tendon fdp_little 131 N (power_grasp)",
+   "safety_factor_before": 0.532,
+   "peak_safety_factor": 0.532,
+   "safety_factor_tcd": 0.532,
+   "mode": "interlayer",
+   "location_mm": [
+    106.2,
+    112.2,
+    51.5
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 2,
+   "refine_note": "2 cube(s) at 0.18 mm, 0.18 mm: SF 0.51, 0.35 not converged (second voxel not solved, 0.26); the coarse figure 0.53 stands"
+  },
+  {
+   "part": "thumb_proximal",
+   "case": "tendon epl 139 N (power_grasp)",
+   "safety_factor_before": 0.535,
+   "peak_safety_factor": 0.535,
+   "safety_factor_tcd": 0.535,
+   "mode": "in_layer",
+   "location_mm": [
+    133.9,
+    113.8,
+    10.2
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 0,
+   "refine_note": "wall 3.05 mm at the critical point, 10.0 voxels of 0.30 mm: resolved"
+  },
+  {
+   "part": "palm",
+   "case": "thumb_cmc_abd bearing along",
+   "safety_factor_before": 0.539,
+   "peak_safety_factor": 0.539,
+   "safety_factor_tcd": 0.539,
+   "mode": "in_layer",
+   "location_mm": [
+    144.3,
+    106.2,
+    23.2
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 2,
+   "refine_note": "2 cube(s) at 0.10 mm, 0.11 mm: SF 0.08, 0.13 not converged (second voxel not solved, 1.58); the coarse figure 0.54 stands"
+  },
+  {
+   "part": "ring_distal",
+   "case": "tendon fdp_ring 131 N (power_grasp)",
+   "safety_factor_before": 0.541,
+   "peak_safety_factor": 0.541,
+   "safety_factor_tcd": 0.541,
+   "mode": "in_layer",
+   "location_mm": [
+    129.6,
+    117.6,
+    8.0
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 0,
+   "refine_note": "wall 2.55 mm at the critical point, 8.5 voxels of 0.30 mm: resolved"
+  },
+  {
+   "part": "middle_proximal",
+   "case": "tendon fdp_middle 131 N (home)",
+   "safety_factor_before": 0.432,
+   "peak_safety_factor": 0.432,
+   "safety_factor_tcd": 0.548,
+   "mode": "in_layer",
+   "location_mm": [
+    121.0,
+    112.4,
+    12.0
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 1,
+   "refine_note": "1 cube(s) at 0.09 mm: SF 1.49 not converged (second voxel 0.73); the coarse figure 0.55 stands"
+  },
+  {
+   "part": "forearm_frame_elbow",
+   "case": "insert_m3_sleeve_2 preload",
+   "safety_factor_before": 0.55,
+   "peak_safety_factor": 0.55,
+   "safety_factor_tcd": 0.55,
+   "mode": "interlayer",
+   "location_mm": [
+    128.1,
+    96.4,
+    11.5
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 0,
+   "refine_note": "wall 6.19 mm at the critical point, 10.0 voxels of 0.62 mm: resolved"
+  },
+  {
+   "part": "middle_distal",
+   "case": "tendon fdp_middle 131 N (power_grasp)",
+   "safety_factor_before": 0.551,
+   "peak_safety_factor": 0.551,
+   "safety_factor_tcd": 0.551,
+   "mode": "in_layer",
+   "location_mm": [
+    129.6,
+    117.0,
+    8.2
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 0,
+   "refine_note": "wall 2.55 mm at the critical point, 8.5 voxels of 0.30 mm: resolved"
+  },
+  {
+   "part": "joint_forearm_frame_on_forearm_frame_elbow",
+   "case": "screw_forearm_frame_elbow_2 preload",
+   "safety_factor_before": 0.56,
+   "peak_safety_factor": 0.56,
+   "safety_factor_tcd": 0.56,
+   "mode": "in_layer",
+   "location_mm": [
+    126.3,
+    125.3,
+    -47.6
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 0,
+   "refine_note": "wall 7.01 mm at the critical point, 8.0 voxels of 0.88 mm: resolved"
+  },
+  {
+   "part": "ring_middle",
+   "case": "tendon fdp_ring 131 N (power_grasp)",
+   "safety_factor_before": 0.404,
+   "peak_safety_factor": 0.404,
+   "safety_factor_tcd": 0.563,
+   "mode": "in_layer",
+   "location_mm": [
+    122.2,
+    137.3,
+    11.5
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 2,
+   "refine_note": "2 cube(s) at 0.10 mm, 0.10 mm: SF 0.28, 0.28 not converged (second voxel 0.39, 0.32); the coarse figure 0.56 stands"
+  },
+  {
+   "part": "forearm_frame",
+   "case": "tendon epl 139 N (home)",
+   "safety_factor_before": 0.574,
+   "peak_safety_factor": 0.574,
+   "safety_factor_tcd": 0.574,
+   "mode": "in_layer",
+   "location_mm": [
+    141.1,
+    145.7,
+    165.7
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 2,
+   "refine_note": "2 cube(s) at 0.15 mm, 0.15 mm: SF 0.10, 0.26 not converged (second voxel 0.13, 0.21); the coarse figure 0.57 stands"
+  },
+  {
+   "part": "forearm_frame",
+   "case": "tendon epl 139 N (power_grasp)",
+   "safety_factor_before": 0.575,
+   "peak_safety_factor": 0.575,
+   "safety_factor_tcd": 0.575,
+   "mode": "in_layer",
+   "location_mm": [
+    141.1,
+    145.7,
+    165.7
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 2,
+   "refine_note": "2 cube(s) at 0.15 mm, 0.15 mm: SF 0.10, 0.26 not converged (second voxel 0.13, 0.21); the coarse figure 0.57 stands"
+  },
+  {
+   "part": "little_distal",
+   "case": "tendon fdp_little 131 N (power_grasp)",
+   "safety_factor_before": 0.581,
+   "peak_safety_factor": 0.581,
+   "safety_factor_tcd": 0.581,
+   "mode": "in_layer",
+   "location_mm": [
+    129.5,
+    119.1,
+    7.3
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 0,
+   "refine_note": "wall 2.55 mm at the critical point, 8.5 voxels of 0.30 mm: resolved"
+  },
+  {
+   "part": "index_distal",
+   "case": "tendon fdp_index 131 N (power_grasp)",
+   "safety_factor_before": 0.582,
+   "peak_safety_factor": 0.582,
+   "safety_factor_tcd": 0.582,
+   "mode": "in_layer",
+   "location_mm": [
+    129.0,
+    117.8,
+    8.8
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 0,
+   "refine_note": "wall 2.77 mm at the critical point, 9.2 voxels of 0.30 mm: resolved"
+  },
+  {
+   "part": "palm",
+   "case": "tendon fdp_little 131 N (power_grasp)",
+   "safety_factor_before": 0.584,
+   "peak_safety_factor": 0.584,
+   "safety_factor_tcd": 0.584,
+   "mode": "in_layer",
+   "location_mm": [
+    95.6,
+    150.8,
+    18.0
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 0,
+   "refine_note": "wall 7.30 mm at the critical point, 12.8 voxels of 0.57 mm: resolved"
+  },
+  {
+   "part": "index_middle",
+   "case": "tendon fdp_index 131 N (power_grasp)",
+   "safety_factor_before": 0.211,
+   "peak_safety_factor": 0.44,
+   "safety_factor_tcd": 0.589,
+   "mode": "interlayer",
+   "location_mm": [
+    120.8,
+    136.4,
+    7.3
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 2,
+   "refine_note": "2 cube(s) at 0.15 mm, 0.10 mm: SF 0.44, 0.34 not converged (second voxel 0.38, 0.27); the coarse figure 0.59 stands"
+  },
+  {
+   "part": "index_proximal",
+   "case": "tendon edc 35 N (power_grasp)",
+   "safety_factor_before": 0.478,
+   "peak_safety_factor": 0.489,
+   "safety_factor_tcd": 0.595,
+   "mode": "in_layer",
+   "location_mm": [
+    135.6,
+    106.2,
+    9.6
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 1,
+   "refine_note": "1 cube(s) at 0.18 mm: SF 0.60 (coarse 0.43 on 0.35 mm voxels)"
+  },
+  {
+   "part": "little_middle",
+   "case": "tendon edc 35 N (home)",
+   "safety_factor_before": 0.958,
+   "peak_safety_factor": 0.367,
+   "safety_factor_tcd": 0.621,
+   "mode": "in_layer",
+   "location_mm": [
+    133.2,
+    119.6,
+    10.8
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 1,
+   "refine_note": "1 cube(s) at 0.10 mm: SF 0.62 (coarse 1.03 on 0.30 mm voxels)"
+  },
+  {
+   "part": "forearm_frame",
+   "case": "tendon wfx_flexor 129 N (home)",
+   "safety_factor_before": 0.636,
+   "peak_safety_factor": 0.636,
+   "safety_factor_tcd": 0.636,
+   "mode": "interlayer",
+   "location_mm": [
+    165.3,
+    111.6,
+    9.5
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 2,
+   "refine_note": "2 cube(s) at 0.38 mm, 0.25 mm: SF 0.29, 0.35 not converged (second voxel not solved, 0.30); the coarse figure 0.64 stands"
+  },
+  {
+   "part": "forearm_frame",
+   "case": "tendon wfx_flexor 129 N (power_grasp)",
+   "safety_factor_before": 0.636,
+   "peak_safety_factor": 0.636,
+   "safety_factor_tcd": 0.636,
+   "mode": "interlayer",
+   "location_mm": [
+    165.3,
+    111.6,
+    9.5
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 2,
+   "refine_note": "2 cube(s) at 0.38 mm, 0.25 mm: SF 0.29, 0.35 not converged (second voxel not solved, 0.30); the coarse figure 0.64 stands"
+  },
+  {
+   "part": "wrist_skin",
+   "case": "wrist_flex bearing along",
+   "safety_factor_before": 0.636,
+   "peak_safety_factor": 0.636,
+   "safety_factor_tcd": 0.636,
+   "mode": "interlayer",
+   "location_mm": [
+    101.5,
+    126.8,
+    21.4
+   ],
+   "critical_distance_mm": 0.0,
+   "cubes": 0,
+   "refine_note": "wall 21.03 mm at the critical point, 30.0 voxels of 0.70 mm: resolved"
+  },
+  {
+   "part": "little_middle",
+   "case": "tendon fdp_little 131 N (power_grasp)",
+   "safety_factor_before": 0.268,
+   "peak_safety_factor": 0.462,
+   "safety_factor_tcd": 0.638,
+   "mode": "in_layer",
+   "location_mm": [
+    122.3,
+    133.2,
+    8.5
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 2,
+   "refine_note": "2 cube(s) at 0.15 mm, 0.10 mm: SF 0.59, 0.46 not converged (second voxel 0.51, 0.41); the coarse figure 0.64 stands"
+  },
+  {
+   "part": "palm",
+   "case": "tendon wdv_ulnar 129 N (home)",
+   "safety_factor_before": 0.644,
+   "peak_safety_factor": 0.644,
+   "safety_factor_tcd": 0.644,
+   "mode": "in_layer",
+   "location_mm": [
+    113.4,
+    113.1,
+    13.4
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 0,
+   "refine_note": "wall 11.87 mm at the critical point, 20.7 voxels of 0.57 mm: resolved"
+  },
+  {
+   "part": "forearm_frame",
+   "case": "tendon fdp_middle 131 N (home)",
+   "safety_factor_before": 0.651,
+   "peak_safety_factor": 0.651,
+   "safety_factor_tcd": 0.651,
+   "mode": "interlayer",
+   "location_mm": [
+    89.5,
+    113.9,
+    9.5
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 2,
+   "refine_note": "2 cube(s) at 0.38 mm, 0.15 mm: SF 0.28, 0.19 not converged (second voxel 0.24, 0.10); the coarse figure 0.65 stands"
+  },
+  {
+   "part": "forearm_frame",
+   "case": "tendon fdp_middle 131 N (power_grasp)",
+   "safety_factor_before": 0.651,
+   "peak_safety_factor": 0.651,
+   "safety_factor_tcd": 0.651,
+   "mode": "interlayer",
+   "location_mm": [
+    89.5,
+    113.9,
+    9.5
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 2,
+   "refine_note": "2 cube(s) at 0.38 mm, 0.15 mm: SF 0.28, 0.19 not converged (second voxel 0.24, 0.10); the coarse figure 0.65 stands"
+  },
+  {
+   "part": "joint_forearm_frame_on_forearm_frame_elbow",
+   "case": "insert_m3_sleeve_2 preload",
+   "safety_factor_before": 0.655,
+   "peak_safety_factor": 0.655,
+   "safety_factor_tcd": 0.655,
+   "mode": "in_layer",
+   "location_mm": [
+    128.1,
+    95.5,
+    -48.5
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 0,
+   "refine_note": "wall 7.45 mm at the critical point, 8.5 voxels of 0.88 mm: resolved"
+  },
+  {
+   "part": "forearm_frame_elbow",
+   "case": "screw_forearm_frame_elbow_2 preload",
+   "safety_factor_before": 0.658,
+   "peak_safety_factor": 0.658,
+   "safety_factor_tcd": 0.658,
+   "mode": "in_layer",
+   "location_mm": [
+    128.8,
+    128.0,
+    12.1
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 0,
+   "refine_note": "wall 4.95 mm at the critical point, 8.0 voxels of 0.62 mm: resolved"
+  },
+  {
+   "part": "forearm_sleeve",
+   "case": "bore 4 bearing along",
+   "safety_factor_before": 1.528,
+   "peak_safety_factor": 0.45,
+   "safety_factor_tcd": 0.67,
+   "mode": "interlayer",
+   "location_mm": [
+    119.2,
+    168.6,
+    34.2
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 2,
+   "refine_note": "2 cube(s) at 0.14 mm, 0.24 mm: SF 0.67, 1.32 (not converged, not used) (coarse 1.53 on 0.72 mm voxels)"
+  },
+  {
+   "part": "palm",
+   "case": "tendon wdv_ulnar 129 N (power_grasp)",
+   "safety_factor_before": 0.671,
+   "peak_safety_factor": 0.671,
+   "safety_factor_tcd": 0.671,
+   "mode": "in_layer",
+   "location_mm": [
+    113.4,
+    113.1,
+    13.4
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 0,
+   "refine_note": "wall 11.87 mm at the critical point, 20.7 voxels of 0.57 mm: resolved"
+  },
+  {
+   "part": "forearm_frame",
+   "case": "tendon fdp_little 131 N (home)",
+   "safety_factor_before": 0.674,
+   "peak_safety_factor": 0.674,
+   "safety_factor_tcd": 0.674,
+   "mode": "interlayer",
+   "location_mm": [
+    110.7,
+    111.6,
+    41.3
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 2,
+   "refine_note": "2 cube(s) at 0.25 mm, 0.15 mm: SF 0.53, 0.39 not converged (second voxel 0.45, not solved); the coarse figure 0.67 stands"
+  },
+  {
+   "part": "forearm_frame",
+   "case": "tendon fdp_little 131 N (power_grasp)",
+   "safety_factor_before": 0.674,
+   "peak_safety_factor": 0.674,
+   "safety_factor_tcd": 0.674,
+   "mode": "interlayer",
+   "location_mm": [
+    110.7,
+    111.6,
+    41.3
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 2,
+   "refine_note": "2 cube(s) at 0.25 mm, 0.15 mm: SF 0.53, 0.39 not converged (second voxel 0.45, not solved); the coarse figure 0.67 stands"
+  },
+  {
+   "part": "middle_middle",
+   "case": "middle_dip bearing along",
+   "safety_factor_before": 0.683,
+   "peak_safety_factor": 0.683,
+   "safety_factor_tcd": 0.683,
+   "mode": "interlayer",
+   "location_mm": [
+    127.8,
+    121.8,
+    7.0
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 0,
+   "refine_note": "wall 2.77 mm at the critical point, 9.2 voxels of 0.30 mm: resolved"
+  },
+  {
+   "part": "palm",
+   "case": "tendon fpl 131 N (power_grasp)",
+   "safety_factor_before": 0.685,
+   "peak_safety_factor": 0.685,
+   "safety_factor_tcd": 0.685,
+   "mode": "interlayer",
+   "location_mm": [
+    140.3,
+    122.8,
+    20.3
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 0,
+   "refine_note": "wall 4.01 mm at the critical point, 7.0 voxels of 0.57 mm: resolved"
+  },
+  {
+   "part": "joint_forearm_frame_on_forearm_frame_elbow",
+   "case": "insert_m3_flange_4 preload",
+   "safety_factor_before": 0.697,
+   "peak_safety_factor": 0.697,
+   "safety_factor_tcd": 0.697,
+   "mode": "interlayer",
+   "location_mm": [
+    157.0,
+    103.4,
+    5.0
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 1,
+   "refine_note": "1 cube(s) at 0.44 mm: SF 1.09 not converged (second voxel 0.52); the coarse figure 0.70 stands"
+  },
+  {
+   "part": "index_proximal",
+   "case": "tendon fdp_index 131 N (home)",
+   "safety_factor_before": 0.505,
+   "peak_safety_factor": 0.505,
+   "safety_factor_tcd": 0.705,
+   "mode": "in_layer",
+   "location_mm": [
+    120.9,
+    113.5,
+    9.7
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 1,
+   "refine_note": "1 cube(s) at 0.09 mm: SF 1.62 not converged (second voxel 0.75); the coarse figure 0.70 stands"
+  },
+  {
+   "part": "joint_forearm_frame_on_forearm_frame_elbow",
+   "case": "insert_m3_sleeve_1 preload",
+   "safety_factor_before": 0.713,
+   "peak_safety_factor": 0.713,
+   "safety_factor_tcd": 0.713,
+   "mode": "in_layer",
+   "location_mm": [
+    129.0,
+    161.3,
+    -48.5
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 1,
+   "refine_note": "1 cube(s) at 0.29 mm: SF 0.51 not converged (second voxel 0.45); the coarse figure 0.71 stands"
+  },
+  {
+   "part": "index_middle",
+   "case": "index_dip bearing along",
+   "safety_factor_before": 0.738,
+   "peak_safety_factor": 0.738,
+   "safety_factor_tcd": 0.738,
+   "mode": "interlayer",
+   "location_mm": [
+    127.7,
+    124.4,
+    7.0
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 0,
+   "refine_note": "wall 2.77 mm at the critical point, 9.2 voxels of 0.30 mm: resolved"
+  },
+  {
+   "part": "thumb_distal",
+   "case": "tendon epl 139 N (home)",
+   "safety_factor_before": 0.754,
+   "peak_safety_factor": 0.754,
+   "safety_factor_tcd": 0.754,
+   "mode": "in_layer",
+   "location_mm": [
+    133.4,
+    122.6,
+    10.9
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 0,
+   "refine_note": "wall 3.00 mm at the critical point, 10.0 voxels of 0.30 mm: resolved"
+  },
+  {
+   "part": "palm",
+   "case": "tendon fpl 131 N (home)",
+   "safety_factor_before": 0.754,
+   "peak_safety_factor": 0.754,
+   "safety_factor_tcd": 0.754,
+   "mode": "interlayer",
+   "location_mm": [
+    140.8,
+    123.9,
+    19.7
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 0,
+   "refine_note": "wall 5.58 mm at the critical point, 9.8 voxels of 0.57 mm: resolved"
+  },
+  {
+   "part": "middle_distal",
+   "case": "tendon fdp_middle 131 N (home)",
+   "safety_factor_before": 0.767,
+   "peak_safety_factor": 0.767,
+   "safety_factor_tcd": 0.767,
+   "mode": "in_layer",
+   "location_mm": [
+    125.1,
+    119.1,
+    8.0
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 0,
+   "refine_note": "wall 2.77 mm at the critical point, 9.2 voxels of 0.30 mm: resolved"
+  },
+  {
+   "part": "index_distal",
+   "case": "tendon fdp_index 131 N (home)",
+   "safety_factor_before": 0.794,
+   "peak_safety_factor": 0.794,
+   "safety_factor_tcd": 0.794,
+   "mode": "in_layer",
+   "location_mm": [
+    125.1,
+    120.2,
+    8.8
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 0,
+   "refine_note": "wall 2.77 mm at the critical point, 9.2 voxels of 0.30 mm: resolved"
+  },
+  {
+   "part": "ring_distal",
+   "case": "tendon fdp_ring 131 N (home)",
+   "safety_factor_before": 0.803,
+   "peak_safety_factor": 0.803,
+   "safety_factor_tcd": 0.803,
+   "mode": "in_layer",
+   "location_mm": [
+    125.1,
+    119.7,
+    7.6
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 0,
+   "refine_note": "wall 2.77 mm at the critical point, 9.2 voxels of 0.30 mm: resolved"
+  },
+  {
+   "part": "ring_proximal",
+   "case": "tendon edc 35 N (power_grasp)",
+   "safety_factor_before": 1.371,
+   "peak_safety_factor": 0.782,
+   "safety_factor_tcd": 0.811,
+   "mode": "interlayer",
+   "location_mm": [
+    131.2,
+    114.1,
+    9.6
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 2,
+   "refine_note": "2 cube(s) at 0.08 mm, 0.11 mm: SF 1.14 (not converged, not used), 0.81 (coarse 1.64 on 0.34 mm voxels)"
+  },
+  {
+   "part": "joint_forearm_frame_on_forearm_frame_elbow",
+   "case": "tendon wdv_radial 129 N (power_grasp)",
+   "safety_factor_before": 0.834,
+   "peak_safety_factor": 0.834,
+   "safety_factor_tcd": 0.834,
+   "mode": "in_layer",
+   "location_mm": [
+    158.8,
+    147.2,
+    54.1
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 2,
+   "refine_note": "2 cube(s) at 0.44 mm, 0.18 mm: SF 0.59, 0.57 not converged (second voxel 0.42, 0.51); the coarse figure 0.83 stands"
+  },
+  {
+   "part": "joint_forearm_frame_on_forearm_frame_elbow",
+   "case": "tendon wdv_radial 129 N (home)",
+   "safety_factor_before": 0.834,
+   "peak_safety_factor": 0.834,
+   "safety_factor_tcd": 0.834,
+   "mode": "in_layer",
+   "location_mm": [
+    158.8,
+    147.2,
+    54.1
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 2,
+   "refine_note": "2 cube(s) at 0.44 mm, 0.18 mm: SF 0.59, 0.57 not converged (second voxel 0.42, 0.51); the coarse figure 0.83 stands"
+  },
+  {
+   "part": "carpus",
+   "case": "tendon wfx_extensor 129 N (home)",
+   "safety_factor_before": 0.859,
+   "peak_safety_factor": 0.859,
+   "safety_factor_tcd": 0.859,
+   "mode": "interlayer",
+   "location_mm": [
+    123.6,
+    142.6,
+    8.6
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 0,
+   "refine_note": "wall 6.89 mm at the critical point, 22.0 voxels of 0.31 mm: resolved"
+  },
+  {
+   "part": "ring_distal",
+   "case": "tendon orl_ring 69 N (power_grasp)",
+   "safety_factor_before": 0.868,
+   "peak_safety_factor": 0.868,
+   "safety_factor_tcd": 0.868,
+   "mode": "interlayer",
+   "location_mm": [
+    125.1,
+    120.3,
+    7.6
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 0,
+   "refine_note": "wall 2.77 mm at the critical point, 9.2 voxels of 0.30 mm: resolved"
+  },
+  {
+   "part": "carpus",
+   "case": "tendon wfx_extensor 129 N (power_grasp)",
+   "safety_factor_before": 0.877,
+   "peak_safety_factor": 0.877,
+   "safety_factor_tcd": 0.877,
+   "mode": "interlayer",
+   "location_mm": [
+    123.6,
+    143.5,
+    9.2
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 0,
+   "refine_note": "wall 7.21 mm at the critical point, 23.0 voxels of 0.31 mm: resolved"
+  },
+  {
+   "part": "joint_forearm_frame_on_forearm_frame_elbow",
+   "case": "tendon tab_abductor 139 N (power_grasp)",
+   "safety_factor_before": 0.884,
+   "peak_safety_factor": 0.884,
+   "safety_factor_tcd": 0.884,
+   "mode": "in_layer",
+   "location_mm": [
+    150.9,
+    146.4,
+    3.3
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 2,
+   "refine_note": "2 cube(s) at 0.29 mm, 0.22 mm: SF 0.85 (not converged, not used), 1.91 (coarse 0.88 on 0.88 mm voxels)"
+  },
+  {
+   "part": "joint_forearm_frame_on_forearm_frame_elbow",
+   "case": "tendon tab_abductor 139 N (home)",
+   "safety_factor_before": 0.884,
+   "peak_safety_factor": 0.884,
+   "safety_factor_tcd": 0.884,
+   "mode": "in_layer",
+   "location_mm": [
+    150.9,
+    146.4,
+    3.3
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 2,
+   "refine_note": "2 cube(s) at 0.29 mm, 0.22 mm: SF 0.85 (not converged, not used), 1.91 (coarse 0.88 on 0.88 mm voxels)"
+  },
+  {
+   "part": "little_middle",
+   "case": "little_dip bearing along",
+   "safety_factor_before": 0.887,
+   "peak_safety_factor": 0.887,
+   "safety_factor_tcd": 0.887,
+   "mode": "interlayer",
+   "location_mm": [
+    127.7,
+    132.0,
+    13.3
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 0,
+   "refine_note": "wall 3.37 mm at the critical point, 11.2 voxels of 0.30 mm: resolved"
+  },
+  {
+   "part": "palm",
+   "case": "tendon wdv_radial 129 N (power_grasp)",
+   "safety_factor_before": 0.892,
+   "peak_safety_factor": 0.892,
+   "safety_factor_tcd": 0.892,
+   "mode": "in_layer",
+   "location_mm": [
+    156.3,
+    109.0,
+    13.4
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 0,
+   "refine_note": "wall 3.58 mm at the critical point, 6.3 voxels of 0.57 mm: resolved"
+  },
+  {
+   "part": "thumb_distal",
+   "case": "tendon epl 139 N (power_grasp)",
+   "safety_factor_before": 0.83,
+   "peak_safety_factor": 0.83,
+   "safety_factor_tcd": 0.911,
+   "mode": "in_layer",
+   "location_mm": [
+    133.7,
+    122.0,
+    10.3
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 2,
+   "refine_note": "2 cube(s) at 0.10 mm, 0.10 mm: SF 0.32, 0.33 not converged (second voxel 0.28, 0.43); the coarse figure 0.91 stands"
+  },
+  {
+   "part": "ring_middle",
+   "case": "ring_dip bearing along",
+   "safety_factor_before": 0.927,
+   "peak_safety_factor": 0.927,
+   "safety_factor_tcd": 0.927,
+   "mode": "interlayer",
+   "location_mm": [
+    127.9,
+    136.7,
+    14.2
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 0,
+   "refine_note": "wall 3.37 mm at the critical point, 11.2 voxels of 0.30 mm: resolved"
+  },
+  {
+   "part": "palm",
+   "case": "tendon wdv_radial 129 N (home)",
+   "safety_factor_before": 0.93,
+   "peak_safety_factor": 0.93,
+   "safety_factor_tcd": 0.93,
+   "mode": "in_layer",
+   "location_mm": [
+    156.3,
+    109.0,
+    13.4
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 0,
+   "refine_note": "wall 3.58 mm at the critical point, 6.3 voxels of 0.57 mm: resolved"
+  },
+  {
+   "part": "middle_distal",
+   "case": "tendon orl_middle 69 N (power_grasp)",
+   "safety_factor_before": 0.938,
+   "peak_safety_factor": 0.938,
+   "safety_factor_tcd": 0.938,
+   "mode": "interlayer",
+   "location_mm": [
+    125.1,
+    119.4,
+    8.5
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 0,
+   "refine_note": "wall 2.77 mm at the critical point, 9.2 voxels of 0.30 mm: resolved"
+  },
+  {
+   "part": "thumb_proximal",
+   "case": "tendon fpl 131 N (power_grasp)",
+   "safety_factor_before": 0.939,
+   "peak_safety_factor": 0.939,
+   "safety_factor_tcd": 0.939,
+   "mode": "interlayer",
+   "location_mm": [
+    123.2,
+    140.3,
+    12.0
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 0,
+   "refine_note": "wall 3.05 mm at the critical point, 10.0 voxels of 0.30 mm: resolved"
+  },
+  {
+   "part": "index_proximal",
+   "case": "tendon edc 35 N (home)",
+   "safety_factor_before": 0.958,
+   "peak_safety_factor": 0.958,
+   "safety_factor_tcd": 0.971,
+   "mode": "in_layer",
+   "location_mm": [
+    135.7,
+    107.2,
+    9.7
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 1,
+   "refine_note": "1 cube(s) at 0.18 mm: SF 1.70 not converged (second voxel 1.29); the coarse figure 0.97 stands"
+  },
+  {
+   "part": "forearm_frame",
+   "case": "tendon wdv_radial 129 N (power_grasp)",
+   "safety_factor_before": 0.981,
+   "peak_safety_factor": 0.981,
+   "safety_factor_tcd": 0.981,
+   "mode": "interlayer",
+   "location_mm": [
+    147.9,
+    142.7,
+    163.4
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 2,
+   "refine_note": "2 cube(s) at 0.13 mm, 0.38 mm: SF 0.09, 0.61 not converged (second voxel 0.06, 0.35); the coarse figure 0.98 stands"
+  },
+  {
+   "part": "forearm_frame",
+   "case": "tendon wdv_radial 129 N (home)",
+   "safety_factor_before": 0.988,
+   "peak_safety_factor": 0.988,
+   "safety_factor_tcd": 0.988,
+   "mode": "in_layer",
+   "location_mm": [
+    147.9,
+    142.7,
+    163.4
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 2,
+   "refine_note": "2 cube(s) at 0.13 mm, 0.38 mm: SF 0.09, 0.61 not converged (second voxel 0.06, 0.35); the coarse figure 0.99 stands"
+  },
+  {
+   "part": "index_distal",
+   "case": "tendon orl_index 69 N (power_grasp)",
+   "safety_factor_before": 1.011,
+   "peak_safety_factor": 1.011,
+   "safety_factor_tcd": 1.011,
+   "mode": "interlayer",
+   "location_mm": [
+    125.1,
+    120.8,
+    8.8
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 0,
+   "refine_note": "wall 2.77 mm at the critical point, 9.2 voxels of 0.30 mm: resolved"
+  },
+  {
+   "part": "thumb_trapezium",
+   "case": "tendon tab_adductor 139 N (home)",
+   "safety_factor_before": 1.049,
+   "peak_safety_factor": 1.049,
+   "safety_factor_tcd": 1.049,
+   "mode": "in_layer",
+   "location_mm": [
+    133.4,
+    139.0,
+    11.8
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 0,
+   "refine_note": "wall 7.28 mm at the critical point, 24.3 voxels of 0.30 mm: resolved"
+  },
+  {
+   "part": "thumb_trapezium",
+   "case": "tendon tab_adductor 139 N (power_grasp)",
+   "safety_factor_before": 1.051,
+   "peak_safety_factor": 1.051,
+   "safety_factor_tcd": 1.051,
+   "mode": "in_layer",
+   "location_mm": [
+    133.4,
+    139.0,
+    11.8
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 0,
+   "refine_note": "wall 7.28 mm at the critical point, 24.3 voxels of 0.30 mm: resolved"
+  },
+  {
+   "part": "palm",
+   "case": "tendon opp_opponens 139 N (home)",
+   "safety_factor_before": 1.088,
+   "peak_safety_factor": 1.088,
+   "safety_factor_tcd": 1.088,
+   "mode": "in_layer",
+   "location_mm": [
+    142.5,
+    133.1,
+    19.2
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 0,
+   "refine_note": "wall 5.72 mm at the critical point, 10.0 voxels of 0.57 mm: resolved"
+  },
+  {
+   "part": "forearm_frame_elbow",
+   "case": "insert_m3_flange_3 preload",
+   "safety_factor_before": 1.099,
+   "peak_safety_factor": 1.099,
+   "safety_factor_tcd": 1.099,
+   "mode": "interlayer",
+   "location_mm": [
+    101.5,
+    103.8,
+    65.3
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 0,
+   "refine_note": "wall 5.26 mm at the critical point, 8.5 voxels of 0.62 mm: resolved"
+  },
+  {
+   "part": "forearm_frame_elbow",
+   "case": "tendon tab_abductor 139 N (home)",
+   "safety_factor_before": 0.48,
+   "peak_safety_factor": 0.533,
+   "safety_factor_tcd": 1.112,
+   "mode": "interlayer",
+   "location_mm": [
+    152.3,
+    147.8,
+    63.5
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 2,
+   "refine_note": "2 cube(s) at 0.09 mm, 0.21 mm: SF 0.51 (not converged, not used), 1.12 (coarse 1.11 on 0.62 mm voxels)"
+  },
+  {
+   "part": "forearm_frame_elbow",
+   "case": "tendon tab_abductor 139 N (power_grasp)",
+   "safety_factor_before": 0.48,
+   "peak_safety_factor": 0.533,
+   "safety_factor_tcd": 1.112,
+   "mode": "interlayer",
+   "location_mm": [
+    152.3,
+    147.8,
+    63.5
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 2,
+   "refine_note": "2 cube(s) at 0.09 mm, 0.21 mm: SF 0.51 (not converged, not used), 1.12 (coarse 1.11 on 0.62 mm voxels)"
+  },
+  {
+   "part": "palm",
+   "case": "tendon opp_opponens 139 N (power_grasp)",
+   "safety_factor_before": 1.132,
+   "peak_safety_factor": 1.132,
+   "safety_factor_tcd": 1.132,
+   "mode": "in_layer",
+   "location_mm": [
+    146.5,
+    131.9,
+    18.6
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 1,
+   "refine_note": "1 cube(s) at 0.11 mm: SF 0.24 not converged (second voxel 0.14); the coarse figure 1.13 stands"
+  },
+  {
+   "part": "little_distal",
+   "case": "tendon fdp_little 131 N (home)",
+   "safety_factor_before": 1.139,
+   "peak_safety_factor": 1.139,
+   "safety_factor_tcd": 1.139,
+   "mode": "in_layer",
+   "location_mm": [
+    125.0,
+    121.5,
+    6.2
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 0,
+   "refine_note": "wall 3.37 mm at the critical point, 11.2 voxels of 0.30 mm: resolved"
+  },
+  {
+   "part": "palm",
+   "case": "tendon tab_abductor 139 N (home)",
+   "safety_factor_before": 1.174,
+   "peak_safety_factor": 1.174,
+   "safety_factor_tcd": 1.174,
+   "mode": "interlayer",
+   "location_mm": [
+    138.5,
+    113.6,
+    8.9
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 0,
+   "refine_note": "wall 9.59 mm at the critical point, 16.8 voxels of 0.57 mm: resolved"
+  },
+  {
+   "part": "palm",
+   "case": "tendon tab_abductor 139 N (power_grasp)",
+   "safety_factor_before": 1.19,
+   "peak_safety_factor": 1.19,
+   "safety_factor_tcd": 1.19,
+   "mode": "in_layer",
+   "location_mm": [
+    143.7,
+    111.9,
+    5.4
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 0,
+   "refine_note": "wall 6.72 mm at the critical point, 11.8 voxels of 0.57 mm: resolved"
+  },
+  {
+   "part": "thumb_trapezium",
+   "case": "tendon tab_abductor 139 N (power_grasp)",
+   "safety_factor_before": 1.191,
+   "peak_safety_factor": 1.191,
+   "safety_factor_tcd": 1.191,
+   "mode": "in_layer",
+   "location_mm": [
+    124.7,
+    130.9,
+    5.0
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 0,
+   "refine_note": "wall 6.83 mm at the critical point, 22.8 voxels of 0.30 mm: resolved"
+  },
+  {
+   "part": "thumb_trapezium",
+   "case": "tendon tab_abductor 139 N (home)",
+   "safety_factor_before": 1.192,
+   "peak_safety_factor": 1.192,
+   "safety_factor_tcd": 1.192,
+   "mode": "in_layer",
+   "location_mm": [
+    124.7,
+    130.9,
+    5.0
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 0,
+   "refine_note": "wall 6.83 mm at the critical point, 22.8 voxels of 0.30 mm: resolved"
+  },
+  {
+   "part": "palm",
+   "case": "tendon opp_reposition 139 N (power_grasp)",
+   "safety_factor_before": 1.247,
+   "peak_safety_factor": 1.247,
+   "safety_factor_tcd": 1.247,
+   "mode": "in_layer",
+   "location_mm": [
+    154.0,
+    110.8,
+    11.2
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 2,
+   "refine_note": "2 cube(s) at 0.29 mm, 0.29 mm: SF 0.56, 1.24 not converged (second voxel 0.41, 0.86); the coarse figure 1.25 stands"
+  },
+  {
+   "part": "little_distal",
+   "case": "tendon orl_little 69 N (power_grasp)",
+   "safety_factor_before": 1.298,
+   "peak_safety_factor": 1.298,
+   "safety_factor_tcd": 1.298,
+   "mode": "interlayer",
+   "location_mm": [
+    125.3,
+    122.4,
+    7.6
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 0,
+   "refine_note": "wall 2.77 mm at the critical point, 9.2 voxels of 0.30 mm: resolved"
+  },
+  {
+   "part": "palm",
+   "case": "tendon tab_adductor 139 N (power_grasp)",
+   "safety_factor_before": 1.36,
+   "peak_safety_factor": 1.36,
+   "safety_factor_tcd": 1.36,
+   "mode": "in_layer",
+   "location_mm": [
+    150.6,
+    109.6,
+    3.7
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 0,
+   "refine_note": "wall 4.86 mm at the critical point, 8.5 voxels of 0.57 mm: resolved"
+  },
+  {
+   "part": "thumb_proximal",
+   "case": "tendon fpl 131 N (home)",
+   "safety_factor_before": 1.418,
+   "peak_safety_factor": 1.418,
+   "safety_factor_tcd": 1.418,
+   "mode": "in_layer",
+   "location_mm": [
+    124.5,
+    118.4,
+    5.9
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 2,
+   "refine_note": "2 cube(s) at 0.15 mm, 0.08 mm: SF 1.42, 1.65 (not converged, not used) (coarse 2.50 on 0.30 mm voxels)"
+  },
+  {
+   "part": "palm",
+   "case": "tendon opp_reposition 139 N (home)",
+   "safety_factor_before": 1.441,
+   "peak_safety_factor": 1.441,
+   "safety_factor_tcd": 1.441,
+   "mode": "in_layer",
+   "location_mm": [
+    154.0,
+    109.6,
+    8.3
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 2,
+   "refine_note": "2 cube(s) at 0.29 mm, 0.29 mm: SF 0.58, 1.33 not converged (second voxel 0.42, 0.92); the coarse figure 1.44 stands"
+  },
+  {
+   "part": "forearm_frame_elbow",
+   "case": "insert_m3_flange_2 preload",
+   "safety_factor_before": 1.509,
+   "peak_safety_factor": 1.509,
+   "safety_factor_tcd": 1.509,
+   "mode": "interlayer",
+   "location_mm": [
+    96.6,
+    152.1,
+    64.7
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 1,
+   "refine_note": "1 cube(s) at 0.31 mm: SF 0.65 not converged (second voxel 0.74); the coarse figure 1.51 stands"
+  },
+  {
+   "part": "palm",
+   "case": "tendon epl 139 N (power_grasp)",
+   "safety_factor_before": 1.531,
+   "peak_safety_factor": 1.531,
+   "safety_factor_tcd": 1.531,
+   "mode": "in_layer",
+   "location_mm": [
+    148.8,
+    109.6,
+    5.4
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 0,
+   "refine_note": "wall 5.15 mm at the critical point, 9.0 voxels of 0.57 mm: resolved"
+  },
+  {
+   "part": "palm",
+   "case": "tendon epl 139 N (home)",
+   "safety_factor_before": 1.55,
+   "peak_safety_factor": 1.55,
+   "safety_factor_tcd": 1.55,
+   "mode": "in_layer",
+   "location_mm": [
+    148.8,
+    109.6,
+    5.4
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 0,
+   "refine_note": "wall 5.15 mm at the critical point, 9.0 voxels of 0.57 mm: resolved"
+  },
+  {
+   "part": "palm",
+   "case": "tendon edc 35 N (home)",
+   "safety_factor_before": 1.565,
+   "peak_safety_factor": 1.565,
+   "safety_factor_tcd": 1.565,
+   "mode": "interlayer",
+   "location_mm": [
+    93.9,
+    159.4,
+    6.0
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 1,
+   "refine_note": "1 cube(s) at 0.11 mm: SF 0.03 not converged (second voxel 0.08); the coarse figure 1.57 stands"
+  },
+  {
+   "part": "thumb_metacarpal",
+   "case": "tendon opp_opponens 139 N (power_grasp)",
+   "safety_factor_before": 1.588,
+   "peak_safety_factor": 1.588,
+   "safety_factor_tcd": 1.588,
+   "mode": "in_layer",
+   "location_mm": [
+    125.8,
+    107.6,
+    2.8
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 0,
+   "refine_note": "wall 3.73 mm at the critical point, 10.0 voxels of 0.37 mm: resolved"
+  },
+  {
+   "part": "palm",
+   "case": "tendon tab_adductor 139 N (home)",
+   "safety_factor_before": 1.593,
+   "peak_safety_factor": 1.593,
+   "safety_factor_tcd": 1.593,
+   "mode": "in_layer",
+   "location_mm": [
+    154.6,
+    109.6,
+    7.2
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 0,
+   "refine_note": "wall 4.01 mm at the critical point, 7.0 voxels of 0.57 mm: resolved"
+  },
+  {
+   "part": "middle_proximal",
+   "case": "tendon edc 35 N (power_grasp)",
+   "safety_factor_before": 1.475,
+   "peak_safety_factor": 1.475,
+   "safety_factor_tcd": 1.613,
+   "mode": "in_layer",
+   "location_mm": [
+    136.7,
+    106.7,
+    12.0
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 2,
+   "refine_note": "2 cube(s) at 0.09 mm, 0.09 mm: SF 1.22, 0.46 not converged (second voxel 0.56, 1.04); the coarse figure 1.61 stands"
+  },
+  {
+   "part": "joint_forearm_frame_on_forearm_frame_elbow",
+   "case": "screw_forearm_frame_elbow_3 preload",
+   "safety_factor_before": 1.615,
+   "peak_safety_factor": 1.615,
+   "safety_factor_tcd": 1.615,
+   "mode": "in_layer",
+   "location_mm": [
+    159.6,
+    146.4,
+    3.3
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 1,
+   "refine_note": "1 cube(s) at 0.44 mm: SF 2.29 not converged (second voxel 1.59); the coarse figure 1.61 stands"
+  },
+  {
+   "part": "thumb_metacarpal",
+   "case": "tendon opp_reposition 139 N (power_grasp)",
+   "safety_factor_before": 1.648,
+   "peak_safety_factor": 1.648,
+   "safety_factor_tcd": 1.648,
+   "mode": "in_layer",
+   "location_mm": [
+    130.7,
+    107.2,
+    2.8
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 0,
+   "refine_note": "wall 3.73 mm at the critical point, 10.0 voxels of 0.37 mm: resolved"
+  },
+  {
+   "part": "carpus",
+   "case": "wrist_dev bearing along",
+   "safety_factor_before": 1.557,
+   "peak_safety_factor": 1.557,
+   "safety_factor_tcd": 1.696,
+   "mode": "interlayer",
+   "location_mm": [
+    124.2,
+    142.6,
+    8.6
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 0,
+   "refine_note": "wall 5.25 mm at the critical point, 16.8 voxels of 0.31 mm: resolved"
+  },
+  {
+   "part": "palm",
+   "case": "tendon fdp_middle 131 N (home)",
+   "safety_factor_before": 1.716,
+   "peak_safety_factor": 1.716,
+   "safety_factor_tcd": 1.716,
+   "mode": "in_layer",
+   "location_mm": [
+    135.7,
+    115.3,
+    12.9
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 0,
+   "refine_note": "wall 13.88 mm at the critical point, 24.2 voxels of 0.57 mm: resolved"
+  },
+  {
+   "part": "thumb_metacarpal",
+   "case": "tendon opp_opponens 139 N (home)",
+   "safety_factor_before": 1.731,
+   "peak_safety_factor": 1.731,
+   "safety_factor_tcd": 1.731,
+   "mode": "in_layer",
+   "location_mm": [
+    125.8,
+    107.6,
+    2.8
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 0,
+   "refine_note": "wall 3.73 mm at the critical point, 10.0 voxels of 0.37 mm: resolved"
+  },
+  {
+   "part": "joint_forearm_frame_on_forearm_frame_elbow",
+   "case": "screw_forearm_frame_elbow_6 preload",
+   "safety_factor_before": 1.738,
+   "peak_safety_factor": 1.738,
+   "safety_factor_tcd": 1.738,
+   "mode": "in_layer",
+   "location_mm": [
+    155.3,
+    107.8,
+    3.3
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 1,
+   "refine_note": "1 cube(s) at 0.44 mm: SF 1.98 not converged (second voxel 1.70); the coarse figure 1.74 stands"
+  },
+  {
+   "part": "middle_distal",
+   "case": "tendon orl_middle 69 N (home)",
+   "safety_factor_before": 1.744,
+   "peak_safety_factor": 1.744,
+   "safety_factor_tcd": 1.744,
+   "mode": "in_layer",
+   "location_mm": [
+    125.1,
+    119.4,
+    8.0
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 0,
+   "refine_note": "wall 2.77 mm at the critical point, 9.2 voxels of 0.30 mm: resolved"
+  },
+  {
+   "part": "palm",
+   "case": "tendon fdp_middle 131 N (power_grasp)",
+   "safety_factor_before": 1.749,
+   "peak_safety_factor": 1.749,
+   "safety_factor_tcd": 1.749,
+   "mode": "in_layer",
+   "location_mm": [
+    135.7,
+    115.3,
+    12.9
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 0,
+   "refine_note": "wall 13.88 mm at the critical point, 24.2 voxels of 0.57 mm: resolved"
+  },
+  {
+   "part": "little_proximal",
+   "case": "tendon edc 35 N (home)",
+   "safety_factor_before": 1.19,
+   "peak_safety_factor": 1.19,
+   "safety_factor_tcd": 1.752,
+   "mode": "in_layer",
+   "location_mm": [
+    133.4,
+    117.7,
+    8.2
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 1,
+   "refine_note": "1 cube(s) at 0.10 mm: SF 4.31 not converged (second voxel 1.36); the coarse figure 1.75 stands"
+  },
+  {
+   "part": "little_proximal",
+   "case": "tendon edc 35 N (power_grasp)",
+   "safety_factor_before": 1.191,
+   "peak_safety_factor": 1.191,
+   "safety_factor_tcd": 1.754,
+   "mode": "in_layer",
+   "location_mm": [
+    133.4,
+    117.7,
+    8.2
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 1,
+   "refine_note": "1 cube(s) at 0.10 mm: SF 4.48 not converged (second voxel 1.38); the coarse figure 1.75 stands"
+  },
+  {
+   "part": "forearm_frame_elbow",
+   "case": "screw_forearm_frame_elbow_3 preload",
+   "safety_factor_before": 1.778,
+   "peak_safety_factor": 1.778,
+   "safety_factor_tcd": 1.778,
+   "mode": "in_layer",
+   "location_mm": [
+    157.9,
+    150.9,
+    62.2
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 1,
+   "refine_note": "1 cube(s) at 0.31 mm: SF 1.39 not converged (second voxel 1.05); the coarse figure 1.78 stands"
+  },
+  {
+   "part": "index_distal",
+   "case": "tendon orl_index 69 N (home)",
+   "safety_factor_before": 1.784,
+   "peak_safety_factor": 1.784,
+   "safety_factor_tcd": 1.784,
+   "mode": "in_layer",
+   "location_mm": [
+    125.1,
+    120.5,
+    8.8
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 0,
+   "refine_note": "wall 2.77 mm at the critical point, 9.2 voxels of 0.30 mm: resolved"
+  },
+  {
+   "part": "joint_forearm_frame_on_forearm_frame_elbow",
+   "case": "insert_m3_flange_1 preload",
+   "safety_factor_before": 1.789,
+   "peak_safety_factor": 1.789,
+   "safety_factor_tcd": 1.789,
+   "mode": "interlayer",
+   "location_mm": [
+    157.0,
+    146.4,
+    5.0
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 1,
+   "refine_note": "1 cube(s) at 0.44 mm: SF 1.05 not converged (second voxel 1.31); the coarse figure 1.79 stands"
+  },
+  {
+   "part": "ring_distal",
+   "case": "tendon orl_ring 69 N (home)",
+   "safety_factor_before": 1.792,
+   "peak_safety_factor": 1.792,
+   "safety_factor_tcd": 1.792,
+   "mode": "in_layer",
+   "location_mm": [
+    125.1,
+    120.0,
+    7.6
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 0,
+   "refine_note": "wall 2.77 mm at the critical point, 9.2 voxels of 0.30 mm: resolved"
+  },
+  {
+   "part": "forearm_sleeve",
+   "case": "bore 2 bearing along",
+   "safety_factor_before": 1.798,
+   "peak_safety_factor": 1.798,
+   "safety_factor_tcd": 1.798,
+   "mode": "interlayer",
+   "location_mm": [
+    132.3,
+    169.4,
+    25.6
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 1,
+   "refine_note": "1 cube(s) at 0.24 mm: SF 0.97 not converged (second voxel 0.61); the coarse figure 1.80 stands"
+  },
+  {
+   "part": "spool_wrist",
+   "case": "tendon wfx_flexor 129 N (home)",
+   "safety_factor_before": 1.559,
+   "peak_safety_factor": 1.572,
+   "safety_factor_tcd": 1.825,
+   "mode": "in_layer",
+   "location_mm": [
+    128.1,
+    122.0,
+    1.0
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 2,
+   "refine_note": "2 cube(s) at 0.15 mm, 0.10 mm: SF 1.84, 1.82 (coarse 2.14 on 0.30 mm voxels)"
+  },
+  {
+   "part": "spool_wrist",
+   "case": "tendon wfx_flexor 129 N (power_grasp)",
+   "safety_factor_before": 1.559,
+   "peak_safety_factor": 1.572,
+   "safety_factor_tcd": 1.825,
+   "mode": "in_layer",
+   "location_mm": [
+    128.1,
+    122.0,
+    1.0
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 2,
+   "refine_note": "2 cube(s) at 0.15 mm, 0.10 mm: SF 1.84, 1.82 (coarse 2.14 on 0.30 mm voxels)"
+  },
+  {
+   "part": "palm",
+   "case": "tendon fdp_little 131 N (home)",
+   "safety_factor_before": 1.858,
+   "peak_safety_factor": 1.858,
+   "safety_factor_tcd": 1.858,
+   "mode": "in_layer",
+   "location_mm": [
+    127.1,
+    116.5,
+    19.2
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 0,
+   "refine_note": "wall 4.15 mm at the critical point, 7.3 voxels of 0.57 mm: resolved"
+  },
+  {
+   "part": "thumb_metacarpal",
+   "case": "tendon opp_reposition 139 N (home)",
+   "safety_factor_before": 1.859,
+   "peak_safety_factor": 1.859,
+   "safety_factor_tcd": 1.859,
+   "mode": "in_layer",
+   "location_mm": [
+    130.7,
+    107.2,
+    2.8
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 0,
+   "refine_note": "wall 3.73 mm at the critical point, 10.0 voxels of 0.37 mm: resolved"
+  },
+  {
+   "part": "forearm_frame_elbow",
+   "case": "screw_forearm_frame_elbow_5 preload",
+   "safety_factor_before": 1.871,
+   "peak_safety_factor": 1.871,
+   "safety_factor_tcd": 1.871,
+   "mode": "in_layer",
+   "location_mm": [
+    99.7,
+    109.4,
+    62.2
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 1,
+   "refine_note": "1 cube(s) at 0.31 mm: SF 1.11 not converged (second voxel 0.79); the coarse figure 1.87 stands"
+  },
+  {
+   "part": "ring_proximal",
+   "case": "tendon fdp_ring 131 N (home)",
+   "safety_factor_before": 1.871,
+   "peak_safety_factor": 1.871,
+   "safety_factor_tcd": 1.871,
+   "mode": "in_layer",
+   "location_mm": [
+    121.8,
+    147.8,
+    10.4
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 0,
+   "refine_note": "wall 2.46 mm at the critical point, 7.2 voxels of 0.34 mm: resolved"
+  },
+  {
+   "part": "little_distal",
+   "case": "tendon orl_little 69 N (home)",
+   "safety_factor_before": 1.878,
+   "peak_safety_factor": 1.878,
+   "safety_factor_tcd": 1.878,
+   "mode": "in_layer",
+   "location_mm": [
+    125.3,
+    122.7,
+    6.5
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 0,
+   "refine_note": "wall 3.15 mm at the critical point, 10.5 voxels of 0.30 mm: resolved"
+  },
+  {
+   "part": "forearm_frame_elbow",
+   "case": "insert_m3_flange_4 preload",
+   "safety_factor_before": 1.888,
+   "peak_safety_factor": 1.888,
+   "safety_factor_tcd": 1.888,
+   "mode": "in_layer",
+   "location_mm": [
+    159.7,
+    108.8,
+    65.9
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 0,
+   "refine_note": "wall 4.33 mm at the critical point, 7.0 voxels of 0.62 mm: resolved"
+  },
+  {
+   "part": "joint_forearm_frame_on_forearm_frame_elbow",
+   "case": "screw_forearm_frame_elbow_4 preload",
+   "safety_factor_before": 1.92,
+   "peak_safety_factor": 1.92,
+   "safety_factor_tcd": 1.92,
+   "mode": "in_layer",
+   "location_mm": [
+    97.2,
+    149.6,
+    3.5
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 1,
+   "refine_note": "1 cube(s) at 0.44 mm: SF 1.92 (coarse 1.61 on 0.88 mm voxels)"
+  },
+  {
+   "part": "spool_wrist",
+   "case": "tendon wfx_extensor 129 N (home)",
+   "safety_factor_before": 1.925,
+   "peak_safety_factor": 1.925,
+   "safety_factor_tcd": 1.925,
+   "mode": "interlayer",
+   "location_mm": [
+    127.4,
+    133.9,
+    1.0
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 2,
+   "refine_note": "2 cube(s) at 0.15 mm, 0.15 mm: SF 1.87, 1.72 not converged (second voxel 1.53, 1.42); the coarse figure 1.93 stands"
+  },
+  {
+   "part": "spool_wrist",
+   "case": "tendon wfx_extensor 129 N (power_grasp)",
+   "safety_factor_before": 1.925,
+   "peak_safety_factor": 1.925,
+   "safety_factor_tcd": 1.925,
+   "mode": "interlayer",
+   "location_mm": [
+    127.4,
+    133.9,
+    1.0
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 2,
+   "refine_note": "2 cube(s) at 0.15 mm, 0.15 mm: SF 1.87, 1.72 not converged (second voxel 1.53, 1.42); the coarse figure 1.93 stands"
+  },
+  {
+   "part": "middle_middle",
+   "case": "tendon fdp_middle 131 N (home)",
+   "safety_factor_before": 1.206,
+   "peak_safety_factor": 1.206,
+   "safety_factor_tcd": 1.946,
+   "mode": "in_layer",
+   "location_mm": [
+    120.9,
+    138.0,
+    12.1
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 1,
+   "refine_note": "1 cube(s) at 0.10 mm: SF 1.74 not converged (second voxel 0.68); the coarse figure 1.95 stands"
+  },
+  {
+   "part": "joint_forearm_frame_on_forearm_frame_elbow",
+   "case": "screw_forearm_frame_elbow_5 preload",
+   "safety_factor_before": 1.953,
+   "peak_safety_factor": 1.953,
+   "safety_factor_tcd": 1.953,
+   "mode": "in_layer",
+   "location_mm": [
+    99.2,
+    108.7,
+    4.1
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 1,
+   "refine_note": "1 cube(s) at 0.44 mm: SF 2.21 not converged (second voxel 1.93); the coarse figure 1.95 stands"
+  },
+  {
+   "part": "little_middle",
+   "case": "tendon orl_little 69 N (power_grasp)",
+   "safety_factor_before": 0.965,
+   "peak_safety_factor": 0.968,
+   "safety_factor_tcd": 1.96,
+   "mode": "in_layer",
+   "location_mm": [
+    127.1,
+    127.7,
+    8.6
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 1,
+   "refine_note": "1 cube(s) at 0.10 mm: SF 1.96 (coarse 2.69 on 0.30 mm voxels)"
+  },
+  {
+   "part": "joint_forearm_frame_on_forearm_frame_elbow",
+   "case": "insert_m3_flange_3 preload",
+   "safety_factor_before": 1.999,
+   "peak_safety_factor": 1.999,
+   "safety_factor_tcd": 1.999,
+   "mode": "in_layer",
+   "location_mm": [
+    100.9,
+    108.7,
+    7.6
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 1,
+   "refine_note": "1 cube(s) at 0.44 mm: SF 0.99 not converged (second voxel 0.45); the coarse figure 2.00 stands"
+  },
+  {
+   "part": "little_proximal",
+   "case": "tendon fdp_little 131 N (home)",
+   "safety_factor_before": 1.594,
+   "peak_safety_factor": 1.594,
+   "safety_factor_tcd": 2.076,
+   "mode": "in_layer",
+   "location_mm": [
+    123.5,
+    120.4,
+    9.1
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 1,
+   "refine_note": "1 cube(s) at 0.10 mm: SF 1.61 not converged (second voxel 1.12); the coarse figure 2.08 stands"
+  },
+  {
+   "part": "elbow_cap",
+   "case": "washer_m3_plate_3 preload",
+   "safety_factor_before": 1.68,
+   "peak_safety_factor": 2.333,
+   "safety_factor_tcd": 3.147,
+   "mode": "interlayer",
+   "location_mm": [
+    105.1,
+    105.5,
+    0.9
+   ],
+   "critical_distance_mm": 0.57,
+   "cubes": 1,
+   "refine_note": "1 cube(s) at 0.26 mm: SF 3.15 (coarse 1.68 on 0.79 mm voxels)"
+  }
+ ]
+}

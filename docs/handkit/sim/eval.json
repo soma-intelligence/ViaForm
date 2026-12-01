@@ -1,0 +1,99 @@
+{
+  "domain_randomization": "ball mass 0.9-1.1, drag 0.85-1.15, pad friction x0.55-1.1 (0.6 to 1.2), latency 20-45 ms, SC09 backlash 0.5-2 deg (STS 0.4-0.75), camera noise 2-6 mm, dropout 0-25 %, sheath capstan mu 0.07-0.13, servo start temperature 25-50 C",
+  "final": "tuned",
+  "held_out_seeds": "1000000..1001000",
+  "per_ball": 500,
+  "rows": {
+    "scripted": {
+      "outcomes": {
+        "foam dropped": 1,
+        "foam floor": 492,
+        "foam held": 7,
+        "tennis dropped": 5,
+        "tennis floor": 456,
+        "tennis held": 39
+      },
+      "success": {
+        "all": {
+          "ci95": [
+            0.034662492686015955,
+            0.06081220407347425
+          ],
+          "held": 46,
+          "n": 1000,
+          "rate": 0.046
+        },
+        "foam": {
+          "ci95": [
+            0.00679778975361831,
+            0.028613069291030913
+          ],
+          "held": 7,
+          "n": 500,
+          "rate": 0.014
+        },
+        "tennis": {
+          "ci95": [
+            0.05758139333808731,
+            0.10485355011220482
+          ],
+          "held": 39,
+          "n": 500,
+          "rate": 0.078
+        }
+      },
+      "timing": {
+        "contact_minus_predicted_ms_mean": -10.855000000000002,
+        "n": 1000,
+        "sd": 8.644650079673562
+      }
+    },
+    "tuned": {
+      "outcomes": {
+        "foam floor": 264,
+        "foam held": 236,
+        "tennis floor": 274,
+        "tennis held": 226
+      },
+      "success": {
+        "all": {
+          "ci95": [
+            0.4313041304842406,
+            0.49298670316523213
+          ],
+          "held": 462,
+          "n": 1000,
+          "rate": 0.462
+        },
+        "foam": {
+          "ci95": [
+            0.4286227343921801,
+            0.5158042286803511
+          ],
+          "held": 236,
+          "n": 500,
+          "rate": 0.472
+        },
+        "tennis": {
+          "ci95": [
+            0.40890733747481184,
+            0.49582459922095606
+          ],
+          "held": 226,
+          "n": 500,
+          "rate": 0.452
+        }
+      },
+      "timing": {
+        "contact_minus_predicted_ms_mean": -10.836000000000002,
+        "n": 1000,
+        "sd": 10.903352878816682
+      }
+    }
+  },
+  "scene": "hand on the 2020 stand, forearm upright, palm facing the thrower, wrist pin 1.13 m high; catch with wrist and fingers only",
+  "seconds": 67.261208541,
+  "spec_source": "handkit/spec.json (size.digits (5), forearm 1.381 kg (R2 file), link masses (17)) over handkit/SPEC.md",
+  "success_rule": "ball in contact with the hand 1.0 s after first contact (last contact within 50 ms of the end), never on the floor, table or stand, centre within 80 mm of the palm cup",
+  "throws": "gentle tosses from 2 to 4 m, release 0.9 to 1.5 m high, +-15 deg, apex 0.15 to 0.7 m above the higher end; aimed at the nominal cup, ball centre crossing the plane facing the thrower uniformly inside a 50 mm radius disc (catch window 100 mm across)"
+}

@@ -1,0 +1,25 @@
+[package]
+name = "handkit-sim"
+description = "HandKit simulation: kin + phys model of the hand, arm and balls, ball-catch controller and training, firmware software in the loop"
+version.workspace = true
+edition.workspace = true
+license = "GPL-3.0-or-later"
+publish = false
+
+[features]
+# Runs the MuJoCo cross-check (needs the MuJoCo 3.17.0 framework, see mujoco/README.md).
+mujoco = ["viaform-mujoco/mujoco"]
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+viaform-kin.workspace = true
+viaform-phys.workspace = true
+viaform-mujoco.workspace = true
+handkit-fw-core = { path = "../fw-core", features = ["std"] }
+nalgebra = "0.34"
+rayon = "1.12"
+
+[[bin]]
+name = "handkit-sim"
+path = "src/main.rs"

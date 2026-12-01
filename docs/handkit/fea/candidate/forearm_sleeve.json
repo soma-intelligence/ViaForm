@@ -1,0 +1,1010 @@
+{
+  "name": "",
+  "material": "PETG",
+  "build": [
+    0.0,
+    0.0,
+    1.0
+  ],
+  "voxel": 0.7205991161098552,
+  "grid": [
+    141,
+    121,
+    281
+  ],
+  "elements": 250464,
+  "fill": 1.0018560000000003,
+  "mesh_mm3": 93545.13022493443,
+  "open_columns": 0,
+  "pieces": 1,
+  "floating_mm3": 0.0,
+  "bores": [
+    {
+      "base": [
+        125.81273035527373,
+        168.28472324277007,
+        34.67472717291618
+      ],
+      "axis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "radius": 4.533280344494907,
+      "length": 2.1617973483295656
+    },
+    {
+      "base": [
+        127.4456600301972,
+        168.28472324277007,
+        23.350941674631883
+      ],
+      "axis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "radius": 4.372430335839184,
+      "length": 2.1617973483295656
+    },
+    {
+      "base": [
+        136.3826146123134,
+        168.28472324277007,
+        22.114078259386662
+      ],
+      "axis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "radius": 4.635434672202445,
+      "length": 1.4411982322197103
+    },
+    {
+      "base": [
+        119.26198314386355,
+        168.28472324277007,
+        26.899573981604703
+      ],
+      "axis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "radius": 4.617571659044228,
+      "length": 1.4411982322197103
+    },
+    {
+      "base": [
+        134.16341966689419,
+        168.28472324277007,
+        34.09189286014891
+      ],
+      "axis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "radius": 4.527199482811402,
+      "length": 1.4411982322197103
+    },
+    {
+      "base": [
+        120.0064251121797,
+        168.28472324277007,
+        16.084592465687855
+      ],
+      "axis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "radius": 4.508907692925161,
+      "length": 1.4411982322197103
+    }
+  ],
+  "inferred": [
+    {
+      "case": "all",
+      "kind": "fixture",
+      "what": "bore 1 held on its wall: axis (0.0, 1.0, 0.0) through (125.8, 169.4, 34.7), radius 4.53 mm, length 2.2 mm",
+      "rule": "rule 1 (bore found in the voxels)"
+    },
+    {
+      "case": "all",
+      "kind": "fixture",
+      "what": "surface within 0.6 mm of forearm_frame_elbow held (97114 points sampled on it)",
+      "rule": "rule 1c (the part rests on another part of its link)"
+    },
+    {
+      "case": "all",
+      "kind": "fixture",
+      "what": "surface within 0.6 mm of forearm_frame held (4759001 points sampled on it)",
+      "rule": "rule 1c (the part rests on another part of its link)"
+    },
+    {
+      "case": "all",
+      "kind": "fixture",
+      "what": "surface within 0.6 mm of spool_single held (658294 points sampled on it)",
+      "rule": "rule 1c (the part rests on another part of its link)"
+    },
+    {
+      "case": "all",
+      "kind": "fixture",
+      "what": "surface within 0.6 mm of spool_loop held (668534 points sampled on it)",
+      "rule": "rule 1c (the part rests on another part of its link)"
+    },
+    {
+      "case": "all",
+      "kind": "fixture",
+      "what": "surface within 0.6 mm of spool_wrist held (293833 points sampled on it)",
+      "rule": "rule 1c (the part rests on another part of its link)"
+    },
+    {
+      "case": "all but preloads",
+      "kind": "fixture",
+      "what": "bore 5 also held on its wall (centre (134.2, 169.0, 34.1), radius 4.53 mm)",
+      "rule": "rule 1d (secondary hold: another pin of the part)"
+    },
+    {
+      "case": "all but preloads",
+      "kind": "fixture",
+      "what": "bore 4 also held on its wall (centre (119.3, 169.0, 26.9), radius 4.62 mm)",
+      "rule": "rule 1d (secondary hold: another pin of the part)"
+    },
+    {
+      "case": "all but preloads",
+      "kind": "fixture",
+      "what": "bore 2 also held on its wall (centre (127.4, 169.4, 23.4), radius 4.37 mm)",
+      "rule": "rule 1d (secondary hold: another pin of the part)"
+    },
+    {
+      "case": "bore 5 bearing along",
+      "kind": "load",
+      "what": "91 N bearing on bore 5 (centre (134.2, 169.0, 34.1), radius 4.53 mm) toward (1.0, 0.0, -0.1)",
+      "rule": "rule 2 (bore found in the voxels); force: actuator peak"
+    },
+    {
+      "case": "bore 5 bearing across",
+      "kind": "load",
+      "what": "91 N bearing on bore 5 (centre (134.2, 169.0, 34.1), radius 4.53 mm) toward (-0.1, 0.0, -1.0)",
+      "rule": "rule 2 (bore found in the voxels); force: actuator peak"
+    },
+    {
+      "case": "bore 4 bearing along",
+      "kind": "load",
+      "what": "91 N bearing on bore 4 (centre (119.3, 169.0, 26.9), radius 4.62 mm) toward (-0.6, 0.0, -0.8)",
+      "rule": "rule 2 (bore found in the voxels); force: actuator peak"
+    },
+    {
+      "case": "bore 4 bearing across",
+      "kind": "load",
+      "what": "91 N bearing on bore 4 (centre (119.3, 169.0, 26.9), radius 4.62 mm) toward (-0.8, 0.0, 0.6)",
+      "rule": "rule 2 (bore found in the voxels); force: actuator peak"
+    },
+    {
+      "case": "bore 2 bearing along",
+      "kind": "load",
+      "what": "91 N bearing on bore 2 (centre (127.4, 169.4, 23.4), radius 4.37 mm) toward (0.1, 0.0, -1.0)",
+      "rule": "rule 2 (bore found in the voxels); force: actuator peak"
+    },
+    {
+      "case": "bore 2 bearing across",
+      "kind": "load",
+      "what": "91 N bearing on bore 2 (centre (127.4, 169.4, 23.4), radius 4.37 mm) toward (-1.0, 0.0, -0.1)",
+      "rule": "rule 2 (bore found in the voxels); force: actuator peak"
+    },
+    {
+      "case": "press 20 N",
+      "kind": "load",
+      "what": "20 N on a 2 mm patch at (138.5, 107.8, 201.0) toward (-0.2, 0.9, -0.4)",
+      "rule": "rule 4 (farthest surface point from the support, across the part)"
+    }
+  ],
+  "cases": [
+    {
+      "name": "bore 5 bearing along",
+      "note": "pin load, along the part",
+      "max_von_mises": 38.443755861426325,
+      "max_von_mises_raw": 45.56206994611262,
+      "von_mises_at": [
+        135.94748360758553,
+        168.645022800825,
+        28.463665086339272
+      ],
+      "max_interlayer": 0.8848974944519984,
+      "utilisation": 0.8848974944519984,
+      "safety_factor": 1.13007439423171,
+      "mode": "interlayer",
+      "critical_at": [
+        135.94748360758553,
+        168.645022800825,
+        28.463665086339272
+      ],
+      "max_displacement": 0.4797762570611185,
+      "displacement_at": [
+        139.19017963007988,
+        167.5641241266602,
+        32.42696022494348
+      ],
+      "applied": [
+        90.67940467513527,
+        0.0,
+        -6.32894681310107
+      ],
+      "requested": [
+        90.67940467513525,
+        0.0,
+        -6.328946813101069
+      ],
+      "iterations": 64,
+      "residual": 9.981360129650666e-7,
+      "warnings": [],
+      "rigid_share": 0.04075076372915587,
+      "rigid_rotation_deg": 0.004102371123598179,
+      "pivot_share": 0.0,
+      "ill_posed": null,
+      "submodels": [
+        {
+          "center": [
+            135.94748360758553,
+            166.84352501055037,
+            28.46366508633927
+          ],
+          "half": 5.044193812768986,
+          "voxel": 0.14411982322197103,
+          "judged_half": 5.044193812768981,
+          "judged_min": [
+            130.8132149053028,
+            161.79933119778138,
+            23.32939638405655
+          ],
+          "judged_max": [
+            141.08175230986822,
+            171.88771882331935,
+            33.59793378862199
+          ],
+          "wall_mm": 0.9007488951373189,
+          "wall_voxels": 1.25,
+          "coarse_safety_factor": 1.13007439423171,
+          "safety_factor": 0.2524496580481545,
+          "mode": "interlayer",
+          "critical_at": [
+            136.23572325402947,
+            168.93326244726896,
+            28.896024556005184
+          ],
+          "max_von_mises": 117.85614327678927,
+          "finer_voxel": 0.0900748895137319,
+          "finer_safety_factor": 0.19580235526585726,
+          "finer_critical_at": [
+            133.2001994774167,
+            168.78013513509558,
+            27.06750429887643
+          ],
+          "converged": false,
+          "loads_inside": 1,
+          "loads_scaled": [
+            "load 1 scaled by 0.71 (its share inside the cube)"
+          ],
+          "warnings": []
+        },
+        {
+          "center": [
+            139.55047918813483,
+            167.20382456860528,
+            34.22845801521811
+          ],
+          "half": 4.683894254714058,
+          "voxel": 0.14411982322197103,
+          "judged_half": 4.683894254714062,
+          "judged_min": [
+            134.4162104858521,
+            162.51993031389122,
+            29.09418931293539
+          ],
+          "judged_max": [
+            144.68474789041753,
+            171.88771882331935,
+            39.36272671750083
+          ],
+          "wall_mm": 0.9007488951373189,
+          "wall_voxels": 1.25,
+          "coarse_safety_factor": 1.216644112378423,
+          "safety_factor": 0.16834576563453926,
+          "mode": "interlayer",
+          "critical_at": [
+            138.1092809559151,
+            169.5097417401568,
+            29.184264202449125
+          ],
+          "max_von_mises": 159.21678184260588,
+          "finer_voxel": null,
+          "finer_safety_factor": null,
+          "finer_critical_at": null,
+          "converged": false,
+          "loads_inside": 1,
+          "loads_scaled": [
+            "load 1 scaled by 0.57 (its share inside the cube)"
+          ],
+          "warnings": [
+            "finer check not solved: the cube's holds take 31 % of its load (its cut faces do not balance it)"
+          ]
+        }
+      ],
+      "refine_note": "2 cube(s) at 0.14 mm, 0.14 mm: SF 0.25, 0.17 not converged (second voxel 0.20, not solved); the coarse figure 1.13 stands"
+    },
+    {
+      "name": "bore 5 bearing across",
+      "note": "pin load, across the part",
+      "max_von_mises": 27.27866858151094,
+      "max_von_mises_raw": 27.27866858151094,
+      "von_mises_at": [
+        133.78568625925595,
+        169.36562191693486,
+        27.02246685411956
+      ],
+      "max_interlayer": 0.5501733855585954,
+      "utilisation": 0.6061926351446876,
+      "safety_factor": 1.6496406291068144,
+      "mode": "in_layer",
+      "critical_at": [
+        133.78568625925595,
+        169.36562191693486,
+        27.02246685411956
+      ],
+      "max_displacement": 0.13578546955993143,
+      "displacement_at": [
+        137.0283822817503,
+        169.00532235887994,
+        32.42696022494348
+      ],
+      "applied": [
+        -5.731242701516059,
+        0.0,
+        -82.11566498653251
+      ],
+      "requested": [
+        -6.328946813101069,
+        0.0,
+        -90.67940467513525
+      ],
+      "iterations": 59,
+      "residual": 9.014021619383671e-7,
+      "warnings": [
+        "9 % of the load lands on held nodes and is carried straight to the fixture"
+      ],
+      "rigid_share": 0.09755184516625381,
+      "rigid_rotation_deg": 0.0028563517729496076,
+      "pivot_share": 0.0,
+      "ill_posed": null,
+      "submodels": [
+        {
+          "center": [
+            133.78568625925598,
+            167.20382456860528,
+            27.022466854119564
+          ],
+          "half": 4.683894254714058,
+          "voxel": 0.12009985268497586,
+          "judged_half": 4.683894254714062,
+          "judged_min": [
+            128.65141755697326,
+            162.51993031389122,
+            21.888198151836843
+          ],
+          "judged_max": [
+            138.91995496153868,
+            171.88771882331935,
+            32.15673555640228
+          ],
+          "wall_mm": 0.7205991161098552,
+          "wall_voxels": 1.0,
+          "coarse_safety_factor": 1.6496406291068144,
+          "safety_factor": 0.7890858882693074,
+          "mode": "in_layer",
+          "critical_at": [
+            136.127633386613,
+            168.82517257985245,
+            28.88401457073669
+          ],
+          "max_von_mises": 57.028012626987866,
+          "finer_voxel": 0.08006656845665057,
+          "finer_safety_factor": 0.9053637260136307,
+          "finer_critical_at": [
+            135.94748360758553,
+            168.8051559377383,
+            28.703864791709222
+          ],
+          "converged": false,
+          "loads_inside": 1,
+          "loads_scaled": [
+            "load 1 scaled by 0.56 (its share inside the cube)"
+          ],
+          "warnings": []
+        },
+        {
+          "center": [
+            136.6680827236954,
+            166.84352501055037,
+            40.713850060206816
+          ],
+          "half": 5.044193812768986,
+          "voxel": 0.14411982322197103,
+          "judged_half": 5.044193812768981,
+          "judged_min": [
+            131.53381402141267,
+            161.79933119778138,
+            35.5795813579241
+          ],
+          "judged_max": [
+            141.8023514259781,
+            171.88771882331935,
+            45.848118762489534
+          ],
+          "wall_mm": 0.9007488951373189,
+          "wall_voxels": 1.25,
+          "coarse_safety_factor": 2.978078140804462,
+          "safety_factor": 1.0394242008014598,
+          "mode": "interlayer",
+          "critical_at": [
+            136.81220254691735,
+            168.78914262404697,
+            40.569730236984846
+          ],
+          "max_von_mises": 35.82258133911636,
+          "finer_voxel": null,
+          "finer_safety_factor": null,
+          "finer_critical_at": null,
+          "converged": false,
+          "loads_inside": 1,
+          "loads_scaled": [
+            "load 1 scaled by 0.50 (its share inside the cube)"
+          ],
+          "warnings": [
+            "finer check not solved: a load has no place on the part (bearing load 1 finds no wall facing it): it is not moved onto the nearest node, the case is not judged"
+          ]
+        }
+      ],
+      "refine_note": "2 cube(s) at 0.12 mm, 0.14 mm: SF 0.79, 1.04 not converged (second voxel 0.91, not solved); the coarse figure 1.65 stands"
+    },
+    {
+      "name": "bore 4 bearing along",
+      "note": "pin load, along the part",
+      "max_von_mises": 22.822181869245775,
+      "max_von_mises_raw": 24.052029774240786,
+      "von_mises_at": [
+        117.93250570483914,
+        168.645022800825,
+        32.787259782998404
+      ],
+      "max_interlayer": 0.6545942891809204,
+      "utilisation": 0.6545942891809204,
+      "safety_factor": 1.5276638011176025,
+      "mode": "interlayer",
+      "critical_at": [
+        117.93250570483914,
+        168.645022800825,
+        32.787259782998404
+      ],
+      "max_displacement": 0.20120700246314396,
+      "displacement_at": [
+        107.48381852124625,
+        167.5641241266602,
+        -7.105427357601002e-15
+      ],
+      "applied": [
+        -58.39551446858686,
+        0.0,
+        -69.31027194697202
+      ],
+      "requested": [
+        -58.56893771924082,
+        0.0,
+        -69.51610989144669
+      ],
+      "iterations": 61,
+      "residual": 9.378568316888982e-7,
+      "warnings": [],
+      "rigid_share": 0.06381496472433001,
+      "rigid_rotation_deg": 0.004694605203197454,
+      "pivot_share": 0.0,
+      "ill_posed": null,
+      "submodels": [
+        {
+          "center": [
+            117.93250570483914,
+            166.84352501055037,
+            32.787259782998404
+          ],
+          "half": 5.044193812768986,
+          "voxel": 0.14411982322197103,
+          "judged_half": 5.044193812768981,
+          "judged_min": [
+            112.79823700255643,
+            161.79933119778138,
+            27.652991080715683
+          ],
+          "judged_max": [
+            123.06677440712187,
+            171.88771882331935,
+            37.921528485281115
+          ],
+          "wall_mm": 0.9007488951373189,
+          "wall_voxels": 1.25,
+          "coarse_safety_factor": 1.5276638011176025,
+          "safety_factor": 0.44952898037468575,
+          "mode": "interlayer",
+          "critical_at": [
+            119.22958411383689,
+            168.50090297760303,
+            33.94021836877417
+          ],
+          "max_von_mises": 61.14170159468512,
+          "finer_voxel": 0.0900748895137319,
+          "finer_safety_factor": 0.31193687036313966,
+          "finer_critical_at": [
+            119.328666492302,
+            168.59998535606812,
+            34.273495459974974
+          ],
+          "converged": false,
+          "loads_inside": 1,
+          "loads_scaled": [
+            "load 1 scaled by 0.60 (its share inside the cube)"
+          ],
+          "warnings": []
+        },
+        {
+          "center": [
+            114.32951012428987,
+            164.6817276622208,
+            23.419471273570284
+          ],
+          "half": 7.205991161098551,
+          "voxel": 0.24019970536995172,
+          "judged_half": 7.205991161098552,
+          "judged_min": [
+            105.95254539951281,
+            157.47573650112224,
+            15.042506548793218
+          ],
+          "judged_max": [
+            122.70647484906694,
+            171.88771882331935,
+            31.796435998347356
+          ],
+          "wall_mm": 1.9816475693021016,
+          "wall_voxels": 2.75,
+          "coarse_safety_factor": 2.140994657304969,
+          "safety_factor": 1.0005614156979876,
+          "mode": "interlayer",
+          "critical_at": [
+            113.60891100818002,
+            169.1254222115649,
+            24.14007038968014
+          ],
+          "max_von_mises": 30.359746601969103,
+          "finer_voxel": 0.14411982322197103,
+          "finer_safety_factor": 0.32172652838933574,
+          "finer_critical_at": [
+            118.36486517450507,
+            169.50974174015684,
+            20.392954985908894
+          ],
+          "converged": false,
+          "loads_inside": 1,
+          "loads_scaled": [],
+          "warnings": []
+        }
+      ],
+      "refine_note": "2 cube(s) at 0.14 mm, 0.24 mm: SF 0.45, 1.00 not converged (second voxel 0.31, 0.32); the coarse figure 1.53 stands"
+    },
+    {
+      "name": "bore 4 bearing across",
+      "note": "pin load, across the part",
+      "max_von_mises": 38.56394554771339,
+      "max_von_mises_raw": 38.56394554771339,
+      "von_mises_at": [
+        120.09430305316872,
+        168.645022800825,
+        32.787259782998404
+      ],
+      "max_interlayer": 0.7174322175419925,
+      "utilisation": 0.8569765677269642,
+      "safety_factor": 1.1668930489574407,
+      "mode": "in_layer",
+      "critical_at": [
+        120.09430305316872,
+        168.645022800825,
+        32.787259782998404
+      ],
+      "max_displacement": 0.28194439957746087,
+      "displacement_at": [
+        114.6898096823448,
+        167.5641241266602,
+        30.985761992723763
+      ],
+      "applied": [
+        -69.05710178186445,
+        0.0,
+        58.1822127223339
+      ],
+      "requested": [
+        -69.51610989144669,
+        0.0,
+        58.56893771924082
+      ],
+      "iterations": 65,
+      "residual": 7.988383053225948e-7,
+      "warnings": [],
+      "rigid_share": 0.06602878146201585,
+      "rigid_rotation_deg": 0.006698079563884167,
+      "pivot_share": 0.0,
+      "ill_posed": null,
+      "submodels": [
+        {
+          "center": [
+            120.09430305316872,
+            166.84352501055037,
+            32.787259782998404
+          ],
+          "half": 5.044193812768986,
+          "voxel": 0.14411982322197103,
+          "judged_half": 5.044193812768981,
+          "judged_min": [
+            114.960034350886,
+            161.79933119778138,
+            27.652991080715683
+          ],
+          "judged_max": [
+            125.22857175545144,
+            171.88771882331935,
+            37.921528485281115
+          ],
+          "wall_mm": 0.9007488951373189,
+          "wall_voxels": 1.25,
+          "coarse_safety_factor": 1.1668930489574407,
+          "safety_factor": 0.43061924292482584,
+          "mode": "interlayer",
+          "critical_at": [
+            117.35602641195128,
+            169.36562191693486,
+            32.643139959776434
+          ],
+          "max_von_mises": 95.00146994429628,
+          "finer_voxel": 0.0900748895137319,
+          "finer_safety_factor": 0.5801203500930529,
+          "finer_critical_at": [
+            116.26612024883511,
+            169.23050958266424,
+            31.841473443104213
+          ],
+          "converged": false,
+          "loads_inside": 1,
+          "loads_scaled": [
+            "load 1 scaled by 0.60 (its share inside the cube)"
+          ],
+          "warnings": []
+        },
+        {
+          "center": [
+            115.77070835650959,
+            166.48322545249542,
+            20.537074809130864
+          ],
+          "half": 5.404493370823913,
+          "voxel": 0.14411982322197103,
+          "judged_half": 5.134268702282718,
+          "judged_min": [
+            110.63643965422688,
+            161.07873208167152,
+            15.402806106848146
+          ],
+          "judged_max": [
+            120.90497705879231,
+            171.88771882331935,
+            25.671343511413586
+          ],
+          "wall_mm": 0.9007488951373189,
+          "wall_voxels": 1.25,
+          "coarse_safety_factor": 1.6072102606792187,
+          "safety_factor": 0.2952436161835343,
+          "mode": "interlayer",
+          "critical_at": [
+            116.7795471190634,
+            168.50090297760303,
+            22.266512687794517
+          ],
+          "max_von_mises": 116.12075206575376,
+          "finer_voxel": 0.0900748895137319,
+          "finer_safety_factor": 0.3979807264467383,
+          "finer_critical_at": [
+            116.89664447543123,
+            168.78013513509558,
+            22.203460265134904
+          ],
+          "converged": false,
+          "loads_inside": 1,
+          "loads_scaled": [
+            "load 1 scaled by 0.44 (its share inside the cube)"
+          ],
+          "warnings": []
+        }
+      ],
+      "refine_note": "2 cube(s) at 0.14 mm, 0.14 mm: SF 0.43, 0.30 not converged (second voxel 0.58, 0.40); the coarse figure 1.17 stands"
+    },
+    {
+      "name": "bore 2 bearing along",
+      "note": "pin load, along the part",
+      "max_von_mises": 13.791120364844348,
+      "max_von_mises_raw": 20.662588399571124,
+      "von_mises_at": [
+        132.34448802703625,
+        169.36562191693486,
+        25.581268621899852
+      ],
+      "max_interlayer": 0.5562925641576735,
+      "utilisation": 0.5562925641576735,
+      "safety_factor": 1.7976152557677614,
+      "mode": "interlayer",
+      "critical_at": [
+        132.34448802703625,
+        169.36562191693486,
+        25.581268621899852
+      ],
+      "max_displacement": 0.10294275553473417,
+      "displacement_at": [
+        137.74898139786018,
+        169.72592147498978,
+        -7.105427357601002e-15
+      ],
+      "applied": [
+        12.973899730504476,
+        0.0,
+        -89.96937215398818
+      ],
+      "requested": [
+        12.973899730504463,
+        0.0,
+        -89.96937215398815
+      ],
+      "iterations": 58,
+      "residual": 8.065098430044986e-7,
+      "warnings": [],
+      "rigid_share": 0.08768413000195352,
+      "rigid_rotation_deg": 0.002880597757771414,
+      "pivot_share": 0.0,
+      "ill_posed": null,
+      "submodels": [
+        {
+          "center": [
+            132.34448802703625,
+            165.40232677833063,
+            25.581268621899852
+          ],
+          "half": 6.485392044988696,
+          "voxel": 0.24019970536995172,
+          "judged_half": 6.4853920449887,
+          "judged_min": [
+            124.50797263934157,
+            158.91693473334195,
+            17.744753234205174
+          ],
+          "judged_max": [
+            140.18100341473092,
+            171.88771882331935,
+            33.41778400959452
+          ],
+          "wall_mm": 1.4411982322197103,
+          "wall_voxels": 2.0,
+          "coarse_safety_factor": 1.7976152557677614,
+          "safety_factor": 0.6648909576471148,
+          "mode": "interlayer",
+          "critical_at": [
+            131.6238889109264,
+            170.0862210330447,
+            27.502866264859463
+          ],
+          "max_von_mises": 40.50889507871714,
+          "finer_voxel": 0.14411982322197103,
+          "finer_safety_factor": 0.2424375632507314,
+          "finer_critical_at": [
+            131.6238889109264,
+            170.0862210330447,
+            27.454826323785475
+          ],
+          "converged": false,
+          "loads_inside": 1,
+          "loads_scaled": [],
+          "warnings": []
+        }
+      ],
+      "refine_note": "1 cube(s) at 0.24 mm: SF 0.66 not converged (second voxel 0.24); the coarse figure 1.80 stands"
+    },
+    {
+      "name": "bore 2 bearing across",
+      "note": "pin load, across the part",
+      "max_von_mises": 7.453980620092244,
+      "max_von_mises_raw": 8.804846037703678,
+      "von_mises_at": [
+        121.53550128538842,
+        169.36562191693486,
+        20.537074809130864
+      ],
+      "max_interlayer": 0.07463102197120754,
+      "utilisation": 0.16564401377982765,
+      "safety_factor": 6.037042795456466,
+      "mode": "in_layer",
+      "critical_at": [
+        121.53550128538842,
+        169.36562191693486,
+        20.537074809130864
+      ],
+      "max_displacement": 0.02377869670133692,
+      "displacement_at": [
+        124.77819730788278,
+        169.00532235887994,
+        19.456176134966082
+      ],
+      "applied": [
+        -62.36905285888346,
+        0.0,
+        -8.993836665801588
+      ],
+      "requested": [
+        -89.96937215398815,
+        0.0,
+        -12.973899730504463
+      ],
+      "iterations": 53,
+      "residual": 9.198985955977802e-7,
+      "warnings": [
+        "31 % of the load lands on held nodes and is carried straight to the fixture"
+      ],
+      "rigid_share": 0.08213198653250386,
+      "rigid_rotation_deg": 0.0005433908257364167,
+      "pivot_share": 0.0,
+      "ill_posed": null
+    },
+    {
+      "name": "press 20 N",
+      "note": "press",
+      "max_von_mises": 34.40425979212974,
+      "max_von_mises_raw": 21.925128641026504,
+      "von_mises_at": [
+        140.9916774203545,
+        109.55589527981687,
+        200.68685383659465
+      ],
+      "max_interlayer": 0.3174429415944002,
+      "utilisation": 0.7914724297057067,
+      "safety_factor": 1.2634678890480495,
+      "mode": "in_layer",
+      "critical_at": [
+        135.72229638380122,
+        107.70936004478537,
+        200.82196617086527
+      ],
+      "max_displacement": 0.7010765630925561,
+      "displacement_at": [
+        137.74898139786018,
+        109.19559572176195,
+        201.04715339464957
+      ],
+      "applied": [
+        -4.881249706186467,
+        17.553129657654555,
+        -8.249911546642336
+      ],
+      "requested": [
+        -4.881249706186469,
+        17.55312965765456,
+        -8.249911546642332
+      ],
+      "iterations": 56,
+      "residual": 8.276263018050894e-7,
+      "warnings": [],
+      "rigid_share": 0.013606591355954545,
+      "rigid_rotation_deg": 0.0017881088293716734,
+      "pivot_share": 0.0,
+      "ill_posed": null,
+      "submodels": [
+        {
+          "center": [
+            140.9916774203545,
+            109.55589527981687,
+            198.5250564882651
+          ],
+          "half": 3.242696022494348,
+          "voxel": 0.0900748895137319,
+          "judged_half": 2.70224668541195,
+          "judged_min": [
+            136.9383073922366,
+            104.15140190899295,
+            196.36325913993554
+          ],
+          "judged_max": [
+            145.04504744847245,
+            114.96038865064078,
+            201.76775251075944
+          ],
+          "wall_mm": 0.5404493370823914,
+          "wall_voxels": 0.75,
+          "coarse_safety_factor": 2.13977368162682,
+          "safety_factor": 1.6246144149393655,
+          "mode": "in_layer",
+          "critical_at": [
+            140.94663997559766,
+            108.97040849797762,
+            200.82196617086527
+          ],
+          "max_von_mises": 27.698880168855023,
+          "finer_voxel": 0.06004992634248793,
+          "finer_safety_factor": 1.435771219345657,
+          "finer_critical_at": [
+            140.96165245718328,
+            108.92537105322076,
+            200.29652931536847
+          ],
+          "converged": false,
+          "loads_inside": 1,
+          "loads_scaled": [],
+          "warnings": []
+        },
+        {
+          "center": [
+            135.94748360758553,
+            108.11469704759716,
+            198.5250564882651
+          ],
+          "half": 3.242696022494348,
+          "voxel": 0.0900748895137319,
+          "judged_half": 2.70224668541195,
+          "judged_min": [
+            131.89411357946761,
+            102.71020367677325,
+            196.36325913993554
+          ],
+          "judged_max": [
+            140.00085363570346,
+            113.51919041842108,
+            201.76775251075944
+          ],
+          "wall_mm": 0.5404493370823914,
+          "wall_voxels": 0.75,
+          "coarse_safety_factor": 2.38100651018833,
+          "safety_factor": 1.2634678890480495,
+          "mode": "in_layer",
+          "critical_at": [
+            135.72229638380122,
+            107.70936004478537,
+            200.82196617086527
+          ],
+          "max_von_mises": 34.40425979212974,
+          "finer_voxel": 0.06004992634248793,
+          "finer_safety_factor": 1.2634678890480495,
+          "finer_critical_at": [
+            135.49710916001686,
+            107.60427267368601,
+            200.65682887342342
+          ],
+          "converged": true,
+          "loads_inside": 1,
+          "loads_scaled": [],
+          "warnings": []
+        }
+      ],
+      "coarse_safety_factor": 2.13977368162682,
+      "refine_note": "2 cube(s) at 0.09 mm, 0.09 mm: SF 1.62 (not converged, not used), 1.26 (coarse 2.14 on 0.72 mm voxels)"
+    }
+  ],
+  "min_safety_factor": 1.13007439423171,
+  "governing_case": "bore 5 bearing along",
+  "safety_target": 2.0,
+  "passed": false,
+  "seconds": 1577.413508542,
+  "warnings": [],
+  "infill_fraction": 0.01767120224862655
+}

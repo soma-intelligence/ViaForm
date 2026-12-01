@@ -1,0 +1,394 @@
+{
+  "comparison": {
+    "axial_table": [
+      {
+        "centreline_over_momentum": 0.33731153707060674,
+        "contraction": 0.7862797052280927,
+        "mean_swirl_over_momentum": 0.20561396990624525,
+        "w_flux_weighted_over_momentum": 0.8828088134011882,
+        "z_over_r": 0.5
+      },
+      {
+        "centreline_over_momentum": 0.5594293945357357,
+        "contraction": 0.767855672174909,
+        "mean_swirl_over_momentum": 0.21600702352872342,
+        "w_flux_weighted_over_momentum": 0.9053289354002857,
+        "z_over_r": 1.0
+      },
+      {
+        "centreline_over_momentum": 0.6896560777899535,
+        "contraction": 0.772469853802417,
+        "mean_swirl_over_momentum": 0.20951494174256582,
+        "w_flux_weighted_over_momentum": 0.8895796308099588,
+        "z_over_r": 2.0
+      },
+      {
+        "centreline_over_momentum": 0.738241571870489,
+        "contraction": 0.7838980290694919,
+        "mean_swirl_over_momentum": 0.19865602808151814,
+        "w_flux_weighted_over_momentum": 0.8629167631370197,
+        "z_over_r": 3.0
+      },
+      {
+        "centreline_over_momentum": 0.7706908121666081,
+        "contraction": 0.795378471742409,
+        "mean_swirl_over_momentum": 0.18677605478429224,
+        "w_flux_weighted_over_momentum": 0.8402406924761947,
+        "z_over_r": 4.0
+      },
+      {
+        "centreline_over_momentum": 0.8151222137512405,
+        "contraction": 0.8227433792421075,
+        "mean_swirl_over_momentum": 0.16425751230811045,
+        "w_flux_weighted_over_momentum": 0.7909289372097777,
+        "z_over_r": 6.0
+      },
+      {
+        "centreline_over_momentum": 0.8254459043724176,
+        "contraction": 0.8661240278872855,
+        "mean_swirl_over_momentum": 0.13727898914232067,
+        "w_flux_weighted_over_momentum": 0.7328502904496809,
+        "z_over_r": 8.0
+      },
+      {
+        "centreline_over_momentum": 0.8284722235302581,
+        "contraction": 0.9184420266095535,
+        "mean_swirl_over_momentum": 0.1124052592120928,
+        "w_flux_weighted_over_momentum": 0.6748042729917059,
+        "z_over_r": 10.0
+      }
+    ],
+    "bemt_mean_induced_m_s": 7.526706554321682,
+    "box_throughflow_over_vi": 0.03293064385398469,
+    "contraction": 0.7669941120021285,
+    "contraction_4r": 0.796316618956336,
+    "contraction_4r_over_inv_sqrt2": 1.1261617624711384,
+    "contraction_over_inv_sqrt2": 1.084693475453719,
+    "disk_mean_m_s": 8.085671040775946,
+    "disk_mean_over_bemt": 1.0742641529093913,
+    "disk_mean_over_momentum_vi": 1.0406360831345545,
+    "far_wake_4r_over_momentum": 0.8384843843378701,
+    "far_wake_definition": "vena contracta: the downstream plane (scanned from R/2 to 4R) where the stream tube carrying the disk mass flux is narrowest; velocity flux-weighted, sum(rho u^2) / sum(rho u) inside that tube; radius area-equivalent",
+    "far_wake_lattice": 0.07237349794253779,
+    "far_wake_m_s": 14.058427963379833,
+    "far_wake_over_momentum": 0.9046687242817224,
+    "far_wake_plane_z_over_r": 1.25,
+    "momentum_balance_definition": "(momentum and pressure flux out of the downstream plane minus in at the upstream plane, plus the rate of change of the axial momentum between them) / applied thrust",
+    "momentum_balance_ratio": 1.0002374340111728,
+    "momentum_far_wake_lattice": 0.08,
+    "momentum_far_wake_m_s": 15.539862920033816,
+    "momentum_flux_thrust_ratio": 1.021503469524998,
+    "momentum_vi_m_s": 7.769931460016908
+  },
+  "grid": {
+    "cells": 1769472,
+    "dims": [
+      96,
+      96,
+      192
+    ],
+    "disk_diameter_cells": 24,
+    "disk_plane_z": 48,
+    "faces": "pressure outlets (density 1) on both z faces with a 12-cell density sponge, free slip on the four sides",
+    "far_wake_plane_z": 63,
+    "gaussian_eps_cells": 1.5,
+    "momentum_planes_z": [
+      16,
+      175
+    ],
+    "plane_4r_z": 96
+  },
+  "method": "actuator disk in viaform-fluid (D3Q19, regularized collision, Smagorinsky 0.14, per-cell Guo forcing)",
+  "rotor": {
+    "blades": 4,
+    "diameter_m": 0.1318,
+    "hub_radius_m": 0.006500000000000001,
+    "stations": 50,
+    "thrust_n_bemt": 2.017999999998541,
+    "thrust_n_from_loads": 2.0179999999985414,
+    "torque_nm_bemt": 0.019840984479021856,
+    "torque_nm_from_loads": 0.019840984479021846
+  },
+  "run": {
+    "check_every": 250,
+    "converged": false,
+    "convergence_measure": "(max - min) / mean of the far-wake velocity over the last window",
+    "convergence_tolerance": 0.002,
+    "convergence_value": 0.0022754158029713346,
+    "convergence_window_steps": 4000,
+    "history": [
+      {
+        "contraction": 4.535573676110727,
+        "disk_mean_over_bemt": 0.06591133179054688,
+        "far_w_over_momentum": 0.02938947223266682,
+        "step": 250
+      },
+      {
+        "contraction": 0.7790374827861927,
+        "disk_mean_over_bemt": 1.0233836299223456,
+        "far_w_over_momentum": 0.9229924904793334,
+        "step": 1250
+      },
+      {
+        "contraction": 0.7771178820374834,
+        "disk_mean_over_bemt": 1.075945035573317,
+        "far_w_over_momentum": 0.8884125683383359,
+        "step": 2250
+      },
+      {
+        "contraction": 0.7710489473646968,
+        "disk_mean_over_bemt": 1.0848464810137535,
+        "far_w_over_momentum": 0.9043048576013181,
+        "step": 3250
+      },
+      {
+        "contraction": 0.7724365644910488,
+        "disk_mean_over_bemt": 1.0920536427678624,
+        "far_w_over_momentum": 0.9068475021869052,
+        "step": 4250
+      },
+      {
+        "contraction": 0.7742359721956092,
+        "disk_mean_over_bemt": 1.1004997764506061,
+        "far_w_over_momentum": 0.9094918262328407,
+        "step": 5250
+      },
+      {
+        "contraction": 0.7766679843867198,
+        "disk_mean_over_bemt": 1.1086970198791648,
+        "far_w_over_momentum": 0.9099700911799492,
+        "step": 6250
+      },
+      {
+        "contraction": 0.7772424861157897,
+        "disk_mean_over_bemt": 1.101716262555848,
+        "far_w_over_momentum": 0.9036534133114069,
+        "step": 7250
+      },
+      {
+        "contraction": 0.7721616665158538,
+        "disk_mean_over_bemt": 1.0881711978250692,
+        "far_w_over_momentum": 0.9042081896269711,
+        "step": 8250
+      },
+      {
+        "contraction": 0.7714436713998973,
+        "disk_mean_over_bemt": 1.0855131757632235,
+        "far_w_over_momentum": 0.9038244114226707,
+        "step": 9250
+      },
+      {
+        "contraction": 0.7700334446928402,
+        "disk_mean_over_bemt": 1.0839152002732657,
+        "far_w_over_momentum": 0.9056565664704963,
+        "step": 10250
+      },
+      {
+        "contraction": 0.7704447227486882,
+        "disk_mean_over_bemt": 1.0830792766644874,
+        "far_w_over_momentum": 0.9041490881973261,
+        "step": 11250
+      },
+      {
+        "contraction": 0.7693566629970598,
+        "disk_mean_over_bemt": 1.0820823885650503,
+        "far_w_over_momentum": 0.9056963093109436,
+        "step": 12250
+      },
+      {
+        "contraction": 0.7699220578601077,
+        "disk_mean_over_bemt": 1.0818100908358497,
+        "far_w_over_momentum": 0.9042933530040242,
+        "step": 13250
+      },
+      {
+        "contraction": 0.7689498736214446,
+        "disk_mean_over_bemt": 1.0808305120769963,
+        "far_w_over_momentum": 0.9055902772996323,
+        "step": 14250
+      },
+      {
+        "contraction": 0.76950610273468,
+        "disk_mean_over_bemt": 1.0807540787415892,
+        "far_w_over_momentum": 0.9043644371271548,
+        "step": 15250
+      },
+      {
+        "contraction": 0.7685932062098302,
+        "disk_mean_over_bemt": 1.0796547921667468,
+        "far_w_over_momentum": 0.9054303582647361,
+        "step": 16250
+      },
+      {
+        "contraction": 0.7691088358993792,
+        "disk_mean_over_bemt": 1.0797327352244608,
+        "far_w_over_momentum": 0.9044189350009805,
+        "step": 17250
+      },
+      {
+        "contraction": 0.7682588882581667,
+        "disk_mean_over_bemt": 1.0785359532559378,
+        "far_w_over_momentum": 0.9052656379319216,
+        "step": 18250
+      },
+      {
+        "contraction": 0.7687387807882254,
+        "disk_mean_over_bemt": 1.0787977903091677,
+        "far_w_over_momentum": 0.9044819919126224,
+        "step": 19250
+      },
+      {
+        "contraction": 0.767967592661168,
+        "disk_mean_over_bemt": 1.0775557420018902,
+        "far_w_over_momentum": 0.9051175335858039,
+        "step": 20250
+      },
+      {
+        "contraction": 0.7684185775731819,
+        "disk_mean_over_bemt": 1.0780275890201585,
+        "far_w_over_momentum": 0.9045670241217668,
+        "step": 21250
+      },
+      {
+        "contraction": 0.7677395179692802,
+        "disk_mean_over_bemt": 1.076770212739301,
+        "far_w_over_momentum": 0.9049872459937321,
+        "step": 22250
+      },
+      {
+        "contraction": 0.7681606465641839,
+        "disk_mean_over_bemt": 1.077442928468746,
+        "far_w_over_momentum": 0.9046639537040624,
+        "step": 23250
+      },
+      {
+        "contraction": 0.767576638246711,
+        "disk_mean_over_bemt": 1.0761665598512082,
+        "far_w_over_momentum": 0.9048636163006721,
+        "step": 24250
+      },
+      {
+        "contraction": 0.7679541997674841,
+        "disk_mean_over_bemt": 1.0770024964891318,
+        "far_w_over_momentum": 0.9047633019551249,
+        "step": 25250
+      },
+      {
+        "contraction": 0.7674608973258837,
+        "disk_mean_over_bemt": 1.075691261198531,
+        "far_w_over_momentum": 0.9047418857299157,
+        "step": 26250
+      },
+      {
+        "contraction": 0.76778314999349,
+        "disk_mean_over_bemt": 1.0766520273950142,
+        "far_w_over_momentum": 0.9048567785465738,
+        "step": 27250
+      },
+      {
+        "contraction": 0.76737287373112,
+        "disk_mean_over_bemt": 1.0752969365742249,
+        "far_w_over_momentum": 0.904623385190318,
+        "step": 28250
+      },
+      {
+        "contraction": 0.7676340073605881,
+        "disk_mean_over_bemt": 1.0763477542972404,
+        "far_w_over_momentum": 0.9049396309930688,
+        "step": 29250
+      },
+      {
+        "contraction": 0.7672989595535771,
+        "disk_mean_over_bemt": 1.0749432114508894,
+        "far_w_over_momentum": 0.9045060069692313,
+        "step": 30250
+      },
+      {
+        "contraction": 0.7674981827114696,
+        "disk_mean_over_bemt": 1.0760517309867959,
+        "far_w_over_momentum": 0.9050047811848017,
+        "step": 31250
+      },
+      {
+        "contraction": 0.7672273304785097,
+        "disk_mean_over_bemt": 1.0745983842086697,
+        "far_w_over_momentum": 0.9043905183262464,
+        "step": 32250
+      },
+      {
+        "contraction": 0.7673630050294582,
+        "disk_mean_over_bemt": 1.0757418621738746,
+        "far_w_over_momentum": 0.9050569668373873,
+        "step": 33250
+      },
+      {
+        "contraction": 0.7671523715330381,
+        "disk_mean_over_bemt": 1.0742483437032135,
+        "far_w_over_momentum": 0.90427826918212,
+        "step": 34250
+      },
+      {
+        "contraction": 0.7672244331589644,
+        "disk_mean_over_bemt": 1.0754090401974212,
+        "far_w_over_momentum": 0.9050978420099961,
+        "step": 35250
+      },
+      {
+        "contraction": 0.7670703084738334,
+        "disk_mean_over_bemt": 1.0738851886508425,
+        "far_w_over_momentum": 0.9041711347167889,
+        "step": 36250
+      },
+      {
+        "contraction": 0.7670805766977619,
+        "disk_mean_over_bemt": 1.0750484569999026,
+        "far_w_over_momentum": 0.9051277048064639,
+        "step": 37250
+      },
+      {
+        "contraction": 0.7669802589819331,
+        "disk_mean_over_bemt": 1.0735064509532164,
+        "far_w_over_momentum": 0.9040690992374185,
+        "step": 38250
+      },
+      {
+        "contraction": 0.7669306091121902,
+        "disk_mean_over_bemt": 1.0746580918558581,
+        "far_w_over_momentum": 0.9051467587367785,
+        "step": 39250
+      },
+      {
+        "contraction": 0.766655925786538,
+        "disk_mean_over_bemt": 1.0744263590861487,
+        "far_w_over_momentum": 0.9055575380552335,
+        "step": 40000
+      }
+    ],
+    "min_steps": 14600,
+    "ramp_steps": 1000,
+    "step_cap": 40000,
+    "steps": 40000,
+    "threads": 18,
+    "wall_time_s": 636.76948575
+  },
+  "scaling": {
+    "discretisation_factor_thrust": 0.9999024698735117,
+    "discretisation_factor_torque": 0.9998460724376428,
+    "dt_s": 0.00002827137765590903,
+    "dx_m": 0.005491666666666666,
+    "force_n_per_lattice": 1.3939873053785274,
+    "max_mach_lattice": 0.1501018781774808,
+    "max_velocity_lattice": 0.08666135977163696,
+    "nu_lattice": 0.003333333333333336,
+    "reynolds_lattice_far_wake_d": 575.9999999999995,
+    "reynolds_physical_far_wake_d": 138618.15291458895,
+    "tau": 0.51,
+    "thrust_lattice": 1.447645894774188,
+    "velocity_m_s_per_lattice": 194.2482865004227,
+    "vi_lattice": 0.04
+  },
+  "source": "docs/generative/prop5/results.json",
+  "source_complete": true,
+  "source_mode": "full",
+  "swirl_included": true
+}

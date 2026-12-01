@@ -1,0 +1,154 @@
+{
+  "airwires_left": 0,
+  "courtyard_overlaps": [],
+  "date": "2026-11-26",
+  "drc": [],
+  "erc": [],
+  "gerbers": [
+    {
+      "check": {
+        "errors": [],
+        "hits": 0,
+        "ok": true,
+        "tools": 0
+      },
+      "file": "HandKit_Carrier-NPTH.drl"
+    },
+    {
+      "check": {
+        "errors": [],
+        "hits": 274,
+        "ok": true,
+        "tools": 5
+      },
+      "file": "HandKit_Carrier-PTH.drl"
+    },
+    {
+      "check": {
+        "apertures": 19,
+        "errors": [],
+        "flashes": 278,
+        "ok": true,
+        "operations": 9951,
+        "regions": 223
+      },
+      "file": "HandKit_Carrier.GBL"
+    },
+    {
+      "check": {
+        "apertures": 1,
+        "errors": [],
+        "flashes": 0,
+        "ok": true,
+        "operations": 262,
+        "regions": 0
+      },
+      "file": "HandKit_Carrier.GBO"
+    },
+    {
+      "check": {
+        "apertures": 1,
+        "errors": [],
+        "flashes": 4,
+        "ok": true,
+        "operations": 4,
+        "regions": 0
+      },
+      "file": "HandKit_Carrier.GBP"
+    },
+    {
+      "check": {
+        "apertures": 14,
+        "errors": [],
+        "flashes": 209,
+        "ok": true,
+        "operations": 209,
+        "regions": 0
+      },
+      "file": "HandKit_Carrier.GBS"
+    },
+    {
+      "check": {
+        "apertures": 1,
+        "errors": [],
+        "flashes": 0,
+        "ok": true,
+        "operations": 16,
+        "regions": 0
+      },
+      "file": "HandKit_Carrier.GKO"
+    },
+    {
+      "check": {
+        "apertures": 17,
+        "errors": [],
+        "flashes": 274,
+        "ok": true,
+        "operations": 10800,
+        "regions": 332
+      },
+      "file": "HandKit_Carrier.GTL"
+    },
+    {
+      "check": {
+        "apertures": 3,
+        "errors": [],
+        "flashes": 0,
+        "ok": true,
+        "operations": 2036,
+        "regions": 0
+      },
+      "file": "HandKit_Carrier.GTO"
+    },
+    {
+      "check": {
+        "apertures": 0,
+        "errors": [],
+        "flashes": 0,
+        "ok": true,
+        "operations": 0,
+        "regions": 0
+      },
+      "file": "HandKit_Carrier.GTP"
+    },
+    {
+      "check": {
+        "apertures": 13,
+        "errors": [],
+        "flashes": 205,
+        "ok": true,
+        "operations": 205,
+        "regions": 0
+      },
+      "file": "HandKit_Carrier.GTS"
+    }
+  ],
+  "route": {
+    "connections": 129,
+    "failed": [],
+    "ripups": 0,
+    "routed": 129,
+    "vias": 69
+  },
+  "route_seconds": 4.7,
+  "silk_refs_without_free_spot": [],
+  "stats": {
+    "board_mm": [
+      90.0,
+      60.0
+    ],
+    "components": 64,
+    "holes_mounting": 4,
+    "layers": 2,
+    "nets": 44,
+    "pads": 209,
+    "smd_pads": 4,
+    "thickness_mm": 1.6,
+    "tht_pads": 205,
+    "track_length_mm": 2112.4,
+    "tracks": 749,
+    "vias": 69,
+    "zone_fill_area_mm2": 6991.0,
+    "zones": 7
+  }
+}

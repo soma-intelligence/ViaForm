@@ -1,0 +1,152 @@
+{
+  "schema": "viaform.measure/1",
+  "id": "c4d5e6f7-0819-4a2b-8c3d-4e5f60718293",
+  "created_utc": "2026-12-03T14:30:00Z",
+  "producer": {
+    "app": "viaform",
+    "version": "0.9.0"
+  },
+  "model": {
+    "project": "prj-handkit",
+    "revision": "r14"
+  },
+  "fabrication": {
+    "process": "fdm",
+    "machine": "Bambu Lab A1",
+    "material": {
+      "family": "PETG",
+      "brand": "Bambu",
+      "product": "PETG Basic"
+    }
+  },
+  "instruments": [
+    {
+      "id": "load",
+      "kind": "kit_probe",
+      "model": "VF-LOAD-1",
+      "serial": "L00087",
+      "firmware": "0.3.1",
+      "host": "7F3A",
+      "calibration": {
+        "id": "cal-L00087-03",
+        "date": "2026-11-20",
+        "valid_until": "2027-11-20",
+        "method": "reference_mass",
+        "model": {
+          "type": "polynomial",
+          "coeffs": [
+            0.0,
+            2.384e-6
+          ]
+        },
+        "output_unit": "N",
+        "uncertainty": {
+          "standard": 0.004,
+          "k": 2.0,
+          "evaluation": "b"
+        },
+        "certificate": {
+          "number": "VF-CAL-2026-0087",
+          "issuer": "Soma Labs factory",
+          "traceability": "internal"
+        }
+      }
+    },
+    {
+      "id": "dial",
+      "kind": "ble_caliper",
+      "model": "Mitutoyo 543-794B",
+      "serial": "MT-55102",
+      "resolution": {
+        "value": 0.001,
+        "unit": "mm"
+      }
+    }
+  ],
+  "conditions": {
+    "temperature": {
+      "value": 294.6,
+      "unit": "K"
+    },
+    "humidity": {
+      "value": 0.41,
+      "unit": "1"
+    },
+    "pressure": {
+      "value": 1011.0,
+      "unit": "hPa"
+    }
+  },
+  "consent": {
+    "shared_model": false,
+    "notice_version": "2026-11-27"
+  },
+  "kind": "deflection_test",
+  "content": {
+    "method": "dial_gauge",
+    "support": {
+      "kind": "clamped",
+      "target": {
+        "type": "face",
+        "body": "Bracket",
+        "persistent_name": "F2:bottom"
+      }
+    },
+    "points": [
+      {
+        "id": "tip",
+        "load": {
+          "value": 9.81,
+          "unit": "N",
+          "uncertainty": {
+            "standard": 0.004,
+            "k": 2.0,
+            "evaluation": "b"
+          }
+        },
+        "at_mm": [
+          38.0,
+          8.0,
+          6.0
+        ],
+        "direction": [
+          0.0,
+          0.0,
+          -1.0
+        ],
+        "displacement": {
+          "value": 0.412,
+          "unit": "mm",
+          "uncertainty": {
+            "standard": 0.005,
+            "k": 2.0,
+            "evaluation": "combined",
+            "budget": [
+              {
+                "source": "resolution",
+                "evaluation": "b",
+                "standard": 0.0003
+              },
+              {
+                "source": "repeatability",
+                "evaluation": "a",
+                "standard": 0.004
+              },
+              {
+                "source": "gauge tip position",
+                "evaluation": "b",
+                "standard": 0.003
+              }
+            ]
+          }
+        },
+        "instrument": "dial",
+        "anchor": {
+          "type": "point",
+          "body": "Bracket",
+          "persistent_name": "F5:end:p0"
+        }
+      }
+    ]
+  }
+}

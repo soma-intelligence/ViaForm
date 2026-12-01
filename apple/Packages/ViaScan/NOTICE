@@ -1,0 +1,25 @@
+ViaScan
+Copyright (c) 2026 Soma Labs
+
+Licensed under either of
+  - Apache License, Version 2.0 (LICENSE-APACHE)
+  - MIT license (LICENSE-MIT)
+at your option. SPDX-License-Identifier: MIT OR Apache-2.0
+
+Origin
+The ScanCore and ScanCapture targets, and the ScanCoreTests test target, come from
+SomaScan (Soma Labs), package Packages/ScanKit, at commit
+82ea53ec342a3d5a820a0908bd54c46f9c67278b
+("Add HD object pipeline: calibrated photos, refined geometry, 8K texture, printable solid").
+The ScanUI target stayed in SomaScan and is not part of ViaScan.
+
+Changes from the source
+- Package renamed ViaScan, dependency on SomaUI removed (only ScanUI used it).
+- Added Sources/ScanCore/ViaForm (export to the viaform.scan/1 record and the .vfscan
+  package) and Tests/ScanCoreTests/ViaFormExportTests.swift.
+- DetailSolid: manifoldRepaired runs up to 32 rounds instead of 8. The hole walk depends on
+  dictionary order, which changes per run, and 8 rounds sometimes left two non manifold
+  edges (ObjectHDTests.solidKeepsDetailAndPassesPrintCheck failed once in a debug run).
+- File writers still write "SomaScan" as the generator name in exported files.
+
+Soma Labs, as author of SomaScan, relicenses these files under MIT OR Apache-2.0 for ViaScan.

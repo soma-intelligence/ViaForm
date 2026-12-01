@@ -1,0 +1,37 @@
+{
+  "schema": "handkit-fea-load-input/1",
+  "revision": "R5",
+  "written_by": "electronics workstream (fw-core SIL), 2026-11-27, after the second electronics review",
+  "for": "the FEA workstream: input only, the FEA owns the load cases built from it",
+  "units": "N, m/s, mm",
+  "cases": [
+    {
+      "id": "R5-tendon-impact",
+      "what": "flexor tendon tension peak when a finger closing at full speed hits a rigid object",
+      "applies_to": ["flexor tendon line and its knots", "spool and spool pin", "cycloid output pins and discs", "unit housing anchor of the tendon sheath", "finger tendon anchor (distal phalanx) and pulleys on the path"],
+      "peak_tendon_n_measured": {"rotor_inertia_x1": 138.8, "x1_25": 151.8, "x1_5": 159.7, "x2": 168.0},
+      "design_load_n": 170.0,
+      "safety_factor": 2.0,
+      "rating_n": 340.0,
+      "contact_speed_at_spool_m_s": 0.94,
+      "duration_ms": "about 3 ms rise and fall (tendon 20 kN/m against 1.43 kg reflected rotor mass, 15 to 19 Hz mode, damped by the firmware)",
+      "why_over_the_90n_cap": "the rotor's momentum on the series-elastic tendon: no motor current can stop it within the transient. The firmware drops its motion profile at the impact and brakes; the steady pull afterwards is 81 N, under the 90 N cap.",
+      "source": "handkit/fw-core/tests/r5_loop.rs stall_pull_reaches_60n_and_respects_the_cap (asserts every peak <= fw-core r5::F_IMPACT_DESIGN = 170 N), plant with 50 kN/m contact at 8 mm of excursion"
+    },
+    {
+      "id": "R5-tendon-steady",
+      "what": "flexor tendon steady pull at a stall or a catch hold",
+      "steady_n": 90.0,
+      "duration_s": 1.5,
+      "then_hold_n": 40.0,
+      "source": "fw-core r5::UnitParams::FINGER f_cap_peak, f_cap_hold, limits::HOLD_AFTER_S"
+    },
+    {
+      "id": "R5-wrist-loop",
+      "what": "wrist and pronation cable-loop tension peak (6 mm spool)",
+      "steady_n": 120.0,
+      "note": "the wrist units drive inertia without a rigid stop in normal use; an impact case like R5-tendon-impact on the wrist is not simulated",
+      "source": "fw-core r5::UnitParams::WRIST f_cap_peak"
+    }
+  ]
+}

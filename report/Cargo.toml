@@ -1,0 +1,32 @@
+[package]
+name = "viaform-report"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Automatic technical documentation for any ViaForm project: views, sections, exploded view, assembly steps, checks, charts, photoreal backend, PDF dossier"
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "viaform-report"
+path = "src/main.rs"
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+rayon = "1"
+png = "0.18"
+flate2 = "1"
+ttf-parser = "0.25"
+tiny-skia = "0.12"
+# Exact orthographic drawings (viaform-drawing, SolidCraft) when the project has a B-rep source.
+viaform-drawing = { workspace = true, optional = true }
+solidcraft-engine = { workspace = true, optional = true }
+
+[features]
+default = ["exact"]
+exact = ["dep:viaform-drawing", "dep:solidcraft-engine"]
+
+[dev-dependencies]
+solidcraft-engine = { workspace = true }

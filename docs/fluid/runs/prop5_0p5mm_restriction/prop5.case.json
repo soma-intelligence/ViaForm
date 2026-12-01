@@ -1,0 +1,196 @@
+{
+ "bodies": [
+  {
+   "geometry": {
+    "mesh": {
+     "path": "docs/generative/prop5/prop5.stl"
+    },
+    "transform": {},
+    "type": "mesh"
+   },
+   "motion": {
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "center": [
+     0,
+     0,
+     0
+    ],
+    "rpm": 10917.0,
+    "spin_up_revolutions": 1.0,
+    "type": "rotation"
+   },
+   "name": "prop5",
+   "outputs": {
+    "rotor": {
+     "blades": 4,
+     "diameter": 131.8
+    },
+    "thrust_direction": [
+     0.0,
+     0.0,
+     1.0
+    ]
+   }
+  }
+ ],
+ "domain": {
+  "cell": 0.49924242424242427,
+  "faces": {
+   "default": "far_field"
+  },
+  "origin": [
+   -463.2969696969697,
+   -463.2969696969697,
+   -1453.7939393939396
+  ],
+  "size": [
+   926.5939393939394,
+   926.5939393939394,
+   1853.1878787878788
+  ],
+  "sponge": {
+   "thickness": 197.70000000000002,
+   "velocity": "mean"
+  }
+ },
+ "fluid": "air",
+ "name": "prop5",
+ "probes": [
+  {
+   "at": 0.0,
+   "axis": "y",
+   "name": "mid plane",
+   "quantities": [
+    "velocity",
+    "pressure",
+    "vorticity"
+   ],
+   "type": "plane"
+  },
+  {
+   "type": "line",
+   "name": "axis",
+   "from": [
+    0,
+    0,
+    65.9
+   ],
+   "to": [
+    0,
+    0,
+    -790.8000000000001
+   ],
+   "points": 200,
+   "every": 15,
+   "quantities": [
+    "velocity",
+    "pressure"
+   ]
+  },
+  {
+   "type": "line",
+   "name": "mid span",
+   "from": [
+    33,
+    0,
+    65.9
+   ],
+   "to": [
+    33,
+    0,
+    -790.8000000000001
+   ],
+   "points": 200,
+   "every": 15,
+   "quantities": [
+    "velocity",
+    "pressure"
+   ]
+  },
+  {
+   "type": "line",
+   "name": "below disk",
+   "from": [
+    0,
+    0,
+    -10
+   ],
+   "to": [
+    85.67000000000002,
+    0,
+    -10
+   ],
+   "points": 44,
+   "every": 15,
+   "quantities": [
+    "velocity",
+    "pressure"
+   ]
+  },
+  {
+   "type": "line",
+   "name": "above disk",
+   "from": [
+    0,
+    0,
+    10
+   ],
+   "to": [
+    85.67000000000002,
+    0,
+    10
+   ],
+   "points": 44,
+   "every": 15,
+   "quantities": [
+    "velocity",
+    "pressure"
+   ]
+  },
+  {
+   "type": "plane",
+   "name": "wake",
+   "axis": "y",
+   "at": 0.0,
+   "min": [
+    -197.70000000000002,
+    -790.8000000000001
+   ],
+   "max": [
+    197.70000000000002,
+    131.8
+   ],
+   "spacing": 4.0,
+   "every": 112,
+   "quantities": [
+    "velocity",
+    "pressure"
+   ]
+  }
+ ],
+ "refinement": {
+  "levels": 5,
+  "margin_cells": 12,
+  "type": "auto"
+ },
+ "run": {
+  "averaging": {
+   "last_revolutions": 12.8
+  },
+  "backend": "auto",
+  "duration": {
+   "revolutions": 32.0
+  },
+  "les": "auto",
+  "live": {
+   "every_s": 2.0
+  },
+  "mach": 0.1
+ },
+ "template": "propeller_bench",
+ "units": "mm"
+}

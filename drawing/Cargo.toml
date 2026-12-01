@@ -1,0 +1,19 @@
+[package]
+name = "viaform-drawing"
+description = "Associative 2D drawings of the open design: sheets, views, hidden lines, sections, dimensions, BOM, PDF and DXF"
+version.workspace = true
+edition.workspace = true
+license = "MIT OR Apache-2.0"
+publish = false
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+solidcraft-engine.workspace = true
+# The rev engines/solidcraft/Cargo.toml pins, so the graph holds one copy.
+solidcore-record = { git = "https://github.com/tangency-labs/solidcore", rev = "f5e8e9a29e0c9b7cf6c4040a5bc8878382b3c62f" }
+zip = { version = "9", default-features = false, features = ["deflate"] }
+miniz_oxide = "0.9"
+
+[dev-dependencies]
+lopdf = { version = "0.47", default-features = false }

@@ -1,0 +1,589 @@
+{
+  "input": "../../docs/handkit/cad/assembly.json",
+  "title": "HandKit R5",
+  "subtitle": "INTERIM, CAD CANDIDATE 513c681e (not FROZEN)",
+  "part_prefix": "HK-R5-",
+  "drawing_no": "HK-R5-000",
+  "revision": "R5i",
+  "organisation": "Soma Labs, ViaForm",
+  "date": "2026-11-28",
+  "exclude": [
+    "fit_coupon"
+  ],
+  "accent": "#d9480f",
+  "notes": [
+    "INTERIM dossier: CAD CANDIDATE, docs/handkit/cad/assembly.json sha256 513c681e0c3c124478ed2d465c3487d9450f1cbbc707ae664326cf80db2dbf47. Not FROZEN: not for release.",
+    "Product scope: hand and forearm only, elbow cap to fingertips. No arm, stand or pedestal in any image.",
+    "Human targets: 50th percentile adult male (SPEC sections 2 and 4T)."
+  ],
+  "views": [
+    {
+      "name": "dorsal",
+      "dir": [
+        0,
+        1,
+        0
+      ],
+      "up": [
+        1,
+        0,
+        0
+      ]
+    },
+    {
+      "name": "palmar",
+      "dir": [
+        0,
+        -1,
+        0
+      ],
+      "up": [
+        -1,
+        0,
+        0
+      ]
+    },
+    {
+      "name": "radial",
+      "dir": [
+        1,
+        0,
+        0
+      ],
+      "up": [
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "name": "ulnar",
+      "dir": [
+        -1,
+        0,
+        0
+      ],
+      "up": [
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "name": "distal",
+      "dir": [
+        0,
+        0,
+        1
+      ],
+      "up": [
+        0,
+        1,
+        0
+      ]
+    }
+  ],
+  "sections": {
+    "axis": [
+      0,
+      0,
+      1
+    ],
+    "stations": [
+      -177,
+      -120,
+      -45
+    ],
+    "labels": [
+      "A",
+      "B",
+      "C"
+    ]
+  },
+  "targets": [
+    {
+      "name": "Forearm, elbow to wrist pin",
+      "value": 265,
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "links": [
+        "forearm"
+      ],
+      "tolerance": 15,
+      "source": "SPEC 4T, 50th percentile male"
+    },
+    {
+      "name": "Forearm width (radial to ulnar)",
+      "value": 95,
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "links": [
+        "forearm"
+      ],
+      "tolerance": 10,
+      "source": "SPEC 4T, section at the muscle belly"
+    },
+    {
+      "name": "Forearm depth (dorsal to palmar)",
+      "value": 75,
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "links": [
+        "forearm"
+      ],
+      "tolerance": 10,
+      "source": "SPEC 4T, section at the muscle belly"
+    },
+    {
+      "name": "Hand breadth at the knuckles",
+      "value": 86,
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "parts": [
+        "knuckle"
+      ],
+      "tolerance": 6,
+      "source": "SPEC 2, Buchholz 1992"
+    },
+    {
+      "name": "Middle finger, MCP pin to tip",
+      "value": 109.4,
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "links": [
+        "middle_knuckle",
+        "middle_proximal",
+        "middle_middle",
+        "middle_distal"
+      ],
+      "tolerance": 8,
+      "source": "SPEC 2 (PP + MP + DP)"
+    }
+  ],
+  "groups": [
+    {
+      "name": "FDP2",
+      "label": "index flexor unit",
+      "reference": "flexor digitorum profundus, index",
+      "match_names": [
+        "FDP2",
+        "fdp2"
+      ]
+    },
+    {
+      "name": "FDP3",
+      "label": "middle flexor unit",
+      "reference": "flexor digitorum profundus, middle",
+      "match_names": [
+        "FDP3",
+        "fdp3"
+      ]
+    },
+    {
+      "name": "FDP4",
+      "label": "ring flexor unit",
+      "reference": "flexor digitorum profundus, ring",
+      "match_names": [
+        "FDP4",
+        "fdp4"
+      ]
+    },
+    {
+      "name": "FDP5",
+      "label": "little flexor unit",
+      "reference": "flexor digitorum profundus, little",
+      "match_names": [
+        "FDP5",
+        "fdp5"
+      ]
+    },
+    {
+      "name": "EDC",
+      "label": "finger extensor unit",
+      "reference": "extensor digitorum (four tendons)",
+      "match_names": [
+        "EDC",
+        "edc"
+      ]
+    },
+    {
+      "name": "FPL",
+      "label": "thumb flexor unit",
+      "reference": "flexor pollicis longus",
+      "match_names": [
+        "FPL",
+        "fpl"
+      ]
+    },
+    {
+      "name": "EPL",
+      "label": "thumb extensor unit",
+      "reference": "extensor pollicis longus",
+      "match_names": [
+        "EPL",
+        "epl"
+      ]
+    },
+    {
+      "name": "OPP",
+      "label": "thumb opposition unit",
+      "reference": "opponens and abductor pollicis",
+      "match_names": [
+        "OPP",
+        "opp_"
+      ]
+    },
+    {
+      "name": "WFX",
+      "label": "wrist flexion unit",
+      "reference": "flexor carpi radialis and ulnaris, extensor carpi",
+      "match_names": [
+        "WFX",
+        "wfx"
+      ]
+    },
+    {
+      "name": "WDV",
+      "label": "wrist deviation unit",
+      "reference": "same four wrist muscles, other pair",
+      "match_names": [
+        "WDV",
+        "wdv"
+      ]
+    },
+    {
+      "name": "PRO",
+      "label": "pronation unit",
+      "reference": "pronator teres and supinator",
+      "match_names": [
+        "PRO_",
+        "pro_",
+        "pronat"
+      ]
+    }
+  ],
+  "rom": [
+    {
+      "name": "Finger flexion",
+      "joints": [
+        "index_mcp",
+        "index_pip",
+        "middle_mcp",
+        "middle_pip",
+        "ring_mcp",
+        "ring_pip",
+        "little_mcp",
+        "little_pip"
+      ],
+      "range": [
+        0,
+        88
+      ],
+      "view": [
+        -1,
+        0,
+        0
+      ],
+      "up": [
+        0,
+        1,
+        0
+      ],
+      "steps": 7
+    },
+    {
+      "name": "Thumb opposition",
+      "joints": [
+        "thumb_cmc_flex",
+        "thumb_cmc_abd",
+        "thumb_mcp",
+        "thumb_ip"
+      ],
+      "view": [
+        0,
+        -1,
+        0.35
+      ],
+      "up": [
+        0,
+        0,
+        1
+      ],
+      "steps": 7
+    },
+    {
+      "name": "Wrist flexion and extension",
+      "joints": [
+        "wrist_flex"
+      ],
+      "view": [
+        1,
+        0,
+        0
+      ],
+      "up": [
+        0,
+        1,
+        0
+      ],
+      "steps": 7
+    },
+    {
+      "name": "Wrist radial and ulnar deviation",
+      "joints": [
+        "wrist_dev"
+      ],
+      "view": [
+        0,
+        1,
+        0
+      ],
+      "up": [
+        1,
+        0,
+        0
+      ],
+      "steps": 7
+    },
+    {
+      "name": "Pronation and supination",
+      "joints": [
+        "forearm_pro"
+      ],
+      "view": [
+        0,
+        0,
+        1
+      ],
+      "up": [
+        0,
+        1,
+        0
+      ],
+      "steps": 7
+    }
+  ],
+  "soft": [
+    {
+      "matches": "*",
+      "compression_mm": 0.5,
+      "reason": "simulator collision shapes against CAD meshes; same 0.5 mm as the contact gap tolerance"
+    },
+    {
+      "matches": "pad",
+      "compression_mm": 2.0,
+      "reason": "sim allowed_compression_mm 2.0 for the TPU pads (interim_513c contact_truth)"
+    },
+    {
+      "matches": "tpu",
+      "compression_mm": 2.0,
+      "reason": "as pad"
+    },
+    {
+      "matches": "dyneema",
+      "ignore": true,
+      "reason": "tendons are modelled straight at home on the elbow link and have no collision body in the sim"
+    }
+  ],
+  "episodes": [
+    {
+      "file": "../../docs/handkit/sim/r5/interim_513c",
+      "film": true,
+      "slow": 4,
+      "after_contact_s": 0.6,
+      "aperture_links": [
+        "thumb_distal",
+        "index_distal"
+      ],
+      "link_map": {
+        "forearm": "radius",
+        "wrist_cross": "carpus"
+      },
+      "series": [
+        "unit_force_n.FDP2",
+        "unit_force_n.FDP3",
+        "unit_force_n.FDP4",
+        "unit_force_n.FDP5",
+        "unit_force_n.EDC",
+        "unit_force_n.FPL",
+        "unit_force_n.EPL",
+        "unit_force_n.OPP",
+        "unit_force_n.WFX",
+        "unit_force_n.WDV",
+        "unit_force_n.PRO",
+        "unit_force_n.TAB"
+      ]
+    }
+  ],
+  "fea": "../../docs/handkit/fea/results.json",
+  "actuator": "../actuator.json",
+  "charts": [
+    {
+      "title": "Muscle unit at the tendon: force vs speed (12 V)",
+      "file": "../actuator.json",
+      "x_label": "tendon speed m/s",
+      "y_label": "tendon force N",
+      "series": [
+        {
+          "name": "finger unit, peak",
+          "pointer": "/torque_speed_curve_fingers_peak",
+          "x": "tendon_m_s",
+          "y": "tendon_force_n"
+        },
+        {
+          "name": "finger unit, continuous",
+          "pointer": "/torque_speed_curve_fingers_continuous",
+          "x": "tendon_m_s",
+          "y": "tendon_force_n",
+          "dashed": true
+        },
+        {
+          "name": "wrist unit, peak",
+          "pointer": "/torque_speed_curve_wrist_peak",
+          "x": "tendon_m_s",
+          "y": "tendon_force_n"
+        }
+      ],
+      "note": "From handkit/actuator.json (electronics workstream): motor, 6:1 cycloidal stage, spool radius per unit."
+    },
+    {
+      "title": "Muscle unit at the spool: torque vs speed",
+      "file": "../actuator.json",
+      "x_label": "spool speed rad/s",
+      "y_label": "spool torque N m",
+      "series": [
+        {
+          "name": "finger unit, peak",
+          "pointer": "/torque_speed_curve_fingers_peak",
+          "x": "spool_rad_s",
+          "y": "spool_torque_n_m"
+        },
+        {
+          "name": "finger unit, continuous",
+          "pointer": "/torque_speed_curve_fingers_continuous",
+          "x": "spool_rad_s",
+          "y": "spool_torque_n_m",
+          "dashed": true
+        }
+      ]
+    }
+  ],
+  "checks": {
+    "interference_tol_mm": 0.2,
+    "rom_steps": 24,
+    "allow_overlap": [
+      [
+        "knot_pin",
+        ""
+      ],
+      [
+        "magnet",
+        ""
+      ],
+      [
+        "fsr400",
+        ""
+      ],
+      [
+        "bellows",
+        ""
+      ]
+    ]
+  },
+  "exploded_view": [
+    0.9,
+    1.0,
+    0.7
+  ],
+  "photo": {
+    "background": "dark",
+    "stills": [
+      {
+        "name": "hero",
+        "dir": [
+          0.55,
+          0.85,
+          0.45
+        ],
+        "up": [
+          0,
+          0,
+          1
+        ],
+        "lens_mm": 85,
+        "fstop": 5.6,
+        "pose": "relaxed"
+      },
+      {
+        "name": "palm",
+        "dir": [
+          0.25,
+          -1.0,
+          0.3
+        ],
+        "up": [
+          0,
+          0,
+          1
+        ],
+        "lens_mm": 85,
+        "fstop": 5.6
+      },
+      {
+        "name": "forearm",
+        "pose": "relaxed",
+        "dir": [
+          -0.75,
+          0.55,
+          -0.35
+        ],
+        "up": [
+          0,
+          0,
+          1
+        ],
+        "lens_mm": 70,
+        "fstop": 5.6,
+        "frame": [
+          "forearm"
+        ]
+      }
+    ],
+    "frame_parts": [
+      "palm",
+      "thumb_",
+      "index_",
+      "middle_",
+      "ring_",
+      "little_"
+    ],
+    "hide_posed": [
+      "dyneema"
+    ]
+  },
+  "exact_source": "../../docs/handkit/cad/handkit_assembly.step",
+  "film_banner": "INTERIM  CAD CANDIDATE 513c681e (not FROZEN)  held-out catch 15.8 %",
+  "title_card": [
+    "INTERIM: CAD CANDIDATE, not FROZEN, not a validated result",
+    "assembly.json sha256 513c681e0c3c124478ed2d465c3487d9450f1cbbc707ae664326cf80db2dbf47",
+    "Policy r5n, held-out catch rate 15.8 % (2000 throws), below the 50 % bar",
+    "Episodes picked after the evaluation, for this film only"
+  ],
+  "title_card_s": 2.5,
+  "check_episode_cad": true
+}

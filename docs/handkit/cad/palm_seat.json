@@ -1,0 +1,64 @@
+{
+  "apex_depth_mm": 4.007058167776826,
+  "apex_round_mm": 3.0,
+  "axis": [
+    0.0,
+    -1.0,
+    0.0
+  ],
+  "centre_mm": [
+    -26.0,
+    -18.492941832223174,
+    46.0
+  ],
+  "core_face_y_mm": -10.5,
+  "eminences": [
+    {
+      "centre_mm": [
+        -37.0,
+        -19.5,
+        20.0
+      ],
+      "proud_of_rim_mm": 6.0,
+      "radii_mm": [
+        6.0,
+        9.0,
+        6.5
+      ]
+    },
+    {
+      "centre_mm": [
+        -15.0,
+        -19.5,
+        20.0
+      ],
+      "proud_of_rim_mm": 6.0,
+      "radii_mm": [
+        6.5,
+        9.0,
+        6.5
+      ]
+    }
+  ],
+  "frame": "palm link",
+  "lip": {
+    "centre_y_mm": -25.5,
+    "proud_mm": 8.0,
+    "radius_mm": 5.0,
+    "x_mm": [
+      -30.0,
+      -21.0
+    ],
+    "z_mm": 15.5
+  },
+  "material": {
+    "finger_pads": "TPU 95A, 20 % gyroid",
+    "palm_pad": "TPU 95A, 12 % gyroid (or foaming varioShore TPU)"
+  },
+  "note": "Palm ball seat (R5): a soft TPU cushion of rim_t over the palmar face of the palm core, a conical seat (slope, radius, apex rounding) carved in it, a rounded heel lip; palm link frame, mm. y is dorsal, so the pad faces -y.",
+  "pad_left_at_apex_mm": 7.992941832223174,
+  "rim_t_mm": 12.0,
+  "rim_y_mm": -22.5,
+  "seat_radius_mm": 12.0,
+  "slope_deg": 24.0
+}

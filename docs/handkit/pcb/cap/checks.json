@@ -1,0 +1,197 @@
+{
+  "airwires_left": 0,
+  "board": "HK-CAP 76 x 44 mm (64 x 44 mm body plus two 6 x 8 mm post ears), 6 layers, 1.6 mm, 1 oz",
+  "board_route": {
+    "connections": 41,
+    "failed": [],
+    "ripups": 0,
+    "routed": 41,
+    "vias": 53
+  },
+  "board_route_seconds": 3.8,
+  "date": "2026-11-27",
+  "drc": [],
+  "erc": [],
+  "gerbers": [
+    {
+      "check": {
+        "errors": [],
+        "hits": 0,
+        "ok": true,
+        "tools": 0
+      },
+      "file": "HandKit_CAP-NPTH.drl"
+    },
+    {
+      "check": {
+        "errors": [],
+        "hits": 589,
+        "ok": true,
+        "tools": 3
+      },
+      "file": "HandKit_CAP-PTH.drl"
+    },
+    {
+      "check": {
+        "apertures": 3,
+        "errors": [],
+        "flashes": 589,
+        "ok": true,
+        "operations": 13747,
+        "regions": 276
+      },
+      "file": "HandKit_CAP.G1"
+    },
+    {
+      "check": {
+        "apertures": 4,
+        "errors": [],
+        "flashes": 589,
+        "ok": true,
+        "operations": 1075,
+        "regions": 0
+      },
+      "file": "HandKit_CAP.G2"
+    },
+    {
+      "check": {
+        "apertures": 4,
+        "errors": [],
+        "flashes": 589,
+        "ok": true,
+        "operations": 811,
+        "regions": 0
+      },
+      "file": "HandKit_CAP.G3"
+    },
+    {
+      "check": {
+        "apertures": 3,
+        "errors": [],
+        "flashes": 589,
+        "ok": true,
+        "operations": 15536,
+        "regions": 247
+      },
+      "file": "HandKit_CAP.G4"
+    },
+    {
+      "check": {
+        "apertures": 14,
+        "errors": [],
+        "flashes": 1185,
+        "ok": true,
+        "operations": 36634,
+        "regions": 858
+      },
+      "file": "HandKit_CAP.GBL"
+    },
+    {
+      "check": {
+        "apertures": 1,
+        "errors": [],
+        "flashes": 0,
+        "ok": true,
+        "operations": 7307,
+        "regions": 0
+      },
+      "file": "HandKit_CAP.GBO"
+    },
+    {
+      "check": {
+        "apertures": 9,
+        "errors": [],
+        "flashes": 596,
+        "ok": true,
+        "operations": 10438,
+        "regions": 266
+      },
+      "file": "HandKit_CAP.GBP"
+    },
+    {
+      "check": {
+        "apertures": 11,
+        "errors": [],
+        "flashes": 628,
+        "ok": true,
+        "operations": 10470,
+        "regions": 266
+      },
+      "file": "HandKit_CAP.GBS"
+    },
+    {
+      "check": {
+        "apertures": 1,
+        "errors": [],
+        "flashes": 0,
+        "ok": true,
+        "operations": 24,
+        "regions": 0
+      },
+      "file": "HandKit_CAP.GKO"
+    },
+    {
+      "check": {
+        "apertures": 10,
+        "errors": [],
+        "flashes": 919,
+        "ok": true,
+        "operations": 30866,
+        "regions": 568
+      },
+      "file": "HandKit_CAP.GTL"
+    },
+    {
+      "check": {
+        "apertures": 1,
+        "errors": [],
+        "flashes": 0,
+        "ok": true,
+        "operations": 6460,
+        "regions": 0
+      },
+      "file": "HandKit_CAP.GTO"
+    },
+    {
+      "check": {
+        "apertures": 6,
+        "errors": [],
+        "flashes": 330,
+        "ok": true,
+        "operations": 5658,
+        "regions": 144
+      },
+      "file": "HandKit_CAP.GTP"
+    },
+    {
+      "check": {
+        "apertures": 8,
+        "errors": [],
+        "flashes": 362,
+        "ok": true,
+        "operations": 5690,
+        "regions": 144
+      },
+      "file": "HandKit_CAP.GTS"
+    }
+  ],
+  "placement_problems": [],
+  "stats": {
+    "assembled_parts": 289,
+    "components": 354,
+    "nets": 259,
+    "pads": 1368,
+    "track_length_mm": 3446.8,
+    "tracks": 3344,
+    "vias": 557,
+    "zones": 58
+  },
+  "tile_route": {
+    "connections": 97,
+    "failed": [],
+    "ripups": 0,
+    "routed": 97,
+    "vias": 79
+  },
+  "tile_route_seconds": 0.9
+}

@@ -1,0 +1,11 @@
+Series RLC band-pass, f0 = 5.03 kHz, Q = 3.16
+V1 in 0 AC 1 PULSE(0 1 0 1n 1n 1 2)
+R1 in a 10
+L1 a b 1m
+C1 b out 1u
+R2 out 0 0.0001
+.ac dec 100 100 100k
+.tran 1u 2m
+.meas ac peak MAX vm(a,b)
+.meas ac f0 WHEN vp(out)=0 CROSS=1
+.end

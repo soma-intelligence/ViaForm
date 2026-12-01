@@ -1,0 +1,16 @@
+CMOS inverter
+.model NM NMOS(VTO=0.7 KP=110u LAMBDA=0.04 TOX=10n CGSO=0.2n CGDO=0.2n)
+.model PM PMOS(VTO=-0.7 KP=50u LAMBDA=0.05 TOX=10n CGSO=0.2n CGDO=0.2n)
+.subckt inv in out vdd
+MP out in vdd vdd PM W=4.4u L=1u
+MN out in 0 0 NM W=2u L=1u
+.ends
+VDD vdd 0 3.3
+VIN in 0 PULSE(0 3.3 1n 0.2n 0.2n 5n 10n)
+X1 in out vdd inv
+CL out 0 50f
+.dc VIN 0 3.3 0.01
+.tran 10p 20n
+.meas dc vm WHEN v(out)=1.65 CROSS=1
+.meas tran tphl TRIG v(in) VAL=1.65 RISE=1 TARG v(out) VAL=1.65 FALL=1
+.end

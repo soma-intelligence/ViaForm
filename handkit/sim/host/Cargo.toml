@@ -1,0 +1,20 @@
+[package]
+name = "handkit-host"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+description = "HandKit fast start: the fw-core firmware run on the Mac, driving the Feetech buses through USB to half-duplex TTL bus adapters (no custom PCB)."
+
+# Not a member of the ViaForm workspace: its own Cargo.lock and target directory, like
+# handkit/fw-pico. Build: CARGO_TARGET_DIR=<repo>/target/hk-host cargo build --offline.
+[workspace]
+
+[dependencies]
+handkit-fw-core = { path = "../../fw-core", features = ["std"] }
+# termios, the macOS IOSSIOSPEED / IOSSDATALAT ioctls, signals.
+libc = "0.2"
+
+[profile.release]
+opt-level = 3
+debug = 1

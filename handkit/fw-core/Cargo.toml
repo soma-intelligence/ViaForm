@@ -1,0 +1,26 @@
+[package]
+name = "handkit-fw-core"
+version.workspace = true
+edition.workspace = true
+license = "GPL-3.0-or-later"
+publish = false
+description = "HandKit firmware core: Feetech bus codec, tendon mapping, host link, 500 Hz control logic. no_std, no alloc."
+
+[features]
+default = []
+# Enables std (tests, the simulator, the servo bus emulator in `emu`).
+std = []
+
+[dependencies]
+
+[[test]]
+name = "firmware"
+required-features = ["std"]
+
+[[test]]
+name = "r5_loop"
+required-features = ["std"]
+
+[[test]]
+name = "bus_timing"
+required-features = ["std"]

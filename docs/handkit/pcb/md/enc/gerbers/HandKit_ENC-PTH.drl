@@ -1,0 +1,17 @@
+M48
+; DRILL file {ViaForm viaform-pcb 0.2.0}
+; FORMAT={-:-/ absolute / metric / decimal}
+; #@! TF.FileFunction,Plated,1,2,PTH
+FMAT,2
+METRIC
+T1C0.300
+%
+G90
+G05
+T1
+X11.900Y-24.150
+X14.800Y-24.200
+X16.850Y-24.200
+X16.900Y-16.450
+T0
+M30

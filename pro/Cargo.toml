@@ -1,0 +1,28 @@
+[package]
+name = "viaform-pro"
+description = "One command entry point over the ViaForm pro crates (measure, real-to-virtual loops, learning, ECAD pro, GD&T, CAM, durability, SI/PI, SPICE, router, system, history)"
+version.workspace = true
+edition.workspace = true
+license = "MIT OR Apache-2.0"
+publish = false
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+viaform-measure = { path = "../measure" }
+viaform-learn = { path = "../learn" }
+viaform-history = { path = "../history" }
+viaform-testlab = { path = "../testlab" }
+viaform-inspect = { path = "../inspect" }
+viaform-scancad = { path = "../scancad" }
+viaform-probe = { path = "../probe" }
+viaform-smooth = { path = "../smooth" }
+viaform-ecadpro = { path = "../ecadpro" }
+viaform-gdt = { path = "../gdt" }
+viaform-cam = { path = "../cam" }
+viaform-durability = { path = "../durability" }
+viaform-sipi = { path = "../sipi" }
+viaform-surrogate = { path = "../surrogate" }
+viaform-spice = { path = "../spice" }
+viaform-router = { path = "../router" }
+viaform-system = { path = "../system" }

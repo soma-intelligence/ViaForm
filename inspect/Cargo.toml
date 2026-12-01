@@ -1,0 +1,20 @@
+[package]
+name = "viaform-inspect"
+description = "ViaForm loop 3: inspect the made part (scan import, sphere scale, rigid ICP, deviation map, feature fits, ISO 14253-1 verdict) and compensate the next print"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[dependencies]
+viaform-measure = { path = "../measure" }
+serde = { version = "1", features = ["derive"] }
+# Exact float parsing: a record read back gives the same bytes and fingerprint.
+serde_json = { version = "1", features = ["float_roundtrip"] }
+sha2 = "0.10"
+
+[[bin]]
+name = "viaform-inspect"
+path = "src/bin/viaform-inspect.rs"
+
+# Geometry tests run thousands of closest-point queries: optimise them a little.

@@ -6,7 +6,7 @@
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use pcbcraft_engine::Session as Pcb;
+use viaform_pcb::Session as Pcb;
 use solidcraft_engine::Session as Cad;
 
 #[cfg(test)]
@@ -20,74 +20,41 @@ struct Pt {
     y: f64,
 }
 
-impl Pt {
-    fn rotated(self, degrees: f64) -> Pt {
-        let (s, c) = degrees.to_radians().sin_cos();
-        Pt { x: self.x * c - self.y * s, y: self.x * s + self.y * c }
-    }
-}
-
 #[derive(Deserialize)]
-struct Pad {
-    offset: Pt,
+struct Hole {
+    center: Pt,
     diameter: f64,
 }
 
 #[derive(Deserialize)]
-struct Footprint {
-    component: u64,
-    position: Pt,
-    rotation: f64,
-    pads: Vec<Pad>,
-}
-
-impl Footprint {
-    fn pad(&self, p: &Pad) -> Pt {
-        let o = p.offset.rotated(self.rotation);
-        Pt { x: self.position.x + o.x, y: self.position.y + o.y }
-    }
-}
-
-#[derive(Deserialize)]
-struct Track {
-    start: Pt,
-    end: Pt,
-    width: f64,
-    layer: String,
-}
-
-#[derive(Deserialize)]
-struct Cutout {
-    center: Pt,
-    radius: f64,
-}
-
-#[derive(Deserialize)]
-struct Board {
-    width: f64,
-    height: f64,
-    cutouts: Vec<Cutout>,
-    footprints: Vec<Footprint>,
-    tracks: Vec<Track>,
-}
-
-#[derive(Deserialize)]
-struct Part {
-    id: u64,
+struct Body {
     reference: String,
-    kind: String,
+    side: String,
+    min: Pt,
+    max: Pt,
+    height: f64,
 }
 
+/// What the link reads from the board: `viaform_pcb::engine::link_geometry` plus the merged
+/// copper of the outer layers (`viaform_pcb::merged`), millimetres in the board frame (y down).
 #[derive(Deserialize)]
-struct Project {
-    name: Option<String>,
-    components: Vec<Part>,
-    board: Board,
+struct Geo {
+    outline: Vec<Pt>,
+    thickness: f64,
+    holes: Vec<Hole>,
+    bodies: Vec<Body>,
+    #[serde(default)]
+    copper_merged: std::collections::BTreeMap<String, Vec<Vec<Vec<Pt>>>>,
 }
 
-fn project(pcb: &Pcb) -> Result<Project, String> {
-    let v = pcb.inspect();
-    serde_json::from_value(v.get("project").cloned().unwrap_or(Value::Null)).map_err(|e| format!("PCB project: {e}"))
+fn geometry(pcb: &Pcb) -> Result<Geo, String> {
+    let mut v = viaform_pcb::engine::link_geometry(&pcb.project);
+    v["copper_merged"] = viaform_pcb::merged::copper_merged(&pcb.project);
+    serde_json::from_value(v).map_err(|e| format!("PCB geometry: {e}"))
+}
+
+fn project_name(pcb: &Pcb) -> Option<&str> {
+    Some(pcb.project.name.as_str())
 }
 
 /// The design component that holds the board.
@@ -97,8 +64,7 @@ pub fn component_name(name: Option<&str>) -> String {
 
 /// The PCB revision the design's board component was built from, if there is one.
 pub fn linked_revision(cad: &mut Cad, pcb: &Pcb) -> Option<u64> {
-    let p = project(pcb).ok()?;
-    let r = cad.execute("component.metadata", &json!({"component": component_name(p.name.as_deref())})).ok()?;
+    let r = cad.execute("component.metadata", &json!({"component": component_name(project_name(pcb))})).ok()?;
     if r.get("description").and_then(Value::as_str) != Some(TAG) {
         return None;
     }
@@ -110,7 +76,7 @@ fn exec(cad: &mut Cad, id: &str, v: &Value) -> Result<Value, String> {
 }
 
 fn revision(pcb: &Pcb) -> u64 {
-    pcb.inspect().get("revision").and_then(Value::as_u64).unwrap_or(0)
+    pcb.revision
 }
 
 fn components(cad: &mut Cad) -> Result<Vec<Value>, String> {
@@ -128,8 +94,8 @@ fn bodies(c: &Value) -> Vec<String> {
 
 /// Builds or rebuilds the board component from the current PCB revision.
 pub fn push(cad: &mut Cad, pcb: &Pcb) -> Result<Value, String> {
-    let p = project(pcb)?;
-    let name = component_name(p.name.as_deref());
+    let g = geometry(pcb)?;
+    let name = component_name(project_name(pcb));
     let revision = revision(pcb);
     let first = {
         let comps = components(cad)?;
@@ -148,113 +114,109 @@ pub fn push(cad: &mut Cad, pcb: &Pcb) -> Result<Value, String> {
             }
         }
     };
-    let built = build(&p, cad);
+    let built = build(&g, cad);
     let _ = exec(cad, "component.activate", &json!({"component": "root"}));
     built?;
     exec(cad, 
         "component.metadata.set",
-        &json!({"component": name, "description": TAG, "revision": format!("pcb-{revision}"), "part_number": p.name.as_deref().unwrap_or("PCB")}),
+        &json!({"component": name, "description": TAG, "revision": format!("pcb-{revision}"), "part_number": project_name(pcb).filter(|n| !n.is_empty()).unwrap_or("PCB")}),
     )?;
     Ok(json!({"component": name, "revision": revision, "created": first}))
 }
 
-// Geometry, in the component's frame: PCB x to x, PCB y to -y, board top at z = T.
-const T: f64 = 1.6;
+// Geometry, in the component's frame: PCB x to x, PCB y to -y, board bottom at z = 0 and top
+// at z = thickness.
 const CU: f64 = 0.05;
 
 fn w(q: Pt) -> [f64; 2] {
     [q.x, -q.y]
 }
 
-fn build(p: &Project, cad: &mut Cad) -> Result<(), String> {
-    let mut run = |id: &str, v: Value| exec(cad, id, &v).map(|_| ());
-    let b = &p.board;
-    run("solid.box", json!({"length": b.width, "width": b.height, "height": T, "corner": [0, -b.height, 0], "body_name": "PCB Board"}))?;
-    run("appearance.assign", json!({"bodies": ["PCB Board"], "color": "#1f5c3a"}))?;
-    for c in &b.cutouts {
-        let q = w(c.center);
-        run("solid.cylinder", json!({"radius": c.radius, "height": T + 0.4, "base": [q[0], q[1], -0.2], "operation": "cut", "targets": ["PCB Board"]}))?;
+fn ring(r: &[Pt]) -> Vec<[f64; 2]> {
+    let mut v: Vec<[f64; 2]> = r.iter().map(|q| w(*q)).collect();
+    if v.len() > 1 && v.first() == v.last() {
+        v.pop();
     }
+    v
+}
 
-    // Copper: pad rings and tracks on the top (F.Cu) or under the board (B.Cu), one body.
-    let mut copper = false;
-    let mut add_copper = |run: &mut dyn FnMut(&str, Value) -> Result<(), String>, id: &str, mut q: Value| {
-        if copper {
-            q["operation"] = json!("join");
-            q["targets"] = json!(["PCB Copper"]);
-        } else {
-            q["body_name"] = json!("PCB Copper");
-        }
-        run(id, q)?;
-        copper = true;
-        Ok::<(), String>(())
-    };
-    for f in &b.footprints {
-        for pad in &f.pads {
-            let q = w(f.pad(pad));
-            add_copper(&mut run, "solid.cylinder", json!({"radius": pad.diameter / 2.0, "height": CU, "base": [q[0], q[1], T]}))?;
-        }
+/// A sketch on the plane z = `z` (world XY axes) holding closed `rings`, extruded by `distance`
+/// (`direction` "positive" or "negative") into a new body named `body`.
+fn slab(cad: &mut Cad, z: f64, rings: &[Vec<[f64; 2]>], distance: f64, direction: &str, body: &str) -> Result<(), String> {
+    exec(cad, "sketch.create", &json!({"plane": {"origin": [0, 0, z], "x_dir": [1, 0, 0], "y_dir": [0, 1, 0]}}))?;
+    for r in rings.iter().filter(|r| r.len() >= 3) {
+        exec(cad, "sketch.line", &json!({"points": r, "closed": true}))?;
     }
-    for tr in &b.tracks {
-        let (a, z) = (w(tr.start), w(tr.end));
-        let top = if tr.layer == "F.Cu" { T } else { -CU };
-        let hw = tr.width / 2.0;
-        if (a[1] - z[1]).abs() < 1e-6 {
-            add_copper(&mut run, "solid.box", json!({"length": (z[0] - a[0]).abs() + tr.width, "width": tr.width, "height": CU, "corner": [a[0].min(z[0]) - hw, a[1] - hw, top]}))?;
-        } else if (a[0] - z[0]).abs() < 1e-6 {
-            add_copper(&mut run, "solid.box", json!({"length": tr.width, "width": (z[1] - a[1]).abs() + tr.width, "height": CU, "corner": [a[0] - hw, a[1].min(z[1]) - hw, top]}))?;
+    exec(cad, "sketch.finish", &json!({}))?;
+    exec(cad, "solid.extrude", &json!({"distance": distance, "direction": direction, "operation": "new", "body_name": body}))?;
+    Ok(())
+}
+
+fn build(g: &Geo, cad: &mut Cad) -> Result<(), String> {
+    let t = if g.thickness > 0.0 { g.thickness } else { 1.6 };
+    // The board: the real outline, extruded by the board thickness.
+    slab(cad, 0.0, &[ring(&g.outline)], t, "positive", "PCB Board")?;
+    exec(cad, "appearance.assign", &json!({"bodies": ["PCB Board"], "color": "#1f5c3a"}))?;
+
+    // Copper: each merged shape of the outer layers (front from the top up, back from the bottom
+    // down), joined into one body.
+    let mut copper = false;
+    let mut n = 0;
+    for (layer, z, dir) in [("F.Cu", t, "positive"), ("B.Cu", 0.0, "negative")] {
+        for shape in g.copper_merged.get(layer).into_iter().flatten() {
+            let rings: Vec<Vec<[f64; 2]>> = shape.iter().map(|r| ring(r)).collect();
+            if rings.first().is_none_or(|r| r.len() < 3) {
+                continue;
+            }
+            let name = if copper { n += 1; format!("PCB Copper part {n}") } else { "PCB Copper".to_string() };
+            slab(cad, z, &rings, CU, dir, &name)?;
+            if copper {
+                exec(cad, "solid.combine", &json!({"target": "PCB Copper", "tools": [name], "operation": "join"}))?;
+            }
+            copper = true;
         }
     }
     if copper {
-        run("appearance.assign", json!({"bodies": ["PCB Copper"], "color": "#c9a54a", "pbr": {"metallic": 1, "roughness": 0.35, "dielectric_ior": 1.5}}))?;
+        exec(cad, "appearance.assign", &json!({"bodies": ["PCB Copper"], "color": "#c9a54a", "pbr": {"metallic": 1, "roughness": 0.35, "dielectric_ior": 1.5}}))?;
     }
 
-    // Plated holes through board and copper.
-    let targets = if copper { json!(["PCB Board", "PCB Copper"]) } else { json!(["PCB Board"]) };
-    for f in &b.footprints {
-        for pad in &f.pads {
-            let q = w(f.pad(pad));
-            run("solid.cylinder", json!({"radius": pad.diameter * 0.22, "height": T + 0.6, "base": [q[0], q[1], -0.3], "operation": "cut", "targets": targets}))?;
+    // Holes (drills, vias, cutouts) at their true diameter, cut through board and copper at once.
+    if !g.holes.is_empty() {
+        exec(cad, "sketch.create", &json!({"plane": {"origin": [0, 0, -CU - 0.3], "x_dir": [1, 0, 0], "y_dir": [0, 1, 0]}}))?;
+        for h in &g.holes {
+            exec(cad, "sketch.circle.center", &json!({"center": w(h.center), "radius": h.diameter / 2.0}))?;
+        }
+        exec(cad, "sketch.finish", &json!({}))?;
+        exec(cad, "solid.extrude", &json!({"distance": t + 2.0 * CU + 0.6, "operation": "new", "body_name": "PCB Drills"}))?;
+        exec(cad, "solid.combine", &json!({"target": "PCB Board", "tools": ["PCB Drills"], "operation": "cut", "keep_tools": copper}))?;
+        if copper {
+            exec(cad, "solid.combine", &json!({"target": "PCB Copper", "tools": ["PCB Drills"], "operation": "cut"}))?;
         }
     }
 
-    // Part bodies: simple stand-ins sized from the pad span, along the pad axis.
-    for f in &b.footprints {
-        let Some(c) = p.components.iter().find(|c| c.id == f.component) else { continue };
-        let pts: Vec<[f64; 2]> = f.pads.iter().map(|pad| w(f.pad(pad))).collect();
-        let (Some(first), Some(last)) = (pts.first(), pts.last()) else { continue };
-        let mid = [(first[0] + last[0]) / 2.0, (first[1] + last[1]) / 2.0];
-        let (dx, dy) = (last[0] - first[0], last[1] - first[1]);
-        let len = dx.hypot(dy);
-        let span = len.max(2.54);
-        let axis = if len > 1e-6 { [dx / len, dy / len] } else { [1.0, 0.0] };
-        let body = format!("PCB {}", c.reference);
-        let top = T + CU;
-        match c.kind.as_str() {
-            "resistor" => {
-                let (l, d) = (span * 0.62, 2.4);
-                run("solid.cylinder", json!({"diameter": d, "height": l, "axis": [axis[0], axis[1], 0],
-                    "base": [mid[0] - axis[0] * l / 2.0, mid[1] - axis[1] * l / 2.0, top + d / 2.0 + 0.4], "body_name": body}))?;
-                run("appearance.assign", json!({"bodies": [body], "color": "#d8c39a"}))?;
-            }
-            "capacitor" => {
-                run("solid.cylinder", json!({"diameter": 5, "height": 8, "base": [mid[0], mid[1], top], "body_name": body}))?;
-                run("appearance.assign", json!({"bodies": [body], "color": "#2b4c8c"}))?;
-            }
-            "led" => {
-                run("solid.cylinder", json!({"diameter": 5, "height": 5.5, "base": [mid[0], mid[1], top], "body_name": body}))?;
-                run("solid.sphere", json!({"diameter": 4.8, "center": [mid[0], mid[1], top + 5.2], "operation": "join", "targets": [body]}))?;
-                run("appearance.assign", json!({"bodies": [body], "color": "#46c66a", "opacity": 0.85}))?;
-            }
-            _ => {
-                let along = axis[0].abs() >= axis[1].abs();
-                let (l, wd) = if along { (span + 5.0, 6.0) } else { (6.0, span + 5.0) };
-                run("solid.box", json!({"length": l, "width": wd, "height": 7, "corner": [mid[0] - l / 2.0, mid[1] - wd / 2.0, top], "body_name": body}))?;
-                run("appearance.assign", json!({"bodies": [body], "color": "#2a2a2c"}))?;
-            }
-        }
+    // Part bodies: a box per part from its extent, on top for the front, hanging under the
+    // board for the back.
+    for b in &g.bodies {
+        let body = format!("PCB {}", b.reference);
+        let (x0, x1) = (b.min.x.min(b.max.x), b.min.x.max(b.max.x));
+        let (y0, y1) = (-b.min.y.max(b.max.y), -b.min.y.min(b.max.y));
+        let h = if b.height > 0.0 { b.height } else { 3.0 };
+        let z = if b.side == "back" { -CU - h } else { t + CU };
+        exec(cad, "solid.box", &json!({"length": x1 - x0, "width": y1 - y0, "height": h, "corner": [x0, y0, z], "body_name": body}))?;
+        exec(cad, "appearance.assign", &json!({"bodies": [body], "color": "#2a2a2c"}))?;
     }
     Ok(())
+}
+
+/// The outline's bounding box centre in the component frame (z = 0, the board's bottom).
+fn outline_centre(outline: &[Pt]) -> [f64; 3] {
+    if outline.is_empty() {
+        return [0.0, 0.0, 0.0];
+    }
+    let fold = |f: fn(f64, f64) -> f64, init: f64, k: fn(&Pt) -> f64| outline.iter().map(k).fold(init, f);
+    let (x0, x1) = (fold(f64::min, f64::INFINITY, |p| p.x), fold(f64::max, f64::NEG_INFINITY, |p| p.x));
+    let (y0, y1) = (fold(f64::min, f64::INFINITY, |p| p.y), fold(f64::max, f64::NEG_INFINITY, |p| p.y));
+    [(x0 + x1) / 2.0, -(y0 + y1) / 2.0, 0.0]
 }
 
 // Assembly. Matrices are column-major, `m[col][row]`, as `component.list` writes placements
@@ -350,8 +312,7 @@ fn rotation_to(n: [f64; 3]) -> [[f64; 3]; 3] {
 /// normal, and holds it there with a rigid group. A body of the design's root is first made into
 /// a component of its own, since joints join components.
 pub fn mount(cad: &mut Cad, pcb: &Pcb, target: &str, point: [f64; 3], normal: [f64; 3]) -> Result<Value, String> {
-    let p = project(pcb)?;
-    let name = component_name(p.name.as_deref());
+    let name = component_name(project_name(pcb));
     let mut comps = components(cad)?;
     let board = named(&comps, &name).ok_or("Send the board to 3D first")?;
     let occ = board.get("occurrences").and_then(Value::as_array).and_then(|o| o.first()).ok_or("Send the board to 3D first")?;
@@ -374,7 +335,7 @@ pub fn mount(cad: &mut Cad, pcb: &Pcb, target: &str, point: [f64; 3], normal: [f
     // Delta = desired * current⁻¹, all in world space.
     let len = (normal[0] * normal[0] + normal[1] * normal[1] + normal[2] * normal[2]).sqrt().max(1e-12);
     let rot = rotation_to([normal[0] / len, normal[1] / len, normal[2] / len]);
-    let centre = [p.board.width / 2.0, -p.board.height / 2.0, 0.0];
+    let centre = outline_centre(&pcb.project.board.outline.iter().map(|q| Pt { x: viaform_pcb::geom::to_mm(q.x), y: viaform_pcb::geom::to_mm(q.y) }).collect::<Vec<_>>());
     let mut desired = ID;
     for c in 0..3 {
         desired[c][..3].copy_from_slice(&rot[c]);
@@ -415,6 +376,51 @@ mod tests {
         for c in 0..4 {
             for r in 0..4 {
                 assert!((i[c][r] - ID[c][r]).abs() < 1e-9);
+            }
+        }
+    }
+
+    fn measure(ws: &mut Workspace, body: &str) -> Value {
+        let m = ws.cad_execute("inspect.measure", &json!({"bodies": [body]})).unwrap();
+        m["bodies"].as_array().and_then(|b| b.first()).cloned().unwrap_or(m)
+    }
+
+    #[test]
+    fn board_follows_a_non_rectangular_outline() {
+        let mut ws = Workspace::new(false);
+        ws.pcb_execute("board.outline.set", json!({"points": [{"x":0,"y":0},{"x":40,"y":0},{"x":40,"y":20},{"x":20,"y":20},{"x":20,"y":40},{"x":0,"y":40}]})).unwrap();
+        push(&mut ws.cad, &ws.pcb).unwrap();
+        let m = ws.cad_execute("inspect.measure", &json!({"bodies": ["PCB Board"]})).unwrap();
+        // L shape: 1200 mm2 x 1.6 mm
+        assert!((m["total"]["volume_mm3"].as_f64().unwrap() - 1920.0).abs() < 1.0, "{m}");
+    }
+
+    #[test]
+    fn holes_are_cut_at_their_true_diameter() {
+        let mut ws = Workspace::new(false);
+        ws.pcb_execute("board.outline.set", json!({"points": [{"x":0,"y":0},{"x":20,"y":0},{"x":20,"y":20},{"x":0,"y":20}]})).unwrap();
+        ws.pcb_execute("board.cutout.add", json!({"center": {"x": 10, "y": 10}, "radius": 1.6})).unwrap();
+        push(&mut ws.cad, &ws.pcb).unwrap();
+        let m = ws.cad_execute("inspect.measure", &json!({"bodies": ["PCB Board"]})).unwrap();
+        let want = (400.0 - std::f64::consts::PI * 1.6 * 1.6) * 1.6;
+        assert!((m["total"]["volume_mm3"].as_f64().unwrap() - want).abs() < 0.5, "{m} vs {want}");
+    }
+
+    #[test]
+    fn back_side_parts_hang_under_the_board() {
+        let mut ws = Workspace::new(true);
+        let f = ws.pcb.project.board.footprints[0].id;
+        let flipped = ws.pcb.project.component(ws.pcb.project.board.footprints[0].component).unwrap().reference.clone();
+        ws.pcb_execute("footprint.flip", json!({"id": f})).unwrap();
+        push(&mut ws.cad, &ws.pcb).unwrap();
+        let t = viaform_pcb::geom::to_mm(ws.pcb.project.board.thickness);
+        for c in ws.pcb.project.components.clone() {
+            let b = measure(&mut ws, &format!("PCB {}", c.reference));
+            let (lo, hi) = (b["bbox"]["min"][2].as_f64().unwrap(), b["bbox"]["max"][2].as_f64().unwrap());
+            if c.reference == flipped {
+                assert!(hi <= 1e-6, "{} {b}", c.reference);
+            } else {
+                assert!(lo >= t - 1e-6, "{} {b}", c.reference);
             }
         }
     }

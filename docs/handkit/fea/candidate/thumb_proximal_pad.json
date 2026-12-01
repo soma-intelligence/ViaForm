@@ -1,0 +1,205 @@
+{
+  "name": "",
+  "material": "TPU 95A",
+  "build": [
+    0.0,
+    0.0,
+    1.0
+  ],
+  "voxel": 0.3,
+  "grid": [
+    70,
+    53,
+    32
+  ],
+  "elements": 77065,
+  "fill": 1.006744270958841,
+  "mesh_mm3": 2066.815833993525,
+  "open_columns": 0,
+  "pieces": 1,
+  "floating_mm3": 0.0,
+  "bores": [
+    {
+      "base": [
+        127.99604479324105,
+        120.39937591552734,
+        6.186314509592002
+      ],
+      "axis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "radius": 1.4418522944459993,
+      "length": 15.299999999999999
+    }
+  ],
+  "inferred": [
+    {
+      "case": "all",
+      "kind": "fixture",
+      "what": "surface within 0.6 mm of thumb_proximal held (31870 points sampled on it)",
+      "rule": "rule 1c (no pin: the part is held where it rests on its link's stiffer parts)"
+    },
+    {
+      "case": "press 20 N",
+      "kind": "load",
+      "what": "20 N on a 2 mm patch at (138.0, 135.7, 0.0) toward (-0.5, -0.3, -0.8)",
+      "rule": "rule 4 (farthest surface point from the support, across the part)"
+    },
+    {
+      "case": "ball 150 g 9 m/s",
+      "kind": "load",
+      "what": "551 N peak on a 5.0 mm patch at (138.0, 135.7, 0.0) toward (-0.5, -0.3, -0.8) (0.150 kg at 9.00 m/s, 5.0 ms contact, e = 0.30)",
+      "rule": "rule 5 (half-sine impulse, quasi-static peak; farthest surface point from the support, across the part)"
+    }
+  ],
+  "cases": [
+    {
+      "name": "press 20 N",
+      "note": "press",
+      "max_von_mises": 3.540712980112261,
+      "max_von_mises_raw": 4.801421275821481,
+      "von_mises_at": [
+        137.51895751953126,
+        135.24937591552734,
+        0.75
+      ],
+      "max_interlayer": 0.2666565984093782,
+      "utilisation": 0.4448467293474264,
+      "safety_factor": 2.2479652743922895,
+      "mode": "interlayer",
+      "critical_at": [
+        137.74395751953125,
+        135.32437591552733,
+        2.325
+      ],
+      "max_displacement": 0.259759885581542,
+      "displacement_at": [
+        137.96895751953124,
+        135.69937591552736,
+        1.4999999999999998
+      ],
+      "applied": [
+        -5.534750946383923,
+        -2.9306243574404607,
+        -9.824041111087606
+      ],
+      "requested": [
+        -9.501322457959077,
+        -5.030905146939462,
+        -16.864603907367066
+      ],
+      "iterations": 29,
+      "residual": 6.87386628465954e-7,
+      "warnings": [
+        "42 % of the load lands on held nodes and is carried straight to the fixture"
+      ],
+      "rigid_share": 0.01482076350973871,
+      "rigid_rotation_deg": 0.006664616156273587,
+      "pivot_share": 0.0,
+      "ill_posed": null,
+      "submodels": [
+        {
+          "center": [
+            134.96895751953124,
+            132.54937591552732,
+            3.3
+          ],
+          "half": 3.4499999999999997,
+          "voxel": 0.15,
+          "judged_half": 3.018749999999997,
+          "judged_min": [
+            132.26895751953126,
+            129.96187591552734,
+            -0.3
+          ],
+          "judged_max": [
+            138.56895751953124,
+            135.99937591552734,
+            6.0
+          ],
+          "wall_mm": 1.275,
+          "wall_voxels": 4.25,
+          "coarse_safety_factor": 2.9371413291314035,
+          "safety_factor": 2.2479652743922895,
+          "mode": "interlayer",
+          "critical_at": [
+            137.74395751953125,
+            135.32437591552733,
+            2.325
+          ],
+          "max_von_mises": 3.540712980112261,
+          "finer_voxel": 0.09999999999999999,
+          "finer_safety_factor": 2.3024588423336745,
+          "finer_critical_at": [
+            137.51895751953126,
+            135.24937591552734,
+            0.7499999999999998
+          ],
+          "converged": true,
+          "loads_inside": 1,
+          "loads_scaled": [],
+          "warnings": [
+            "41 % of the load lands on held nodes and is carried straight to the fixture"
+          ]
+        }
+      ],
+      "coarse_safety_factor": 2.9371413291314035,
+      "refine_note": "1 cube(s) at 0.15 mm: SF 2.25 (coarse 2.94 on 0.30 mm voxels)"
+    },
+    {
+      "name": "ball 150 g 9 m/s",
+      "note": "impact, quasi-static peak force 551 N",
+      "max_von_mises": 25.34005468831967,
+      "max_von_mises_raw": 29.687074993177113,
+      "von_mises_at": [
+        137.51895751953126,
+        135.24937591552734,
+        1.3499999999999999
+      ],
+      "max_interlayer": 3.1154448940168336,
+      "utilisation": 3.5774078129382296,
+      "safety_factor": 0.27953201096708924,
+      "mode": "in_layer",
+      "critical_at": [
+        136.61895751953125,
+        134.04937591552735,
+        1.3499999999999999
+      ],
+      "max_displacement": 3.9469017378921705,
+      "displacement_at": [
+        137.36895751953125,
+        135.69937591552736,
+        4.8
+      ],
+      "applied": [
+        -165.26376361729297,
+        -87.5063784713836,
+        -293.33894581292526
+      ],
+      "requested": [
+        -261.9274744123124,
+        -138.6893545584191,
+        -464.9145556280305
+      ],
+      "iterations": 32,
+      "residual": 7.007227838836592e-7,
+      "warnings": [
+        "37 % of the load lands on held nodes and is carried straight to the fixture"
+      ],
+      "rigid_share": 0.05918372062370347,
+      "rigid_rotation_deg": 0.5366454030652298,
+      "pivot_share": 0.0,
+      "ill_posed": null,
+      "refine_note": "wall 3.82 mm at the critical point, 12.7 voxels of 0.30 mm: resolved"
+    }
+  ],
+  "min_safety_factor": 0.27953201096708924,
+  "governing_case": "ball 150 g 9 m/s",
+  "safety_target": 2.0,
+  "passed": false,
+  "seconds": 28.084430667,
+  "warnings": [],
+  "infill_fraction": 0.4241614221760851
+}

@@ -1,0 +1,18 @@
+[package]
+name = "viaform-sipi"
+description = "ViaForm signal and power integrity: lossy and coupled transmission lines, S-parameters and Touchstone, TDR and eye diagrams, PDN impedance and decoupling, DC drop, high-speed rule checks"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+# Exact f64 parsing: a result written by `to_json` reads back to the same bytes.
+serde_json = { version = "1", features = ["float_roundtrip"] }
+schemars = "1"
+png = "0.18"
+
+[[bin]]
+name = "sipi-demo"
+path = "src/bin/sipi-demo.rs"

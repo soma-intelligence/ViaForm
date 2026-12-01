@@ -1,0 +1,851 @@
+{
+  "bottom_side_parts": "R1 and R25 shunts (2512, 0.7 mm) plus through-hole lead ends clipped to 1.5 mm",
+  "buck_module_area": {
+    "height": 4.0,
+    "x0": 54.5,
+    "x1": 71.5,
+    "y0": 13.5,
+    "y1": 35.5
+  },
+  "clearance_above_for_cables": 12.0,
+  "connectors": [
+    {
+      "access": "USB cable plugs in from the -x edge; the receptacle overhangs the board edge by about 0.3 mm; reset by unplugging",
+      "body_h": 21.0,
+      "body_w": 51.0,
+      "height": 13.0,
+      "pads": [
+        {
+          "pad": "1",
+          "x": 2.37,
+          "y": 27.39
+        },
+        {
+          "pad": "2",
+          "x": 4.91,
+          "y": 27.39
+        },
+        {
+          "pad": "3",
+          "x": 7.45,
+          "y": 27.39
+        },
+        {
+          "pad": "4",
+          "x": 9.99,
+          "y": 27.39
+        },
+        {
+          "pad": "5",
+          "x": 12.53,
+          "y": 27.39
+        },
+        {
+          "pad": "6",
+          "x": 15.07,
+          "y": 27.39
+        },
+        {
+          "pad": "7",
+          "x": 17.61,
+          "y": 27.39
+        },
+        {
+          "pad": "8",
+          "x": 20.15,
+          "y": 27.39
+        },
+        {
+          "pad": "9",
+          "x": 22.69,
+          "y": 27.39
+        },
+        {
+          "pad": "10",
+          "x": 25.23,
+          "y": 27.39
+        },
+        {
+          "pad": "11",
+          "x": 27.77,
+          "y": 27.39
+        },
+        {
+          "pad": "12",
+          "x": 30.31,
+          "y": 27.39
+        },
+        {
+          "pad": "13",
+          "x": 32.85,
+          "y": 27.39
+        },
+        {
+          "pad": "14",
+          "x": 35.39,
+          "y": 27.39
+        },
+        {
+          "pad": "15",
+          "x": 37.93,
+          "y": 27.39
+        },
+        {
+          "pad": "16",
+          "x": 40.47,
+          "y": 27.39
+        },
+        {
+          "pad": "17",
+          "x": 43.01,
+          "y": 27.39
+        },
+        {
+          "pad": "18",
+          "x": 45.55,
+          "y": 27.39
+        },
+        {
+          "pad": "19",
+          "x": 48.09,
+          "y": 27.39
+        },
+        {
+          "pad": "20",
+          "x": 50.63,
+          "y": 27.39
+        },
+        {
+          "pad": "21",
+          "x": 50.63,
+          "y": 9.61
+        },
+        {
+          "pad": "22",
+          "x": 48.09,
+          "y": 9.61
+        },
+        {
+          "pad": "23",
+          "x": 45.55,
+          "y": 9.61
+        },
+        {
+          "pad": "24",
+          "x": 43.01,
+          "y": 9.61
+        },
+        {
+          "pad": "25",
+          "x": 40.47,
+          "y": 9.61
+        },
+        {
+          "pad": "26",
+          "x": 37.93,
+          "y": 9.61
+        },
+        {
+          "pad": "27",
+          "x": 35.39,
+          "y": 9.61
+        },
+        {
+          "pad": "28",
+          "x": 32.85,
+          "y": 9.61
+        },
+        {
+          "pad": "29",
+          "x": 30.31,
+          "y": 9.61
+        },
+        {
+          "pad": "30",
+          "x": 27.77,
+          "y": 9.61
+        },
+        {
+          "pad": "31",
+          "x": 25.23,
+          "y": 9.61
+        },
+        {
+          "pad": "32",
+          "x": 22.69,
+          "y": 9.61
+        },
+        {
+          "pad": "33",
+          "x": 20.15,
+          "y": 9.61
+        },
+        {
+          "pad": "34",
+          "x": 17.61,
+          "y": 9.61
+        },
+        {
+          "pad": "35",
+          "x": 15.07,
+          "y": 9.61
+        },
+        {
+          "pad": "36",
+          "x": 12.53,
+          "y": 9.61
+        },
+        {
+          "pad": "37",
+          "x": 9.99,
+          "y": 9.61
+        },
+        {
+          "pad": "38",
+          "x": 7.45,
+          "y": 9.61
+        },
+        {
+          "pad": "39",
+          "x": 4.91,
+          "y": 9.61
+        },
+        {
+          "pad": "40",
+          "x": 2.37,
+          "y": 9.61
+        }
+      ],
+      "ref": "U1",
+      "what": "Raspberry Pi Pico 2 on two 1x20 female sockets, USB micro-B facing -x",
+      "x": 26.5,
+      "y": 18.5
+    },
+    {
+      "access": "wires soldered from +z, leave toward +x; zip-tie them to the frame",
+      "body_h": 15.0,
+      "body_w": 5.4,
+      "height": 4.0,
+      "pads": [
+        {
+          "pad": "1",
+          "x": 85.5,
+          "y": 21.0
+        },
+        {
+          "pad": "2",
+          "x": 85.5,
+          "y": 11.0
+        }
+      ],
+      "ref": "J1",
+      "what": "6 V 20 A input: two solder holes for 12 AWG leads, 2.6 mm drill, 10 mm apart (pad 1 + at y 21, pad 2 - at y 11); XT60 pigtail on the free end",
+      "x": 85.5,
+      "y": 16.0
+    },
+    {
+      "access": "plugs from +z",
+      "body_h": 5.75,
+      "body_w": 7.4,
+      "height": 7.0,
+      "pads": [
+        {
+          "pad": "1",
+          "x": 28.75,
+          "y": 38.8
+        },
+        {
+          "pad": "2",
+          "x": 31.25,
+          "y": 38.8
+        }
+      ],
+      "ref": "J25",
+      "what": "e-stop logic input (NC contact to GND), JST XH 2-pin",
+      "x": 30.0,
+      "y": 38.8
+    },
+    {
+      "access": "5264 housing plugs from +z, cable leaves toward +y (board bottom edge)",
+      "body_h": 7.5,
+      "body_w": 4.9,
+      "height": 8.0,
+      "pads": [
+        {
+          "pad": "1",
+          "x": 10.0,
+          "y": 57.5
+        },
+        {
+          "pad": "2",
+          "x": 10.0,
+          "y": 55.0
+        },
+        {
+          "pad": "3",
+          "x": 10.0,
+          "y": 52.5
+        }
+      ],
+      "ref": "J10",
+      "what": "servo bus 3-pin 2.50 mm (1 GND, 2 V+, 3 DATA), index chain ids 2-3 (STS3215)",
+      "x": 10.0,
+      "y": 55.0
+    },
+    {
+      "access": "5264 housing plugs from +z, cable leaves toward +y (board bottom edge)",
+      "body_h": 7.5,
+      "body_w": 4.9,
+      "height": 8.0,
+      "pads": [
+        {
+          "pad": "1",
+          "x": 17.5,
+          "y": 57.5
+        },
+        {
+          "pad": "2",
+          "x": 17.5,
+          "y": 55.0
+        },
+        {
+          "pad": "3",
+          "x": 17.5,
+          "y": 52.5
+        }
+      ],
+      "ref": "J11",
+      "what": "servo bus 3-pin 2.50 mm (1 GND, 2 V+, 3 DATA), middle chain ids 5-6",
+      "x": 17.5,
+      "y": 55.0
+    },
+    {
+      "access": "5264 housing plugs from +z, cable leaves toward +y (board bottom edge)",
+      "body_h": 7.5,
+      "body_w": 4.9,
+      "height": 8.0,
+      "pads": [
+        {
+          "pad": "1",
+          "x": 25.0,
+          "y": 57.5
+        },
+        {
+          "pad": "2",
+          "x": 25.0,
+          "y": 55.0
+        },
+        {
+          "pad": "3",
+          "x": 25.0,
+          "y": 52.5
+        }
+      ],
+      "ref": "J12",
+      "what": "servo bus 3-pin 2.50 mm (1 GND, 2 V+, 3 DATA), ring chain ids 8-9",
+      "x": 25.0,
+      "y": 55.0
+    },
+    {
+      "access": "5264 housing plugs from +z, cable leaves toward +y (board bottom edge)",
+      "body_h": 7.5,
+      "body_w": 4.9,
+      "height": 8.0,
+      "pads": [
+        {
+          "pad": "1",
+          "x": 32.5,
+          "y": 57.5
+        },
+        {
+          "pad": "2",
+          "x": 32.5,
+          "y": 55.0
+        },
+        {
+          "pad": "3",
+          "x": 32.5,
+          "y": 52.5
+        }
+      ],
+      "ref": "J13",
+      "what": "servo bus 3-pin 2.50 mm (1 GND, 2 V+, 3 DATA), little chain ids 11-12",
+      "x": 32.5,
+      "y": 55.0
+    },
+    {
+      "access": "5264 housing plugs from +z, cable leaves toward +y (board bottom edge)",
+      "body_h": 7.5,
+      "body_w": 4.9,
+      "height": 8.0,
+      "pads": [
+        {
+          "pad": "1",
+          "x": 41.0,
+          "y": 57.5
+        },
+        {
+          "pad": "2",
+          "x": 41.0,
+          "y": 55.0
+        },
+        {
+          "pad": "3",
+          "x": 41.0,
+          "y": 52.5
+        }
+      ],
+      "ref": "J14",
+      "what": "servo bus 3-pin 2.50 mm (1 GND, 2 V+, 3 DATA), thumb id 13 (STS3215)",
+      "x": 41.0,
+      "y": 55.0
+    },
+    {
+      "access": "5264 housing plugs from +z, cable leaves toward +y (board bottom edge)",
+      "body_h": 7.5,
+      "body_w": 4.9,
+      "height": 8.0,
+      "pads": [
+        {
+          "pad": "1",
+          "x": 48.5,
+          "y": 57.5
+        },
+        {
+          "pad": "2",
+          "x": 48.5,
+          "y": 55.0
+        },
+        {
+          "pad": "3",
+          "x": 48.5,
+          "y": 52.5
+        }
+      ],
+      "ref": "J15",
+      "what": "servo bus 3-pin 2.50 mm (1 GND, 2 V+, 3 DATA), thumb chain ids 15-16",
+      "x": 48.5,
+      "y": 55.0
+    },
+    {
+      "access": "5264 housing plugs from +z, cable leaves toward +y (board bottom edge)",
+      "body_h": 7.5,
+      "body_w": 4.9,
+      "height": 8.0,
+      "pads": [
+        {
+          "pad": "1",
+          "x": 57.0,
+          "y": 57.5
+        },
+        {
+          "pad": "2",
+          "x": 57.0,
+          "y": 55.0
+        },
+        {
+          "pad": "3",
+          "x": 57.0,
+          "y": 52.5
+        }
+      ],
+      "ref": "J16",
+      "what": "servo bus 3-pin 2.50 mm (1 GND, 2 V+, 3 DATA), wrist flex id 17",
+      "x": 57.0,
+      "y": 55.0
+    },
+    {
+      "access": "5264 housing plugs from +z, cable leaves toward +y (board bottom edge)",
+      "body_h": 7.5,
+      "body_w": 4.9,
+      "height": 8.0,
+      "pads": [
+        {
+          "pad": "1",
+          "x": 64.5,
+          "y": 57.5
+        },
+        {
+          "pad": "2",
+          "x": 64.5,
+          "y": 55.0
+        },
+        {
+          "pad": "3",
+          "x": 64.5,
+          "y": 52.5
+        }
+      ],
+      "ref": "J17",
+      "what": "servo bus 3-pin 2.50 mm (1 GND, 2 V+, 3 DATA), wrist dev id 18",
+      "x": 64.5,
+      "y": 55.0
+    },
+    {
+      "access": "5264 housing plugs from +z, cable leaves toward +y (board bottom edge)",
+      "body_h": 7.5,
+      "body_w": 4.9,
+      "height": 8.0,
+      "pads": [
+        {
+          "pad": "1",
+          "x": 71.5,
+          "y": 57.5
+        },
+        {
+          "pad": "2",
+          "x": 71.5,
+          "y": 55.0
+        },
+        {
+          "pad": "3",
+          "x": 71.5,
+          "y": 52.5
+        }
+      ],
+      "ref": "J18",
+      "what": "servo bus 3-pin 2.50 mm (1 GND, 2 V+, 3 DATA), palm cable: SC09 ids 1, 4, 7, 10, 14 (thumb bus), one 900 mm 5264 lead through the wrist bore",
+      "x": 71.5,
+      "y": 55.0
+    },
+    {
+      "access": "fan plug from +z",
+      "body_h": 10.2,
+      "body_w": 6.4,
+      "height": 11.5,
+      "pads": [
+        {
+          "pad": "1",
+          "x": 77.0,
+          "y": 25.61
+        },
+        {
+          "pad": "2",
+          "x": 77.0,
+          "y": 23.07
+        },
+        {
+          "pad": "3",
+          "x": 77.0,
+          "y": 20.53
+        },
+        {
+          "pad": "4",
+          "x": 77.0,
+          "y": 17.99
+        }
+      ],
+      "ref": "J26",
+      "what": "4-pin PC fan header (1 GND, 2 +5 V, 3 tach, 4 PWM), 5 V PWM fan in the servo bay",
+      "x": 77.0,
+      "y": 21.8
+    },
+    {
+      "access": "fan plug from +z",
+      "body_h": 10.2,
+      "body_w": 6.4,
+      "height": 11.5,
+      "pads": [
+        {
+          "pad": "1",
+          "x": 77.0,
+          "y": 36.01
+        },
+        {
+          "pad": "2",
+          "x": 77.0,
+          "y": 33.47
+        },
+        {
+          "pad": "3",
+          "x": 77.0,
+          "y": 30.93
+        },
+        {
+          "pad": "4",
+          "x": 77.0,
+          "y": 28.39
+        }
+      ],
+      "ref": "J27",
+      "what": "4-pin PC fan header (1 GND, 2 +5 V, 3 tach, 4 PWM), 5 V PWM fan in the servo bay",
+      "x": 77.0,
+      "y": 32.2
+    },
+    {
+      "access": "plugs from +z",
+      "body_h": 5.75,
+      "body_w": 7.4,
+      "height": 7.0,
+      "pads": [
+        {
+          "pad": "1",
+          "x": 9.75,
+          "y": 3.6
+        },
+        {
+          "pad": "2",
+          "x": 12.25,
+          "y": 3.6
+        }
+      ],
+      "ref": "J20",
+      "what": "FSR 400 thumb fingertip, JST XH 2-pin",
+      "x": 11.0,
+      "y": 3.6
+    },
+    {
+      "access": "plugs from +z",
+      "body_h": 5.75,
+      "body_w": 7.4,
+      "height": 7.0,
+      "pads": [
+        {
+          "pad": "1",
+          "x": 17.75,
+          "y": 3.6
+        },
+        {
+          "pad": "2",
+          "x": 20.25,
+          "y": 3.6
+        }
+      ],
+      "ref": "J21",
+      "what": "FSR 400 index fingertip, JST XH 2-pin",
+      "x": 19.0,
+      "y": 3.6
+    },
+    {
+      "access": "plugs from +z",
+      "body_h": 5.75,
+      "body_w": 7.4,
+      "height": 7.0,
+      "pads": [
+        {
+          "pad": "1",
+          "x": 25.75,
+          "y": 3.6
+        },
+        {
+          "pad": "2",
+          "x": 28.25,
+          "y": 3.6
+        }
+      ],
+      "ref": "J22",
+      "what": "FSR 400 middle fingertip, JST XH 2-pin",
+      "x": 27.0,
+      "y": 3.6
+    },
+    {
+      "access": "plugs from +z",
+      "body_h": 5.75,
+      "body_w": 7.4,
+      "height": 7.0,
+      "pads": [
+        {
+          "pad": "1",
+          "x": 33.75,
+          "y": 3.6
+        },
+        {
+          "pad": "2",
+          "x": 36.25,
+          "y": 3.6
+        }
+      ],
+      "ref": "J23",
+      "what": "FSR 400 ring fingertip, JST XH 2-pin",
+      "x": 35.0,
+      "y": 3.6
+    },
+    {
+      "access": "plugs from +z",
+      "body_h": 5.75,
+      "body_w": 7.4,
+      "height": 7.0,
+      "pads": [
+        {
+          "pad": "1",
+          "x": 41.75,
+          "y": 3.6
+        },
+        {
+          "pad": "2",
+          "x": 44.25,
+          "y": 3.6
+        }
+      ],
+      "ref": "J24",
+      "what": "FSR 400 little fingertip, JST XH 2-pin",
+      "x": 43.0,
+      "y": 3.6
+    }
+  ],
+  "copper": "order with 2 oz (70 um) outer copper: the 6 V and servo return paths carry up to 16 A",
+  "files": {
+    "link_geometry": "link-geometry.json",
+    "step": "handkit-carrier.step",
+    "stl": "handkit-carrier.stl"
+  },
+  "frame": "board top view, origin at the top-left corner of the outline, +x right, +y down (KiCad convention); z = 0 on the top copper face, +z up. The STEP file uses y up (y_step = -y).",
+  "mass_note": "board 13 g (FR4 90 x 60 x 1.6 at 1.85 g/cm3 minus holes, plus copper), Pico 2 3 g, sockets 3 g, 12 AWG lead ends 3 g, two 1000 uF caps 5 g, TO-220 2 g, buck module 2 g, connectors 6 g, ICs 3 g, passives and solder 8 g, unverified (not weighed)",
+  "mass_populated_g_estimate": 58,
+  "max_component_height_bottom": 2.5,
+  "max_component_height_top": 22.0,
+  "mounting_holes": [
+    {
+      "drill": 3.2,
+      "keepout_diameter": 7.0,
+      "screw": "M3",
+      "x": 4.0,
+      "y": 4.0
+    },
+    {
+      "drill": 3.2,
+      "keepout_diameter": 7.0,
+      "screw": "M3",
+      "x": 86.0,
+      "y": 4.0
+    },
+    {
+      "drill": 3.2,
+      "keepout_diameter": 7.0,
+      "screw": "M3",
+      "x": 4.0,
+      "y": 56.0
+    },
+    {
+      "drill": 3.2,
+      "keepout_diameter": 7.0,
+      "screw": "M3",
+      "x": 86.0,
+      "y": 56.0
+    }
+  ],
+  "name": "HandKit carrier board",
+  "outline": {
+    "corner_radius": 0.0,
+    "height": 60.0,
+    "thickness": 1.6,
+    "width": 90.0
+  },
+  "recommended_standoff_below": 5.0,
+  "status": "routed v3 for SPEC R3, palm connector J18 and two fan headers (2026-11-26), written by `cargo run --release -p handkit-pcb` from the placed board; positions are final unless this file changes",
+  "tallest_parts": [
+    {
+      "height": 21.0,
+      "ref": "Q1",
+      "what": "P-MOSFET TO-220 upright (SQP120P06-07L or IRF4905 pinout: 1 G, 2 D, 3 S), tab toward +y with a clip-on heatsink (body box includes it)",
+      "x": 82.0,
+      "y": 46.5
+    },
+    {
+      "height": 21.0,
+      "ref": "C1",
+      "what": "Electrolytic capacitor 10 mm diameter, 5.0 mm pitch, pin 1 is +",
+      "x": 61.0,
+      "y": 46.3
+    },
+    {
+      "height": 21.0,
+      "ref": "C2",
+      "what": "Electrolytic capacitor 10 mm diameter, 5.0 mm pitch, pin 1 is +",
+      "x": 71.3,
+      "y": 45.6
+    },
+    {
+      "height": 13.0,
+      "ref": "U1",
+      "what": "Raspberry Pi Pico 2 (RP2350) on two 1x20 2.54 mm female sockets, rows 17.78 mm apart",
+      "x": 26.5,
+      "y": 18.5
+    },
+    {
+      "height": 11.5,
+      "ref": "J26",
+      "what": "4-pin PC fan header 2.54 mm (Molex 47053 class, polarising wall): 1 GND, 2 +5 V, 3 tach, 4 PWM",
+      "x": 77.0,
+      "y": 21.8
+    },
+    {
+      "height": 11.5,
+      "ref": "J27",
+      "what": "4-pin PC fan header 2.54 mm (Molex 47053 class, polarising wall): 1 GND, 2 +5 V, 3 tach, 4 PWM",
+      "x": 77.0,
+      "y": 32.2
+    },
+    {
+      "height": 8.5,
+      "ref": "U5",
+      "what": "5 V buck module (MP1584EN class, set to 5.1 V) wired to a 1x4 2.54 mm header: VIN, GND, GND, VOUT",
+      "x": 61.5,
+      "y": 11.5
+    },
+    {
+      "height": 8.0,
+      "ref": "J10",
+      "what": "Servo bus header 3-pin 2.50 mm (Molex 5267 class, mates the 5264 housing on Feetech servo leads): 1 GND, 2 V+, 3 DATA",
+      "x": 10.0,
+      "y": 55.0
+    },
+    {
+      "height": 8.0,
+      "ref": "J11",
+      "what": "Servo bus header 3-pin 2.50 mm (Molex 5267 class, mates the 5264 housing on Feetech servo leads): 1 GND, 2 V+, 3 DATA",
+      "x": 17.5,
+      "y": 55.0
+    },
+    {
+      "height": 8.0,
+      "ref": "J12",
+      "what": "Servo bus header 3-pin 2.50 mm (Molex 5267 class, mates the 5264 housing on Feetech servo leads): 1 GND, 2 V+, 3 DATA",
+      "x": 25.0,
+      "y": 55.0
+    },
+    {
+      "height": 8.0,
+      "ref": "J13",
+      "what": "Servo bus header 3-pin 2.50 mm (Molex 5267 class, mates the 5264 housing on Feetech servo leads): 1 GND, 2 V+, 3 DATA",
+      "x": 32.5,
+      "y": 55.0
+    },
+    {
+      "height": 8.0,
+      "ref": "J14",
+      "what": "Servo bus header 3-pin 2.50 mm (Molex 5267 class, mates the 5264 housing on Feetech servo leads): 1 GND, 2 V+, 3 DATA",
+      "x": 41.0,
+      "y": 55.0
+    },
+    {
+      "height": 8.0,
+      "ref": "J15",
+      "what": "Servo bus header 3-pin 2.50 mm (Molex 5267 class, mates the 5264 housing on Feetech servo leads): 1 GND, 2 V+, 3 DATA",
+      "x": 48.5,
+      "y": 55.0
+    },
+    {
+      "height": 8.0,
+      "ref": "J16",
+      "what": "Servo bus header 3-pin 2.50 mm (Molex 5267 class, mates the 5264 housing on Feetech servo leads): 1 GND, 2 V+, 3 DATA",
+      "x": 57.0,
+      "y": 55.0
+    },
+    {
+      "height": 8.0,
+      "ref": "J17",
+      "what": "Servo bus header 3-pin 2.50 mm (Molex 5267 class, mates the 5264 housing on Feetech servo leads): 1 GND, 2 V+, 3 DATA",
+      "x": 64.5,
+      "y": 55.0
+    },
+    {
+      "height": 8.0,
+      "ref": "J18",
+      "what": "Servo bus header 3-pin 2.50 mm (Molex 5267 class, mates the 5264 housing on Feetech servo leads): 1 GND, 2 V+, 3 DATA",
+      "x": 71.5,
+      "y": 55.0
+    }
+  ],
+  "units": "mm"
+}

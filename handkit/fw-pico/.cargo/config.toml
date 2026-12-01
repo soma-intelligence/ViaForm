@@ -1,0 +1,7 @@
+[build]
+target = "thumbv8m.main-none-eabihf"
+
+[target.thumbv8m.main-none-eabihf]
+rustflags = ["-C", "link-arg=--nmagic", "-C", "link-arg=-Tlink.x", "-C", "target-cpu=cortex-m33"]
+# `cargo run --release` writes the UF2 (needs python3); flash by BOOTSEL drag and drop.
+runner = "python3 tools/elf2uf2.py"
