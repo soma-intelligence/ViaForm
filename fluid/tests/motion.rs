@@ -486,6 +486,12 @@ fn spinning_prop5_load_jitter() {
     let (n, nz, steps) = (72usize, 20usize, 500usize);
     let diameter = 56.0;
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../docs/generative/prop5/prop5.stl");
+    if !std::path::Path::new(path).exists() {
+        eprintln!(
+            "spinning_prop5_load_jitter: skipped, {path} is missing (regenerate it with the prop5 example)"
+        );
+        return;
+    }
     let mesh = MeshRef::from_path(path).unwrap();
     let (lo, hi) = mesh.mesh.bbox();
     let h = (hi[0] - lo[0]).max(hi[1] - lo[1]) / diameter;
