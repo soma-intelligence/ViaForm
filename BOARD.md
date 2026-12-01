@@ -39,6 +39,8 @@
   Reste : Oscillation fixed (243f294, strain restriction). prop5 0.5 mm 32 rev: 0.885 N / 28.5 W vs BEMT 2.02 N / 22.7 W. Next: force estimator bias on moving bodies, then prop5 + 51466 at 0.3 mm 32 rev, report vs BEMT; PSM GPU port; Gutin check
 - VF-51 P2 Optimiser la forme et le bruit de l'hélice drone5 avec le solveur fluide `since:2026-11-30`
   Reste : agent de diagnostic de l'oscillation de poussée prop5 (a4d51322462a11c66) sans rapport rendu. Cause supposée : frontières entre zones de maillage, non confirmée. Banc relancé avec une correction, sans chiffres. Lire le fichier de sortie de l'agent avant de compter dessus. Comparaison hélice avec poussée et bruit à livrer à Quentin, pas faite.
+- VF-52 P2 Release ViaForm iOS + Mac sur App Store Connect (une fiche, universal purchase) `since:2026-11-30`
+  Reste : builds iOS et Mac uploadés sur la fiche ViaForm (6841242229), Mac passé sur me.somalabs.viaform (commit 45a0b86). Compliance déclarée, groupe Public beta, lien TestFlight https://testflight.apple.com/join/nHam2EPN. Les 2 builds sont en WAITING_FOR_REVIEW : attendre la décision de la beta review Apple. Fiche vide « ViaForm for Mac » (6841240835) supprimée.
 
 ## Blocked
 
@@ -94,4 +96,3 @@
 - VF-34 P2 Palier 3 surrogate : modèle de substitution avec garde-fous `done:2026-11-27` `1e834ae`
 - VF-35 P2 Palier 3 spice : simulateur clean-room `done:2026-11-27` `8209072`
 - VF-38 P1 Corriger les 18 défauts de la revue finale piste A `done:2026-11-27` `df9b9f1`
-- VF-52 P2 Release ViaForm iOS + Mac sur App Store Connect (une fiche, universal purchase)
