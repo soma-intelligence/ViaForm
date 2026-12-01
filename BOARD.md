@@ -1,5 +1,5 @@
 # Board
-<!-- board v1 prefix:VF next:53 -->
+<!-- board v1 prefix:VF next:54 -->
 
 ## Roadmap
 
@@ -67,6 +67,7 @@
 - VF-47 P3 prop5 : marge Campbell sur une plage de régime (r_int, i0) au lieu d'un point plein gaz, et comparaison des spectres mesurés Zawodny
 
 ## Done
+- VF-53 P2 Tests prop5 : sauter proprement quand prop5.stl (gitignoré) manque `done:2026-12-01`
 - VF-46 P2 Hélice 5 pouces générative silencieuse (prop5) `since:2026-11-28` `done:2026-11-29`
   Reste : provenance des lignes de sensibilité batterie (README seulement, exemple temporaire supprimé, pas dans results.json) : à régénérer par un exemple committé ou à présenter comme hors dépôt ; re-review verdict Needs fixes. CFD au pas maximal (dérive 0,23 % pour 0,2 % visé). Marge de résonance 0,1002 fragile, documentée dans le README. Historique : ebb0e57 contient environ 9 Mo de STL et 3MF, non réécrit.
 - VF-42 P0 Gestionnaire de fichiers et graphe de compatibilité `since:2026-11-27` `done:2026-11-28` `ba5bd4b`
