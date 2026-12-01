@@ -94,7 +94,7 @@ targets:
     settings:
       base:
         PRODUCT_NAME: ViaForm
-        PRODUCT_BUNDLE_IDENTIFIER: me.somalabs.viaform.mac
+        PRODUCT_BUNDLE_IDENTIFIER: me.somalabs.viaform
         LIBRARY_SEARCH_PATHS: $(SRCROOT)/../target/aarch64-apple-darwin/release
         ARCHS: arm64
         CODE_SIGN_IDENTITY: "-"

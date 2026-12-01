@@ -1,5 +1,5 @@
 # Board
-<!-- board v1 prefix:VF next:52 -->
+<!-- board v1 prefix:VF next:53 -->
 
 ## Roadmap
 
@@ -94,3 +94,4 @@
 - VF-34 P2 Palier 3 surrogate : modèle de substitution avec garde-fous `done:2026-11-27` `1e834ae`
 - VF-35 P2 Palier 3 spice : simulateur clean-room `done:2026-11-27` `8209072`
 - VF-38 P1 Corriger les 18 défauts de la revue finale piste A `done:2026-11-27` `df9b9f1`
+- VF-52 P2 Release ViaForm iOS + Mac sur App Store Connect (une fiche, universal purchase)
